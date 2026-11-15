@@ -127,7 +127,8 @@ def test_ctrl_c_keeps_what_ran_and_writes_the_report(kit, tmp_path):
 
     class Interrupting(sql_smoke.FakeCursor):
         def execute(self, sql):
-            if "COWORK" in sql.upper() and "LIMIT 0" not in sql:
+            # the check's own view: the org price query also names COWORK in its AI filter
+            if "COWORK_USAGE_HISTORY" in sql.upper() and "LIMIT 0" not in sql:
                 raise KeyboardInterrupt
             return super().execute(sql)
 
