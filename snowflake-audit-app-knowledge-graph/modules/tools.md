@@ -28,12 +28,12 @@ flowchart LR
 ### export_results.py — run the checks on Snowflake, write a results folder
 - Purpose: tools/export_results.py:1-8. Flow: flows/export.md. Prices: logic/pricing.md. Fallbacks: logic/fallbacks.md.
 - Main functions: `run_export` (1129-1366), `run_validate` (1382-1447), `render` (600-639), `assert_read_only` (642-647), `connect` (672-695), `account_context` (821-873), `probe_visibility` (938-975), `detect_edition` (788-818), `run_shims` (444-544), `run_query_feed` (410-441), `expand_shims` (142-180), `fallback_blocked` (242-254), `load_sources` (1080-1092), `render_report` (1095-1126), `main` (1547-1596).
-- Flags (tools/export_results.py:1296-1319): `--out DIR` (required, outside repo), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--max-rows` (50,000, tools/common.py:18), `--statement-timeout SECONDS` (900), `--only ID...`, `--workers N` (4, or 1 with browser sign-in), `--mask KINDS`, `--mask-salt TEXT`, `--validate`.
-- Exit: 0 ok, 1 connection error (or SQL errors in `--validate`), 2 config error (tools/export_results.py:1354-1384).
+- Flags (tools/export_results.py:1099-1122): `--out DIR` (required, outside repo), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--max-rows` (50,000, tools/common.py:18), `--statement-timeout SECONDS` (900), `--only ID...`, `--workers N` (4, or 1 with browser sign-in), `--mask KINDS`, `--mask-salt TEXT`, `--validate`.
+- Exit: 0 ok, 1 connection error (or SQL errors in `--validate`), 2 config error (tools/export_results.py:1157-1196).
 
 ### load_results.py — load a results folder or .zip into DuckDB
-- Purpose: tools/load_results.py:1-7. Main: `load_folder` (306), `safe_unzip` (191), `normalise_timestamps` (87), `build_finding_counts` (426), `main` (727). Masks person columns with `common.apply_masking` (tools/load_results.py:403, 555).
-- Flags (tools/load_results.py:711-729): `SRC` (optional; default newest export in the data folder), `--db PATH` (outside the repo or under `data/`).
+- Purpose: tools/load_results.py:1-7. Main: `load_folder` (310), `safe_unzip` (191), `normalise_timestamps` (87), `build_finding_counts` (430), `main` (737). Masks person columns with `common.apply_masking` (tools/load_results.py:406, 563).
+- Flags (tools/load_results.py:716-734): `SRC` (optional; default newest export in the data folder), `--db PATH` (outside the repo or under `data/`).
 
 ### first_run.py — export then load, one command
 - Purpose and exit codes: tools/first_run.py:1-27. Runs `export_results.py --out <data dir>/results/<UTC stamp>` then `load_results.py <that folder>`, stops at the first failure (tools/first_run.py:110-135, 183-216).
@@ -43,8 +43,8 @@ flowchart LR
 - `AUDIT_FROM_START` (set by start.py) silences the `.env` advice and the "open the app" lines (tools/first_run.py:197-198, 211-212).
 
 ### common.py — helpers shared by export and load
-- `window_plan`, `window_sources`, `window_aliases_map` (tools/common.py:24-40); `is_windowed` (43-47); `apply_masking` (50-65, used by load_results); `blank_unflagged_waste` (68-85); `git_commit` (88-93); `DEFAULT_MAX_ROWS = 50_000`, `WINDOW_LABELS = (7, 30, 90)` (18-19).
-- Example: `window_plan(7)` -> `[(7,7),(30,7),(90,7)]`; sources `[(7,7)]`; aliases `{30: 7, 90: 7}` (from tools/common.py:24-40).
+- `window_plan`, `window_sources`, `window_aliases_map` (tools/common.py:22-38); `is_windowed` (41-45); `apply_masking` (48-63, used by load_results); `blank_unflagged_waste` (66-83); `git_commit` (86-91); `DEFAULT_MAX_ROWS = 50_000`, `WINDOW_LABELS = (7, 30, 90)` (18-19).
+- Example: `window_plan(7)` -> `[(7,7),(30,7),(90,7)]`; sources `[(7,7)]`; aliases `{30: 7, 90: 7}` (from tools/common.py:22-38).
 
 ### build_tags.py — the tags.* tables
 - Called by load_results; builds tag_entity, tag_index, tag_account, cost_unit, cost_unit_tag, cost_reconciliation, perf_unit, perf_unit_tag in DuckDB from the export's tag sources and price (tools/build_tags.py:1-14). Main: `build` (91), `parse_query_tag` (38). No CLI.
@@ -60,7 +60,7 @@ flowchart LR
 
 ### export_kit/run_export.py — the standalone export the customer runs
 - Docstring and install: tools/export_kit/run_export.py:1-16. Main: `run_export` (1218-1438), `main` (1441-1485), `mask_folder` (401), `parse_sources`/`apply_sources` (64-101, copies of app/core/config.py:367-404).
-- Flags (tools/export_kit/run_export.py:1537-1554): `--out` (`sf-audit-out`), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--only`, `--max-rows`, `--statement-timeout` (900), `--no-zip`, `--mask`, `--mask-salt`, `--source VIEW=COPY` (repeatable).
+- Flags (tools/export_kit/run_export.py:1516-1533): `--out` (`sf-audit-out`), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--only`, `--max-rows`, `--statement-timeout` (900), `--no-zip`, `--mask`, `--mask-salt`, `--source VIEW=COPY` (repeatable).
 
 ## Change checks (the "gate")
 

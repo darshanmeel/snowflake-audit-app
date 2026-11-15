@@ -104,8 +104,8 @@ flowchart TD
 ## finding_columns.py (money column and entity)
 
 - `MONEY_COLUMN_KIND` finding_columns.py:25-51; `FLAGGED_KINDS = {waste, saving, saving_month, gap}` finding_columns.py:55.
-- `money_column` finding_columns.py:135-152: declared `-- money:` wins; else a named column by kind priority (finding_columns.py:132); else first money-shaped column (not `prev_*`) as "spend".
-- `entity_spec` finding_columns.py:169-190; `row_noun` finding_columns.py:119-125; `TOTAL_ROW_COLUMN` / `ALT_BASIS_COLUMN` finding_columns.py:63, 68.
+- `money_column` finding_columns.py:134-151: declared `-- money:` wins; else a named column by kind priority (finding_columns.py:131); else first money-shaped column (not `prev_*`) as "spend".
+- `entity_spec` finding_columns.py:168-189; `row_noun` finding_columns.py:118-124; `TOTAL_ROW_COLUMN` / `ALT_BASIS_COLUMN` finding_columns.py:62, 67.
 - Called by: data.py (`finding_window_counts`, `aggregate_finding`), guide.py (`_money_column`).
 
 ## identity.py (on-screen user masking)
@@ -118,7 +118,7 @@ flowchart TD
 ## masking.py (export-time masking)
 
 - Purpose: replace chosen kinds of names with salted tokens in every parquet file and the manifest before anything is written (masking.py:1-22).
-- `parse_kinds` masking.py:116-127; `Masker.token` masking.py:175-185; `Masker.column_rule` masking.py:188-207; `Masker.cell` masking.py:213-233; `freeze`/`text` masking.py:245-265; `mask_folder` masking.py:335-354.
+- `parse_kinds` masking.py:118-129; `Masker.token` masking.py:177-187; `Masker.column_rule` masking.py:190-211; `Masker.cell` masking.py:217-240; `freeze`/`text` masking.py:251-271; `mask_folder` masking.py:342-361.
 - Called by: app.py `put_privacy_settings` (validation only, app.py:403) and `_privacy_body` (`MASK_KINDS`, app.py:381); the export (`tools/export_results.py`, tests/test_masking.py:172-176).
 
 ## tags.py (tag filter and tag index)
@@ -131,7 +131,7 @@ flowchart TD
 
 ## tag_keys.py (tag vocabulary)
 
-- Sentinels `__untagged__`, `__mixed__`, `__none__`, `__empty__` tag_keys.py:9-13; `normalize_tag_key` tag_keys.py:38-44 ("Cost Center" -> "costcenter"); `api_value_to_model` / `model_value_to_api` tag_keys.py:47-55; `is_real_value` tag_keys.py:58-60.
+- Sentinels `__untagged__`, `__mixed__`, `__none__`, `__empty__` tag_keys.py:9-13; `normalize_tag_key` tag_keys.py:32-38 ("Cost Center" -> "costcenter"); `api_value_to_model` / `model_value_to_api` tag_keys.py:41-49; `is_real_value` tag_keys.py:52-54.
 
 ## tag_spend.py (stub)
 

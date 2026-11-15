@@ -6,7 +6,7 @@ How the backend computes each check's dollar figure, keeps spend / change / poss
 
 ```mermaid
 flowchart TD
-  T[findings.f_check table] --> MC{money_column<br/>finding_columns.py:135-152}
+  T[findings.f_check table] --> MC{money_column<br/>finding_columns.py:134-151}
   MC -->|none| NOM[money = null]
   MC -->|column, kind| B{kind in FLAGGED_KINDS?<br/>finding_columns.py:55}
   B -->|waste, saving, saving_month, gap| F[SUM over rows whose EFFECTIVE status is CRITICAL or WARN]
@@ -25,8 +25,8 @@ flowchart TD
 ## Rules
 
 ### 1. One column, one kind per check
-- Plain words: a check's headline $ is one column; its kind comes from a fixed map, else "spend" (finding_columns.py:15-51, 128-152).
-- Kind priority when several named columns exist: waste, saving, saving_month, gap, change, context, balance, spend, spend_month (finding_columns.py:132).
+- Plain words: a check's headline $ is one column; its kind comes from a fixed map, else "spend" (finding_columns.py:15-51, 127-151).
+- Kind priority when several named columns exist: waste, saving, saving_month, gap, change, context, balance, spend, spend_month (finding_columns.py:131).
 - Examples (tests/test_waste_contract.py:77-86):
   - `["usd_list"]` -> `("usd_list", "spend")`
   - `["change_usd_list", "usd_list"]` -> `("change_usd_list", "change")`

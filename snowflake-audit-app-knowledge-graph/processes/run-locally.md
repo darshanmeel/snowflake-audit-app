@@ -26,9 +26,9 @@ flowchart TD
 | Command | What it does | Default days | Source |
 |---|---|---|---|
 | `python start.py` | venv + .env + sign-in check + export + load + app | 7 | start.py:4-12, 52 |
-| `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 119-131; tools/export_results.py:1299 |
-| `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1296-1329 |
-| `python tools/load_results.py [DIR or .zip]` | load only (newest export if none given) | – | tools/load_results.py:711-801 |
+| `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 119-131; tools/export_results.py:1102 |
+| `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1099-1122 |
+| `python tools/load_results.py [DIR or .zip]` | load only (newest export if none given) | – | tools/load_results.py:716-806 |
 | `python -m app.api` | start FastAPI on 127.0.0.1:8000 | – | app/api/__main__.py:27-35 |
 
 ## 1. Install
@@ -45,13 +45,13 @@ flowchart TD
 
 - Make the key: `openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt` then `openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub` (README.md:79-82). Encrypted variant `-v2 des3` + `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` (README.md:84-90).
 - Paste the public key (no BEGIN/END lines, no line breaks) into `CREATE USER ... RSA_PUBLIC_KEY` or `ALTER USER ... SET RSA_PUBLIC_KEY` (README.md:94-96).
-- Sign-in choice, first match wins (tools/export_results.py:485-508):
+- Sign-in choice, first match wins (tools/export_results.py:297-320):
   1. `SNOWFLAKE_PRIVATE_KEY_FILE` (+ passphrase) → key pair.
   2. `SNOWFLAKE_PASSWORD` → password.
   3. neither → `SNOWFLAKE_AUTHENTICATOR` or `externalbrowser`, with a cached temporary credential.
-- Browser sign-in forces 1 worker, else 4 (tools/export_results.py:59, 543-546).
+- Browser sign-in forces 1 worker, else 4 (tools/export_results.py:60, 360-367).
   - Example: `.env` with only ACCOUNT and USER → `--workers` default 1; with a `.p8` → 4.
-- Where values come from: environment first, then the first matching line of `.env` per key; `SNOWFLAKE_ACCOUNT` and `SNOWFLAKE_USER` are required, else exit 2 "missing ..." (tools/export_results.py:50-55, 450-461).
+- Where values come from: environment first, then the first matching line of `.env` per key; `SNOWFLAKE_ACCOUNT` and `SNOWFLAKE_USER` are required, else exit 2 "missing ..." (tools/export_results.py:52-56, 280-291).
 - `start.py` prompts in this order: account, user, role, warehouse, key file; a blank key means browser (start.py:37-43, 120-147).
   - Account cleanup: `https://myorg-myacct.snowflakecomputing.com/` → `myorg-myacct` (start.py:114-117).
   - A key path that is not a file is asked again (start.py:130-132).
@@ -78,29 +78,29 @@ flowchart LR
 - Without `IMPORTED PRIVILEGES`, the four database roles open 249 of 298 checks (269 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:153-159, 212, 217).
 - No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:246-249).
 - Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:130-134).
-- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:347-354; tools/export_results.py:1347-1371).
-  - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1361-1366).
+- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:347-354; tools/export_results.py:1151-1175).
+  - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1165-1170).
 
 ## 4. Export
 
 - `first_run.py` makes `<data dir>/results/<UTC stamp>` such as `results/20260929T101500Z` (tools/first_run.py:106-113; app/core/datasource.py:45-49).
 - Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:479-487).
-- An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:930-931, 1160-1161; app/core/datasource.py:36-38).
-- Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:455-460).
-- Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 900 default (tools/export_results.py:58, 475-478).
-- Expected output: one line per check, `[12/298] check_id: ok, 34 rows, 1.2s` (README.md:339; tools/export_results.py:1321-1330), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1384-1391).
-- Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1378-1392); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 194-199).
+- An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:723-724, 989; app/core/datasource.py:36-38).
+- Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:268-273).
+- Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 900 default (tools/export_results.py:59, 306-307).
+- Expected output: one line per check, `[12/298] check_id: ok, 34 rows, 1.2s` (README.md:339; tools/export_results.py:1125-1134), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1188-1195).
+- Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1182-1196); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 194-199).
 - Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:378-396).
   - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:391-393).
 - Main options: `--windows`, `--max-rows` (50,000), `--statement-timeout` (900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:360-371).
 
 ## 5. Load
 
-- `tools/load_results.py <folder or .zip>` builds `audit.duckdb` in the data dir; no arg = newest export (tools/load_results.py:719-736).
-- `--db` must be outside the repo or a `.duckdb` under the git-ignored `data/` (tools/load_results.py:70-75, 732-738).
-- Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:755-760; app/core/datasource.py:73-97).
-- It builds the `tags.*` tables from `tags_src/*.parquet` via `tools/build_tags.py` (tools/load_results.py:385-395; tools/build_tags.py:1-13).
-- Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:762-800).
+- `tools/load_results.py <folder or .zip>` builds `audit.duckdb` in the data dir; no arg = newest export (tools/load_results.py:724-728, 739).
+- `--db` must be outside the repo or a `.duckdb` under the git-ignored `data/` (tools/load_results.py:70-75, 742-748).
+- Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:762-765; app/core/datasource.py:73-97).
+- It builds the `tags.*` tables from `tags_src/*.parquet` via `tools/build_tags.py` (tools/load_results.py:387-428; tools/build_tags.py:1-13).
+- Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:767-806).
 - On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" (README.md:314-315; start.py:180-191, 233-235).
 
 ## 6. Start the app

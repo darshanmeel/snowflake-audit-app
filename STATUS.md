@@ -1,6 +1,6 @@
 # Status
 
-Last updated 13 Nov 2026.
+Last updated 16 Nov 2026.
 
 ## Where it stands
 The POC is feature-complete and on `main`. It has run on one small live trial account (3 days of use) and on the fake and demo accounts.
@@ -86,6 +86,32 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
 - **Full suite (13 Nov 2026, last run at 944b146):** 509 passed, 0 failed; `test_ctrl_c_keeps_what_ran_and_writes_the_report` deselected (it stops pytest on Windows, before this work too). An earlier run that day had 496 passed, 7 failed:
   - Fixed: the kit refresh, Guide summary rules for two new checks, and two stale expectations (`unpriced_rows` in the money payload; 7 not-assessed warehouses in the fake data).
   - Fixed after: the tag-filter test found a real bug. With a tag filter on, "N of M" divided by every object in the account; it now counts only the objects in that tag (`_dim_scope_count`). And Activity › Access log and PII › Tags rendered only their checks list, because the sub-tabs were missing from `web/src/tabs/tab_area.tsx`; `web/src/test/subtabs.test.ts` now fails for any sub-tab without a page.
+- **Review fixes (16 Nov 2026, review of 7f16dc3..9c80b29):**
+  - **Policies:**
+    - role names are compared case-folded;
+    - lookups, bodies that were not assessed, bodies with no role check and a missing grant graph read "unknown";
+    - counts are object reads;
+    - a cut `sf_gov_policy_hits` says from when counts are complete.
+  - **Access log:**
+    - `via` follows ACCESS_HISTORY `parent_query_id`, so a nested CALL names the inner procedure;
+    - the hours check gets the same cut notice;
+    - prefix filters use `starts_with`.
+  - **Masking:** masking covers `app_name`, `via`, `source_tables` and `sensitive_tables`.
+  - **File downloads:** user stages are keyed by stage and user; an UNLOAD with no ACCESS_HISTORY row reads NOT_ASSESSED.
+  - **Export:** each check's row cap is kept in the manifest, and `--max-rows` wins over `:row_cap`. The fallback runners moved into `tools/export_shared.py`.
+  - **Web:** `use_json` is keyed by path and params, plus loading, error and empty states. Unused exports and about 400 unused CSS classes are removed.
+  - **Not changed:**
+    - "object reads" is a relabel, not a distinct-query count;
+    - an empty tag value is still dropped from the query string.
+  - **Owner to decide:**
+    - materialized-view base objects;
+    - masking of `client_ips`;
+    - `needs_enterprise` on `sf_gov_sensitive_suggestions`;
+    - worksheet SQL under masking;
+    - `ALTER SESSION TIMEZONE` vs the read-only rule;
+    - shared `policy_id`.
+  - **Tests:** the access log, policies, masking, row cap, kit, load, guide and SQL smoke tests pass, plus API and waste contract (157 in the last run); vitest 38. The full suite was not run.
+  - **Pending:** the Playwright check of the changed pages. About 90 graph cites start one line early (on a blank line, from before this change).
 - **Review fixes (10 Nov 2026):** the whole-repo review findings are fixed. Not done: MFA from `CREDENTIALS` (the fallback has no stand-in; noted in the check's caveat). Changed behaviour: the Overview total reads "–" when any line with usage has no rate (e.g. archive storage); the `APPLY AUTHENTICATION|PASSWORD POLICY` grants are optional. **Pending:** the full test suite (stopped for low memory), and a Playwright check of the changed pages.
 - **Fake data:** `tests/fake_snowflake/`.
   - Base account used by the tests: `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py`. Avoid changing these: tests depend on them. `new_checks_data.py` gained a full-scan statement and a redundant grant so two checks have something to find;

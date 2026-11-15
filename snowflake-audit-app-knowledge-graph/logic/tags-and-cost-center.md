@@ -4,9 +4,9 @@ How a tag filter narrows a check's rows, how the nested tag rollup splits spend 
 
 ## Vocabulary (tag_keys.py)
 
-- Key normalisation: lower-case, remove every run of space, `_` and `-` (tag_keys.py:35-44).
+- Key normalisation: lower-case, remove every run of space, `_` and `-` (tag_keys.py:29-38).
   - Example: `"Cost Center"`, `"cost-center"`, `"cost_center"` -> `"costcenter"`; `"__"` -> `""` (rejected by the API).
-- Sentinels: `__untagged__` (object exists, no value), `__mixed__` (inferred level, no dominant value), `__none__` (no object at that level), `__empty__` (URL spelling of a key-only tag stored as `""`) (tag_keys.py:9-13, 47-55). `is_real_value` is False for None and every sentinel (tag_keys.py:58-60).
+- Sentinels: `__untagged__` (object exists, no value), `__mixed__` (inferred level, no dominant value), `__none__` (no object at that level), `__empty__` (URL spelling of a key-only tag stored as `""`) (tag_keys.py:9-13, 41-49). `is_real_value` is False for None and every sentinel (tag_keys.py:52-54).
 
 ## 1. Tag filter on checks (/api/findings, /api/finding, /aggregate, rows.csv)
 

@@ -135,7 +135,7 @@ def l2():
     m.box("au", 15, 40, 165, 80, "ACCOUNT_USAGE ORGANIZATION_USAGE", "views, 306 checks", "data", "DATA", "SELECT / WITH / SHOW only")
     m.box("is", 15, 160, 165, 80, "INFORMATION_SCHEMA SHOW", "fallback source", "data", "DATA", "used when ACCOUNT_USAGE is unreadable")
     m.box("q", 250, 40, 225, 80, "app/queries/", "checks fallback shims common dims", "routine", "", "headers drive everything")
-    m.box("ex", 250, 160, 225, 80, "export_results.py", "probe, render, run, mask", "routine entry", "ENTRY", "run_export: tools/export_results.py:914")
+    m.box("ex", 250, 160, 225, 80, "export_results.py", "probe, render, run, mask", "routine entry", "ENTRY", "run_export: tools/export_results.py:707")
     m.box("cfg", 250, 280, 225, 80, "config/", "settings thresholds materiality", "data", "DATA", "yml; settings.local.yml overrides")
     m.box("res", 525, 40, 175, 80, "results/STAMP/", "findings dims tags_src manifest", "data", "DATA", "kept: newest 2 folders")
     m.box("ld", 525, 160, 175, 80, "load_results.py", "build_tags.py", "routine", "", "builds into audit.duckdb.tmp")
@@ -168,7 +168,7 @@ def sec_arch():
     b += key("grey = data · teal = code · bold border = what the user starts · dashed = data moves · solid = calls · numbers = order")
     b += cap("one direction only: Snowflake → export → folder → loader → DuckDB → API → UI. Nothing flows back.")
     b += ul([
-        "Read-only guard on every statement: one <code>SELECT</code>, <code>WITH</code> or <code>SHOW</code>, nothing else " + cite("tools/export_results.py:455-460, 519-527"),
+        "Read-only guard on every statement: one <code>SELECT</code>, <code>WITH</code> or <code>SHOW</code>, nothing else " + cite("tools/export_results.py:268-273, 332-340"),
         "Data never sits in the repo: <code>AUDIT_DATA_DIR</code> or the OS data folder; an output inside the repo is refused " + cite("app/core/datasource.py:16-38"),
         "The app opens <code>AUDIT_DB</code>, else the <code>current_db.txt</code> pointer, else <code>audit.duckdb</code> " + cite("app/core/data.py:103-112"),
     ])
@@ -177,8 +177,8 @@ def sec_arch():
     b += cap("only the export crosses the Snowflake boundary; everything right of it reads files.")
     b += table(["Component", "Does", "Entry"], [
         [c("start.py"), "venv, sign-in prompt, 7-day export, load, opens the app", cite("start.py:275")],
-        [c("tools/export_results.py"), "probe, render, run, mask, write the results folder", cite("tools/export_results.py:1344")],
-        [c("tools/load_results.py"), "folder or zip to DuckDB file plus sidecar", cite("tools/load_results.py:732")],
+        [c("tools/export_results.py"), "probe, render, run, mask, write the results folder", cite("tools/export_results.py:1147")],
+        [c("tools/load_results.py"), "folder or zip to DuckDB file plus sidecar", cite("tools/load_results.py:737")],
         [c("app/api/app.py"), "FastAPI routes, response cache, static UI mount", cite("app/api/app.py:128")],
         [c("app/core/data.py"), "every DuckDB read: filters, money, status, cut-off", cite("app/core/data.py:1-40")],
         [c("web/src/main.tsx"), "React 18 + TypeScript root, built by Vite", cite("web/src/main.tsx:30")],
@@ -253,19 +253,19 @@ def sec_export():
         ("Tag sources and dims", "main session, after all checks", "<code>tags_src/*.parquet</code>, <code>dims/*.parquet</code>"),
         ("Mask, manifest, report, rename", "<code>--mask</code> or <code>privacy.mask_fields</code>", "<code>manifest.json</code>, <code>report.md</code>, <code>OUT</code>"),
     ])
-    b += cite("tools/export_results.py:818-825, 897-1134, 605-657, 692-741, 755-769, 979-1056; tools/common.py:24-40")
+    b += cite("tools/export_results.py:618-625, 707-963, 433-485, 518-559, 400-430, 794-885; tools/common.py:22-38")
     b += sub("Command and expected output")
     b += pair(
         payload("IN", "export one window set", "python tools/export_results.py --out <folder outside the repo> --windows 30", "sh"),
-        payload("OUT", "console (README.md:343, tools/export_results.py:1384-1391)",
+        payload("OUT", "console (README.md:343, tools/export_results.py:1188-1195)",
                 "[12/306] <check_id>: ok, 34 rows, 1.2s\n...\nwrote <folder>: N empty, N ok, ...\nnext: python tools/load_results.py <folder> --db PATH", "sh"))
     b += sub("Per-check decision order")
     b += table(["Condition", "Status written", "Where"], [
-        ["edition below Enterprise and the check needs it", f"{c('not_assessed')} / {c('edition_too_low')}, not run", cite("tools/export_results.py:1003-1013")],
-        ["a source is unreadable and a fallback exists (or <code>--use-fallbacks</code>)", "fallback runs; any failure reads <code>not_assessed</code> / <code>role_cannot_see</code>, never empty", cite("tools/export_results.py:1014-1049")],
-        ["a source is unreadable, no fallback", f"{c('not_assessed')} naming each view and its error", cite("tools/export_results.py:1050-1059")],
-        ["SQL error, timeout, view missing", f"{c('failed')} with <code>error_code</code> and <code>cause</code>", cite("tools/export_results.py:1060-1076")],
-        ["ran", f"{c('ok')} (rows) or {c('empty')}", cite("tools/export_results.py:1066-1069")],
+        ["edition below Enterprise and the check needs it", f"{c('not_assessed')} / {c('edition_too_low')}, not run", cite("tools/export_results.py:800-810")],
+        ["a source is unreadable and a fallback exists (or <code>--use-fallbacks</code>)", "fallback runs; any failure reads <code>not_assessed</code> / <code>role_cannot_see</code>, never empty", cite("tools/export_results.py:811-851")],
+        ["a source is unreadable, no fallback", f"{c('not_assessed')} naming each view and its error", cite("tools/export_results.py:852-861")],
+        ["SQL error, timeout, view missing", f"{c('failed')} with <code>error_code</code> and <code>cause</code>", cite("tools/export_results.py:862-880")],
+        ["ran", f"{c('ok')} (rows) or {c('empty')}", cite("tools/export_results.py:870-873")],
     ])
     b += sub("Examples")
     b += exset(
@@ -276,13 +276,13 @@ def sec_export():
         card("ok", "Cut-off at 03:00, today on (default)", [("now (UTC)", "2026-09-21 03:00"), ("include_today", "true")],
              "<code>2026-09-22</code>: tomorrow, so today is included and shown partial", "tests/test_export_show.py:136-142"),
         card("bad", "Statement that writes", [("SQL", "<code>SELECT 1; SELECT 2</code> or <code>DROP TABLE x</code>")],
-             "refused: <em>not a single SELECT, WITH or SHOW</em>", "run on this repo: tools/export_results.py:455-460"),
+             "refused: <em>not a single SELECT, WITH or SHOW</em>", "run on this repo: tools/export_results.py:268-273"),
     )
     b += ul([
-        "<code>--workers N</code>: default 4, or 1 with browser sign-in; each thread has its own session because a <code>SHOW</code> and its <code>RESULT_SCAN</code> must share one " + cite("tools/export_results.py:550-557, 968-977"),
-        "Exit codes: 0 done, 1 connection error, 2 config error " + cite("tools/export_results.py:1379-1393"),
-        "<code>--validate</code> runs every statement with <code>LIMIT 0</code>, writes <code>validate.md</code>, exports nothing " + cite("tools/export_results.py:1175-1289"),
-        "No zip step in <code>export_results.py</code>; only the export kit zips its output " + cite("tools/export_kit/run_export.py:1576-1578"),
+        "<code>--workers N</code>: default 4, or 1 with browser sign-in; each thread has its own session because a <code>SHOW</code> and its <code>RESULT_SCAN</code> must share one " + cite("tools/export_results.py:360-367, 783-792"),
+        "Exit codes: 0 done, 1 connection error, 2 config error " + cite("tools/export_results.py:1182-1196"),
+        "<code>--validate</code> runs every statement with <code>LIMIT 0</code>, writes <code>validate.md</code>, exports nothing " + cite("tools/export_results.py:979-1093"),
+        "No zip step in <code>export_results.py</code>; only the export kit zips its output " + cite("tools/export_kit/run_export.py:1555-1557"),
     ])
     return section("export", "2 · Export flow", b)
 
@@ -357,16 +357,16 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
     ])
     b += sub("Includes, params, windows")
     b += ul([
-        "Render order: includes pasted first, then <code>:params</code>, then <code>__PLACEHOLDERS__</code>; a leftover <code>:name</code> raises " + cite("tools/export_results.py:409-452"),
-        "Param values: header default, overridden by <code>config/thresholds.yml</code> " + cite("tools/export_results.py:212-219"),
+        "Render order: includes pasted first, then <code>:params</code>, then <code>__PLACEHOLDERS__</code>; a leftover <code>:name</code> raises " + cite("tools/export_results.py:222-265"),
+        "Param values: header default, overridden by <code>config/thresholds.yml</code> " + cite("tools/export_results.py:203-210"),
         "Windows 7, 30, 90: <code>:period_days</code> is the window; the loader accepts only 0, 7, 30, 90 " + cite("tools/load_results.py:171-178"),
-        "<code>--windows 30</code> runs 7 and 30 only; the 90 label reuses the 30-day rows (alias), shown as partial in the UI " + cite("tools/common.py:24-40"),
+        "<code>--windows 30</code> runs 7 and 30 only; the 90 label reuses the 30-day rows (alias), shown as partial in the UI " + cite("tools/common.py:22-38"),
     ])
     b += pair(payload("IN", "check text with placeholders", render_in, "sql"),
               payload("OUT", "render(days=30, as_of 2026-09-22, price 3.0, no storage price)", render_out, "sql"))
     b += cite("run on this repo: tools.export_results.render; unset storage price renders NULL, never 0")
     b += exset(
-        card("ok", "Typical", [("check", "<code>:period_days</code> in body"), ("days", "30")], "<code>-30</code> pasted, as-of date cast", "tools/export_results.py:409-452"),
+        card("ok", "Typical", [("check", "<code>:period_days</code> in body"), ("days", "30")], "<code>-30</code> pasted, as-of date cast", "tools/export_results.py:222-265"),
         card("bad", "Unknown parameter", [("check", "<code>SELECT :nope</code>"), ("params", "none")],
              "<code>ExportConfigError: unresolved parameter(s): ['nope']</code>", "run on this repo"),
         card("edge", "Missing price", [("storage price", "not set anywhere")], "<code>CAST(NULL AS DOUBLE)</code>: the $ column reads unpriced", "run on this repo"),
@@ -383,10 +383,10 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
     b += "<p class=\"key\">Full check list per domain (collapsed):</p>" + det
     b += sub("Fallbacks and shims")
     b += ul([
-        "A fallback runs when a source is unreadable, and only if an INFORMATION_SCHEMA database is found: the session's current one, else the first non-<code>SNOWFLAKE</code> from <code>SHOW TERSE DATABASES</code> " + cite("tools/export_shared.py:24-39, 995"),
-        "Shim stub: each <code>SNOWFLAKE.ACCOUNT_USAGE.V</code> is swapped for <code>__SHIM_V__</code>; a view with no shim stops the run " + cite("tools/export_results.py:123-183"),
-        "Gates keep a partial answer honest: <code>MONITOR USAGE</code>, <code>MANAGE GRANTS</code>, <code>APPLY ... POLICY</code>; missing one reads <code>not_assessed</code> " + cite("tools/export_results.py:196-199"),
-        "Query feed: 28 six-hour slices of <code>INFORMATION_SCHEMA.QUERY_HISTORY</code>, read once for all query fallbacks; a slice at the 10,000-row limit is not flagged " + cite("tools/export_results.py:261-292; README.md:452-453"),
+        "A fallback runs when a source is unreadable, and only if an INFORMATION_SCHEMA database is found: the session's current one, else the first non-<code>SNOWFLAKE</code> from <code>SHOW TERSE DATABASES</code> " + cite("tools/export_shared.py:27-42; tools/export_results.py:763"),
+        "Shim stub: each <code>SNOWFLAKE.ACCOUNT_USAGE.V</code> is swapped for <code>__SHIM_V__</code>; a view with no shim stops the run " + cite("tools/export_results.py:124-184"),
+        "Gates keep a partial answer honest: <code>MONITOR USAGE</code>, <code>MANAGE GRANTS</code>, <code>APPLY ... POLICY</code>; missing one reads <code>not_assessed</code> " + cite("tools/export_shared.py:45-87"),
+        "Query feed: 28 six-hour slices of <code>INFORMATION_SCHEMA.QUERY_HISTORY</code>, read once for all query fallbacks; a slice at the 10,000-row limit is not flagged " + cite("tools/export_shared.py:333-365; README.md:452-453"),
         "Not covered by a fallback: 22 coverable checks left out on purpose, plus views with no equivalent (access history, tag references, org views) " + cite("README.md:426-442"),
         "Result: 85 of 306 checks have a fallback, built on 52 rebuilt views " + cite("STATUS.md:40"),
     ])
@@ -394,7 +394,7 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
         card("ok", "Shim per database", [("view", "<code>COPY_HISTORY</code>, <code>each: database</code>"), ("databases", "3")],
              "3 <code>LOAD_HISTORY</code> statements, one UNION join, one result id the checks read", "app/queries/shims/COPY_HISTORY.sql:1-5"),
         card("edge", "One database fails", [("databases", "3"), ("db 2", "error")],
-             "note on the check: <em>1 of 3 (database) could not be read</em>", "tools/export_results.py:392-398"),
+             "note on the check: <em>1 of 3 (database) could not be read</em>", "tools/export_shared.py:466-468"),
         card("bad", "Role lacks MONITOR USAGE", [("check", "fallback reads the METERING_DAILY_HISTORY shim"), ("privilege", "missing")],
              "<code>not_assessed</code>, never $0", "app/queries/shims/METERING_DAILY_HISTORY.sql:3"),
     )
@@ -473,16 +473,16 @@ def sec_model():
         ("summary, dims, tags, meta", "row counts cross-checked", "mismatch aborts the whole load"),
         ("Swap", "close, delete <code>.wal</code>", "<code>os.replace(tmp, db)</code>; sidecar + <code>current_db.txt</code>"),
     ])
-    b += cite("tools/load_results.py:457-708, 171-178, 426-453, 671-683; tests/test_load_results.py:270-281, 318-328")
+    b += cite("tools/load_results.py:460-714, 171-178, 430-457, 680-689; tests/test_load_results.py:270-281, 335-345")
     b += sub("Data model (DuckDB, app side)")
     b += er_map()
     b += key("card = table · subtitle = grain · <b>PK</b> primary key · dashed line = logical key, not enforced (no foreign key is declared) · ‖ = one · crow's foot = many · chip = key column")
     b += cap("findings carry ids, never names; the dims turn ids into <code>name (id)</code> at read time.")
     b += ul([
-        "No foreign key is declared; every join is logical " + cite("tools/load_results.py:531-532, 567, 603, 614"),
+        "No foreign key is declared; every join is logical " + cite("tools/load_results.py:536-537, 576, 612, 623"),
         "Standalone: <code>tags.*</code> (8 tables: <code>tag_account</code>, <code>tag_entity</code>, <code>tag_index</code>, <code>cost_unit</code>, <code>cost_unit_tag</code>, <code>cost_reconciliation</code>, <code>perf_unit</code>, <code>perf_unit_tag</code>) are built by <code>tools/build_tags.py</code>; tag columns are copied into <code>dim_account</code>",
         "Grain changes per check: one row per warehouse, per task, per day and so on; read each check's <code>entity:</code> header line",
-        "A missing dim becomes an empty stub, so the id shows instead of the name " + cite("tools/load_results.py:42-58, 613-614"),
+        "A missing dim becomes an empty stub, so the id shows instead of the name " + cite("tools/load_results.py:42-58, 622-623"),
     ])
     b += sub("Object | Grain | Key | Written by")
     b += table(["Object", "Grain", "Key", "Written by"], [
@@ -498,16 +498,16 @@ def sec_model():
     ])
     b += sub("View | Built from | Rows")
     b += table(["View (derived)", "Built from", "Rows (test DB)"], [
-        [c("summary.finding_counts"), "GROUP BY over every findings table " + cite("tools/load_results.py:442-445"), "1,401 (query x window x status)"],
-        [c("summary.finding_tables"), "count(*) per findings table " + cite("tools/load_results.py:446-447"), "296"],
+        [c("summary.finding_counts"), "GROUP BY over every findings table " + cite("tools/load_results.py:445-448"), "1,401 (query x window x status)"],
+        [c("summary.finding_tables"), "count(*) per findings table " + cite("tools/load_results.py:449-450"), "296"],
         [c("tags.*"), "<code>tags_src/*.parquet</code> via <code>build_tags.build</code>; <code>tags_src</code> dropped after " + cite("tools/build_tags.py:96-362"), "8 tables"],
     ])
     b += exset(
         card("ok", "Join id to name", [("finding", "<code>warehouse_id '1001'</code> CRITICAL, 30 d"), ("dim", "<code>('1001', 'WH_ETL')</code>")],
              "cell <code>WH_ETL (1001)</code>; top row <code>est_wasted_usd_list 9046.8</code>", "run on tests/db_audit_test.duckdb (fake data, tests/fake_snowflake/data.py:168)"),
         card("edge", "Dim missing", [("finding", "<code>warehouse_id '1001'</code>"), ("dim", "not exported: empty stub")],
-             "cell shows the id only", "tools/load_results.py:788-791"),
-        card("bad", "Bad check id", [("file", "<code>x&quot;; DROP TABLE y; --.parquet</code>")], "recorded as missing file, never spliced into SQL", "tests/test_load_results.py:337-341"),
+             "cell shows the id only", "tools/load_results.py:794-797"),
+        card("bad", "Bad check id", [("file", "<code>x&quot;; DROP TABLE y; --.parquet</code>")], "recorded as missing file, never spliced into SQL", "tests/test_load_results.py:354-358"),
     )
     return section("model", "4 · Loading and data model", b)
 
@@ -552,25 +552,25 @@ def sec_backend():
         ["GET", c("/api/coverage"), "per-source state, <code>checks_not_ok</code>, visibility, edition", cite("app.py:684-723")],
         ["GET", c("/api/rollup"), "nested cost/perf tree for one tag key, with reconciliation", cite("app.py:749-779")],
         ["GET", c("/api/access/explore"), "grants with every path, roles reached, holders", cite("explorer.py:209-245")],
-        ["GET", c("/api/access/log"), "one object: queries per day or hour, and who used it (user, role, client, statement types, off-hours); <code>truncated</code> when the export cut the log", cite("access_log.py:105-124")],
-        ["GET", c("/api/policies/clear-text"), "masked columns read under a role the policy body lets through; masked and unknown counts", cite("policies.py:90-108")],
-        ["GET", c("/api/policies/reach"), "per policy and protected table, the users who can bypass it (exempt roles x grant walk)", cite("policies.py:111-150")],
-        ["GET", c("/api/access/tag"), "one tag value: its objects, who can read each (grant paths) and who queried it, from one grouped scan", cite("access_log.py:157-198")],
+        ["GET", c("/api/access/log"), "one object: queries per day or hour, and who used it (user, role, client, statement types, off-hours); <code>truncated</code> when the export cut the log", cite("access_log.py:312-353")],
+        ["GET", c("/api/policies/clear-text"), "masked columns read under a role the policy body lets through; masked and unknown counts", cite("policies.py:124-143")],
+        ["GET", c("/api/policies/reach"), "per policy and protected table, the users who can bypass it (exempt roles x grant walk)", cite("policies.py:146-185")],
+        ["GET", c("/api/access/tag"), "one tag value: its objects, who can read each (grant paths) and who queried it, from one grouped scan", cite("access_log.py:632-673")],
         ["GET", c("/api/guide"), "Guide feed: every check's prose, params, columns, grants, traps", cite("guide.py:506-564")],
         ["GET/PUT", c("/api/settings/{cost-center,privacy,required-tags}"), "PUT writes <code>config/settings.local.yml</code>", cite("app.py:353-440")],
         ["POST", c("/api/refresh"), "one background export + load into a new db file; second call returns the running state", cite("app.py:489-492; refresh.py:32-39")],
     ])
-    b += "<p class=\"key\">Other routes: <code>/api/accounts</code>, <code>/api/dims</code>, <code>/api/warehouses</code>, <code>/api/databases</code>, <code>/api/tags</code>, <code>/api/tags/compliance</code>, <code>/api/guide/sql/{id}</code>, <code>/api/access/names</code>, <code>/api/access/log/objects</code>, <code>/api/access/log/offhours</code>, <code>/api/access/tags</code>, <code>/api/policies/hits</code>, <code>/api/policies/changes</code>, <code>/api/rollup/keys</code>.</p>"
+    b += "<p class=\"key\">Other routes: <code>/api/accounts</code>, <code>/api/dims</code>, <code>/api/warehouses</code>, <code>/api/databases</code>, <code>/api/tags</code>, <code>/api/tags/compliance</code>, <code>/api/guide/sql/{id}</code>, <code>/api/access/names</code>, <code>/api/access/settings</code>, <code>/api/access/log/objects</code>, <code>/api/access/overview</code>, <code>/api/access/rollup</code>, <code>/api/access/apps</code>, <code>/api/access/flags</code>, <code>/api/access/people</code>, <code>/api/access/person</code>, <code>/api/access/tags</code>, <code>/api/policies/hits</code>, <code>/api/policies/clear-text</code>, <code>/api/policies/reach</code>, <code>/api/policies/changes</code>, <code>/api/rollup/keys</code>.</p>"
     b += sub("Access log, off-hours use and the tag explorer")
     b += ul([
         "<code>sf_use_access_log</code> runs once over 90 days of <code>ACCESS_HISTORY</code> and keeps one row per object x user x role x client x statement type x UTC day (hour with <code>bucket_hours: 1</code>), with read, write and DDL counts and DDL operations. No query text. The page has a left panel: Overview, One object, One person " + cite("app/queries/checks/sf_use_access_log.sql; web/src/components/access_log_page.tsx"),
-        "The aggregation runs in Snowflake; the API only slices the DuckDB table to the window (<code>[as_of - window, as_of)</code>) and one object, so a page never loads the log whole " + cite("app/api/access_log.py:38-56"),
-        "A check may declare <code>:row_cap</code>; the log keeps up to 1,000,000 rows, newest first, and the page says from when counts are complete when the cap was reached " + cite("tools/export_results.py; app/api/access_log.py:45-56"),
-        "Every access row names its <code>via</code>: the procedure a query ran inside (through ACCESS_HISTORY <code>root_query_id</code>) or the Streamlit app in its QUERY_TAG. <code>sf_use_streamlit_access</code> lists who opened which app, when, from where and with which role, and how that role reaches the app through grants (apps run with owner's rights, so their own queries carry the owner's role, unless set to restricted caller's rights on the container runtime), and <code>sf_acc_streamlit_shares</code> who it was shared with and when; the page adds a Look into first list (admin roles on data or apps, apps shared with PUBLIC, service logins from Snowsight, sensitive changes off hours) and each object's owner and who can grant access; the Overview rolls objects up by schema and database, with kind filters " + cite("app/queries/common/sf_use_access_rows.sql; app/queries/checks/sf_use_streamlit_access.sql"),
+        "The aggregation runs in Snowflake; the API only slices the DuckDB table to the window (<code>[as_of - window, as_of)</code>) and one object, so a page never loads the log whole " + cite("app/api/access_log.py:57-63"),
+        "A check may declare <code>:row_cap</code>; an explicit <code>--max-rows</code> wins over it; the log keeps up to 1,000,000 rows, newest first, and the page says from when counts are complete when the cap was reached " + cite("tools/export_shared.py:315-317; app/api/access_log.py:73-91"),
+        "Every access row names its <code>via</code>: the procedure a query ran inside (through ACCESS_HISTORY <code>parent_query_id</code>, else <code>root_query_id</code>) or the Streamlit app in its QUERY_TAG. <code>sf_use_streamlit_access</code> lists who opened which app, when, from where and with which role, and how that role reaches the app through grants (apps run with owner's rights, so their own queries carry the owner's role, unless set to restricted caller's rights on the container runtime), and <code>sf_acc_streamlit_shares</code> who it was shared with and when; the page adds a Look into first list (admin roles on data or apps, apps shared with PUBLIC, service logins from Snowsight, sensitive changes off hours) and each object's owner and who can grant access; the Overview rolls objects up by schema and database, with kind filters " + cite("app/queries/common/sf_use_access_rows.sql; app/queries/checks/sf_use_streamlit_access.sql"),
         "The Overview also breaks every object down by client, role, user and statement type, and shows who touched what off hours (person x object, sensitive or all objects, with – where the person has no grant path) " + cite("app/api/access_log.py _by, _statements, get_overview"),
         "Off hours: <code>sf_use_access_hours</code> keeps people's queries per UTC hour; the page shifts them with a UTC-offset slider and recounts, the findings use <code>business_utc_offset</code> from config/thresholds.yml; weekends are off; only users whose TYPE is PERSON",
-        "The tag explorer joins <code>sf_gov_tag_objects</code> (direct tags on databases, schemas, tables, columns) with the grant walk of explorer.py (who can read) and the log (who did), in one grouped scan " + cite("app/api/access_log.py:157-198"),
-        "<code>sf_gov_policy_hits</code> logs where each masking and row access policy was enforced, by user and role; joined with each policy's exempt roles it shows who read masked columns in clear, and with the grant walk who can bypass each policy " + cite("app/api/policies.py:34-76"),
+        "The tag explorer joins <code>sf_gov_tag_objects</code> (direct tags on databases, schemas, tables, columns) with the grant walk of explorer.py (who can read) and the log (who did), in one grouped scan " + cite("app/api/access_log.py:632-673"),
+        "<code>sf_gov_policy_hits</code> logs where each masking and row access policy was enforced, by user and role; joined with each policy's exempt roles it shows who read masked columns in clear, and with the grant walk who can bypass each policy " + cite("app/api/policies.py:35-185"),
         "<code>sf_gov_sensitive_suggestions</code> matches column names (never values) to Snowflake's semantic categories; <code>sf_gov_file_downloads</code> lists GET and unloads per user and stage. Result downloads from Snowsight or drivers are not logged by Snowflake",
     ])
     b += sub("Core modules")
@@ -615,11 +615,11 @@ def sec_money():
     b += key("each price (credit, AI credit, storage) walks this chain on its own · first source with a value wins · red dashed = no price")
     b += cap("storage skips the rate sheet; a missing price shows as unpriced, never $0.")
     b += ul([
-        "Data transfer $/TB (same cloud, other cloud) comes from the <code>sf_cost_data_transfer_egress</code> params, default 20 and 90 " + cite("tools/export_results.py:222-225, 426-427"),
+        "Data transfer $/TB (same cloud, other cloud) comes from the <code>sf_cost_data_transfer_egress</code> params, default 20 and 90 " + cite("tools/export_results.py:213-216, 239-240"),
         "The Overview total reads – when any line with usage has no rate (e.g. archive storage), never a partial sum " + cite("app/queries/checks/overview_spend_estimate.sql"),
-        "Prices are fixed once per export and pasted as literals (<code>__CREDIT_PRICE__</code>), so a price is never joined and never counted twice " + cite("tools/export_results.py:409-423, 605-657"),
+        "Prices are fixed once per export and pasted as literals (<code>__CREDIT_PRICE__</code>), so a price is never joined and never counted twice " + cite("tools/export_results.py:222-236, 433-485"),
         "Settings defaults: credit $3.00, AI credit $2.00, storage empty " + cite("config/settings.yml:20-22"),
-        "Invoice storage rate is per TB-day, multiplied by 30.4 " + cite("tools/export_results.py:56, 644-646"),
+        "Invoice storage rate is per TB-day, multiplied by 30.4 " + cite("tools/export_results.py:57, 473-474"),
         "Prices from the rate sheet or invoice are <code>invoice_derived</code>: the discount what-if does not apply to them " + cite("app/core/data.py:2197-2226"),
     ])
     b += sub("1 · Pricing order")
@@ -645,9 +645,9 @@ def sec_money():
     )
     b += sub("3 · Spend, change and waste are never added")
     b += ul([
-        "A check's headline $ is one column with one kind: spend, change, context, balance (all rows) or waste, saving, gap (flagged rows only) " + cite("app/core/finding_columns.py:15-152"),
+        "A check's headline $ is one column with one kind: spend, change, context, balance (all rows) or waste, saving, gap (flagged rows only) " + cite("app/core/finding_columns.py:15-151"),
         "Waste counts only rows that still read WARN or CRITICAL after the materiality floor " + cite("app/core/data.py:1110-1187"),
-        "<code>blank_unflagged_waste</code> nulls waste columns on rows that are not WARN or CRITICAL, in the export itself " + cite("tools/common.py:68-85"),
+        "<code>blank_unflagged_waste</code> nulls waste columns on rows that are not WARN or CRITICAL, in the export itself " + cite("tools/common.py:66-83"),
         "No route returns a cross-kind total: each check's money carries its own kind " + cite("app/core/data.py:1178-1182"),
         "<code>unpriced_rows</code> counts rows with no figure; the checks list shows \"N without a figure\" " + cite("app/core/data.py:1181")
     ])
@@ -764,9 +764,9 @@ def sec_masking():
     ])
     b += cite("config/settings.yml:43-48; app/core/identity.py:38-40; app/core/masking.py:1-22")
     b += ul([
-        "Kinds: user, warehouse, database, schema, object, role, task, account, or <code>all</code> " + cite("masking.py:33, 112-123"),
-        "Token = prefix + 8 hex of <code>sha256(salt|kind|lower(name))</code>; the same name gets the same token in every file; the salt is random per export and never written " + cite("masking.py:169-185"),
-        "System names (<code>SNOWFLAKE</code>, <code>PUBLIC</code>, <code>ACCOUNTADMIN</code>, ...), ids and numbers are never masked " + cite("masking.py:99-107"),
+        "Kinds: user, warehouse, database, schema, object, role, task, account, or <code>all</code> " + cite("masking.py:33, 118-129"),
+        "Token = prefix + 8 hex of <code>sha256(salt|kind|lower(name))</code>; the same name gets the same token in every file; the salt is random per export and never written " + cite("masking.py:169-187"),
+        "System names (<code>SNOWFLAKE</code>, <code>PUBLIC</code>, <code>ACCOUNTADMIN</code>, ...), ids and numbers are never masked " + cite("masking.py:101-107"),
         "Never masked by default: names are the product's value " + cite("CLAUDE.md"),
         "Anyone with the Streamlit app sees all data in the file whatever their role; export with <code>--mask</code> " + cite("README.md:534-535"),
     ])
@@ -786,18 +786,18 @@ def sec_masking():
 # ================================================================= 9. traps
 def sec_traps():
     rows = [
-        ["Price joined twice", "price is a pasted literal; org checks reduce the rate to one row per account first", "tools/export_results.py:409-423; sf_org_warehouse_spend_across_accounts.sql:62-77"],
-        ["Units added together", "credits, TB, $ in separate columns; money kinds never summed", "common/cost_lines.sql:4-9; app/core/finding_columns.py:15-56"],
+        ["Price joined twice", "price is a pasted literal; org checks reduce the rate to one row per account first", "tools/export_results.py:222-236; sf_org_warehouse_spend_across_accounts.sql:62-77"],
+        ["Units added together", "credits, TB, $ in separate columns; money kinds never summed", "common/cost_lines.sql:4-9; app/core/finding_columns.py:15-55"],
         ["Days with zero usage skipped", "GENERATOR day spine in 9 checks (partly)", "checks/cost_daily_spikes.sql:47-65"],
-        ["Two &quot;todays&quot;", "one as-of date pasted as <code>__AS_OF_DATE__</code>", "tools/export_results.py:409-418, 805-809"],
+        ["Two &quot;todays&quot;", "one as-of date pasted as <code>__AS_OF_DATE__</code>", "tools/export_results.py:222-231, 605-609"],
         ["Cloud services 10% adjustment", "billed ratio per day from METERING_DAILY_HISTORY", "common/sf_cs_billed_ratio.sql:1-12"],
         ["Attribution is not a total", "idle time and sub-100 ms queries accounted separately; NULL on adaptive warehouses", "checks/sf_cost_warehouse_idle_credits_daily.sql:28-65; common/sf_chg_query_credits.sql:1-30"],
-        ["Role sees only part", "probe every view; NOT_ASSESSED with the GRANT; billed vs SHOW-listed warehouse count", "tools/export_results.py:721-768, 979-1034"],
+        ["Role sees only part", "probe every view; NOT_ASSESSED with the GRANT; billed vs SHOW-listed warehouse count", "tools/export_results.py:522-569, 776-836"],
         ["Fail-safe tables have NULL names", "live-table include filters them; dropped-not-purged reads them on purpose", "common/sf_storage_live_tables.sql:25-28; checks/sf_storage_dropped_not_purged.sql:41-68"],
         ["POLICY_REFERENCES misses session, password, auth policies", "use SHOW AUTHENTICATION / PASSWORD POLICIES (needs APPLY grants)", "checks/sf_secx_session_policy_coverage.sql:13-14; sf_secx_password_policy_posture.sql:6-22"],
         ["TABLE_ID vs BASE_TABLE_ID rename", "read both while the rename rolls out", "checks/sf_storage_search_optimization_value.sql:38-46"],
         ["Org billing lag up to 72 h", "<code>:settle_days</code> on org checks; not applied in the export's own price lookup", "checks/sf_org_warehouse_spend_across_accounts.sql:41-69"],
-        ["View missing / edition too low", "NOT_ASSESSED with reason, never &quot;nothing found&quot;", "tools/export_results.py:1003-1076; app/core/reasons.py:36-122"],
+        ["View missing / edition too low", "NOT_ASSESSED with reason, never &quot;nothing found&quot;", "tools/export_results.py:800-880; app/core/reasons.py:36-122"],
     ]
     b = table(["Trap", "How handled", "Where"], [[a, b_, cite(c_)] for a, b_, c_ in rows])
     b += "<p class=\"key\">Handling status is the knowledge graph's reading of the code; the zero-usage-days defence is partial (9 checks).</p>"
@@ -885,7 +885,7 @@ def sec_deploy():
         ["Python", "3.11+ (tested on 3.12); <code>start.py</code> exits 2 below 3.11", cite("README.md:62; start.py:292-299")],
         ["Node", "20+, only to change the UI; built UI is committed", cite("README.md:77")],
         ["Packages", "duckdb 1.5.1, <code>snowflake-connector-python</code> &gt;=3.12,&lt;5, sqlglot, pyarrow, pyyaml, pandas 3.0.3, fastapi, uvicorn, httpx", cite("requirements.txt:1-9")],
-        ["Sign-in", "key-pair (PKCS8 <code>.p8</code>) for a service user; password or browser also work", cite("tools/export_results.py:485-508")],
+        ["Sign-in", "key-pair (PKCS8 <code>.p8</code>) for a service user; password or browser also work", cite("tools/export_results.py:297-320")],
         ["Role", "read-only role with grants below", cite("README.md:148-205")],
     ])
     b += sub("Secrets and config (names only)")
@@ -915,11 +915,11 @@ def sec_deploy():
         ("Everything in one command (7 days)", "python start.py", "sh",
          "Signed in: role R, warehouse W.  then the export lines, then the app opens on the first free port from 8000", "start.py:163-177, 232-275"),
         ("Dry run, nothing exported", "python tools/export_results.py --out <folder outside the repo> --windows 7 --validate", "sh",
-         "validated N statements: A ok, B not readable by this role or account, C SQL errors  (+ validate.md with one GRANT per cause)", "tools/export_results.py:1361-1366"),
+         "validated N statements: A ok, B not readable by this role or account, C SQL errors  (+ validate.md with one GRANT per cause)", "tools/export_results.py:1165-1170"),
         ("Export and load by hand", "python tools/first_run.py --windows 30 --credit-price 3.0 --storage-price 23", "sh",
          "step 1 export, step 2 load; stops at the first failure and names it", "README.md:321-333, 389-391"),
         ("Load an existing export", "python tools/load_results.py <folder or .zip> --db <file>.duckdb", "sh",
-         "loaded N finding(s) into <db>  then  Run the app against this data:  python -m app.api", "tools/load_results.py:762-800"),
+         "loaded N finding(s) into <db>  then  Run the app against this data:  python -m app.api", "tools/load_results.py:767-806"),
         ("Run the app", "python -m app.api", "sh",
          "database: <path>  then  open http://127.0.0.1:8000", "app/api/__main__.py:14-35"),
         ("Build the UI (only after editing web/)", "cd web\nnpm ci\nnpm run build", "sh",

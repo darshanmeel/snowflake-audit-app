@@ -13,24 +13,24 @@ flowchart TD
   S -->|ready| M[GET /api/meta + /api/accounts<br/>App.tsx:845-860]
   M --> F[GET /api/findings<br/>App.tsx:892-903]
   F --> H{role home<br/>App.tsx:126-128}
-  H -->|cfo| MON[Money<br/>tab_money.tsx:330]
+  H -->|cfo| MON[Money<br/>tab_money.tsx:327]
   H -->|cto| CTO[CtoOverview<br/>tab_overview.tsx:226]
   H -->|data_engineer| DE[DeOverview<br/>tab_overview_de.tsx:33]
   H -->|finops / governance| OV[AreaPage overview -> OverviewContent<br/>tab_overview.tsx:421-423]
-  OV & CTO & DE & MON -->|rail item / tile / chip<br/>goTo App.tsx:969-976| AREA[AreaPage area<br/>primitives.tsx:633-796]
-  AREA -->|SubTabs click<br/>primitives.tsx:655-658| SUB[sub-tab Content + ChecksList]
+  OV & CTO & DE & MON -->|rail item / tile / chip<br/>goTo App.tsx:969-976| AREA[AreaPage area<br/>primitives.tsx:622-788]
+  AREA -->|SubTabs click<br/>primitives.tsx:642-645| SUB[sub-tab Content + ChecksList]
   SUB -->|Open check / row<br/>DrawerBus.open| DRW[CheckDrawer<br/>drawer.tsx:86]
   DRW -->|FindingDetail, CSV| CSV[GET /api/finding/id/rows.csv]
   SUB -->|"?" GuideHelp<br/>guide_links.tsx:40-45| GC[Guide check page focus=id]
-  AREA -->|"How it's worked out ->"<br/>PageFooter primitives.tsx:523-535| GA[Guide tab page focus=how-area-key]
+  AREA -->|"How it's worked out ->"<br/>PageFooter primitives.tsx:510-522| GA[Guide tab page focus=how-area-key]
   SUB -->|task name Ref| TP[TaskPanel<br/>task_panel.tsx:399]
 ```
 
 - Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:777-782`).
 - Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:985`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:986`).
 - A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:978-983`, `web/src/components/tab_registry.tsx:563-577`).
-- A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:692-707`). Changing area or sub-tab closes the drawer (`primitives.tsx:696-700`).
-- AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:650-653`).
+- A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:691-695`). Changing area or sub-tab closes the drawer (`primitives.tsx:684-689`).
+- AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:639-641`).
 - Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:546-558`).
 
 ## Shell (every ready screen)
@@ -57,11 +57,11 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 | `overview`, governance | role governance | `AreaPage` → `GovOverviewContent` `tab_landing.tsx:299` | finding: `access_broad_grants`, `sf_sec_users_without_mfa`, `sf_gov_sensitive_columns_unprotected` (`tab_landing.tsx`) |
 | `overview`, cto | role cto (not AreaPage) | `CtoOverview` `tab_overview.tsx:226-419` | aggregate `cost_dollarized_by_service_day`, `query_queuing_waits`; finding `cost_period_over_period`, `sf_task_failures` (`tab_overview.tsx:235-239`); `/api/rollup` |
 | `overview`, data_engineer | role data_engineer (not AreaPage) | `DeOverview` `tab_overview_de.tsx:33` | finding/aggregate: `sf_task_failures`, `sf_task_duration_regression`, `query_queuing_waits`, `overview_daily_credits_trend`, `query_top_by_cost`, `sf_wh_state_daily` (`tab_overview_de.tsx`, `de_blocks.tsx`) |
-| `money` | CFO home; linkable from any lens | `MoneyTab` `tab_money.tsx:330` | finding/aggregate: `cost_dollarized_by_service_day`, `cost_monthly_actuals`, `sf_cost_month_end_forecast`, `sf_cost_contract_balance_burn`, `sf_cost_invoice_vs_metered`... ; `/api/rollup` |
+| `money` | CFO home; linkable from any lens | `MoneyTab` `tab_money.tsx:327` | finding/aggregate: `cost_dollarized_by_service_day`, `cost_monthly_actuals`, `sf_cost_month_end_forecast`, `sf_cost_contract_balance_burn`, `sf_cost_invoice_vs_metered`... ; `/api/rollup` |
 | `actions` ("Fix these first" / CFO "What to do") | all lenses | `AreaPage` → `ActionsPanel` `tab_actions.tsx:634`, registered `tab_actions.tsx:852` | aggregate `cost_dollarized_by_service_day` (`tab_actions.tsx:643`), finding `sf_cost_contract_balance_burn`; `/api/rollup` (`useActions` `tab_actions.tsx:309`). |
 | `findings` (All findings) | all lenses | `AreaPage` → `AllFindingsPanel` `tab_findings.tsx:134`, registered `:277` | none of its own: reads `allFindingsIndex` |
 | `tags` | finops, cto | `TagsRoute` `App.tsx:735-751` → `TagsPage` `tab_tags.tsx:285` | `GET /api/tags/compliance`, `GET/PUT /api/settings/required-tags` (`api.ts:230-233`) |
-| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2743-2789` | `GET /api/guide` (`guide.tsx:2749`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2401`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:45-57`, with the page's window) |
+| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2743-2789` | `GET /api/guide` (`guide.tsx:2749`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2401`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:46-58`, with the page's window) |
 
 ### Guide routing (`focus=`)
 
@@ -75,7 +75,7 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 
 ## Area tabs and sub-tabs
 
-Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:472-491`) → `AreaSubtabContent` (`tab_area.tsx:389-452`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:1945-1948` or `AREA_CHART_PAGES` `area_pages.tsx:132-141`), then `ChecksList` (`primitives.tsx:777-781`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
+Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:472-491`) → `AreaSubtabContent` (`tab_area.tsx:389-452`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:1945-1948` or `AREA_CHART_PAGES` `area_pages.tsx:98-107`), then `ChecksList` (`primitives.tsx:771`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
 
 | Area (`tab=`) | Sub-tab (`subtab=`) | Registry line | Page component | Extra endpoints |
 |---|---|---|---|---|
@@ -119,7 +119,7 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:472
 | pii (PII & policies) | sensitive | `:370` | `ApPiiSensitive` `area_governance.tsx:830` | |
 | pii | policies | `:375` | `ApPiiPolicies` `area_governance.tsx:922` | |
 | pii | reads | `:380` | `ApPiiReads` `area_governance.tsx:1035` | |
-| pii | tags | `:373` | `ApPiiTags` `area_access_log.tsx:24` | tag value → objects, who can read, who did |
+| pii | tags | `:373` | `ApPiiTags` `area_access_log.tsx:19` | tag value → objects, who can read, who did |
 | pii | quality | `:385` | `ApPiiQuality` `area_governance.tsx:1120` | |
 | lineage | dependencies | `:394` | `ApLineageDeps` `area_governance.tsx:1196` | |
 | lineage | explorer | `:399` | `ApLineageExplorer` `area_lineage_explorer.tsx:77` | |

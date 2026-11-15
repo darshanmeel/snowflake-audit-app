@@ -19,8 +19,8 @@ flowchart LR
   API -. "same API + build + DB file" .-> ST["Streamlit in Snowflake<br/>tools/streamlit_deploy"]
 ```
 
-- Read-only guard on every statement: tools/export_results.py:455-460, applied in run_sql at 724-732.
-- Load is atomic (`<db>.tmp` then `os.replace`): tools/load_results.py:497-502, 671-683.
+- Read-only guard on every statement: tools/export_results.py:268-273, applied in run_sql at 724-732.
+- Load is atomic (`<db>.tmp` then `os.replace`): tools/load_results.py:502-507, 680-689.
 - The app opens `AUDIT_DB`, else the `current_db.txt` pointer, else `audit.duckdb`: app/core/data.py:103-112.
 
 ## Entry points
@@ -29,15 +29,15 @@ flowchart LR
 |---|---|
 | One command: venv, sign-in, 7-day export, load, open app | start.py:275 (`main`), args start.py:50-56 |
 | First run (export + load, 30 days) | tools/first_run.py:183 |
-| Export CLI | tools/export_results.py:1296 (`build_parser`), 1547 (`main`) |
-| Load CLI | tools/load_results.py:711 (`build_parser`), 727 (`main`) |
+| Export CLI | tools/export_results.py:1099 (`build_parser`), 1547 (`main`) |
+| Load CLI | tools/load_results.py:716 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:35 (`uvicorn.run`) |
 | FastAPI app object and routers | app/api/app.py:128, 736-738 |
 | Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1465-1471 |
 | React root | web/src/main.tsx:30 |
 | Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:472-503 |
 | Check catalog generator | tools/build_manifest.py:105 |
-| Export kit generator / kit runner | tools/make_export_kit.py:262 / tools/export_kit/run_export.py:1535 |
+| Export kit generator / kit runner | tools/make_export_kit.py:262 / tools/export_kit/run_export.py:1514 |
 | Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:162 / tools/streamlit_deploy/streamlit_app.py:1-221 |
 | Pre-commit check runner | tools/gate.py:52 |
 | Demo database builder | tools/build_demo_db.py:121 |

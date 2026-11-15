@@ -5,9 +5,9 @@ Two independent switches, both off by default: on-screen masking of user names a
 ```mermaid
 flowchart LR
   subgraph Export time - masking.py
-    PQ[results/*.parquet + manifest] --> C1[pass 1: collect names per kind<br/>Masker.collect masking.py:279-281]
-    C1 --> FR[freeze: free-text matcher<br/>masking.py:245-257]
-    FR --> C2[pass 2: rewrite every text column<br/>masking.py:283-318]
+    PQ[results/*.parquet + manifest] --> C1[pass 1: collect names per kind<br/>Masker.collect masking.py:285-287]
+    C1 --> FR[freeze: free-text matcher<br/>masking.py:251-263]
+    FR --> C2[pass 2: rewrite every text column<br/>masking.py:293-325]
     C2 --> OUT[masked parquet + manifest.masked kinds]
   end
   subgraph Read time - identity.py
@@ -44,13 +44,13 @@ flowchart LR
 
 ## Export rule (masking.py)
 
-- Kinds: user, warehouse, database, schema, object, role, task, account, or `all` (masking.py:33, 112-123).
+- Kinds: user, warehouse, database, schema, object, role, task, account, or `all` (masking.py:33, 118-129).
   - Example (tests/test_masking.py:28-33): `"warehouse, USER"` -> `["user", "warehouse"]`; `"all"` -> every kind; `"warehouse,colour"` -> ValueError "unknown mask kind".
-- Token: `<prefix>_<8 hex of sha256(salt|kind|lower(name))>`, prefixes wh, db, sch, obj, role, task, acct; a user keeps the identity format (masking.py:34-35, 171-181).
-- Salt: random per export unless given, never written (masking.py:18-19, 165). Example: two Maskers with no salt give different tokens for `ETL_WH`; the same salt gives the same token (tests/test_masking.py:83-87).
-- Which column holds what: `column_rule` (masking.py:188-207) -> keep (fixed words like `status`), grantee (by `grantee_type`/`granted_to`), one, list, fqn (part by part), or text.
-- System names are never masked: SNOWFLAKE, SNOWFLAKE_SAMPLE_DATA, INFORMATION_SCHEMA, ACCOUNT_USAGE, PUBLIC, ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN, GLOBALORGADMIN (masking.py:99-107).
-- Free text: every known name of 3+ characters is replaced as a whole word; dotted `DB.SCHEMA.NAME` by position (masking.py:84-86, 107-108, 246-260).
+- Token: `<prefix>_<8 hex of sha256(salt|kind|lower(name))>`, prefixes wh, db, sch, obj, role, task, acct; a user keeps the identity format (masking.py:34-35, 177-187).
+- Salt: random per export unless given, never written (masking.py:18-19, 171). Example: two Maskers with no salt give different tokens for `ETL_WH`; the same salt gives the same token (tests/test_masking.py:83-87).
+- Which column holds what: `column_rule` (masking.py:190-211) -> keep (fixed words like `status`), grantee (by `grantee_type`/`granted_to`), one, list, fqn (part by part), or text.
+- System names are never masked: SNOWFLAKE, SNOWFLAKE_SAMPLE_DATA, INFORMATION_SCHEMA, ACCOUNT_USAGE, PUBLIC, ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN, GLOBALORGADMIN (masking.py:101-107).
+- Free text: every known name of 3+ characters is replaced as a whole word; dotted `DB.SCHEMA.NAME` by position (masking.py:88, 251-271).
 - Worked example (tests/test_masking.py:41-72), kinds `all`, salt `"fixed"`:
   - `warehouse_name "ETL_WH"` -> `wh_xxxxxxxx`; `"(warehouse idle)"` stays.
   - `grantee_name "LOADER"` with `granted_to ROLE` -> `role_xxxxxxxx`; `role_name "loader"` in another file -> the same token (case ignored, across files).
@@ -60,9 +60,10 @@ flowchart LR
   - manifest `{"account": {"id": "AB12345"}}` -> `acct_...`.
 - A masked export has the same statuses, row counts, columns and numbers as the plain one and loads; `direct_export_meta.masked` lists the kinds (tests/test_masking.py:135-147).
 - Refresh uses `privacy.mask_fields` (tests/test_masking.py:172-176).
+- Object kinds also cover `app_name`, `source_tables` and `sensitive_tables`, and the access log's `via` keeps its `procedure` / `streamlit` word and masks the name after it (app/core/masking.py:82-85, 199-200).
 
 ## Notes
 
 - With on-screen masking on, tag coverage matches users by their masked token too, because the loader masks user names in the tag rows (app/core/tag_compliance.py:78). Test: tests/test_access_explorer.py, tests/test_masking.py.
-- The person-column regex is duplicated in `masking._PERSON_RE` (masking.py:89-93) and `identity._PERSON_COLUMN_RE` (identity.py:23-27); a test keeps them equal (tests/test_masking.py:36-38) because the export kit carries its own copy of masking.py (masking.py:5-6).
+- The person-column regex is duplicated in `masking._PERSON_RE` (masking.py:91-95) and `identity._PERSON_COLUMN_RE` (identity.py:23-27); a test keeps them equal (tests/test_masking.py:36-38) because the export kit carries its own copy of masking.py (masking.py:5-6).
 - Settings that name objects (env words, cost-center tags) cannot match a token after export masking (README.md:816-817).
