@@ -212,8 +212,10 @@ export const Api = {
   refreshStatus: () => getJson("/api/refresh"),
   refreshStart: (days: number) => fetch(`/api/refresh${qs({ days })}`, { method: "POST" }).then((r) => r.json()),
   guide: () => getJson("/api/guide"),
-  // The check's own read-only SQL with its params filled in (shown lazily on a check's Guide page).
-  guideSql: (queryId: string, live = false) => getJson(`/api/guide/sql/${encodeURIComponent(queryId)}${live ? "?live=true" : ""}`),
+  // The check's own read-only SQL with its params filled in; the window ends at the export, today
+  // (live) or on a picked day (end, with days back).
+  guideSql: (queryId: string, opts: { live?: boolean; end?: string; days?: number } = {}) =>
+    getJson(`/api/guide/sql/${encodeURIComponent(queryId)}${qs({ live: opts.live || undefined, end: opts.end, days: opts.days })}`),
   setTagFilter,
   tagFilterKey,
   tagParams: _tagParams,

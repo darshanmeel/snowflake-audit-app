@@ -20,6 +20,7 @@ import {
   buildEntitySummary, findDayColumn, metricValueText, sortEntityGroups, statusColorVar, tallyStatusCounts,
 } from "./finding_detail";
 import type { FindingData } from "./finding_detail";
+import { RunInSnowflakeButton } from "./run_in_snowflake";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 
 /** What the drawer shows: a check, optionally narrowed to the rows where `col` equals `val`. */
@@ -170,6 +171,7 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
       </div>
       <h2 className="dr-title">{narrowed && target.label ? target.label : label.title}</h2>
       {baseLine && <div className="dr-base">{baseLine}</div>}
+      <div className="ris-bar dr-ris"><RunInSnowflakeButton ids={[target.id]} title={label.title} /></div>
       {state.phase === "loading" && <div className="dr-loading">…</div>}
       {state.phase === "error" && <div className="dr-note">{`Could not load this check: ${state.error || "unknown error"}`}</div>}
       {figs.length > 0 && <div className="dr-figs">{figs}</div>}

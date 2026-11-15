@@ -34,7 +34,7 @@ flowchart TD
   Top --> Fil[FiltersControl popover: AttributeFilters, TagPicker, OwnerFilter, DimFilters, AccountsControl, Refresh, Settings<br/>App.tsx:441-491]
   App --> Drw[SideNavDrawer below ~900px<br/>App.tsx:611-649]
   App --> Body{nav.tab}
-  Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:633-796]
+  Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:635-801]
   Body -->|money| Money[MoneyTab<br/>tab_money.tsx:330]
   Body -->|overview + cto| Cto[CtoOverview<br/>tab_overview.tsx:226]
   Body -->|overview + data_engineer| De[DeOverview<br/>tab_overview_de.tsx:33]
@@ -43,7 +43,7 @@ flowchart TD
   AP --> PI[PageIntro + SubTabs + notes]
   AP --> CT[AreaContent.get area,subtab -> Content]
   AP --> CL[ChecksList<br/>checks_list.tsx:125]
-  AP --> CD[CheckDrawer<br/>drawer.tsx:86]
+  AP --> CD[CheckDrawer<br/>drawer.tsx:87]
   CD --> FD[FindingDetail<br/>finding_detail.tsx]
   App --> TP[TaskPanelOverlay<br/>task_panel.tsx:399]
 ```
@@ -51,7 +51,7 @@ flowchart TD
 | Part | Responsibility | Evidence |
 |---|---|---|
 | `App` | Shell only: filters, role, nav state, hash sync, loads status/meta/accounts/findings. It never draws an area's content. | `web/src/App.tsx:1-6`, `758-1168` |
-| `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:608-796` |
+| `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:635-801` |
 | `AreaContent` | Registry of `(area, subtab) -> Component`. Each tab module registers itself when it loads | `web/src/area_content.ts:1-16` |
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:389-491` |
@@ -65,7 +65,8 @@ flowchart TD
 | `area_policies.tsx` | PII › Masking & row policies blocks (who saw clear text, who can bypass, policy use) and Audit › Changes policy changes | `web/src/components/area_policies.tsx` |
 | `use_json.ts` | GET hook for the routes that are not check findings (/api/access/*, /api/policies/*) | `web/src/components/use_json.ts` |
 | `area_pipelines.tsx` | Tasks, Loading and Serverless pages | `web/src/components/area_pages.tsx:22`, `184-186` |
-| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:25-53`, `86` |
+| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:25-53`, `87` |
+| `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back), Copy and the SQL (SHOW steps first) | `web/src/components/run_in_snowflake.tsx:28-142` |
 | `waste_total.tsx` | The one waste, saving and storage-per-month calculation | `web/src/components/waste_total.tsx:1-12`, `143-193` |
 | `overview_tile.tsx` | `SummaryTile`, `tileFromFinding`, the money cut-off, window labels | `web/src/components/overview_tile.tsx:135-168`, `237-274`, `283-348` |
 | `scope.tsx` | Wording for why a check did not run, and for filter reach | `web/src/components/scope.tsx:1-53` |

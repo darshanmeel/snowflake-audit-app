@@ -4,6 +4,7 @@ every source the checks read (config/snowflake_docs.yml)."""
 from __future__ import annotations
 
 import re
+from datetime import date
 
 import duckdb
 import yaml
@@ -450,16 +451,27 @@ def _literal(value) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def sql_text(query_id: str, live: bool = False) -> dict:
+def sql_text(query_id: str, live: bool = False, end: str | None = None, days: int | None = None) -> dict:
     """The check's own read-only SQL (the audit's statement, never customer query text), includes
     expanded and every :param filled with the value in effect. live=True ends the window today, for a
-    fresh answer in a worksheet; otherwise it ends at the export's as-of date, matching the page.
-    Raises KeyError for an unknown id."""
+    fresh answer in a worksheet; `end` (YYYY-MM-DD) ends it on that day; otherwise it ends at the
+    export's as-of date, matching the page. `days` sets a windowed check's period_days.
+    Raises KeyError for an unknown id, ValueError for a bad end or days."""
     spec = next((s for s in registry.load_registry() if s.query_id == query_id and s.executable), None)
     if spec is None:
         raise KeyError(query_id)
     resolved = {name: value for name, (value, _src) in service.resolve_params(spec).items()}
     resolved.setdefault("period_days", 30)
+    end_day = date.fromisoformat(end).isoformat() if end else None
+    # the window param `days` sets: the page's period, or a snapshot check's own lookback
+    days_param = "period_days" if spec.windowed else "lookback_days" if "lookback_days" in resolved else None
+    if days is not None:
+        if not 1 <= days <= 365:
+            raise ValueError("days must be 1 to 365")
+        if days_param:
+            resolved[days_param] = days
+    # a worksheet run (now or a picked day) reads the account it runs in
+    worksheet = live or bool(end_day)
     common = registry.QUERIES_DIR / "common"
     direct = app_core_data.direct_export_info()
     as_of = str(direct["as_of"])[:10] if direct and direct.get("as_of") else None
@@ -467,8 +479,8 @@ def sql_text(query_id: str, live: bool = False) -> dict:
     egress_spec = next((s for s in registry.load_registry() if s.query_id == "sf_cost_data_transfer_egress"), None)
     egress = {n: v for n, (v, _src) in service.resolve_params(egress_spec).items()} if egress_spec else {}
     ctx = {
-        "__AS_OF_DATE__": f"CAST('{as_of}' AS DATE)" if as_of and not live else "CURRENT_DATE()",
-        "__ACCOUNT_ID__": "CURRENT_ACCOUNT()" if live else "'<account_id>'",
+        "__AS_OF_DATE__": f"CAST('{end_day}' AS DATE)" if end_day else f"CAST('{as_of}' AS DATE)" if as_of and not live else "CURRENT_DATE()",
+        "__ACCOUNT_ID__": "CURRENT_ACCOUNT()" if worksheet else "'<account_id>'",
         "__CLOUD__": "'<cloud>'",
         "__CREDIT_PRICE__": _literal(price.get("credit_price_usd")),
         "__AI_CREDIT_PRICE__": _literal(price.get("ai_credit_price_usd")),
@@ -490,18 +502,21 @@ def sql_text(query_id: str, live: bool = False) -> dict:
         "query_id": query_id,
         "pre": [fill(p) for p in spec.pre],
         "sql": fill(spec.body),
-        "params": dict(resolved), "live": live, "as_of": None if live else as_of,
+        "params": dict(resolved), "live": live, "as_of": end_day or (None if live else as_of),
+        "days_param": days_param,
         "note": "The audit's own read-only statement with the values in effect filled in; it never holds customer query text.",
     }
 
 
 @router.get("/api/guide/sql/{query_id}")
-def get_guide_sql(query_id: str, live: bool = False) -> dict:
+def get_guide_sql(query_id: str, live: bool = False, end: str | None = None, days: int | None = None) -> dict:
     """GET /api/guide/sql/{query_id}: the check's own SQL, params filled with their defaults."""
     try:
-        return sql_text(query_id, live)
+        return sql_text(query_id, live, end, days)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"No check named {query_id}") from None
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from None
 
 
 def build_guide() -> dict:

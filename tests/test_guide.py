@@ -412,6 +412,13 @@ def test_guide_sql_as_of_now_ends_the_window_today_for_a_worksheet(sql_client):
     assert "CURRENT_DATE()" in live["sql"] and "CURRENT_ACCOUNT()" in live["sql"] and "<account_id>" not in live["sql"]
 
 
+def test_guide_sql_ends_on_a_picked_day_with_its_own_days_back(sql_client):
+    d = sql_client.get("/api/guide/sql/sf_use_access_log", params={"end": "2026-03-01", "days": 90}).json()
+    assert d["as_of"] == "2026-03-01" and d["days_param"] == "lookback_days" and d["params"]["lookback_days"] == 90
+    assert "CAST('2026-03-01' AS DATE)" in d["sql"] and "CURRENT_ACCOUNT()" in d["sql"]
+    assert sql_client.get("/api/guide/sql/sf_use_access_log", params={"end": "not-a-day"}).status_code == 400
+    assert sql_client.get("/api/guide/sql/sf_use_access_log", params={"days": 900}).status_code == 400
+
 
 def test_guide_sql_route_is_mounted_on_the_app():
     import app.api.app as api_app

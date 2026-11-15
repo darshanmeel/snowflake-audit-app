@@ -2398,7 +2398,7 @@ export function GuideSqlViewer({ queryId }: { queryId: string }) {
   React.useEffect(() => {
     if (!open || st.phase !== "idle") return;
     setSt({ phase: "loading", sql: "", error: null });
-    Api.guideSql(queryId, live)
+    Api.guideSql(queryId, { live })
       .then((d) => setSt({ phase: "ready", sql: [...(d.pre || []), d.sql].map((s) => `${String(s).trim()};`).join("\n\n"), error: null }))
       .catch((e) => setSt({ phase: "error", sql: "", error: e.message || String(e) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2717,7 +2717,7 @@ export function GuideArticle({ f, data, filters, home, area }: GuideArticleProps
       )}
 
       <h2 className="gd-h2">Run it yourself</h2>
-      <p className="muted gd-small">The exact query the export runs for this check, with the window filled in, ending at the export date or today. Paste it into a Snowflake worksheet for a live answer; it only reads.</p>
+      <p className="muted gd-small">The exact query the export runs for this check, with the window filled in, ending at the export date or today. Paste it into a Snowflake worksheet for a live answer; it only reads. Every screen and check panel has the same SQL under Run in Snowflake, which can also end on a picked day.</p>
       <GuideSqlViewer key={f.query_id} queryId={f.query_id} />
 
       {f.columns && f.columns.length > 0 && (

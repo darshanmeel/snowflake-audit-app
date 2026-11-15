@@ -1,0 +1,142 @@
+// "Run in Snowflake": the read-only SQL behind a screen, ready to paste into a worksheet, ending at
+// the export date, today, or a picked day. The app itself never runs it.
+import React from "react";
+import { createPortal } from "react-dom";
+import { Api } from "../api";
+import { getCheckLabel } from "./labels";
+
+type Mode = "export" | "now" | "pick";
+type Sql = { phase: string; text: string; steps: number; windowed: boolean; error: string | null };
+
+const DAYS = [7, 30, 90, 365];
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+// No import from guide.tsx: it imports primitives.tsx, which draws this button.
+function copyText(text: string, done: () => void) {
+  const clip = window.navigator && window.navigator.clipboard;
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* nothing more to try */ } finally { document.body.removeChild(ta); }
+  };
+  if (clip && clip.writeText) clip.writeText(text).then(done).catch(fallback);
+  else fallback();
+}
+
+export function RunInSnowflakePanel({ ids, title, onClose }: { ids: string[]; title?: string; onClose: () => void }) {
+  const [id, setId] = React.useState(ids[0]);
+  const [mode, setMode] = React.useState<Mode>("export");
+  const [end, setEnd] = React.useState(todayIso());
+  const [days, setDays] = React.useState(30);
+  const [sql, setSql] = React.useState<Sql>({ phase: "loading", text: "", steps: 1, windowed: false, error: null });
+  const [copied, setCopied] = React.useState(false);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  React.useEffect(() => {
+    let live = true;
+    setSql((s) => ({ ...s, phase: "loading" }));
+    const opts = mode === "now" ? { live: true } : mode === "pick" ? { end, days } : {};
+    Api.guideSql(id, opts)
+      .then((d) => {
+        if (!live) return;
+        const all = [...(d.pre || []), d.sql].map((s: string) => `${String(s).trim()};`);
+        setSql({ phase: "ready", text: all.join("\n\n"), steps: all.length, windowed: !!d.days_param, error: null });
+      })
+      .catch((e) => live && setSql({ phase: "error", text: "", steps: 1, windowed: false, error: e.message || String(e) }));
+    return () => { live = false; };
+  }, [id, mode, end, days]);
+
+  const copy = () => copyText(sql.text, () => { setCopied(true); setTimeout(() => setCopied(false), 1200); });
+  const label = (q: string) => getCheckLabel(q).title;
+  const oldPick = mode === "pick" && (Date.now() - new Date(end).getTime()) / 86400000 + days > 365;
+
+  return (
+    <React.Fragment>
+      <div className="jrp-backdrop" onClick={onClose}></div>
+      <div className="jrp-panel ris-panel" role="dialog" aria-modal="true" aria-label="Run in Snowflake">
+        <div className="jrp-head">
+          <div className="jrp-head-row">
+            <h2 className="jrp-title">Run in Snowflake</h2>
+            <button type="button" className="jrp-close" title="Close" onClick={onClose}>{"✕"}</button>
+          </div>
+          {title && <div className="jrp-sub">{title}</div>}
+        </div>
+        <div className="jrp-body ris-body">
+          <div className="ris-intro">
+            <p>The audit's own read-only queries for this screen. Paste one into a Snowsight worksheet to see the answer for another day or a longer window than the export.</p>
+            <ul>
+              <li>Use a role that can read <code>SNOWFLAKE.ACCOUNT_USAGE</code>, such as the audit role.</li>
+              <li>A query that starts with <code>SHOW</code> has steps: run them all at once (Run all), in order. The last step reads the <code>SHOW</code> results with <code>RESULT_SCAN</code>.</li>
+              <li>The views lag up to about 3 hours and keep 365 days. A window that starts earlier returns fewer rows, with no error.</li>
+              <li>The answer comes back as rows, not as the page's charts. Dollars use the prices in this export.</li>
+            </ul>
+          </div>
+          {ids.length > 1 && (
+            <label className="ris-field">
+              <span>{`Query (${ids.length} on this screen)`}</span>
+              <select value={id} onChange={(e) => setId(e.target.value)}>
+                {ids.map((q) => <option key={q} value={q}>{label(q)}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="ris-field">
+            <span>Window ends</span>
+            <div className="cx-seg" role="group" aria-label="Window ends">
+              {([["export", "At the export"], ["now", "Today"], ["pick", "On a day"]] as [Mode, string][]).map(([m, w]) => (
+                <button key={m} type="button" className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}>{w}</button>
+              ))}
+            </div>
+          </div>
+          {mode === "pick" && (
+            <div className="ris-row">
+              <label className="ris-field"><span>End day</span>
+                <input type="date" value={end} max={todayIso()} onChange={(e) => e.target.value && setEnd(e.target.value)} />
+              </label>
+              <label className="ris-field"><span>Days back</span>
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={sql.phase === "ready" && !sql.windowed}>
+                  {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+          {mode === "now" && <p className="muted gd-small">Today is partial: the latest hours are not in the views yet.</p>}
+          {oldPick && <p className="muted gd-small">This window starts more than 365 days ago, so the oldest days come back empty.</p>}
+          {sql.phase === "ready" && !sql.windowed && <p className="muted gd-small">This query reads the account as it is now, so the window does not change it.</p>}
+          {sql.phase === "loading" && <p className="muted">…</p>}
+          {sql.phase === "error" && <p className="muted gd-small">{`The SQL for this check is not available: ${sql.error}`}</p>}
+          {sql.phase === "ready" && (
+            <div>
+              <div className="ris-copy">
+                <span className="muted gd-small">{sql.steps > 1 ? `${sql.steps} statements, run all in order` : "1 statement"}</span>
+                <button type="button" className="ck-link" onClick={copy}>{copied ? "Copied" : "Copy SQL"}</button>
+              </div>
+              <pre className="mono gd-small ris-sql">{sql.text}</pre>
+            </div>
+          )}
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}
+
+export function RunInSnowflakeButton({ ids, title }: { ids: string[]; title?: string }) {
+  const [open, setOpen] = React.useState(false);
+  const close = React.useCallback(() => setOpen(false), []);
+  if (!ids.length) return null;
+  return (
+    <React.Fragment>
+      <button type="button" className="ris-btn" onClick={() => setOpen(true)} title="The read-only SQL behind this screen, to run in a Snowflake worksheet">
+        Run in Snowflake
+      </button>
+      {/* on the page body, so the check drawer's stacking never puts the top bar over it */}
+      {open && createPortal(<RunInSnowflakePanel ids={ids} title={title} onClose={close} />, document.body)}
+    </React.Fragment>
+  );
+}

@@ -398,9 +398,12 @@ the same days whether it runs daily or weekly; a daily run only adds the last fe
 same cost each time. One weekly run with `--windows 30` (or 90, once a month) fills every page. Its own
 cost is on Coverage & gaps (cost of running this audit).
 
-Between runs, any screen can be checked live: How it works opens each check with the SQL it runs.
-Pick **As of now**, copy it, and run it in a Snowsight worksheet as `AUDIT_ROLE`; the window then ends
-today instead of at the export's date. It is the same read-only statement, with no customer query text.
+Between runs, any screen can be checked live. Each sub-tab and each check panel has a **Run in
+Snowflake** button with the SQL behind it (How it works has the same SQL per check). Pick where the
+window ends: at the export, today, or on a picked day with 7, 30, 90 or 365 days back. Copy it and run
+it in a Snowsight worksheet as `AUDIT_ROLE`. A check that starts with `SHOW` has several statements:
+run them all at once, in order, since the last one reads the `SHOW` output with `RESULT_SCAN`. It is
+the same read-only statement, with no customer query text.
 
 ### Prices
 

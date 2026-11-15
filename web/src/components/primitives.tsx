@@ -21,6 +21,7 @@ import { windowRangeLabel } from "./overview_tile";
 import { navHref } from "./nav_hash";
 import { GuideConceptLinks, TAB_CONCEPTS, tabGuideHref } from "./guide_links";
 import { LENS_LABEL, pageLabel } from "./lens_nav";
+import { RunInSnowflakeButton } from "./run_in_snowflake";
 import type { Dims, Filters, Finding, GoTo, GoToFn, Meta, Row } from "../types";
 
 export const STATUS_ICON_SHAPE: Record<string, string> = {
@@ -766,6 +767,9 @@ export function AreaPage({
         verdict={contentVerdict != null ? contentVerdict : (Content ? null : genericVerdict(ownedFindings))}
       />
       {!summaryOnly && subtabs.length > 1 && <SubTabs tabs={subtabRows} active={active ? active.key : null} onChange={onSelect} />}
+      {!summaryOnly && allIds.length > 0 && (
+        <div className="ris-bar"><RunInSnowflakeButton ids={allIds} title={active && subtabs.length > 1 ? `${title} › ${active.label}` : title} /></div>
+      )}
       <WindowCoverageNote meta={meta} windowDays={filters.window} />
       <FallbackSourceNote findings={areaKey === "overview" || areaKey === "actions" ? (findings || []) : scopedFindings} />
       {(areaKey === "overview" || areaKey === "actions") && <FreshnessLine findingsById={allFindingsIndex} goTo={goTo} />}
