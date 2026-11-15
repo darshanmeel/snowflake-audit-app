@@ -19,7 +19,6 @@
 // into it directly and must keep working unchanged); newer charts use foldTopNOther below
 // instead, which folds at 5 + Other and never cycles past it.
 import React from "react";
-import { Facts } from "./primitives";
 import { notAssessedText } from "./scope";
 import { LOCALE } from "../format";
 import type { FetchState } from "../types";
@@ -428,15 +427,6 @@ export function ChartNote({ state, label }: { state?: { phase?: FetchState["phas
 }
 
 // ─────────── Kpi tile (Overview KPI row) ───────────
-export interface KpiProps {
-  label: React.ReactNode;
-  value: React.ReactNode;
-  unit?: React.ReactNode;
-  sub?: React.ReactNode;
-  tone?: string;
-  facts?: React.ComponentProps<typeof Facts>["items"];
-}
-
 export function KpiRow({ children }: { children?: React.ReactNode }) {
   return <div className="kpi-row">{children}</div>;
 }
@@ -538,12 +528,8 @@ export function MultiLine({ series, height = 160, width = 760, xLabels }: { seri
   );
 }
 
-// ─────────── Donut ───────────
-export interface DonutSegment { value: number; label?: string; color?: string; display?: React.ReactNode }
-
 // ─────────── Treemap (squarified) ───────────
 export interface TreemapItem { name?: React.ReactNode; value: number; color?: string; [key: string]: any }
-export type TreemapCell = TreemapItem & { area: number; x: number; y: number; w: number; h: number };
 
 // ─────────── MiniBar (inline gauge / table-cell bar) ───────────
 export function MiniBar({ value, max = 100, color = "amber", suffix = "%", width = 70, decimals }: { value: number; max?: number; color?: string; suffix?: string; width?: number | string; decimals?: number | null }) {
@@ -558,9 +544,6 @@ export function MiniBar({ value, max = 100, color = "amber", suffix = "%", width
     </span>
   );
 }
-
-// ─────────── HBar (stacked horizontal bar) ───────────
-export interface HBarSegment { value: number; label?: string; color?: string; display?: React.ReactNode }
 
 // ─────────── HBarList -- a ranked list of horizontal bars (one row per item), for "top N" panels ───────────
 export interface HBarListItem { name?: string; value: number | null; color?: string; [key: string]: any }

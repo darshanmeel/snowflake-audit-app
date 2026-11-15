@@ -9,12 +9,16 @@ import type { ApPageProps } from "./area_pages";
 import { Columns } from "./charts_more";
 import { useAggCheck, useLede } from "./area_ai_storage";
 import { CxStat, CxTable } from "./cx_e";
+import { plural } from "./cx_a";
 import { useJson } from "./use_json";
 import type { Row } from "../types";
 
 type Section = "overview" | "object" | "person";
-const plural = (n: number, one: string) => `${fmtInt(n)} ${n === 1 ? one : `${one}s`}`;
 const day = (v: any) => (v ? fmtDayShort(String(v).slice(0, 10)) : "–");
+// complete_from carries a time at hour grain; keep it so the cut point is exact.
+const cutAt = (v: any) => (v ? `${day(v)}${String(v).length > 10 ? " " + String(v).slice(11, 16) + " UTC" : ""}` : "–");
+// the API's end is exclusive (the as-of day), so the last day shown is the day before
+const range = (s: any, e: any) => `${day(s)}–${day(e ? new Date(Date.parse(`${String(e).slice(0, 10)}T00:00:00Z`) - 864e5).toISOString() : null)}`;
 const utc = (o: number) => `UTC${o >= 0 ? "+" : "−"}${Math.abs(o)}`;
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
@@ -33,8 +37,10 @@ export function openInAccessLog(p: ApPageProps, name: string) {
   p.goTo({ tab: "accesslog", subtab: "log", focusQueryId: null });
 }
 
-const kindOf = (k: string) => k || undefined;
-const prefixOf = (p: string) => p || undefined;
+/** The hours log hit its row cap too: off-hours counts before its first full day are low. */
+function HoursCut({ d }: { d: any }) {
+  return d?.hours_truncated ? <CxStat>{`The export kept the newest hours rows only (row cap reached): off-hours counts before ${cutAt(d.hours_complete_from)} are incomplete.`}</CxStat> : null;
+}
 
 /** Every day from start to end, so quiet days read as zero rather than vanish. */
 function allDays(s: string, e: string): string[] {
@@ -185,6 +191,8 @@ export function ApActivityAccessLog(p: ApPageProps) {
 
   useLede(p, c.loading, ran ? "Who read, wrote or changed which table, view and stage, with which role and client, and when. Hours are UTC; shift them to your business time on the left." : null);
   if (!ran) return <div className="ais-page cx-e"><CxStat>{c.loading ? "…" : c.empty ? c.why : `– ${c.why}`}</CxStat></div>;
+  // wait for the config offset, so the first requests already carry it
+  if (!cfg.data && !cfg.err) return <div className="ais-page cx-e"><CxStat>…</CxStat></div>;
   const s = cfg.data || { offset: 0, start: 7, end: 19 };
   return (
     <div className="ais-page cx-e">
@@ -239,7 +247,8 @@ function LookFirst({ p, off, go, object, kind }: { p: ApPageProps; off: number; 
   return (
     <Card title="Look into first" sub={`Admin roles on data or apps, risky app sharing, service logins used in Snowsight, sensitive data changed off hours · ${fmtInt(fl.data?.high || 0)} high, ${fmtInt(fl.data?.medium || 0)} medium`}
       right={object ? <Seg label="Flags for" value={scope} options={[["one", kind === "streamlit" ? "This app" : "This object"], ["type", kind ? `All ${typeName}` : "All objects"]]} onPick={setScope} /> : undefined}>
-      {!flags.length ? <CxStat>{`Nothing to flag in ${day(fl.data?.start)} – ${day(fl.data?.end)}.`}</CxStat> : (
+      <HoursCut d={fl.data} />
+      {!flags.length ? <CxStat>{`Nothing to flag in ${range(fl.data?.start, fl.data?.end)}.`}</CxStat> : (
         <div className="al-flags">
           {flags.slice(0, n).map((f, i) => (
             <div key={i} className="al-flag">
@@ -281,7 +290,7 @@ function Overview({ p, off, s, go }: { p: ApPageProps; off: number; s: Row; go: 
   const [level, setLevel] = React.useState("schema");
   const roll = useJson("/api/access/rollup", { window: p.filters.window, level });
   const ov = useJson("/api/access/overview", { window: p.filters.window, offset: off, heat: heatKind });
-  const objs = useJson("/api/access/log/objects", { window: p.filters.window, limit: 200, kind: kindOf(kind), prefix: prefixOf(prefix) });
+  const objs = useJson("/api/access/log/objects", { window: p.filters.window, limit: 200, kind: kind || undefined, prefix: prefix || undefined });
   const [onlySens, setOnlySens] = React.useState(false);
   const [allPeople, setAllPeople] = React.useState(false);
   const [objN, setObjN] = React.useState(10);
@@ -302,21 +311,22 @@ function Overview({ p, off, s, go }: { p: ApPageProps; off: number; s: Row; go: 
   const actMax = Math.max(1, ...list.map((o) => numOrZero(o.reads) + numOrZero(o.writes) + numOrZero(o.ddl)));
   return (
     <>
-      {d.truncated && <CxStat>{`The export kept the newest rows only (row cap reached): counts before ${day(d.complete_from)} are incomplete.`}</CxStat>}
+      {d.truncated && <CxStat>{`The export kept the newest rows only (row cap reached): counts before ${cutAt(d.complete_from)} are incomplete.`}</CxStat>}
+      <HoursCut d={d} />
       <div className="al-tiles">
-        <Tile l="Objects touched" v={fmtInt(d.objects)} s="tables, views & stages" />
+        <Tile l="Objects touched" v={fmtInt(d.objects)} s="tables, views, stages and other objects" />
         <Tile l="People off-hours" v={d.hours_available ? fmtInt(d.people_off_hours) : "–"} warn={d.people_off_hours > 0}
           s={d.hours_available ? `on ${plural(d.objects_off_hours, "object")} · weekends or outside business hours` : "the hours check did not run"} />
         <Tile l="Busiest object" mono v={d.busiest ? String(d.busiest.object_fqn).split(".").pop() : "–"}
-          s={d.busiest ? `${fmtInt(d.busiest.queries)} queries · ${plural(d.busiest.users, "user")}` : undefined} />
-        <Tile l="Queries" v={fmtInt(d.queries)} s={`reads, writes and DDL · ${plural(d.users, "user")}`} />
+          s={d.busiest ? `${plural(d.busiest.queries, "object access", "object accesses")} · ${plural(d.busiest.users, "user")}` : undefined} />
+        <Tile l="Object accesses" v={fmtInt(d.queries)} s={`reads, writes and DDL, one per query and object · ${plural(d.users, "user")}`} />
       </div>
 
       <LookFirst p={p} off={off} go={go} />
 
       <Card title="Off-hours use by people" sub={`Queries by people outside ${hh(s.start)}–${hh(s.end)} ${utc(off)} or at weekends · service users and pipelines left out`}>
         {!d.hours_available ? <CxStat>– Not in this export: run it again with sf_use_access_hours.</CxStat> : !people.length
-          ? <CxStat>{`No person used an object outside business hours in ${day(d.start)}–${day(d.end)}.`}</CxStat> : (
+          ? <CxStat>{`No person used an object outside business hours in ${range(d.start, d.end)}.`}</CxStat> : (
           <div>
             <div>
               {shown.map((u) => (
@@ -545,7 +555,7 @@ function ObjectView({ p, off, name, onPick, go, otype, setOtype }: { p: ApPagePr
               </table>
             </Card>
           )}
-          <Card title="Queries by statement type" sub={`Per day · ${day(d.start)} – ${day(d.end)} · ${fmtInt(total)} queries`}>
+          <Card title="Queries by statement type" sub={`Per day · ${range(d.start, d.end)} · ${fmtInt(total)} queries`}>
             <div className="al-tiles">
               <Tile l="DML · writes" v={<>{fmtInt(numOrZero(t.writes))} <small className="al-pct">{`${pct(numOrZero(t.writes), total)}%`}</small></>} s="INSERT · MERGE · COPY · UPDATE" />
               <Tile l="Reads" v={<>{fmtInt(numOrZero(t.reads))} <small className="al-pct">{`${pct(numOrZero(t.reads), total)}%`}</small></>} s="SELECT · CTAS source · UNLOAD" />
@@ -570,7 +580,7 @@ function ObjectView({ p, off, name, onPick, go, otype, setOtype }: { p: ApPagePr
             right={<><Seg label="Sort" value={sort} options={[["volume", "Volume"], ["days", "Active days"], ["last", "Last seen"]]} onPick={setSort} />
               <Seg label="Who" value={people ? "p" : "a"} options={[["a", "Everyone"], ["p", "People only"]]} onPick={(v) => setPeople(v === "p")} /></>}>
             <table className="al-table al-who">
-              <thead><tr><th>User</th><th>Role · client</th><th>Statements</th><th className="n">Queries</th><th className="n">Off-hrs</th><th>Activity · {day(d.start)} – {day(d.end)}</th></tr></thead>
+              <thead><tr><th>User</th><th>Role · client</th><th>Statements</th><th className="n">Queries</th><th className="n">Off-hrs</th><th>{`Activity · ${range(d.start, d.end)}`}</th></tr></thead>
               <tbody>{who.slice(0, whoN).map((w, i) => {
                 const q = numOrZero(w.reads) + numOrZero(w.writes) + numOrZero(w.ddl);
                 return (
@@ -590,16 +600,18 @@ function ObjectView({ p, off, name, onPick, go, otype, setOtype }: { p: ApPagePr
             <div className="al-foot"><span>{`Showing ${fmtInt(Math.min(whoN, who.length))} of ${plural(who.length, "row")}`}</span>
               {who.length > whoN && <button type="button" className="al-link" onClick={() => setWhoN(whoN + 40)}>{`Show ${fmtInt(Math.min(40, who.length - whoN))} more`}</button>}</div>
           </Card>
-          <Card title="Every query, one by one" sub="Run in Snowflake for the query ids and times behind these counts (no query text)">
+          <Card title="Every query, one by one" sub="Paste into a Snowsight worksheet for the query ids and times behind these counts (no query text) · the first line sets UTC, as the page">
             <pre className="al-sql">{[
+              "ALTER SESSION SET TIMEZONE = 'UTC';",
               "SELECT DISTINCT ah.query_id, ah.query_start_time, ah.user_name, q.role_name, q.query_type,",
               "       f.value:\"objectDomain\"::STRING AS object_domain",
               "FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah",
-              "CROSS JOIN LATERAL FLATTEN(input => ARRAY_CAT(ARRAY_CAT(ah.base_objects_accessed, ah.objects_modified),",
-              "                                              ARRAY_CONSTRUCT_COMPACT(ah.object_modified_by_ddl))) f",
+              "CROSS JOIN LATERAL FLATTEN(input => ARRAY_CAT(ARRAY_CAT(ARRAY_CAT(ah.base_objects_accessed, ah.direct_objects_accessed),",
+              "  ah.objects_modified), ARRAY_CONSTRUCT_COMPACT(ah.object_modified_by_ddl))) f",
               "LEFT JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY q ON q.query_id = ah.query_id",
               `  AND q.start_time >= ${sqlLit(String(d.start))} AND q.start_time < DATEADD(day, 1, ${sqlLit(String(d.end))})`,
               `WHERE UPPER(f.value:"objectName"::STRING) = ${sqlLit(obj)}`,
+              ...(d.kind && d.kind !== "UNKNOWN" ? [`  AND UPPER(f.value:"objectDomain"::STRING) = ${sqlLit(String(d.kind))}`] : []),
               `  AND ah.query_start_time >= ${sqlLit(String(d.start))} AND ah.query_start_time < ${sqlLit(String(d.end))}`,
               "ORDER BY ah.query_start_time DESC;",
             ].join("\n")}</pre>
@@ -634,11 +646,11 @@ function PersonView({ p, off, s, name, onPick, go }: { p: ApPageProps; off: numb
         <Seg label="User or role" value={mode} options={[["user", "User"], ["role", "Role"]]} onPick={setMode} />
         {mode === "user" ? (
           <select className="ax-input" value={user} aria-label="User" onChange={(e) => onPick(e.target.value)}>
-            {people.map((x) => <option key={String(x.user_name)} value={String(x.user_name)}>{`${x.user_name} · ${x.is_person ? "person" : String(x.user_type || "").toLowerCase()} · ${fmtInt(numOrZero(x.queries))} queries`}</option>)}
+            {people.map((x) => <option key={String(x.user_name)} value={String(x.user_name)}>{`${x.user_name} · ${x.is_person ? "person" : String(x.user_type || "").toLowerCase()} · ${plural(numOrZero(x.queries), "object access", "object accesses")}`}</option>)}
           </select>
         ) : (
           <select className="ax-input" value={rname} aria-label="Role" onChange={(e) => setRole(e.target.value)}>
-            {roleList.map((x) => <option key={String(x.role_name)} value={String(x.role_name)}>{`${x.role_name} · ${plural(numOrZero(x.users), "user")} · ${fmtInt(numOrZero(x.queries))} queries`}</option>)}
+            {roleList.map((x) => <option key={String(x.role_name)} value={String(x.role_name)}>{`${x.role_name} · ${plural(numOrZero(x.users), "user")} · ${plural(numOrZero(x.queries), "object access", "object accesses")}`}</option>)}
           </select>
         )}
         {(list.loading || ps.loading) && <span className="cx-muted">…</span>}
@@ -646,6 +658,7 @@ function PersonView({ p, off, s, name, onPick, go }: { p: ApPageProps; off: numb
       {ps.err && <CxStat>{`– ${ps.err}`}</CxStat>}
       {d && (
         <>
+          <HoursCut d={d} />
           {d.user ? <div className="al-objhead"><span className="al-th">User detail</span><b className="al-mono">{d.user}</b><span className={`al-badge ${t.is_person ? "p" : ""}`}>{t.is_person ? "Person" : "Service / system"}</span></div>
             : <div className="al-objhead"><span className="al-th">Role detail</span><b className="al-mono">{d.role}</b><span className="al-meta">{`used by ${few(t.user_list, 5)}`}</span></div>}
           <div className="al-tiles">
@@ -718,17 +731,17 @@ function AppDetail({ p, go, app, onPick, otype, setOtype }: { p: ApPageProps; go
       <TypePick otype={otype} setOtype={setOtype} />
       <div className="al-pick">
         <select className="ax-input" value={d?.app || ""} aria-label="Streamlit app" onChange={(e) => onPick(e.target.value)}>
-          {apps.map((r) => <option key={String(r.app_name)} value={String(r.app_name)}>{`${r.app_name} · ${plural(numOrZero(r.users), "person")}`}</option>)}
+          {apps.map((r) => <option key={String(r.app_name)} value={String(r.app_name)}>{`${r.app_name} · ${plural(numOrZero(r.users), "user")}`}</option>)}
         </select>
         {ap.loading && <span className="cx-muted">…</span>}
       </div>
       {ap.err && <CxStat>{`– ${ap.err}`}</CxStat>}
-      {d && !apps.length && <CxStat>{`No Streamlit app ran or was shared in ${day(d.start)}–${day(d.end)}.`}</CxStat>}
+      {d && !apps.length && <CxStat>{`No Streamlit app ran or was shared in ${range(d.start, d.end)}.`}</CxStat>}
       {d && d.app && (
         <>
           <div className="al-objhead"><span className="al-th">Streamlit app</span><span className="al-mono">{String(d.app)}</span></div>
           <div className="al-tiles">
-            <Tile l="People who opened it" v={fmtInt((d.who as Row[]).length)} s={`${fmtInt((d.who as Row[]).reduce((n: number, w: Row) => n + numOrZero(w.runs), 0))} runs in the window`} />
+            <Tile l="Users who opened it" v={fmtInt((d.who as Row[]).length)} s={`${fmtInt((d.who as Row[]).reduce((n: number, w: Row) => n + numOrZero(w.runs), 0))} runs in the window`} />
             <Tile l="Can open it now" v={d.can_open == null ? "–" : fmtInt(d.can_open.length)} s={d.can_open == null ? "no grant links in this export" : "users through the roles it is shared with"} />
             <Tile l="Shared with" v={d.shares == null ? "–" : fmtInt(live.length)} warn={live.some((r: Row) => r.grantee_name === "PUBLIC")}
               s={d.shares == null ? "the share check did not run" : few(live.map((r: Row) => r.grantee_name).join(", "))} />
@@ -740,7 +753,7 @@ function AppDetail({ p, go, app, onPick, otype, setOtype }: { p: ApPageProps; go
           <Card title="Who opened it" sub="One row per user · runs = the app starting or rerunning for them · a tick per day used · client and sign-in IP of their session">
             {(d.who as Row[]).length ? (
               <table className="al-table al-apps">
-                <thead><tr><th>User</th><th>Opened with role</th><th>Access through</th><th className="n">Runs</th><th>Days used · {day(d.start)} – {day(d.end)}</th><th>From</th><th className="n">First → last</th></tr></thead>
+                <thead><tr><th>User</th><th>Opened with role</th><th>Access through</th><th className="n">Runs</th><th>{`Days used · ${range(d.start, d.end)}`}</th><th>From</th><th className="n">First → last</th></tr></thead>
                 <tbody>{(d.who as Row[]).map((w) => (
                   <tr key={String(w.user_name)} className={w.user_type === "PERSON" ? "person" : ""}>
                     <td><span className="al-two"><button type="button" className="al-link" onClick={() => go("person", String(w.user_name))}><b className="al-mono">{String(w.user_name)}</b></button>
@@ -756,7 +769,7 @@ function AppDetail({ p, go, app, onPick, otype, setOtype }: { p: ApPageProps; go
                     <td className="n al-meta">{`${day(w.first_at)} → ${day(w.last_at)}`}</td>
                   </tr>))}</tbody>
               </table>
-            ) : <CxStat>{`Nobody opened it in ${day(d.start)}–${day(d.end)}.`}</CxStat>}
+            ) : <CxStat>{`Nobody opened it in ${range(d.start, d.end)}.`}</CxStat>}
           </Card>
           <div className="al-split al-split2">
             <Card title="Shared with" sub="Grants on the app: granted and revoked, by whom and when (GRANT USAGE ON STREAMLIT … TO ROLE)">
@@ -777,14 +790,15 @@ function AppDetail({ p, go, app, onPick, otype, setOtype }: { p: ApPageProps; go
               <div className="al-key"><span><i style={{ background: "color-mix(in srgb, var(--c1) 18%, transparent)" }} />opened it in the window</span></div>
             </Card>
           </div>
-          <Card title="What it read and wrote" sub={d.rights === "caller" ? "Tables and views the app's own queries touched, as each viewer · select a row" : "Tables and views the app's own queries touched, as its owner · select a row"}>
+          <Card title="What it read and wrote" sub={d.rights === "caller" ? "Tables and views the app's own queries touched, as each viewer · select a row"
+            : `Tables and views the app's own queries touched, as its owner${(d.runs_as as Row[]).length ? ` (${(d.runs_as as Row[]).map((r) => `${r.user_name} · ${r.role_name}`).join(", ")})` : ""} · select a row`}>
             {(d.objects as Row[]).length ? (
               <table className="al-table">
-                <thead><tr><th>Object</th><th className="n">Reads</th><th className="n">Writes</th><th className="n">DDL</th><th>Ran as</th><th className="n">Last</th></tr></thead>
+                <thead><tr><th>Object</th><th className="n">Reads</th><th className="n">Writes</th><th className="n">DDL</th><th className="n">Last</th></tr></thead>
                 <tbody>{(d.objects as Row[]).map((o) => (
                   <tr key={String(o.object_fqn)} className="clickable" onClick={() => go("object", String(o.object_fqn))}>
                     <td><Name fqn={o.object_fqn} sens={o.sensitive} /></td><td className="n">{fmtInt(numOrZero(o.reads))}</td><td className="n">{fmtInt(numOrZero(o.writes))}</td>
-                    <td className="n">{fmtInt(numOrZero(o.ddl))}</td><td className="al-meta">{(d.runs_as as Row[]).map((r) => `${r.user_name} · ${r.role_name}`).join(", ")}</td><td className="n">{day(o.last_at)}</td>
+                    <td className="n">{fmtInt(numOrZero(o.ddl))}</td><td className="n">{day(o.last_at)}</td>
                   </tr>))}</tbody>
               </table>
             ) : <CxStat>The app read no table in the window, or its queries are not in the access log.</CxStat>}

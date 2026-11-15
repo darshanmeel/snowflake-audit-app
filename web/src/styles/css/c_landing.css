@@ -26,8 +26,6 @@
 .ln-num { font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ln-name { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .ln-name .b2-nameid { overflow: hidden; text-overflow: ellipsis; }
-.ln-role { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 6px; font-family: var(--f-mono); font-size: 11px; background: var(--surface-3); color: var(--text-2); }
-.ln-role.is-admin { background: var(--st-crit-tint); color: var(--st-crit-ink); }
 .ln-mfa .ln-tr > span:nth-child(2) { text-align: left; }
 @media (max-width: 700px) {
   .ln-tr, .ln-mfa .ln-tr { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }

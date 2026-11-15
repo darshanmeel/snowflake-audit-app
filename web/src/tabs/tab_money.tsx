@@ -58,10 +58,6 @@ export function buildSpendMovers(rows: Row[] | null | undefined, discountPct: un
   return { totalPrev, totalCur, totalDelta, top, othersDelta, othersCount: ranked.length - top.length };
 }
 
-// Floating-bar rows: each delta bar starts where the running total left off; the two totals are
-// full bars from zero. `svc` is the service a delta row can be opened on.
-export type SpendMovers = NonNullable<ReturnType<typeof buildSpendMovers>>;
-export interface WaterfallRow { kind: string; label: string; start: number; end: number; value: number; svc?: string | null }
 
 const isWarehouseService = (svc: string | null | undefined) => /WAREHOUSE/i.test(String(svc || ""));
 

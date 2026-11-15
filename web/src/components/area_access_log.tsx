@@ -9,15 +9,10 @@ import type { ApPageProps } from "./area_pages";
 import { ChartCard } from "./primitives";
 import { Slot, isFlagged, useAggCheck, useCheck, useLede } from "./area_ai_storage";
 import { CxObjName, CxStat, CxTable } from "./cx_e";
+import { plural } from "./cx_a";
 import type { Row } from "../types";
 
-const plural = (n: number, one: string) => `${fmtInt(n)} ${n === 1 ? one : `${one}s`}`;
 const day = (v: any) => (v ? fmtDayShort(String(v).slice(0, 10)) : "–");
-
-
-
-
-
 
 // ═══════════════════════ PII › Tags ═══════════════════════
 
@@ -27,7 +22,7 @@ export function ApPiiTags(p: ApPageProps) {
   const tags = useJson(ran ? "/api/access/tags" : null, {});
   const list: Row[] = tags.data?.tags || [];
   const [sel, setSel] = React.useState<{ tag: string; value: string | null } | null>(null);
-  const cur = sel || (list[0] ? { tag: String(list[0].tag_fqn), value: String(list[0].tag_value) } : null);
+  const cur = sel || (list[0] ? { tag: String(list[0].tag_fqn), value: list[0].tag_value ?? null } : null);
   const res = useJson(cur ? "/api/access/tag" : null, cur ? { tag: cur.tag, ...(cur.value != null ? { value: cur.value } : {}), window: p.filters.window } : {});
   const objs: Row[] = res.data?.objects || [];
 
@@ -36,18 +31,22 @@ export function ApPiiTags(p: ApPageProps) {
   return (
     <div className="ais-page cx-e">
       {!ran && <CxStat>{c.loading ? "…" : c.empty ? c.why : `– ${c.why}`}</CxStat>}
+      {ran && (tags.loading ? <CxStat>…</CxStat> : tags.err ? <CxStat>{`– ${tags.err}`}</CxStat>
+        : !list.length ? <CxStat>No tag is set on any object in this export.</CxStat> : null)}
       {ran && list.length > 0 && (
         <ChartCard title="Tags and values" subtitle="Objects carrying each value · select a row" takeaway={null}>
           <CxTable ariaLabel="Tag values" n={10}
             cols={[{ label: "Tag" }, { label: "Value" }, { label: "Objects", num: true }, { label: "Columns", num: true }, { label: "Set on" }]}
             rows={list.map((t) => ({
-              key: `${t.tag_fqn}=${t.tag_value}`, on: !!cur && cur.tag === t.tag_fqn && cur.value === t.tag_value,
-              onClick: () => setSel({ tag: String(t.tag_fqn), value: String(t.tag_value) }),
+              key: `${t.tag_fqn}=${t.tag_value}`, on: !!cur && cur.tag === t.tag_fqn && cur.value === (t.tag_value ?? null),
+              onClick: () => setSel({ tag: String(t.tag_fqn), value: t.tag_value ?? null }),
               cells: [<span className="cx-code">{String(t.tag_fqn)}</span>, String(t.tag_value || "(no value)"), fmtInt(numOrZero(t.objects)),
                 fmtInt(numOrZero(t.columns)), String(t.levels || "").toLowerCase()],
             }))} />
         </ChartCard>
       )}
+      {cur && res.loading && <CxStat>…</CxStat>}
+      {cur && res.err && <CxStat>{`– ${res.err}`}</CxStat>}
       {cur && res.data && (
         <ChartCard title={`Where ${cur.tag.split(".").pop()} = ${cur.value || "(no value)"} is set`}
           subtitle="Can read = users with a SELECT or ownership path through roles · queried = users in the window · a database or schema row covers every table in it · select a table for its access log" takeaway={null}>

@@ -6,7 +6,8 @@
 
 # The access log (Activity › Access log): one row per UTC day; bucket_hours: 1 gives one per UTC hour (up to
 # 24 times the rows). Off-hours use by people is judged at business_utc_offset (hours ahead of UTC, e.g. 1
-# for Zurich in winter, -5 for New York); the page can shift it to compare. Numbers only. Next export.
+# for Zurich in winter, -5 for New York; whole hours only, so +5:30 cannot be set); the page can shift it to
+# compare. Numbers only. Next export.
 # sf_use_access_log:
 #   bucket_hours: 24
 #   lookback_days: 90

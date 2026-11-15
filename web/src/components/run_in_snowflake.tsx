@@ -37,9 +37,10 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // capture and stop, so one Escape closes only this panel and not the check drawer under it
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
   React.useEffect(() => {
@@ -79,9 +80,10 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
             <ul>
               <li>Use a role that can read <code>SNOWFLAKE.ACCOUNT_USAGE</code>, such as the audit role.</li>
               <li>A query that starts with <code>SHOW</code> has steps: run them all at once (Run all), in order. The last step reads the <code>SHOW</code> results with <code>RESULT_SCAN</code>.</li>
-              <li>The views lag up to about 3 hours and keep 365 days. A window that starts earlier returns fewer rows, with no error.</li>
+              <li>The views lag up to several hours (organization billing up to 3 days) and keep 365 days. A window that starts earlier returns fewer rows, with no error.</li>
               <li>The answer comes back as rows, not as the page's charts. Dollars use the prices in this export.</li>
             </ul>
+            <p className="muted gd-small">The page's days are UTC: run <code>ALTER SESSION SET TIMEZONE = 'UTC';</code> in the worksheet first, or its day bounds shift.</p>
           </div>
           {ids.length > 1 && (
             <label className="ris-field">

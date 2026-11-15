@@ -37,36 +37,21 @@ button.dt-tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2
 .sx-page > * + * { margin-top: 16px; }
 .sx-page .cj-charts-2 { margin-top: 16px; }
 .sx-tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.sx-tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .summary-tile-row.sx-tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .summary-tile-row.sx-tiles-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .summary-tile-row.sx-tiles-4, .summary-tile-row.sx-tiles-3 { grid-template-columns: minmax(0, 1fr); } }
 .sx-foot { margin-top: 10px; font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
-.sx-sub { margin: 14px 0 6px; font-size: 11px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
 
 /* ─────────── Waste: definitions, statuses, the floor strip ─────────── */
 .sx-defs { display: flex; flex-direction: column; }
-.sx-def { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
-.sx-def:first-child { border-top: 0; }
-.sx-def-name { font-weight: 600; font-size: 13.5px; }
-.sx-def-unit { font-family: var(--f-mono); font-size: 12px; color: var(--text-2); white-space: nowrap; }
-.sx-def-text { grid-column: 1 / -1; font-size: 13px; color: var(--text-2); line-height: 1.4; }
-.sx-stat { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border-subtle); font-size: 13px; color: var(--text-2); line-height: 1.4; }
-.sx-stat:first-child { border-top: 0; }
-@media (max-width: 520px) { .sx-stat { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 
 /* ─────────── Rates and parameters: label · chip · value ─────────── */
 .sx-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: 13px; }
 .sx-kv:first-child { border-top: 0; }
 .sx-kv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sx-kv-name b { font-family: var(--f-mono); font-weight: 600; font-size: 12.5px; }
-.sx-kv-val { font-family: var(--f-mono); font-size: 12.5px; color: var(--text-2); white-space: nowrap; text-align: right; }
 @media (max-width: 520px) { .sx-kv { grid-template-columns: minmax(0, 1fr) auto; } .sx-kv > :nth-child(2) { display: none; } }
 
 /* ─────────── Waste › Flagged, not priced: pill · title over its reason ─────────── */
-.wu-check { display: flex; align-items: flex-start; gap: 10px; min-width: 0; white-space: normal; }
 .wu-check .status-pill { flex: none; }
-.wu-check-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wu-check-text b { font-weight: 500; }
-.wu-check-text span { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-name .wu-check { overflow: hidden; }

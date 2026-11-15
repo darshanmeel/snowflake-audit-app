@@ -80,7 +80,9 @@ _FQN_LAST_KIND = {"task_full_name": "task", "root_task_full_name": "task", "job_
                   "last_first_error_task_name": "task"}
 _FQN_RE = re.compile(r"(_fqn|_full_name)$")
 _FQN_COLUMNS = {"object_name", "job_id", "sample_tables", "sample_objects", "sample_sources", "sample_targets",
-                "source_fqn", "target_fqn", "table_fqn"}
+                "source_fqn", "target_fqn", "table_fqn", "app_name", "source_tables", "sensitive_tables"}
+# A word, a space, then a full name: 'procedure DB.S.P' or 'streamlit DB.S.APP'. The word stays.
+_PREFIXED_FQN_COLUMNS = {"via"}
 # DB.SCHEMA.NAME inside free text: masked by position, so a database that shares a table's name
 # still gets the database token.
 _DOTTED_RE = re.compile(r'(?<![A-Za-z0-9_$."])((?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)(?:\.(?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)){2})(?![A-Za-z0-9_$"])')
@@ -186,7 +188,7 @@ class Masker:
 
     # -- which column holds what --------------------------------------------------------------
     def column_rule(self, name: str, columns: list[str]):
-        """(handler, kind) for a column: 'one', 'list', 'fqn', 'grantee' or 'text'."""
+        """(handler, kind) for a column: 'one', 'list', 'fqn', 'prefixed', 'grantee' or 'text'."""
         col = name.lower()
         if col in _FIXED_WORDS:
             return "keep", None
@@ -194,6 +196,8 @@ class Masker:
             return "grantee", None
         if _PERSON_RE.match(col):
             return ("list" if col in _PERSON_LIST else "one"), "user"
+        if col in _PREFIXED_FQN_COLUMNS:
+            return "prefixed", "object"
         if col in _FQN_COLUMNS or _FQN_RE.search(col):
             return "fqn", _FQN_LAST_KIND.get(col, "schema" if col == "schema_fqn" else "object")
         for kind, cols in _KIND_COLUMNS.items():
@@ -227,6 +231,9 @@ class Masker:
             if len(parts) >= 2 and parts[0].strip().upper() in _SYSTEM["database"]:
                 return value  # a SNOWFLAKE.* view or function is Snowflake's, not the account's
             return ".".join(self.token(k, p) for p, k in zip(parts, _fqn_kinds(len(parts), kind)))
+        if handler == "prefixed":
+            word, sep, rest = value.partition(" ")
+            return word + sep + self.cell("fqn", kind, rest) if sep else self.cell("fqn", kind, value)
         if handler == "grantee":
             gk = self._grantee_kind(row_type)
             return self.token(gk, value) if gk else self.text(value)

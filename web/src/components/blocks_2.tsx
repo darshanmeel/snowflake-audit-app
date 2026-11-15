@@ -206,10 +206,6 @@ export function CompareToBaseline({ title, selLabel = "selection", allLabel = "a
   );
 }
 
-// ═══════════════════════ Dumbbell (earlier -> now) ═══════════════════════
-
-export interface DumbbellRow { key?: string; name: string; id?: string | number | null; before: number; after: number; valueText: React.ReactNode }
-
 // ═══════════════════════ ScheduleStrip ═══════════════════════
 
 /** 24 columns, one per hour: bar height = starts in that hour; hours at or over `collisionAt` in warn. */

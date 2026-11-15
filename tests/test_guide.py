@@ -432,8 +432,7 @@ def test_guide_sql_window_follows_the_page_and_days_back_overrides_it(sql_client
 
 def test_guide_sql_route_is_mounted_on_the_app():
     import app.api.app as api_app
-    from app.api import guide as guide_api
-    assert any(getattr(r, "original_router", None) is guide_api.router for r in api_app.app.routes)
+    assert any(getattr(r, "path", "") == "/api/guide/sql/{query_id}" for r in api_app.app.routes)
 
 
 # ------------------------------------------------------------------------------------------

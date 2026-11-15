@@ -52,12 +52,6 @@ export function notAssessedText(data: Row | null | undefined) {
   return "Not in this export.";
 }
 
-// One tile-sized line for a finding the Account filter does not reach; null when it does.
-export function findingScopeLabel(f: Row | null | undefined) {
-  if (!f || scopeHasAccount(f)) return null;
-  return "Whole account: not narrowed by the Account filter";
-}
-
 // Detail-panel badge for a finding the Account filter does not reach.
 export function FindingScopeBadge({ scope }: { scope?: Row | null }) {
   if (!scope || scopeHasAccount(scope)) return null;

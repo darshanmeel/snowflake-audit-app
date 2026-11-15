@@ -283,18 +283,21 @@ def _zip_data_as_of(zip_path: Path) -> str | None:
 def _write_run_results(
     path: Path, query_ids: list[str], failed: dict[str, str | None], as_of: str | None,
     truncated: set[str] | None = None, max_rows: int | None = None,
-    extras: dict[str, dict] | None = None,
+    extras: dict[str, dict] | None = None, caps: dict[str, int] | None = None,
 ) -> None:
     """The run-results sidecar app/core/data.run_results() reads: ok per loaded id (with a
     truncation note when the export capped it), failed (with its message) per failed id. `extras` adds
     per id: `reason` (why a failed check could not run), `sources` (what it could not read),
-    `all_rows_not_assessed` (an ok check whose every row reads NOT_ASSESSED)."""
+    `all_rows_not_assessed` (an ok check whose every row reads NOT_ASSESSED). `caps` is each check's own
+    row cap, where it differs from max_rows."""
     truncated = truncated or set()
     extras = extras or {}
+    caps = caps or {}
     results = [
         {
             "query_id": qid, "status": "ok",
-            "message": f"kept the first {max_rows} rows per window" if qid in truncated and max_rows else None,
+            "message": (f"kept the first {caps.get(qid) or max_rows} rows per window"
+                        if qid in truncated and (caps.get(qid) or max_rows) else None),
             **extras.get(qid, {}),
         }
         for qid in query_ids
@@ -466,6 +469,8 @@ def _load_root(root: Path, db_path: Path, *, zip_as_of: str | None = None) -> di
     checks_dir = _checks_dir(root)
     dims_dir = _dims_dir(root)
     max_rows = manifest.get("max_rows")
+    # A check with its own :row_cap records the cap it was cut at; older manifests have only the global one.
+    caps = {qid: e.get("max_rows") or max_rows for qid, e in findings_meta.items() if isinstance(e, dict)}
     # A dim listed here is the current run's own; one left off (a stale file from an earlier,
     # partly-failed export into the same folder) must not be picked up. None (no manifest) means
     # "load whatever is present".
@@ -667,7 +672,7 @@ def _load_root(root: Path, db_path: Path, *, zip_as_of: str | None = None) -> di
                 con.executemany(
                     "INSERT INTO direct_export_findings_meta VALUES (?, ?, ?, ?, ?)",
                     [
-                        [qid, qid in truncated, max_rows, json.dumps(truncated_windows_by_qid.get(qid, [])),
+                        [qid, qid in truncated, caps.get(qid) or max_rows, json.dumps(truncated_windows_by_qid.get(qid, [])),
                          json.dumps(sources_by_qid[qid]) if qid in sources_by_qid else None]
                         for qid in loaded
                     ],
@@ -687,7 +692,7 @@ def _load_root(root: Path, db_path: Path, *, zip_as_of: str | None = None) -> di
         db_wal.unlink()
 
     run_results_path = datasource.sidecar(db_path, "run_results")
-    _write_run_results(run_results_path, loaded, failed_in_export, as_of, truncated, max_rows, run_extras)
+    _write_run_results(run_results_path, loaded, failed_in_export, as_of, truncated, max_rows, run_extras, caps)
 
     return {
         "db_path": db_path,
@@ -704,6 +709,7 @@ def _load_root(root: Path, db_path: Path, *, zip_as_of: str | None = None) -> di
         "as_of": as_of,
         "truncated": sorted(truncated),
         "max_rows": max_rows,
+        "caps": {qid: caps.get(qid) or max_rows for qid in sorted(truncated)},
     }
 
 
@@ -780,7 +786,8 @@ def main(argv: list[str] | None = None) -> int:
             "the warning(s) above): " + ", ".join(result["failed_load"])
         )
     if result["truncated"]:
-        print(f"{len(result['truncated'])} capped at {result['max_rows']} rows per window: " + ", ".join(result["truncated"]))
+        print(f"{len(result['truncated'])} capped (rows kept per window): "
+              + ", ".join(f"{qid} ({result['caps'].get(qid) or result['max_rows']})" for qid in result["truncated"]))
     if result["dims_available"]:
         print(f"dims loaded: {', '.join(result['dims_available'])}")
     if result["dims_missing"]:

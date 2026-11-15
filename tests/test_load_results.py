@@ -299,6 +299,23 @@ def test_truncation_flows_to_findings_meta(tmp_path):
     assert "kept the first 3 rows" in {r["query_id"]: r for r in _sidecar(db)["results"]}[WINDOWED]["message"]
 
 
+def test_a_check_cap_wins_over_the_global_one(tmp_path):
+    export = _make_export(tmp_path, {
+        WINDOWED: {"table": _table(30), "truncated": True, "truncated_windows": [30], "max_rows": 7},
+        POINT_IN_TIME: {"table": _table(0)},
+    }, extra_manifest={"max_rows": 3})
+    db = tmp_path / "audit.duckdb"
+    summary = lr.load_folder(export, db)
+    assert summary["caps"] == {WINDOWED: 7}
+    con = _con(db)
+    try:
+        caps = dict(con.execute("SELECT query_id, max_rows FROM direct_export_findings_meta").fetchall())
+    finally:
+        con.close()
+    assert caps == {WINDOWED: 7, POINT_IN_TIME: 3}
+    assert "kept the first 7 rows" in {r["query_id"]: r for r in _sidecar(db)["results"]}[WINDOWED]["message"]
+
+
 def test_timestamps_are_stored_as_naive_utc(tmp_path):
     aware = pa.array([dt.datetime(2026, 9, 20, 23, 30, tzinfo=dt.timezone(dt.timedelta(hours=2)))],
                      pa.timestamp("us", tz="Europe/Berlin"))

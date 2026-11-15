@@ -104,18 +104,9 @@
 }
 
 /* Money: six tiles as a 3 x 2 ledger, so no tile is orphaned on a second row. */
-.money-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-@media (max-width: 900px) { .money-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
-@media (max-width: 520px) { .money-kpi-grid { grid-template-columns: minmax(0, 1fr) !important; } }
-.money-tile .ov-kpi-value { overflow-wrap: anywhere; }
-.money-tile-chart { margin-top: 4px; }
 .ov-kpi-value.tone-warn { color: var(--st-warn-ink); }
-.money-posture { margin-bottom: var(--exec-gap, 14px); }
 
 /* What moved spend: a delta row opens to the top 3 behind it. */
-.money-waterfall-btn { width: 100%; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
-.money-waterfall-btn:hover { background: var(--surface-2); }
-.money-waterfall-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .money-mover-detail { margin: 0 0 6px 18px; padding: 6px 10px; border-left: 2px solid var(--border); font-size: var(--fs-sm); }
 .money-mover-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .money-mover-detail-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
@@ -124,22 +115,8 @@
 
 /* Calendar months: $ on top, change vs the month before under the name, the month in progress as
    its spend so far inside a hollow bar up to the forecast. */
-.money-mbars { display: flex; align-items: flex-end; gap: 6px; height: 220px; }
-.money-mbar-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; height: 100%; }
-.money-mbar-val { font-size: 11px; color: var(--text-2); white-space: nowrap; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-.money-mbar-track { position: relative; flex: 1 1 auto; width: 100%; max-width: 44px; display: flex; align-items: flex-end; }
-.money-mbar-fill { position: relative; width: 100%; background: var(--c1); border-radius: 3px 3px 0 0; }
 .money-mbar-fill.partial { opacity: .55; }
-.money-mbar-forecast { position: absolute; left: 0; right: 0; bottom: 0; border: 1.5px dashed var(--c1); border-bottom: 0; border-radius: 3px 3px 0 0; box-sizing: border-box; }
-.money-mbar-label { font-size: 11px; color: var(--text-2); margin-top: 4px; }
-.money-mbar-chg { font-size: 10.5px; color: var(--text-3); min-height: 14px; white-space: nowrap; }
 .money-mbar-chg.tone-warn { color: var(--st-warn-ink); }
-@media (max-width: 640px) {
-  .money-mbars { gap: 2px; }
-  .money-mbar-val, .money-mbar-chg { font-size: 9px; }
-  .money-mbar-val { writing-mode: vertical-rl; transform: rotate(180deg); }
-}
-.money-recon { margin-top: 12px; }
 
 /* Shell: how far the owner filter reaches. */
 .owner-reach { font-size: var(--fs-xs); white-space: nowrap; }

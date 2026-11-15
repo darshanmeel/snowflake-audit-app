@@ -36,24 +36,11 @@
 /* ─────────── ChecksList ─────────── */
 .ck-card { padding: 16px 20px; }
 .ck-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.ck-list { display: flex; flex-direction: column; }
-.ck-row {
-  display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 12px;
-  min-height: 44px; padding: 6px 8px; margin: 0 -8px; border: 0; border-top: 1px solid var(--border-subtle);
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px;
-}
-.ck-row:first-child { border-top: 0; }
 .ck-row:hover, .ck-row.selected { background: var(--surface-2); }
-.ck-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ck-name { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ck-fact { font-family: var(--f-mono); font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ck-rows { font-size: 13px; color: var(--link); white-space: nowrap; }
-.ck-foot { display: flex; gap: 16px; padding-top: 10px; }
 .ck-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--link); cursor: pointer; min-height: 32px; }
 .ck-link:hover { text-decoration: underline; }
 @media (max-width: 700px) {
-  .ck-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pill rows" "name name" "fact fact"; row-gap: 4px; }
-  .ck-pill { grid-area: pill; } .ck-name { grid-area: name; white-space: normal; } .ck-fact { grid-area: fact; text-align: left; white-space: normal; }
   .ck-rows { grid-area: rows; justify-self: end; }
 }
 
@@ -200,14 +187,7 @@
 .b2-cmp-val { white-space: nowrap; }
 
 /* Dumbbell */
-.b2-dumbbells { display: flex; flex-direction: column; gap: 8px; }
-.b2-db-row { display: grid; grid-template-columns: minmax(100px, 220px) minmax(70px, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
-.b2-db-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.b2-db-track { position: relative; height: 14px; background: var(--surface-3); border-radius: 7px; }
-.b2-db-span { position: absolute; top: 5px; height: 4px; background: var(--seq-2); }
-.b2-db-dot { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--c1); box-sizing: border-box; }
 .b2-db-dot.after { border-color: var(--st-warn); }
-.b2-db-val { white-space: nowrap; }
 .b2-sw.b2-ring { border-radius: 50%; border: 2px solid var(--c1); box-sizing: border-box; }
 .b2-sw.b2-ring.now { border-color: var(--st-warn); }
 

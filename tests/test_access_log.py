@@ -77,7 +77,7 @@ def test_rollup_counts_every_kind_and_the_kind_filter_finds_procedures():
     analytics = next(r for r in db if r["k"] == "ANALYTICS_DB")
     assert analytics["procedures"] >= 1 and analytics["functions"] >= 1 and analytics["tables"] >= 1
     procs = client.get("/api/access/log/objects", params={"window": 30, "kind": "procedure"}).json()["objects"]
-    assert [o["object_fqn"] for o in procs] == ["ANALYTICS_DB.PUBLIC.LOAD_ORDERS_SP"]
+    assert {o["object_fqn"] for o in procs} == {"ANALYTICS_DB.PUBLIC.LOAD_ORDERS_SP", "ANALYTICS_DB.PUBLIC.NIGHTLY_SP"}
     scoped = client.get("/api/access/log/objects", params={"window": 30, "prefix": "ANALYTICS_DB.MARTS"}).json()["objects"]
     assert scoped and all(o["object_fqn"].startswith("ANALYTICS_DB.MARTS.") for o in scoped)
 
@@ -88,6 +88,60 @@ def test_a_procedure_shows_what_its_queries_did_and_rows_name_it_as_via():
     assert body["kind"] == "PROCEDURE" and did["ANALYTICS_DB.CORE.ORDERS"]["writes"] > 0 and did["RAW_DB.LANDING.ORDERS_RAW"]["reads"] > 0
     orders = client.get("/api/access/log", params={"object": "ANALYTICS_DB.CORE.ORDERS", "window": 30}).json()
     assert any("LOAD_ORDERS_SP" in (w["via"] or "") for w in orders["who"])
+    # a nested CALL: the MERGE names the inner procedure; the outer one only did the inner CALL
+    outer = {r["object_fqn"] for r in client.get("/api/access/log", params={
+        "object": "ANALYTICS_DB.PUBLIC.NIGHTLY_SP", "window": 30}).json()["did"]}
+    assert outer == {"ANALYTICS_DB.PUBLIC.LOAD_ORDERS_SP"}
+    assert did["ANALYTICS_DB.CORE.ORDERS"]["writes"] == 7
+
+
+def test_a_prefix_is_a_name_not_a_like_pattern():
+    assert client.get("/api/access/log/objects", params={"window": 30, "prefix": "ANALYTICS_D_"}).json()["objects"] == []
+
+
+def test_a_cut_export_is_complete_from_the_bucket_after_the_oldest(monkeypatch):
+    monkeypatch.setattr(access_log.app_core_data, "truncation_info", lambda q, *a: {"truncated": True, "max_rows": 10})
+    cut = access_log._cut()
+    days = sorted({str(r["b"])[:10] for r in access_log._rows(f"SELECT DISTINCT bucket_start AS b FROM {access_log.LOG}", [])})
+    hours = sorted({(str(r["d"]), r["h"]) for r in access_log._rows(
+        f"SELECT DISTINCT usage_date AS d, hour_utc AS h FROM {access_log.HOURS}", [])})
+    d, h = hours[1]
+    assert cut["truncated"] and cut["complete_from"] == days[1]
+    assert cut["hours_truncated"] and cut["hours_complete_from"] == (d[:10] if h == 0 else f"{d[:10]} {h:02d}:00")
+    for route, q in (("/api/access/overview", {}), ("/api/access/person", {"user": "ANALYST_DAN"}), ("/api/access/flags", {})):
+        body = client.get(route, params={"window": 30, **q}).json()
+        assert body["hours_truncated"] and body["hours_complete_from"] == cut["hours_complete_from"], route
+
+
+def test_masking_on_keeps_every_real_user_name_out_of_every_access_route(monkeypatch):
+    raw = {r["u"] for r in access_log._rows(f"SELECT DISTINCT user_name AS u FROM {access_log.LOG} "
+                                             f"WHERE user_name IS NOT NULL", [])}
+    monkeypatch.setattr(access_log.identity, "masking_enabled", lambda: True)
+    dan = access_log.identity.format_identity("ANALYST_DAN")
+    routes = [("/api/access/log/objects", {}), ("/api/access/overview", {"heat": "all"}),
+              ("/api/access/log", {"object": "ANALYTICS_DB.CORE.CUSTOMERS"}), ("/api/access/rollup", {}),
+              ("/api/access/apps", {}), ("/api/access/flags", {}), ("/api/access/people", {}),
+              ("/api/access/person", {"user": dan}), ("/api/access/person", {"role": "ANALYST_ROLE"}),
+              ("/api/access/tags", {})]
+    tags = client.get("/api/access/tags").json()["tags"]
+    routes += [("/api/access/tag", {"tag": t["tag_fqn"]}) for t in tags[:3]]
+
+    def strings(v, key=""):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                yield from strings(x, k)
+        elif isinstance(v, list):
+            for x in v:
+                yield from strings(x, key)
+        elif isinstance(v, str) and not key.startswith("object") and key != "heat_objects":  # a user stage is named after its user
+            yield from v.split(", ")
+
+    for route, q in routes:
+        r = client.get(route, params={"window": 30, **q})
+        assert r.status_code == 200, route
+        leaked = raw & set(strings(r.json()))
+        assert not leaked, (route, q, leaked)
+    assert client.get("/api/access/person", params={"user": dan, "window": 30}).json()["tiles"]["objects"]
 
 
 def test_streamlit_apps_list_who_opened_them_and_what_they_read():

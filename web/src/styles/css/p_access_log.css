@@ -46,8 +46,6 @@
 .al-hbars i.on { background: var(--c1); }
 .al-hbars i.off { background: var(--st-warn); }
 .al-haxis { display: grid; grid-template-columns: repeat(24, 1fr); font-size: 10px; color: var(--text-3); }
-.al-share { font-size: 13px; text-align: right; }
-.al-share.hi { color: var(--st-warn); font-weight: 600; }
 .al-hbar3 { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--surface-3); }
 .al-hbar3 i.w { background: var(--c1); } .al-hbar3 i.r { background: var(--c2); } .al-hbar3 i.d { background: var(--c3); }
 .al-key { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
@@ -82,8 +80,6 @@
 .al-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
 .al-two > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .al-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--text-3); }
-.al-heatbox { min-width: 0; }
-.al-sub-h { font-weight: 600; font-size: 13.5px; color: var(--text); }
 .al-heat td.u { max-width: 130px; }
 .al-ramp { display: inline-block; width: 80px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--st-warn) 15%, transparent), var(--st-warn)); }
 .al-hours { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) minmax(150px, 210px) 70px; align-items: center; }
@@ -133,7 +129,6 @@
 .al-heat { width: 100%; table-layout: fixed; }
 .al-heat th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .al-heat td { min-width: 0; padding: 6px 4px; }
-.al-heatbox .al-heat td.u { width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .al-orow { grid-template-columns: minmax(0, 3.2fr) minmax(50px, 1fr) 30px minmax(0, 2fr) 46px; padding-left: 36px; }
 .al-hours { grid-template-columns: minmax(110px, 150px) minmax(0, 1fr) minmax(130px, 160px) 64px; }
 .al-matrix { table-layout: auto; }

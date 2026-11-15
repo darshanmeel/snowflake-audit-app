@@ -2,7 +2,6 @@
    (components/ai_cortex_agents.tsx). Spacing only; the look comes from the shared blocks. */
 
 .cxa-panel > .summary-tile-row { margin-bottom: 14px; }
-.cxa-panel { margin-bottom: 14px; }
 .cxa-block { min-width: 0; }
 .cxa-block-title { display: block; margin-bottom: 8px; }
 .cxa-users { margin-top: 4px; }

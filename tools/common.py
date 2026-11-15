@@ -18,8 +18,6 @@ from app.core.identity import format_identity, is_person_column, mask_value  # n
 DEFAULT_MAX_ROWS = 50_000
 WINDOW_LABELS = (7, 30, 90)
 
-_ALREADY_MASKED_RE = re.compile(r"^\S+ .{0,2}\*\*\*$")
-
 
 def window_plan(days: int) -> list[tuple[int, int]]:
     """Every window label with the days of history it can use, e.g. 30 -> [(7,7),(30,30),(90,30)]."""

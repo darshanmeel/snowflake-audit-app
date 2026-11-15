@@ -53,7 +53,6 @@ MONEY_COLUMN_KIND: dict[str, str] = {
 # Which kinds are counted on the flagged (WARN or CRITICAL) rows only; every other kind is the sum
 # over every row the table lists, so a tile and the chart under it read the same figure.
 FLAGGED_KINDS = frozenset({"waste", "saving", "saving_month", "gap"})
-MONEY_KINDS = frozenset(MONEY_COLUMN_KIND.values()) | {"spend"}
 
 # A prior-period column is never a headline figure by itself.
 _PRIOR_PREFIXES = ("prev_", "previous_", "est_prev_", "est_previous_")

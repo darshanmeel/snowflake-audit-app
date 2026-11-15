@@ -14,12 +14,6 @@ SENTINELS = frozenset({UNTAGGED, MIXED, NONE})
 
 # ---- levels of the nested rollup, outermost first ---------------------------------------------
 LEVELS = ("account", "workspace", "compute", "work")
-LEVEL_LABELS = {
-    "account": "Account",
-    "workspace": "Account tag",
-    "compute": "Warehouse tag",
-    "work": "Query / task tag",
-}
 
 # ---- where a tag value came from ---------------------------------------------------------------
 SOURCE_LABELS = {

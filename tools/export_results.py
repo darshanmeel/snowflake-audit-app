@@ -33,8 +33,9 @@ from app.core import masking as app_masking  # noqa: E402
 from app.core import reasons as app_reasons  # noqa: E402
 from app.core import registry as app_registry  # noqa: E402
 from tools.export_shared import (  # noqa: E402
-    _empty_sql, _item_sql, _literal, account_privileges, fallback_blocked, has_monitor_usage, info_schema_db,
-    normalise, query_feed_gap, rate_sheet_sql, run_all, shim_gap_note, shim_items, shim_rows_sql, shims_in, short,
+    QUERY_FEED_SCANS, _item_sql, _literal, account_privileges, error_code, fallback_blocked, has_monitor_usage,
+    info_schema_db, normalise, not_assessed_rows, query_feed_gap, rate_sheet_sql, row_cap, run_query_feed,
+    run_shims, shim_gap_note, shims_in, short,
 )
 from tools.common import (  # noqa: E402
     DEFAULT_MAX_ROWS,
@@ -183,20 +184,10 @@ def expand_shims(qid: str, stub: str, sql_dir: Path = SQL_DIR) -> str:
     return "\n".join(lines) + "\n" + body.strip() + "\n"
 
 
-
-
 def uses_query_feed(text: str) -> bool:
     """Whether a fallback reads the shared INFORMATION_SCHEMA query feed, directly or through its shim."""
     return any(t in text for t in ("__INCLUDE_is_query_history__", "__IS_QUERY_HISTORY_SCANS__",
                                    "__SHIM_QUERY_HISTORY__"))
-
-
-
-
-
-
-
-
 
 
 def load_dims(sql_dir: Path = SQL_DIR) -> dict[str, str]:
@@ -226,184 +217,6 @@ def transfer_rates(params: dict) -> dict:
     """The egress check's $/TB, so cost_lines prices the same bytes at the same rate."""
     return {"transfer_same_cloud_usd_tb": params.get("same_cloud_usd_per_tb"),
             "transfer_other_cloud_usd_tb": params.get("other_cloud_usd_per_tb")}
-
-
-
-
-QUERY_FEED_SCANS = "__IS_QUERY_HISTORY_SCANS__"
-QUERY_FEED_SLICES = 28  # six-hour slices over the 7 days QUERY_HISTORY keeps
-
-
-
-
-
-
-
-
-
-
-# What one call of an `each:` shim is made for, listed with SHOW.
-SHIM_ITEM_KINDS = {"database": "database", "warehouse": "warehouse", "role": "role",
-                   "database_role": "database role", "policy": "policy"}
-
-
-
-
-
-
-
-
-SHIM_SHOW_CHUNK = 50  # reads of SHOW results joined into one statement
-SHIM_UNION_CHUNK = 100  # results joined per statement when one shim ran in parts
-
-
-def run_query_feed(cur, ctx: dict, sql_dir: Path = SQL_DIR) -> None:
-    """Read the fallbacks' INFORMATION_SCHEMA query history once, as 28 six-hour slices run at once, and
-    keep their query ids in ctx, so each fallback check reads them with RESULT_SCAN. A slice that fails
-    or times out drops only its six hours; the checks that read the feed say how many are missing."""
-    started = time.monotonic()
-    text = (sql_dir / "common" / "is_query_history_feed.sql").read_text(encoding="utf-8")
-    # One fixed end for every slice; the oldest starts 5 minutes inside the 7-day limit when it runs.
-    base = "'" + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S") + "'::TIMESTAMP_LTZ"
-    sqls = []
-    for i in range(QUERY_FEED_SLICES):
-        start = f"DATEADD(hour, -{6 * (i + 1)}, {base})"
-        if i == QUERY_FEED_SLICES - 1:
-            start = f"GREATEST({start}, DATEADD(minute, -10075, CURRENT_TIMESTAMP()))"
-        end = base if i == 0 else f"DATEADD(hour, -{6 * i}, {base})"
-        sql = render(text.replace("__SLICE_START__", start).replace("__SLICE_END__", end),
-                     days=7, params={}, ctx=ctx, sql_dir=sql_dir)
-        assert_read_only(sql)
-        sqls.append(sql)
-    try:
-        results = run_all(cur, sqls, "query history for the INFORMATION_SCHEMA fallbacks")
-    except Exception as exc:  # noqa: BLE001 -- the fallback checks then read "role can't see" with this reason
-        results = [(None, short(exc, 200))] * QUERY_FEED_SLICES
-    ids = [i for i, _ in results if i]
-    errors = [e for _, e in results if e]
-    ctx["query_feed_ids"] = ids
-    ctx["query_feed_missing"] = len(errors)
-    if errors:
-        ctx["query_feed_error"] = errors[0]
-        print(f"warning: {len(errors)} of {QUERY_FEED_SLICES} six-hour slices of the INFORMATION_SCHEMA query "
-              f"history failed: {errors[0]}", file=sys.stderr)
-    print(f"query history for the INFORMATION_SCHEMA fallbacks: {len(ids)} of {QUERY_FEED_SLICES} six-hour "
-          f"slices, {time.monotonic() - started:.1f}s", flush=True)
-
-
-def run_shims(cur, ctx: dict, views: list[str], sql_dir: Path = SQL_DIR) -> None:
-    """Run each shim the fallbacks need once, all at once, and keep its query id in ctx["shim_ids"], so
-    every fallback reads it instead of calling the table functions again. A shim with `each:` runs once
-    per database, warehouse, role or policy (after its `show:` statement when it has one), and the parts
-    are joined; a part that fails drops only that object, and ctx["shim_gaps"] says how many. A shim
-    that needs a privilege the role lacks is not run; a failure is kept and named by each check."""
-    shims = load_shims(sql_dir)
-    for key in ("shim_ids", "shim_errors", "shim_gaps", "shim_sql"):
-        ctx.setdefault(key, {})
-    started = time.monotonic()
-    plans: dict[str, tuple[dict, str, list]] = {}
-    for view in views:
-        head, body = shims[view]
-        why = fallback_blocked(head, ctx)
-        if why:
-            ctx["shim_errors"][view] = why  # each check that needs it names the missing privilege
-            continue
-        try:
-            items: list = [None]
-            if head.get("each"):
-                items = [(k, parts) for k in (x.strip() for x in head["each"].split(","))
-                         for parts in shim_items(cur, k, ctx)]
-            plans[view] = (head, body, items)
-        except Exception as exc:  # noqa: BLE001 -- the listing failing reads as the role gap
-            ctx["shim_errors"][view] = short(exc, 200)
-    if not plans:
-        return
-    # 1. The SHOW statements, all at once.
-    show_jobs = [(view, i, _item_sql(head["show"], *item) if item else head["show"])
-                 for view, (head, _b, items) in plans.items() if head.get("show") for i, item in enumerate(items)]
-    for *_, sql in show_jobs:
-        assert_read_only(sql)
-    show_ids = dict(zip([(v, i) for v, i, _ in show_jobs],
-                        run_all(cur, [s for *_, s in show_jobs], "SHOW for the INFORMATION_SCHEMA stand-ins")))
-    # 2. The bodies: one statement per object, or one per chunk of SHOW reads.
-    jobs: list[tuple[str, str, int]] = []
-    failed: dict[str, list[str]] = {}
-    lost: dict[str, int] = {}
-    for view, (head, body, items) in plans.items():
-        parts = []
-        for i, item in enumerate(items):
-            sql = _item_sql(body, *item) if item else body
-            if head.get("show"):
-                sfqid, err = show_ids[(view, i)]
-                if not sfqid:
-                    failed.setdefault(view, []).append(err or "failed")
-                    lost[view] = lost.get(view, 0) + 1
-                    continue
-                sql = sql.replace("__SHOW__", f"TABLE(RESULT_SCAN({_literal(sfqid)}))")
-            try:
-                sql = render(sql, days=7, params={}, ctx=ctx, sql_dir=sql_dir)
-                assert_read_only(sql)
-            except Exception as exc:  # noqa: BLE001 -- e.g. the query feed it reads did not run
-                failed.setdefault(view, []).append(short(exc, 200))
-                lost[view] = lost.get(view, 0) + 1
-                continue
-            parts.append(sql)
-        if head.get("show"):
-            jobs += [(view, " UNION ALL ".join(f"SELECT * FROM ({p})" for p in parts[k:k + SHIM_SHOW_CHUNK]),
-                      len(parts[k:k + SHIM_SHOW_CHUNK])) for k in range(0, len(parts), SHIM_SHOW_CHUNK)]
-        else:
-            jobs += [(view, p, 1) for p in parts]
-    results = run_all(cur, [sql for _, sql, _n in jobs], "INFORMATION_SCHEMA stand-ins for the fallbacks") if jobs else []
-    ids: dict[str, list[str]] = {view: [] for view in plans}
-    for (view, _sql, n), (sfqid, err) in zip(jobs, results):
-        if sfqid:
-            ids[view].append(sfqid)
-        else:
-            failed.setdefault(view, []).append(err or "failed")
-            lost[view] = lost.get(view, 0) + n
-    # 3. Join the parts of each shim, a hundred results a statement, until one is left.
-    while any(len(v) > 1 for v in ids.values()):
-        joins = [(view, " UNION ALL ".join(f"SELECT * FROM TABLE(RESULT_SCAN({_literal(i)}))"
-                                             for i in v[k:k + SHIM_UNION_CHUNK]))
-                 for view, v in ids.items() if len(v) > 1 for k in range(0, len(v), SHIM_UNION_CHUNK)]
-        for view in {v for v, _ in joins}:
-            ids[view] = []
-        for (view, _sql), (sfqid, err) in zip(joins, run_all(cur, [s for _, s in joins], "joining the stand-ins")):
-            if sfqid:
-                ids[view].append(sfqid)
-            else:
-                ids[view] = [None]  # a join failing loses the whole shim
-                failed.setdefault(view, []).append(err or "failed")
-        for view in [v for v, x in ids.items() if None in x]:
-            ids[view] = []
-    for view, (head, _b, items) in plans.items():
-        errs = failed.get(view) or []
-        if ids[view]:
-            ctx["shim_ids"][view] = ids[view][0]
-            ctx["shim_sql"][view] = shim_rows_sql(cur, ids[view][0])
-        elif items == [] and head.get("columns"):
-            ctx["shim_ids"][view] = "empty"
-            ctx["shim_sql"][view] = "(" + _empty_sql(head["columns"]) + ")"
-        else:
-            ctx["shim_errors"][view] = errs[0] if errs else "nothing to read"
-            print(f"warning: the INFORMATION_SCHEMA stand-in for {view} failed: {ctx['shim_errors'][view]}",
-                  file=sys.stderr)
-            continue
-        if lost.get(view) and head.get("each"):
-            kinds = " or ".join(SHIM_ITEM_KINDS.get(k.strip(), k.strip()) for k in head["each"].split(","))
-            ctx["shim_gaps"][view] = f"{lost[view]} of {len(items)} ({kinds}) could not be read: {errs[0]}"
-    print(f"INFORMATION_SCHEMA stand-ins: {len(ctx['shim_ids'])} of {len(views)} ran, "
-          f"{time.monotonic() - started:.1f}s", flush=True)
-
-
-
-
-
-
-
-
-
-
 
 
 def render(text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path = SQL_DIR) -> str:
@@ -544,8 +357,6 @@ def run_sql(cur, sql: str, qid: str | None = None) -> pa.Table:
     return normalise(table, UPPER_CASE_COLUMNS.get(qid or "", {}))
 
 
-
-
 def default_workers() -> int:
     """1 with browser sign-in, where each extra session would ask the user to sign in again."""
     try:
@@ -674,8 +485,6 @@ def account_context(cur, *, as_of: dt.date, credit_price: float | None,
             "include_snowflake_tasks": bool(settings.get("include_snowflake_tasks", False))}
 
 
-
-
 def org_rate_sql(account_locator: str, as_of: dt.date) -> str:
     """Effective USD per credit (and per TB-day of storage) over the last 90 days of the invoice view.
 
@@ -708,14 +517,6 @@ GROUP BY 1
 
 _VIEW_SCHEMAS = {"ACCOUNT_USAGE", "ORGANIZATION_USAGE", "READER_ACCOUNT_USAGE", "DATA_SHARING_USAGE",
                  "TRUST_CENTER", "LOCAL"}
-
-
-def error_code(exc: Exception) -> str | None:
-    """The Snowflake error number (or SQLSTATE) on a connector exception, for the report."""
-    code = getattr(exc, "errno", None) or getattr(exc, "sqlstate", None)
-    return str(code) if code else None
-
-
 
 
 def probe_visibility(cur, specs, *, as_of: dt.date) -> dict:
@@ -771,10 +572,9 @@ def unreadable_sources(spec, visibility: dict) -> list[str]:
 
 def _run_check(cur, qid: str, text: str, *, labels_days: list[tuple[int, int]], params: dict,
                ctx: dict, max_rows: int, sql_dir: Path, pre: list[str] | None = None) -> tuple[pa.Table, list[int]]:
+    """One check over its windows, each cut at max_rows (row_cap gives it); returns the rows and the cut windows."""
     pre = app_registry.by_id(qid).pre if pre is None else pre
     tables, truncated = [], []
-    # a log-like check declares its own, larger cap (:row_cap)
-    max_rows = int(params.get("row_cap") or max_rows)
     for label, days in labels_days:
         show_ids = [run_show(cur, stmt) for stmt in pre]
         sql = pin_result_scans(render(text, days=days, params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
@@ -823,13 +623,6 @@ def _cutoff(now: dt.datetime, include_today: bool) -> dt.date:
     """The first day the export leaves out: the day after the last complete one (now minus the
     lag), or tomorrow when today's partial day is kept."""
     return (now + dt.timedelta(days=1) if include_today else now - dt.timedelta(hours=LAG_HOURS)).date()
-
-
-def not_assessed_rows(table: pa.Table) -> int:
-    """Rows whose status column reads NOT_ASSESSED (the check could not look, which is not clean)."""
-    if "status" not in table.column_names:
-        return 0
-    return sum(1 for v in table.column("status").to_pylist() if str(v or "").upper() == "NOT_ASSESSED")
 
 
 def _visibility_lines(visibility: dict | None) -> list[str]:
@@ -911,7 +704,7 @@ def render_report(manifest: dict, started: str, finished: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run_export(out_dir: Path, *, windows: int = 30, max_rows: int = DEFAULT_MAX_ROWS,
+def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                credit_price: float | None = None, storage_price: float | None = None,
                ai_credit_price: float | None = None, use_fallbacks: bool = False,
                only: list[str] | None = None, mask: list[str] | None = None, mask_salt: str | None = None,
@@ -972,10 +765,14 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int = DEFAULT_MAX_
         ctx["account_privileges"] = account_privileges(cur) if ctx["info_schema_db"] else set()
         to_run = [fb for q, fb in fallbacks.items()
                   if use_fallbacks or unreadable_sources(app_registry.by_id(q), visibility)]
+        def render7(sql: str) -> str:
+            return render(sql, days=7, params={}, ctx=ctx, sql_dir=sql_dir)
+
         if ctx["info_schema_db"] and any(uses_query_feed(fb) for fb in to_run):
-            run_query_feed(cur, ctx, sql_dir)
+            run_query_feed(cur, ctx, sql_dir, render7, assert_read_only)
         if ctx["info_schema_db"]:
-            run_shims(cur, ctx, sorted({v for fb in to_run for v in shims_in(fb)}), sql_dir)
+            run_shims(cur, ctx, sorted({v for fb in to_run for v in shims_in(fb)}), load_shims(sql_dir),
+                      render7, assert_read_only)
         findings: dict[str, dict] = {}
         total_checks = len(checks)
         lock = threading.Lock()
@@ -1015,21 +812,26 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int = DEFAULT_MAX_
                 fb = fallbacks[qid]
                 head = parse_header(fb)
                 note = head.get("fallback_note")
-                if uses_query_feed(fb) and query_feed_gap(ctx):
-                    note = f"{note}; {query_feed_gap(ctx)}"
-                if shim_gap_note(fb, ctx):
-                    note = f"{note}; {shim_gap_note(fb, ctx)}"
+                feed_gap = query_feed_gap(ctx) if uses_query_feed(fb) else None
+                if feed_gap:
+                    note = f"{note}; {feed_gap}"
+                gaps = shim_gap_note(shims_in(fb), ctx)
+                if gaps:
+                    note = f"{note}; {gaps}"
                 try:
-                    if fallback_blocked(head, ctx):
-                        raise ExportConfigError(fallback_blocked(head, ctx))
+                    blocked_why = fallback_blocked(head, ctx)
+                    if blocked_why:
+                        raise ExportConfigError(blocked_why)
+                    params = params_for(qid, thresholds)
+                    cap = row_cap(params, max_rows, DEFAULT_MAX_ROWS)
                     table, truncated = _run_check(
-                        worker_cursor(), qid, fb, labels_days=labels_days, params=params_for(qid, thresholds),
-                        ctx=ctx, max_rows=max_rows, sql_dir=sql_dir,
+                        worker_cursor(), qid, fb, labels_days=labels_days, params=params,
+                        ctx=ctx, max_rows=cap, sql_dir=sql_dir,
                         pre=[x.strip() for x in head.get("pre", "").split(";") if x.strip()])
                     pq.write_table(table, work / "findings" / f"{qid}.parquet")
                     entry = {"status": "ok" if table.num_rows else "empty",
                              "exported_rows": table.num_rows, "truncated": bool(truncated),
-                             "truncated_windows": truncated, "columns": table.column_names,
+                             "truncated_windows": truncated, "max_rows": cap, "columns": table.column_names,
                              "not_assessed_rows": not_assessed_rows(table), "error": None}
                 except Exception as exc:  # noqa: BLE001 -- the fallback failing: the role gap, or a real failure
                     why = fallback_blocked(head, ctx)
@@ -1059,13 +861,15 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int = DEFAULT_MAX_
                          "duration_s": 0.0, "domain": _domain(qid, text)}
             else:
                 try:
+                    params = params_for(qid, thresholds)
+                    cap = row_cap(params, max_rows, DEFAULT_MAX_ROWS)
                     table, truncated = _run_check(
-                        worker_cursor(), qid, text, labels_days=labels_days, params=params_for(qid, thresholds),
-                        ctx=ctx, max_rows=max_rows, sql_dir=sql_dir)
+                        worker_cursor(), qid, text, labels_days=labels_days, params=params,
+                        ctx=ctx, max_rows=cap, sql_dir=sql_dir)
                     pq.write_table(table, work / "findings" / f"{qid}.parquet")
                     entry = {"status": "ok" if table.num_rows else "empty",
                              "exported_rows": table.num_rows, "truncated": bool(truncated),
-                             "truncated_windows": truncated, "columns": table.column_names,
+                             "truncated_windows": truncated, "max_rows": cap, "columns": table.column_names,
                              "not_assessed_rows": not_assessed_rows(table), "error": None}
                 except Exception as exc:  # noqa: BLE001 -- one check's failure must not stop the rest
                     entry = {"status": "failed", "exported_rows": None, "truncated": False,
@@ -1100,12 +904,12 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int = DEFAULT_MAX_
         (work / "tags_src").mkdir()
         for name, text in load_tag_sources(sql_dir).items():
             try:
-                table, cut = _run_source(cur, name, text, windows=int(windows), ctx=ctx, max_rows=max_rows, sql_dir=sql_dir)
+                table, cut = _run_source(cur, name, text, windows=int(windows), ctx=ctx, max_rows=max_rows or DEFAULT_MAX_ROWS, sql_dir=sql_dir)
                 pq.write_table(table, work / "tags_src" / f"{name}.parquet")
                 tag_sources_ok.append(name)
                 if cut:
                     tag_sources_cut.append(name)
-                    print(f"warning: tag source {name} was cut at {max_rows} rows; spend by tag can read low", file=sys.stderr)
+                    print(f"warning: tag source {name} was cut at {max_rows or DEFAULT_MAX_ROWS} rows; spend by tag can read low", file=sys.stderr)
             except Exception as exc:  # noqa: BLE001 -- a missing source leaves the tag tables unbuilt, never fatal
                 tag_sources_failed[name] = str(exc)[:300]
                 print(f"warning: tag source {name} failed: {str(exc)[:200]}", file=sys.stderr)
@@ -1143,7 +947,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int = DEFAULT_MAX_
                     "storage_source": ctx["storage_price_source"],
                     "ai_credit_price_usd": ctx.get("ai_credit_price_usd"), "ai_source": ctx.get("ai_price_source"),
                     "rate_basis": ctx["rate_basis"]},
-        "max_rows": max_rows, "masked": mask, "include_snowflake_tasks": bool(ctx.get("include_snowflake_tasks")),
+        "max_rows": max_rows or DEFAULT_MAX_ROWS, "masked": mask, "include_snowflake_tasks": bool(ctx.get("include_snowflake_tasks")),
         "findings": dict(sorted(findings.items())),
         "dims": {"available": dims_ok},
         "tag_sources": {"available": tag_sources_ok, "failed": tag_sources_failed, "truncated": tag_sources_cut},
@@ -1302,7 +1106,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="read the checks that have one from INFORMATION_SCHEMA even when ACCOUNT_USAGE is readable "
                         "(to test the fallbacks)")
     p.add_argument("--storage-price", type=float, help="USD per TB-month of storage")
-    p.add_argument("--max-rows", type=int, default=DEFAULT_MAX_ROWS)
+    p.add_argument("--max-rows", type=int, help="rows kept per check and window (default: each check's own cap, else 50,000)")
     p.add_argument("--statement-timeout", type=int, default=DEFAULT_STATEMENT_TIMEOUT_S, metavar="SECONDS",
                    help="cancel any one statement after this long (default %(default)s)")
     p.add_argument("--only", nargs="+", help="run just these check ids")

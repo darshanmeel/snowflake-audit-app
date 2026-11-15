@@ -33,21 +33,7 @@
 .guide2-glossary-row:last-child{ border-bottom: none; }
 .guide2-glossary-k{ font-size: var(--fs-sm); font-weight: 600; margin-bottom: 2px; }
 
-.guide2-cloud{ position: relative; }
-.guide2-cloud-btn{
-  display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
-  font-size: 13px; color: var(--text); cursor: pointer;
-}
-.guide2-cloud-pop{
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 220px;
-  display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-card);
-}
-.guide2-cloud-note{ font-size: 12px; }
-
 .guide2-doclink{ display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
-.guide2-doc-what{ font-size: 12.5px; }
 
 .guide2-footnote{ font-size: 12px; color: var(--text-faint); text-align: center; }
 

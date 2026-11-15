@@ -70,13 +70,25 @@ def _log_or_503(sql: str, params: list) -> list[dict]:
         raise HTTPException(503, "No access log in this export: run it again with sf_use_access_log.")
 
 
+def _complete_from(table: str, bucket: str) -> str | None:
+    """The bucket after the oldest kept one: the cap cuts mid-bucket, so the oldest may be partial."""
+    rows = _hours_or_none(f"SELECT DISTINCT {bucket} AS t FROM {table} ORDER BY t LIMIT 1 OFFSET 1", [])
+    if not rows or rows[0]["t"] is None:
+        return None
+    t = str(rows[0]["t"])
+    return t[:10] if t[11:16] in ("", "00:00") else t[:16]
+
+
 def _cut() -> dict:
-    """Whether the export cut the log at its row cap, and from when it is complete (it keeps the newest)."""
-    if not app_core_data.truncation_info("sf_use_access_log").get("truncated"):
-        return {"truncated": False, "complete_from": None}
-    first = _log_or_503(f"SELECT MIN(bucket_start) AS b FROM {LOG}", [])[0]["b"]
-    # the oldest bucket kept may be partial, so the log is complete from the next one
-    return {"truncated": True, "complete_from": str(first)[:10] if first else None}
+    """Whether the export cut the log and the hours log at their row caps, and from when each is complete
+    (both keep the newest)."""
+    out = {"truncated": False, "complete_from": None, "hours_truncated": False, "hours_complete_from": None}
+    if app_core_data.truncation_info("sf_use_access_log").get("truncated"):
+        out.update(truncated=True, complete_from=_complete_from(LOG, "bucket_start"))
+    if app_core_data.truncation_info("sf_use_access_hours").get("truncated"):
+        out.update(hours_truncated=True, hours_complete_from=_complete_from(
+            HOURS, "CAST(usage_date AS TIMESTAMP) + to_hours(CAST(hour_utc AS BIGINT))"))
+    return out
 
 
 def _sensitive() -> dict:
@@ -119,6 +131,7 @@ def hours_settings() -> dict:
         values.update((app_config.load_thresholds().get("sf_use_access_hours") or {}))
     except Exception:  # noqa: BLE001 -- a broken config falls back to the defaults, the page still shows
         values = {}
+    # whole hours only: the export shifts by DATEADD(hour, ...), so +5:30 cannot be set
     return {"offset": int(values.get("business_utc_offset", 0)), "start": int(values.get("business_start_hour", 7)),
             "end": int(values.get("business_end_hour", 19))}
 
@@ -214,7 +227,7 @@ def get_objects(window: int = 30, search: str = "", sensitive: bool = False, lim
         f"SUM(write_queries) AS writes, SUM(ddl_queries) AS ddl, COUNT(DISTINCT user_name) AS users, "
         f"COUNT(DISTINCT role_name) AS roles, COUNT(DISTINCT client) AS clients, MAX(last_at) AS last_at "
         f"FROM {LOG} WHERE object_fqn IS NOT NULL AND bucket_start >= ? AND bucket_start < ? "
-        f"AND object_fqn ILIKE ? AND (object_fqn = ? OR object_fqn LIKE ? || '.%' OR ? = ''){kind_sql} "
+        f"AND object_fqn ILIKE ? AND (object_fqn = ? OR starts_with(object_fqn, ? || '.') OR ? = ''){kind_sql} "
         f"GROUP BY object_fqn ORDER BY reads + writes + ddl DESC, object_fqn",
         [start, end, f"%{search.strip()}%", prefix, prefix, prefix])
     sens = _sensitive()
@@ -532,7 +545,7 @@ def get_flags(window: int = 30, offset: int | None = None, object: str = "", kin
     for f in flags:
         f["last_at"] = str(f["last_at"])[:10] if f.get("last_at") else None
     return {"window": window, "start": start, "end": end, "offset": offset, "flags": flags,
-            "high": sum(f["severity"] == "high" for f in flags), "medium": sum(f["severity"] == "medium" for f in flags)}
+            "high": sum(f["severity"] == "high" for f in flags), "medium": sum(f["severity"] == "medium" for f in flags), **_cut()}
 
 
 @router.get("/api/access/people")
@@ -575,12 +588,11 @@ def get_person(user: str = "", role: str = "", window: int = 30, split: str = "o
     sens = _sensitive()
     for o in objects:
         o["sensitive"] = sens.get(o["object_fqn"])
-    kinds = []
-    for k, v in KINDS.items():
-        r = _log_or_503(f"SELECT COUNT(DISTINCT object_fqn) AS objects, SUM(read_queries) AS reads, SUM(write_queries) AS writes, "
-                        f"SUM(ddl_queries) AS ddl, MAX(last_at) AS last_at {where} AND object_domain IN {v}", params)[0]
-        if r["objects"]:
-            kinds.append({"kind": k, **r})
+    case = "CASE " + " ".join(f"WHEN object_domain IN {v} THEN '{k}'" for k, v in KINDS.items()) + " END"
+    kinds = sorted((r for r in _log_or_503(
+        f"SELECT {case} AS kind, COUNT(DISTINCT object_fqn) AS objects, SUM(read_queries) AS reads, "
+        f"SUM(write_queries) AS writes, SUM(ddl_queries) AS ddl, MAX(last_at) AS last_at {where} GROUP BY 1", params)
+        if r["kind"]), key=lambda r: list(KINDS).index(r["kind"]))
     apps = []
     if user:
         try:
@@ -602,8 +614,7 @@ def get_person(user: str = "", role: str = "", window: int = 30, split: str = "o
         for r in prof:
             hours["on"][r["h"]] += r["on_hours"] or 0
             hours["off"][r["h"]] += r["off"] or 0
-    if not user:
-        tiles["user_list"] = ", ".join(_who(u) for u in str(tiles.get("user_list") or "").split(", ") if u)
+    tiles["user_list"] = ", ".join(_who(u) for u in str(tiles.get("user_list") or "").split(", ") if u)
     return {"user": _who(real) if user else None, "role": role or None, "window": window, "start": start, "end": end,
             "offset": offset, "tiles": tiles, "objects": objects, "kinds": kinds, "apps": apps, "hours": hours, "per_day": _series(where, params, split), **_cut()}
 
@@ -645,7 +656,7 @@ def get_tag(tag: str, value: str | None = None, window: int = 30) -> dict:
                     f"SELECT o.prefix, l.user_name, l.role_name, SUM(l.read_queries) AS reads, "
                     f"SUM(l.write_queries) AS writes FROM {LOG} l "
                     f"JOIN (SELECT UNNEST(?::VARCHAR[]) AS prefix, UNNEST(?::BOOLEAN[]) AS exact) o "
-                    f"ON l.object_fqn = o.prefix OR (NOT o.exact AND l.object_fqn LIKE o.prefix || '.%') "
+                    f"ON l.object_fqn = o.prefix OR (NOT o.exact AND starts_with(l.object_fqn, o.prefix || '.')) "
                     f"WHERE l.bucket_start >= ? AND l.bucket_start < ? GROUP BY 1, 2, 3 ORDER BY 4 + 5 DESC",
                     [list(exact), list(exact.values()), start, end]):
                 used.setdefault(u.pop("prefix"), []).append({**u, "user_name": _who(u["user_name"])})

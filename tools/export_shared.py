@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import sys
 import time
+from collections.abc import Callable
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -206,9 +209,9 @@ def _empty_sql(columns: str) -> str:
     return "SELECT " + ", ".join(f'CAST(NULL AS {t}) AS "{n}"' for n, t in cols) + " WHERE FALSE"
 
 
-def shim_gap_note(text: str, ctx: dict) -> str | None:
-    """The note a fallback adds when a shim it reads lost some of its parts."""
-    gaps = [f"{v}: {ctx['shim_gaps'][v]}" for v in shims_in(text) if (ctx.get("shim_gaps") or {}).get(v)]
+def shim_gap_note(views: list[str], ctx: dict) -> str | None:
+    """The note a fallback adds when a shim it reads (views) lost some of its parts."""
+    gaps = [f"{v}: {ctx['shim_gaps'][v]}" for v in views if (ctx.get("shim_gaps") or {}).get(v)]
     return "; ".join(gaps) or None
 
 
@@ -294,3 +297,174 @@ GROUP BY kind
 
 def short(exc: Exception, limit: int = 160) -> str:
     return " ".join(str(exc).split())[:limit]
+
+
+def error_code(exc: Exception) -> str | None:
+    """The Snowflake error number (or SQLSTATE) on a connector exception, for the report."""
+    code = getattr(exc, "errno", None) or getattr(exc, "sqlstate", None)
+    return str(code) if code else None
+
+
+def not_assessed_rows(table: pa.Table) -> int:
+    """Rows whose status column reads NOT_ASSESSED (the check could not look, which is not clean)."""
+    if "status" not in table.column_names:
+        return 0
+    return sum(1 for v in table.column("status").to_pylist() if str(v or "").upper() == "NOT_ASSESSED")
+
+
+def row_cap(params: dict, max_rows: int | None, default: int) -> int:
+    """Rows kept per check and window: --max-rows when given, else the check's own :row_cap, else the default."""
+    return int(max_rows or params.get("row_cap") or default)
+
+
+QUERY_FEED_SCANS = "__IS_QUERY_HISTORY_SCANS__"
+QUERY_FEED_SLICES = 28  # six-hour slices over the 7 days QUERY_HISTORY keeps
+
+
+# What one call of an `each:` shim is made for, listed with SHOW.
+SHIM_ITEM_KINDS = {"database": "database", "warehouse": "warehouse", "role": "role",
+                   "database_role": "database role", "policy": "policy"}
+
+
+SHIM_SHOW_CHUNK = 50  # reads of SHOW results joined into one statement
+SHIM_UNION_CHUNK = 100  # results joined per statement when one shim ran in parts
+
+
+def run_query_feed(cur, ctx: dict, queries: Path, render: Callable[[str], str],
+                   check: Callable[[str], None]) -> None:
+    """Read the fallbacks' INFORMATION_SCHEMA query history once, as 28 six-hour slices run at once, and
+    keep their query ids in ctx, so each fallback check reads them with RESULT_SCAN. A slice that fails
+    or times out drops only its six hours; the checks that read the feed say how many are missing.
+    render fills a statement for 7 days (each runner has its own); check refuses anything but a read."""
+    started = time.monotonic()
+    text = (queries / "common" / "is_query_history_feed.sql").read_text(encoding="utf-8")
+    # One fixed end for every slice; the oldest starts 5 minutes inside the 7-day limit when it runs.
+    base = "'" + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S") + "'::TIMESTAMP_LTZ"
+    sqls = []
+    for i in range(QUERY_FEED_SLICES):
+        start = f"DATEADD(hour, -{6 * (i + 1)}, {base})"
+        if i == QUERY_FEED_SLICES - 1:
+            start = f"GREATEST({start}, DATEADD(minute, -10075, CURRENT_TIMESTAMP()))"
+        end = base if i == 0 else f"DATEADD(hour, -{6 * i}, {base})"
+        sql = render(text.replace("__SLICE_START__", start).replace("__SLICE_END__", end))
+        check(sql)
+        sqls.append(sql)
+    try:
+        results = run_all(cur, sqls, "query history for the INFORMATION_SCHEMA fallbacks")
+    except Exception as exc:  # noqa: BLE001 -- the fallback checks then read "role can't see" with this reason
+        results = [(None, short(exc, 200))] * QUERY_FEED_SLICES
+    ids = [i for i, _ in results if i]
+    errors = [e for _, e in results if e]
+    ctx["query_feed_ids"] = ids
+    ctx["query_feed_missing"] = len(errors)
+    if errors:
+        ctx["query_feed_error"] = errors[0]
+        print(f"warning: {len(errors)} of {QUERY_FEED_SLICES} six-hour slices of the INFORMATION_SCHEMA query "
+              f"history failed: {errors[0]}", file=sys.stderr)
+    print(f"query history for the INFORMATION_SCHEMA fallbacks: {len(ids)} of {QUERY_FEED_SLICES} six-hour "
+          f"slices, {time.monotonic() - started:.1f}s", flush=True)
+
+
+def run_shims(cur, ctx: dict, views: list[str], shims: dict[str, tuple[dict, str]],
+              render: Callable[[str], str], check: Callable[[str], None]) -> None:
+    """Run each shim the fallbacks need once, all at once, and keep its query id in ctx["shim_ids"], so
+    every fallback reads it instead of calling the table functions again. A shim with `each:` runs once
+    per database, warehouse, role or policy (after its `show:` statement when it has one), and the parts
+    are joined; a part that fails drops only that object, and ctx["shim_gaps"] says how many. A shim
+    that needs a privilege the role lacks is not run; a failure is kept and named by each check."""
+    for key in ("shim_ids", "shim_errors", "shim_gaps", "shim_sql"):
+        ctx.setdefault(key, {})
+    started = time.monotonic()
+    plans: dict[str, tuple[dict, str, list]] = {}
+    for view in views:
+        head, body = shims[view]
+        why = fallback_blocked(head, ctx)
+        if why:
+            ctx["shim_errors"][view] = why  # each check that needs it names the missing privilege
+            continue
+        try:
+            items: list = [None]
+            if head.get("each"):
+                items = [(k, parts) for k in (x.strip() for x in head["each"].split(","))
+                         for parts in shim_items(cur, k, ctx)]
+            plans[view] = (head, body, items)
+        except Exception as exc:  # noqa: BLE001 -- the listing failing reads as the role gap
+            ctx["shim_errors"][view] = short(exc, 200)
+    if not plans:
+        return
+    # 1. The SHOW statements, all at once.
+    show_jobs = [(view, i, _item_sql(head["show"], *item) if item else head["show"])
+                 for view, (head, _b, items) in plans.items() if head.get("show") for i, item in enumerate(items)]
+    for *_, sql in show_jobs:
+        check(sql)
+    show_ids = dict(zip([(v, i) for v, i, _ in show_jobs],
+                        run_all(cur, [s for *_, s in show_jobs], "SHOW for the INFORMATION_SCHEMA stand-ins")))
+    # 2. The bodies: one statement per object, or one per chunk of SHOW reads.
+    jobs: list[tuple[str, str, int]] = []
+    failed: dict[str, list[str]] = {}
+    lost: dict[str, int] = {}
+    for view, (head, body, items) in plans.items():
+        parts = []
+        for i, item in enumerate(items):
+            sql = _item_sql(body, *item) if item else body
+            if head.get("show"):
+                sfqid, err = show_ids[(view, i)]
+                if not sfqid:
+                    failed.setdefault(view, []).append(err or "failed")
+                    lost[view] = lost.get(view, 0) + 1
+                    continue
+                sql = sql.replace("__SHOW__", f"TABLE(RESULT_SCAN({_literal(sfqid)}))")
+            try:
+                sql = render(sql)
+                check(sql)
+            except Exception as exc:  # noqa: BLE001 -- e.g. the query feed it reads did not run
+                failed.setdefault(view, []).append(short(exc, 200))
+                lost[view] = lost.get(view, 0) + 1
+                continue
+            parts.append(sql)
+        if head.get("show"):
+            jobs += [(view, " UNION ALL ".join(f"SELECT * FROM ({p})" for p in parts[k:k + SHIM_SHOW_CHUNK]),
+                      len(parts[k:k + SHIM_SHOW_CHUNK])) for k in range(0, len(parts), SHIM_SHOW_CHUNK)]
+        else:
+            jobs += [(view, p, 1) for p in parts]
+    results = run_all(cur, [sql for _, sql, _n in jobs], "INFORMATION_SCHEMA stand-ins for the fallbacks") if jobs else []
+    ids: dict[str, list[str]] = {view: [] for view in plans}
+    for (view, _sql, n), (sfqid, err) in zip(jobs, results):
+        if sfqid:
+            ids[view].append(sfqid)
+        else:
+            failed.setdefault(view, []).append(err or "failed")
+            lost[view] = lost.get(view, 0) + n
+    # 3. Join the parts of each shim, a hundred results a statement, until one is left.
+    while any(len(v) > 1 for v in ids.values()):
+        joins = [(view, " UNION ALL ".join(f"SELECT * FROM TABLE(RESULT_SCAN({_literal(i)}))"
+                                             for i in v[k:k + SHIM_UNION_CHUNK]))
+                 for view, v in ids.items() if len(v) > 1 for k in range(0, len(v), SHIM_UNION_CHUNK)]
+        for view in {v for v, _ in joins}:
+            ids[view] = []
+        for (view, _sql), (sfqid, err) in zip(joins, run_all(cur, [s for _, s in joins], "joining the stand-ins")):
+            if sfqid:
+                ids[view].append(sfqid)
+            else:
+                ids[view] = [None]  # a join failing loses the whole shim
+                failed.setdefault(view, []).append(err or "failed")
+        for view in [v for v, x in ids.items() if None in x]:
+            ids[view] = []
+    for view, (head, _b, items) in plans.items():
+        errs = failed.get(view) or []
+        if ids[view]:
+            ctx["shim_ids"][view] = ids[view][0]
+            ctx["shim_sql"][view] = shim_rows_sql(cur, ids[view][0])
+        elif items == [] and head.get("columns"):
+            ctx["shim_ids"][view] = "empty"
+            ctx["shim_sql"][view] = "(" + _empty_sql(head["columns"]) + ")"
+        else:
+            ctx["shim_errors"][view] = errs[0] if errs else "nothing to read"
+            print(f"warning: the INFORMATION_SCHEMA stand-in for {view} failed: {ctx['shim_errors'][view]}",
+                  file=sys.stderr)
+            continue
+        if lost.get(view) and head.get("each"):
+            kinds = " or ".join(SHIM_ITEM_KINDS.get(k.strip(), k.strip()) for k in head["each"].split(","))
+            ctx["shim_gaps"][view] = f"{lost[view]} of {len(items)} ({kinds}) could not be read: {errs[0]}"
+    print(f"INFORMATION_SCHEMA stand-ins: {len(ctx['shim_ids'])} of {len(views)} ran, "
+          f"{time.monotonic() - started:.1f}s", flush=True)

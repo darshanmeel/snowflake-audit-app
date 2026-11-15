@@ -185,3 +185,24 @@ def test_fixed_values_stay_when_a_name_equals_them():
     assert out.column("client").to_pylist() == ["unknown"]
     assert out.column("statement_types").to_pylist() == ["SELECT, MERGE"]
     assert out.column("role_name").to_pylist() != ["UNKNOWN"]
+
+
+@pytest.mark.parametrize("check, row, names", [
+    ("sf_use_streamlit_access", {"app_name": "SALESDB.APPS.SALES_APP", "database_name": "SALESDB"},
+     ["SALESDB", "APPS", "SALES_APP"]),
+    ("sf_use_access_log", {"via": "procedure ETL.LOAD.LOAD_PEOPLE_PROC", "object_name": "HR.CORE.PEOPLE"},
+     ["ETL", "LOAD", "LOAD_PEOPLE_PROC", "PEOPLE"]),
+    ("sf_gov_file_downloads", {"source_tables": "HR.CORE.SALARY, HR.CORE.PEOPLE",
+                               "sensitive_tables": "HR.CORE.SALARY"}, ["HR", "CORE", "SALARY", "PEOPLE"]),
+])
+def test_new_check_columns_are_masked(tmp_path, check, row, names):
+    """Names seen only in these columns are masked, a full name part by part, and via keeps its word."""
+    pq.write_table(pa.table({k: [v] for k, v in row.items()}), tmp_path / f"{check}.parquet")
+    masking.mask_folder(tmp_path, "all", "x")
+    out = pq.read_table(tmp_path / f"{check}.parquet").to_pylist()[0]
+    text = json.dumps(out)
+    assert not [n for n in names if re.search(rf"\b{n}\b", text)], text
+    if "via" in out:
+        assert out["via"].startswith("procedure db_") and out["via"].count(".") == 2
+    if "app_name" in out:
+        assert out["app_name"].split(".")[0] == out["database_name"]

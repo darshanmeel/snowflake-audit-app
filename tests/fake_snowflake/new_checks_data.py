@@ -767,7 +767,7 @@ def policy_hits(b: _B) -> None:
                  end_time=_ts(b.back(2 + k), 11, 1), execution_time=1000, total_elapsed_time=1000)
             b.au("ACCESS_HISTORY", query_id=qid, query_start_time=_ts(b.back(2 + k), 11), user_name=user,
                  direct_objects_accessed=[], base_objects_accessed=[], objects_modified=[],
-                 policies_referenced=pols, root_query_id=qid)
+                 policies_referenced=pols, root_query_id=None)
     # a policy changed: SECURITYADMIN alters MASK_EMAIL
     b.au("QUERY_HISTORY", query_id="01pol-ddl", user_name="ADMIN_ALICE", role_name="SECURITYADMIN",
          query_type="ALTER_MASKING_POLICY", execution_status="SUCCESS", warehouse_id=1003, warehouse_name="WH_BI",
@@ -776,7 +776,7 @@ def policy_hits(b: _B) -> None:
          direct_objects_accessed=[], base_objects_accessed=[], objects_modified=[], policies_referenced=[],
          object_modified_by_ddl={"objectDomain": "Masking Policy", "objectId": 9400,
                                  "objectName": "ANALYTICS_DB.PUBLIC.MASK_EMAIL", "operationType": "ALTER"},
-         root_query_id="01pol-ddl")
+         root_query_id=None)
 
 
 def access_extras(b: _B) -> None:
@@ -805,8 +805,10 @@ def access_extras(b: _B) -> None:
         b.au("QUERY_HISTORY", query_id=qid, user_name=user, role_name=role, session_id=sid, query_type=qtype,
              execution_status="SUCCESS", warehouse_id=1003, warehouse_name="WH_BI", start_time=at,
              end_time=at, execution_time=900, total_elapsed_time=900, **extra)
-        root = ah.pop("root_query_id", qid)
-        b.au("ACCESS_HISTORY", query_id=qid, query_start_time=at, user_name=user, root_query_id=root,
+        # top-level queries have no parent or root, as in Snowflake
+        root = ah.pop("root_query_id", None)
+        parent = ah.pop("parent_query_id", root)
+        b.au("ACCESS_HISTORY", query_id=qid, query_start_time=at, user_name=user, parent_query_id=parent, root_query_id=root,
              **{"direct_objects_accessed": [], "base_objects_accessed": [], "objects_modified": [], "policies_referenced": [], **ah})
 
     sat = b.back(2)   # the as-of date is a Monday, so two days back is a Saturday
@@ -821,14 +823,19 @@ def access_extras(b: _B) -> None:
       {"object_modified_by_ddl": {"objectDomain": "Table", "objectId": 5008, "objectName": "ANALYTICS_DB.CORE.CUSTOMERS",
                                   "operationType": "ALTER"}})
 
-    # a procedure: SVC_ETL calls LOAD_ORDERS_SP, which reads ORDERS_RAW and merges into ORDERS (root_query_id links them)
+    # a procedure: SVC_ETL calls LOAD_ORDERS_SP, which reads ORDERS_RAW and merges into ORDERS (parent_query_id links
+    # them); on day 1 NIGHTLY_SP calls it, so that MERGE has the inner CALL as parent and NIGHTLY_SP's CALL as root
     proc = {"objectDomain": "Procedure", "objectId": 8801, "objectName": "ANALYTICS_DB.PUBLIC.LOAD_ORDERS_SP"}
+    outer = {"objectDomain": "Procedure", "objectId": 8803, "objectName": "ANALYTICS_DB.PUBLIC.NIGHTLY_SP"}
     raw = {"objectDomain": "Table", "objectId": 5001, "objectName": "RAW_DB.LANDING.ORDERS_RAW", "columns": [{"columnId": 1, "columnName": "ID"}]}
+    q("01sp-nightly-1", "SVC_ETL", "ETL_ROLE", 91003, "CALL", _ts(b.back(1), 2, 59), {"base_objects_accessed": [outer]})
     for k in range(1, 8):
         call = f"01sp-call-{k}"
-        q(call, "SVC_ETL", "ETL_ROLE", 91003, "CALL", _ts(b.back(k), 3), {"base_objects_accessed": [proc]})
+        nested = {"root_query_id": "01sp-nightly-1"} if k == 1 else {}
+        q(call, "SVC_ETL", "ETL_ROLE", 91003, "CALL", _ts(b.back(k), 3), {"base_objects_accessed": [proc], **nested})
         q(f"01sp-merge-{k}", "SVC_ETL", "ETL_ROLE", 91003, "MERGE", _ts(b.back(k), 3, 1),
-          {"base_objects_accessed": [raw], "objects_modified": [orders], "root_query_id": call})
+          {"base_objects_accessed": [raw], "objects_modified": [orders], "parent_query_id": call,
+           "root_query_id": nested.get("root_query_id", call)})
     # a function: ANALYST_DAN calls a UDF in a SELECT
     fn = {"objectDomain": "Function", "objectId": 8802, "objectName": "ANALYTICS_DB.PUBLIC.FORMAT_PHONE"}
     for k in range(1, 4):

@@ -55,8 +55,6 @@ export interface WasteEntry {
   unpriced: boolean;
 }
 
-export const WASTE_DOLLAR_COLUMNS = ["est_wasted_usd_list", "total_est_wasted_usd_list", "wasted_usd", "est_idle_usd_list"];
-
 // The unit an item's $ is in: "waste" (window), "saving" (window), "month", or null (flagged only).
 export function wasteUnitOf(item: WasteItem): "waste" | "saving" | "month" | null {
   if (item.dollarCol) return "waste";

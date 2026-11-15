@@ -345,19 +345,6 @@ export function ChartCard({ title, subtitle, onToggleTable, showingTable, onOpen
   );
 }
 
-// StateNote: takes the chart's
-// own slot and height and is never blank. Six states, each worded so the reader can tell "nothing
-// happened here" apart from "nothing was found" apart from "we could not tell" -- the same
-// distinction the rest of the app already draws (bandOf/isUncertainBand above), given its own
-// reusable shape for chart space. No existing chart is rewired to it.
-//   loading        -- skeleton bars, no spinner
-//   ok_empty       -- nothing flagged (a verified, judged zero)
-//   empty_window   -- a real but unjudged zero: "Not a verified zero."
-//   hidden_filters -- rows exist, the current filters hide every one
-//   not_assessed   -- a gap, not a pass
-//   error          -- a local read failed
-export const STATE_NOTE_KINDS = ["loading", "ok_empty", "empty_window", "hidden_filters", "not_assessed", "error"];
-
 // ═══════════════════════ Redesign shared-base primitives (section 1-5 of the brief) ═══════════════════════
 
 // The whole page as the browser's print dialog sees it; "Save as PDF" is that dialog's own option.

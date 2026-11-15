@@ -380,7 +380,7 @@ steps by hand: `python tools/export_results.py --out <folder> [options]`, then
 | `--out DIR` | Output folder, outside the repo. |
 | `--windows DAYS` | Days to export (30). |
 | `--credit-price`, `--ai-credit-price`, `--storage-price` | Prices in USD (see "Prices"). |
-| `--max-rows N` | Rows kept per check, worst first (50,000). |
+| `--max-rows N` | Rows kept per check, worst first (50,000). Log checks keep their own larger cap unless this is given. |
 | `--statement-timeout SECONDS` | Time limit per statement (900). |
 | `--workers N` | Checks run at once, each on its own session (4, or 1 with browser sign-in). |
 | `--only ID ...` | Only these checks. |

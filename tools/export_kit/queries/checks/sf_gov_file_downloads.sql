@@ -24,10 +24,13 @@
 --   to the sensitive tables to alert on or block unloads and downloads (config)
 -- next: sf_sec_data_movement_violations
 -- empty_if: role_cannot_see, no_activity
+-- not_assessed_reasons: no_access_history: the unload has no ACCESS_HISTORY row (Standard edition, the lag,
+--   or the role cannot see it), so its source tables are not known
 -- caveats: Snowflake does not log result downloads from Snowsight or what a driver (ODBC, JDBC, Excel,
 --   BI tools) fetches; the reads behind them are in sf_use_access_log by client. A GET that succeeds means
 --   Snowflake allowed the transfer, not that the file arrived. Stage and source tables need ACCESS_HISTORY
---   (Enterprise); without it they are NULL.
+--   (Enterprise); without it they are NULL and a person's unload reads NOT_ASSESSED. A user stage is
+--   private to its user, so a GET from one is matched only to that user's own unloads.
 WITH -- Columns marked sensitive by a tag (Snowflake's SEMANTIC_CATEGORY / PRIVACY_CATEGORY system tags, or a
 -- custom tag whose name says PII, sensitive, confidential, PHI, PCI, GDPR, personal or restricted), with
 -- whether a masking policy covers them directly or through a tag on the column, table, schema or database.
@@ -179,14 +182,16 @@ ss AS (
 ),
 rows_q AS (
   SELECT q.*, DATE(q.start_time) AS usage_date, COALESCE(NULLIF(ss.client, ''), 'unknown') AS client,
-         COALESCE(st.stage_name, '(not in ACCESS_HISTORY)') AS stage_name
+         COALESCE(st.stage_name, '(not in ACCESS_HISTORY)') AS stage_name, h.query_id IS NOT NULL AS in_history
   FROM q
   LEFT JOIN ss ON ss.session_id = q.session_id
   LEFT JOIN stages st ON st.query_id = q.query_id
+  LEFT JOIN (SELECT DISTINCT query_id FROM ah) h ON h.query_id = q.query_id
 ),
 -- stages that an unload of a sensitive table wrote to: a later GET from them takes that data out
 sens_stages AS (
-  SELECT DISTINCT r.stage_name
+  -- every user stage reads '(user stage)', so it is keyed by its user too
+  SELECT DISTINCT r.stage_name, IFF(r.stage_name = '(user stage)', r.user_name, NULL) AS stage_user
   FROM rows_q r JOIN src_s s ON s.query_id = r.query_id AND s.is_sensitive
   WHERE r.kind = 'UNLOAD'
 ),
@@ -194,7 +199,8 @@ g AS (
   SELECT r.usage_date, r.user_name, r.role_name, r.client, r.kind, r.stage_name,
          COUNT(DISTINCT r.query_id) AS queries, SUM(r.rows_unloaded) AS rows_unloaded,
          SUM(r.outbound_bytes) / POWER(1024, 3) AS outbound_gb,
-         MIN(r.start_time) AS first_at, MAX(r.start_time) AS last_at
+         MIN(r.start_time) AS first_at, MAX(r.start_time) AS last_at,
+         COUNT_IF(NOT r.in_history) AS no_history_queries
   FROM rows_q r
   GROUP BY 1, 2, 3, 4, 5, 6
 ),
@@ -207,21 +213,27 @@ t AS (
          COUNT(DISTINCT IFF(s.is_sensitive, s.table_fqn, NULL)) AS sensitive_table_count
   FROM rows_q r JOIN src_s s ON s.query_id = r.query_id
   GROUP BY 1, 2, 3, 4, 5, 6
+),
+f AS (
+  SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, g.usage_date, g.user_name,
+         COALESCE(u.user_type, 'UNKNOWN') AS user_type, g.role_name, g.client, g.kind, g.stage_name,
+         g.queries, g.rows_unloaded, g.outbound_gb, COALESCE(t.source_table_count, 0) AS source_table_count,
+         NULLIF(t.source_tables, '') AS source_tables, NULLIF(t.sensitive_tables, '') AS sensitive_tables,
+         COALESCE(t.sensitive_table_count, 0) AS sensitive_table_count,
+         ss2.stage_name IS NOT NULL AS stage_had_sensitive_unload, g.first_at, g.last_at,
+         CASE WHEN COALESCE(u.user_type, 'UNKNOWN') IN ('SERVICE', 'LEGACY_SERVICE') THEN 'OK'
+              WHEN COALESCE(t.sensitive_table_count, 0) > 0 THEN 'WARN'
+              WHEN g.kind = 'GET' AND ss2.stage_name IS NOT NULL THEN 'WARN'
+              WHEN g.kind = 'UNLOAD' AND g.no_history_queries > 0 THEN 'NOT_ASSESSED'
+              ELSE 'OK' END AS status
+  FROM g
+  LEFT JOIN t ON t.usage_date = g.usage_date AND t.user_name IS NOT DISTINCT FROM g.user_name
+   AND t.role_name IS NOT DISTINCT FROM g.role_name AND t.client = g.client AND t.kind = g.kind
+   AND t.stage_name = g.stage_name
+  LEFT JOIN sf_sec_users u ON u.user_name = g.user_name
+  LEFT JOIN sens_stages ss2 ON ss2.stage_name = g.stage_name AND ss2.stage_name <> '(not in ACCESS_HISTORY)'
+   AND ss2.stage_user IS NOT DISTINCT FROM IFF(g.stage_name = '(user stage)', g.user_name, NULL)
 )
-SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, g.usage_date, g.user_name,
-       COALESCE(u.user_type, 'UNKNOWN') AS user_type, g.role_name, g.client, g.kind, g.stage_name,
-       g.queries, g.rows_unloaded, g.outbound_gb, COALESCE(t.source_table_count, 0) AS source_table_count,
-       NULLIF(t.source_tables, '') AS source_tables, NULLIF(t.sensitive_tables, '') AS sensitive_tables,
-       COALESCE(t.sensitive_table_count, 0) AS sensitive_table_count,
-       ss2.stage_name IS NOT NULL AS stage_had_sensitive_unload, g.first_at, g.last_at,
-       CASE WHEN COALESCE(u.user_type, 'UNKNOWN') IN ('SERVICE', 'LEGACY_SERVICE') THEN 'OK'
-            WHEN COALESCE(t.sensitive_table_count, 0) > 0 THEN 'WARN'
-            WHEN g.kind = 'GET' AND ss2.stage_name IS NOT NULL THEN 'WARN'
-            ELSE 'OK' END AS status
-FROM g
-LEFT JOIN t ON t.usage_date = g.usage_date AND t.user_name IS NOT DISTINCT FROM g.user_name
- AND t.role_name IS NOT DISTINCT FROM g.role_name AND t.client = g.client AND t.kind = g.kind
- AND t.stage_name = g.stage_name
-LEFT JOIN sf_sec_users u ON u.user_name = g.user_name
-LEFT JOIN sens_stages ss2 ON ss2.stage_name = g.stage_name AND ss2.stage_name <> '(not in ACCESS_HISTORY)'
-ORDER BY g.usage_date DESC, g.user_name, g.kind
+SELECT f.*, IFF(f.status = 'NOT_ASSESSED', 'no_access_history', NULL) AS not_assessed_reason
+FROM f
+ORDER BY f.usage_date DESC, f.user_name, f.kind

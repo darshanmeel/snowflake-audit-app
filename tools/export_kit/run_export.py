@@ -159,7 +159,9 @@ _FQN_LAST_KIND = {"task_full_name": "task", "root_task_full_name": "task", "job_
                   "last_first_error_task_name": "task"}
 _FQN_RE = re.compile(r"(_fqn|_full_name)$")
 _FQN_COLUMNS = {"object_name", "job_id", "sample_tables", "sample_objects", "sample_sources", "sample_targets",
-                "source_fqn", "target_fqn", "table_fqn"}
+                "source_fqn", "target_fqn", "table_fqn", "app_name", "source_tables", "sensitive_tables"}
+# A word, a space, then a full name: 'procedure DB.S.P' or 'streamlit DB.S.APP'. The word stays.
+_PREFIXED_FQN_COLUMNS = {"via"}
 # DB.SCHEMA.NAME inside free text: masked by position, so a database that shares a table's name
 # still gets the database token.
 _DOTTED_RE = re.compile(r'(?<![A-Za-z0-9_$."])((?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)(?:\.(?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)){2})(?![A-Za-z0-9_$"])')
@@ -265,7 +267,7 @@ class Masker:
 
     # -- which column holds what --------------------------------------------------------------
     def column_rule(self, name: str, columns: list[str]):
-        """(handler, kind) for a column: 'one', 'list', 'fqn', 'grantee' or 'text'."""
+        """(handler, kind) for a column: 'one', 'list', 'fqn', 'prefixed', 'grantee' or 'text'."""
         col = name.lower()
         if col in _FIXED_WORDS:
             return "keep", None
@@ -273,6 +275,8 @@ class Masker:
             return "grantee", None
         if _PERSON_RE.match(col):
             return ("list" if col in _PERSON_LIST else "one"), "user"
+        if col in _PREFIXED_FQN_COLUMNS:
+            return "prefixed", "object"
         if col in _FQN_COLUMNS or _FQN_RE.search(col):
             return "fqn", _FQN_LAST_KIND.get(col, "schema" if col == "schema_fqn" else "object")
         for kind, cols in _KIND_COLUMNS.items():
@@ -306,6 +310,9 @@ class Masker:
             if len(parts) >= 2 and parts[0].strip().upper() in _SYSTEM["database"]:
                 return value  # a SNOWFLAKE.* view or function is Snowflake's, not the account's
             return ".".join(self.token(k, p) for p, k in zip(parts, _fqn_kinds(len(parts), kind)))
+        if handler == "prefixed":
+            word, sep, rest = value.partition(" ")
+            return word + sep + self.cell("fqn", kind, rest) if sep else self.cell("fqn", kind, value)
         if handler == "grantee":
             gk = self._grantee_kind(row_type)
             return self.token(gk, value) if gk else self.text(value)
@@ -631,9 +638,9 @@ def _empty_sql(columns: str) -> str:
     return "SELECT " + ", ".join(f'CAST(NULL AS {t}) AS "{n}"' for n, t in cols) + " WHERE FALSE"
 
 
-def shim_gap_note(text: str, ctx: dict) -> str | None:
-    """The note a fallback adds when a shim it reads lost some of its parts."""
-    gaps = [f"{v}: {ctx['shim_gaps'][v]}" for v in shims_in(text) if (ctx.get("shim_gaps") or {}).get(v)]
+def shim_gap_note(views: list[str], ctx: dict) -> str | None:
+    """The note a fallback adds when a shim it reads (views) lost some of its parts."""
+    gaps = [f"{v}: {ctx['shim_gaps'][v]}" for v in views if (ctx.get("shim_gaps") or {}).get(v)]
     return "; ".join(gaps) or None
 
 
@@ -719,19 +726,28 @@ GROUP BY kind
 
 def short(exc: Exception, limit: int = 160) -> str:
     return " ".join(str(exc).split())[:limit]
-# ---- end of shared ----
+
+
+def error_code(exc: Exception) -> str | None:
+    """The Snowflake error number (or SQLSTATE) on a connector exception, for the report."""
+    code = getattr(exc, "errno", None) or getattr(exc, "sqlstate", None)
+    return str(code) if code else None
+
+
+def not_assessed_rows(table: pa.Table) -> int:
+    """Rows whose status column reads NOT_ASSESSED (the check could not look, which is not clean)."""
+    if "status" not in table.column_names:
+        return 0
+    return sum(1 for v in table.column("status").to_pylist() if str(v or "").upper() == "NOT_ASSESSED")
+
+
+def row_cap(params: dict, max_rows: int | None, default: int) -> int:
+    """Rows kept per check and window: --max-rows when given, else the check's own :row_cap, else the default."""
+    return int(max_rows or params.get("row_cap") or default)
 
 
 QUERY_FEED_SCANS = "__IS_QUERY_HISTORY_SCANS__"
 QUERY_FEED_SLICES = 28  # six-hour slices over the 7 days QUERY_HISTORY keeps
-
-
-
-
-
-
-
-
 
 
 # What one call of an `each:` shim is made for, listed with SHOW.
@@ -739,20 +755,16 @@ SHIM_ITEM_KINDS = {"database": "database", "warehouse": "warehouse", "role": "ro
                    "database_role": "database role", "policy": "policy"}
 
 
-
-
-
-
-
-
 SHIM_SHOW_CHUNK = 50  # reads of SHOW results joined into one statement
 SHIM_UNION_CHUNK = 100  # results joined per statement when one shim ran in parts
 
 
-def run_query_feed(cur, ctx: dict, queries: Path) -> None:
+def run_query_feed(cur, ctx: dict, queries: Path, render: Callable[[str], str],
+                   check: Callable[[str], None]) -> None:
     """Read the fallbacks' INFORMATION_SCHEMA query history once, as 28 six-hour slices run at once, and
     keep their query ids in ctx, so each fallback check reads them with RESULT_SCAN. A slice that fails
-    or times out drops only its six hours; the checks that read the feed say how many are missing."""
+    or times out drops only its six hours; the checks that read the feed say how many are missing.
+    render fills a statement for 7 days (each runner has its own); check refuses anything but a read."""
     started = time.monotonic()
     text = (queries / "common" / "is_query_history_feed.sql").read_text(encoding="utf-8")
     # One fixed end for every slice; the oldest starts 5 minutes inside the 7-day limit when it runs.
@@ -763,9 +775,8 @@ def run_query_feed(cur, ctx: dict, queries: Path) -> None:
         if i == QUERY_FEED_SLICES - 1:
             start = f"GREATEST({start}, DATEADD(minute, -10075, CURRENT_TIMESTAMP()))"
         end = base if i == 0 else f"DATEADD(hour, -{6 * i}, {base})"
-        sql = render(text.replace("__SLICE_START__", start).replace("__SLICE_END__", end),
-                     days=7, params={}, ctx=ctx)
-        assert_read_only(sql)
+        sql = render(text.replace("__SLICE_START__", start).replace("__SLICE_END__", end))
+        check(sql)
         sqls.append(sql)
     try:
         results = run_all(cur, sqls, "query history for the INFORMATION_SCHEMA fallbacks")
@@ -783,13 +794,13 @@ def run_query_feed(cur, ctx: dict, queries: Path) -> None:
           f"slices, {time.monotonic() - started:.1f}s", flush=True)
 
 
-def run_shims(cur, ctx: dict, views: list[str], queries: Path) -> None:
+def run_shims(cur, ctx: dict, views: list[str], shims: dict[str, tuple[dict, str]],
+              render: Callable[[str], str], check: Callable[[str], None]) -> None:
     """Run each shim the fallbacks need once, all at once, and keep its query id in ctx["shim_ids"], so
     every fallback reads it instead of calling the table functions again. A shim with `each:` runs once
     per database, warehouse, role or policy (after its `show:` statement when it has one), and the parts
     are joined; a part that fails drops only that object, and ctx["shim_gaps"] says how many. A shim
     that needs a privilege the role lacks is not run; a failure is kept and named by each check."""
-    shims = load_shims(queries)
     for key in ("shim_ids", "shim_errors", "shim_gaps", "shim_sql"):
         ctx.setdefault(key, {})
     started = time.monotonic()
@@ -814,7 +825,7 @@ def run_shims(cur, ctx: dict, views: list[str], queries: Path) -> None:
     show_jobs = [(view, i, _item_sql(head["show"], *item) if item else head["show"])
                  for view, (head, _b, items) in plans.items() if head.get("show") for i, item in enumerate(items)]
     for *_, sql in show_jobs:
-        assert_read_only(sql)
+        check(sql)
     show_ids = dict(zip([(v, i) for v, i, _ in show_jobs],
                         run_all(cur, [s for *_, s in show_jobs], "SHOW for the INFORMATION_SCHEMA stand-ins")))
     # 2. The bodies: one statement per object, or one per chunk of SHOW reads.
@@ -833,8 +844,8 @@ def run_shims(cur, ctx: dict, views: list[str], queries: Path) -> None:
                     continue
                 sql = sql.replace("__SHOW__", f"TABLE(RESULT_SCAN({_literal(sfqid)}))")
             try:
-                sql = render(sql, days=7, params={}, ctx=ctx)
-                assert_read_only(sql)
+                sql = render(sql)
+                check(sql)
             except Exception as exc:  # noqa: BLE001 -- e.g. the query feed it reads did not run
                 failed.setdefault(view, []).append(short(exc, 200))
                 lost[view] = lost.get(view, 0) + 1
@@ -886,20 +897,7 @@ def run_shims(cur, ctx: dict, views: list[str], queries: Path) -> None:
             ctx["shim_gaps"][view] = f"{lost[view]} of {len(items)} ({kinds}) could not be read: {errs[0]}"
     print(f"INFORMATION_SCHEMA stand-ins: {len(ctx['shim_ids'])} of {len(views)} ran, "
           f"{time.monotonic() - started:.1f}s", flush=True)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+# ---- end of shared ----
 
 
 def load_shims(queries: Path) -> dict[str, tuple[dict, str]]:
@@ -1023,8 +1021,6 @@ def connect(timeout_s: int, query_tag: str):
     return snowflake.connector.connect(**{k: v for k, v in kwargs.items() if v is not None})
 
 
-
-
 def run_show(cur, sql: str) -> None:
     """A SHOW that a check then reads with RESULT_SCAN; never fetched here."""
     assert_read_only(sql)
@@ -1039,13 +1035,6 @@ def run_sql(cur, sql: str, name: str = "") -> pa.Table:
     if table is None:
         table = pa.table({d[0]: pa.array([], pa.null()) for d in cur.description or []})
     return normalise(table, UPPER_CASE_COLUMNS.get(name, {}))
-
-
-def error_code(exc: Exception) -> str | None:
-    code = getattr(exc, "errno", None) or getattr(exc, "sqlstate", None)
-    return str(code) if code else None
-
-
 
 
 def normalise_edition(value) -> str | None:
@@ -1082,8 +1071,6 @@ def detect_edition(cur) -> dict:
     if evidence:
         return {"edition": "ENTERPRISE", "source": "feature_evidence", "evidence": evidence}
     return {"edition": None, "source": None, "evidence": []}
-
-
 
 
 def org_rate_sql(account_locator: str, as_of: dt.date) -> str:
@@ -1152,14 +1139,6 @@ def account_context(cur, *, as_of: dt.date, credit_price, storage_price, ai_cred
             "rate_basis": {k: {"days": v.get("days"), "usage": v.get("usage")} for k, v in by_type.items()} or None}
 
 
-
-
-
-
-
-
-
-
 def probe_visibility(cur, checks: dict, *, as_of: dt.date) -> dict:
     """Which views and SHOW commands the role can read (LIMIT 0), and warehouses SHOW leaves out."""
     views = sorted({src for c in checks.values() for src in c["sources"] if src.split(".")[0] in VIEW_SCHEMAS})
@@ -1218,9 +1197,8 @@ def _labelled(table: pa.Table, label: int) -> pa.Table:
 
 
 def run_windows(cur, name: str, text: str, *, labels_days, params, pre, ctx, max_rows, check: bool):
+    """One check or tag source over its windows, each cut at max_rows; returns the rows and the cut windows."""
     tables, truncated = [], []
-    # a log-like check declares its own, larger cap (:row_cap)
-    max_rows = int(params.get("row_cap") or max_rows)
     for label, days in labels_days:
         for stmt in pre:
             run_show(cur, stmt)
@@ -1231,12 +1209,6 @@ def run_windows(cur, name: str, text: str, *, labels_days, params, pre, ctx, max
         table = _labelled(table, label)
         tables.append(blank_unflagged_waste(table) if check else table)
     return pa.concat_tables(tables, promote_options="permissive"), truncated
-
-
-def not_assessed_rows(table: pa.Table) -> int:
-    if "status" not in table.column_names:
-        return 0
-    return sum(1 for v in table.column("status").to_pylist() if str(v or "").upper() == "NOT_ASSESSED")
 
 
 def is_access_error(exc: Exception) -> bool:
@@ -1312,7 +1284,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
               file=sys.stderr)
     index = json.loads((queries / "index.json").read_text(encoding="utf-8"))
     defaults = index["defaults"]
-    max_rows = int(max_rows or defaults["max_rows"])
+    default_rows = int(defaults["max_rows"])
     include_today = defaults["include_today"] if include_today is None else include_today
     now = now or dt.datetime.now(dt.timezone.utc)
     # The first day left out: tomorrow when today's partial day is kept, else the day after the last full one.
@@ -1363,10 +1335,14 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         ctx["account_privileges"] = account_privileges(cur) if ctx["info_schema_db"] else set()
         to_run = [m["fallback"] for m in checks.values() if m.get("fallback")
                   and (use_fallbacks or any(src in visibility["unreadable"] for src in m["sources"]))]
+        def render7(sql: str) -> str:
+            return render(sql, days=7, params={}, ctx=ctx)
+
         if ctx["info_schema_db"] and any(fb.get("query_feed") for fb in to_run):
-            run_query_feed(cur, ctx, queries)
+            run_query_feed(cur, ctx, queries, render7, assert_read_only)
         if ctx["info_schema_db"]:
-            run_shims(cur, ctx, sorted({v for fb in to_run for v in fb.get("shims") or []}), queries)
+            run_shims(cur, ctx, sorted({v for fb in to_run for v in fb.get("shims") or []}), load_shims(queries),
+                      render7, assert_read_only)
         findings: dict = {}
         stopped = False
         for i, (qid, meta) in enumerate(checks.items(), start=1):
@@ -1388,22 +1364,24 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 fb = meta["fallback"]
                 head = {"needs": fb.get("needs") or "", "reads": fb.get("reads")}
                 note = fb.get("note")
-                if fb.get("query_feed") and query_feed_gap(ctx):
-                    note = f"{note}; {query_feed_gap(ctx)}"
-                gaps = "; ".join(f"{v}: {ctx['shim_gaps'][v]}" for v in fb.get("shims") or []
-                                 if (ctx.get("shim_gaps") or {}).get(v))
+                feed_gap = query_feed_gap(ctx) if fb.get("query_feed") else None
+                if feed_gap:
+                    note = f"{note}; {feed_gap}"
+                gaps = shim_gap_note(fb.get("shims") or [], ctx)
                 if gaps:
                     note = f"{note}; {gaps}"
                 try:
-                    if fallback_blocked(head, ctx):
-                        raise StopExport(fallback_blocked(head, ctx))
+                    blocked_why = fallback_blocked(head, ctx)
+                    if blocked_why:
+                        raise StopExport(blocked_why)
                     text = (queries / "fallback" / f"{qid}.sql").read_text(encoding="utf-8")
+                    cap = row_cap(meta["params"], max_rows, default_rows)
                     table, truncated = run_windows(
                         cur, qid, text, labels_days=sources if meta["windowed"] else [(0, int(windows))],
-                        params=meta["params"], pre=fb["pre"], ctx=ctx, max_rows=max_rows, check=True)
+                        params=meta["params"], pre=fb["pre"], ctx=ctx, max_rows=cap, check=True)
                     pq.write_table(table, work / "findings" / f"{qid}.parquet")
                     entry = {"status": "ok" if table.num_rows else "empty", "exported_rows": table.num_rows,
-                             "truncated": bool(truncated), "truncated_windows": truncated,
+                             "truncated": bool(truncated), "truncated_windows": truncated, "max_rows": cap,
                              "columns": table.column_names, "not_assessed_rows": not_assessed_rows(table),
                              "error": None}
                 except KeyboardInterrupt:
@@ -1434,12 +1412,13 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             else:
                 try:
                     text = (queries / "checks" / f"{qid}.sql").read_text(encoding="utf-8")
+                    cap = row_cap(meta["params"], max_rows, default_rows)
                     table, truncated = run_windows(
                         cur, qid, text, labels_days=sources if meta["windowed"] else [(0, int(windows))],
-                        params=meta["params"], pre=meta["pre"], ctx=ctx, max_rows=max_rows, check=True)
+                        params=meta["params"], pre=meta["pre"], ctx=ctx, max_rows=cap, check=True)
                     pq.write_table(table, work / "findings" / f"{qid}.parquet")
                     findings[qid] = {"status": "ok" if table.num_rows else "empty", "exported_rows": table.num_rows,
-                                     "truncated": bool(truncated), "truncated_windows": truncated,
+                                     "truncated": bool(truncated), "truncated_windows": truncated, "max_rows": cap,
                                      "columns": table.column_names, "not_assessed_rows": not_assessed_rows(table),
                                      "error": None}
                 except KeyboardInterrupt:
@@ -1467,12 +1446,12 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             try:
                 text = (queries / "tag_sources" / f"{name}.sql").read_text(encoding="utf-8")
                 table, cut = run_windows(cur, name, text, labels_days=sources if windowed else [(0, int(windows))],
-                                         params={}, pre=[], ctx=ctx, max_rows=max_rows, check=False)
+                                         params={}, pre=[], ctx=ctx, max_rows=max_rows or default_rows, check=False)
                 pq.write_table(table, work / "tags_src" / f"{name}.parquet")
                 tags_ok.append(name)
                 if cut:
                     tags_cut.append(name)
-                    print(f"warning: tag source {name} was cut at {max_rows} rows; spend by tag can read low", file=sys.stderr)
+                    print(f"warning: tag source {name} was cut at {max_rows or default_rows} rows; spend by tag can read low", file=sys.stderr)
             except KeyboardInterrupt:
                 stopped = True
                 break
@@ -1518,7 +1497,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     "storage_source": ctx["storage_price_source"],
                     "ai_credit_price_usd": ctx["ai_credit_price_usd"], "ai_source": ctx["ai_price_source"],
                     "rate_basis": ctx["rate_basis"]},
-        "max_rows": max_rows, "masked": mask, "include_snowflake_tasks": bool(ctx.get("include_snowflake_tasks")),
+        "max_rows": max_rows or default_rows, "masked": mask, "include_snowflake_tasks": bool(ctx.get("include_snowflake_tasks")),
         "findings": dict(sorted(findings.items())),
         "dims": {"available": dims_ok}, "dims_failed": dims_failed, "stopped_early": stopped,
         "tag_sources": {"available": tags_ok, "failed": tags_failed, "truncated": tags_cut},
@@ -1542,7 +1521,7 @@ def main(argv=None) -> int:
                    help="read the checks that have one from INFORMATION_SCHEMA even when ACCOUNT_USAGE is readable")
     p.add_argument("--storage-price", type=float, help="USD per TB-month of storage")
     p.add_argument("--only", nargs="+", help="run just these check ids")
-    p.add_argument("--max-rows", type=int, help="rows kept per check and window")
+    p.add_argument("--max-rows", type=int, help="rows kept per check and window (default: each check's own cap, else 50,000)")
     p.add_argument("--statement-timeout", type=int, default=900, metavar="SECONDS",
                    help="cancel any one statement after this long (default %(default)s)")
     p.add_argument("--no-zip", action="store_true", help="skip writing <out>.zip")

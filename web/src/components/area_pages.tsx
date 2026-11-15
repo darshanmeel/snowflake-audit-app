@@ -9,7 +9,6 @@ import React from "react";
 import { fmtInt } from "../format";
 import { numOrZero, useFindingData } from "./hooks";
 import { ChartCard } from "./primitives";
-import { RankedBars } from "./charts_more";
 import { notAssessedText } from "./scope";
 import { partialBarKeys, windowShortLabel } from "./overview_tile";
 import { withoutTotalRows } from "../tabs/tab_area";
@@ -55,16 +54,6 @@ export interface ApPanelProps extends ApPageProps {
   build: ApBuild;
   more?: ApSlot[];
 }
-/** Options of a bar or column chart: value format, unit, note and aria label. */
-export interface ApChartOpts {
-  fmt: (v: number) => string;
-  unit: string;
-  note?: string;
-  /** A ratio (a %, a change): the tail is dropped, never summed into Other. */
-  ratio?: boolean;
-  aria: string;
-}
-type ApValueFn = (r: Row) => any;
 
 export function ApPanel({ id, title, subtitle, area, subtab, findings, filters, dims, meta, goTo, build, more }: ApPanelProps) {
   const f = (findings || []).find((x) => x.query_id === id) || null;
@@ -105,30 +94,6 @@ export function ApPanel({ id, title, subtitle, area, subtab, findings, filters, 
 export function ApRow({ children }: { children?: React.ReactNode }) {
   return <div className="cj-charts-2">{children}</div>;
 }
-
-export function apDay(v: any): string { return String(v).slice(0, 10); }
-
-// Sum of value(r) and of whole(r) per label(r), as RankedBars items; zero parts are dropped.
-export function apItems(rows: Row[], label: (r: Row) => string, value: ApValueFn, whole?: ApValueFn | null): { name: string; value: number; whole?: number }[] {
-  const m = new Map<string, { value: number; whole: number }>();
-  rows.forEach((r) => {
-    const k = label(r);
-    const cur = m.get(k) || { value: 0, whole: 0 };
-    cur.value += numOrZero(value(r));
-    if (whole) cur.whole += numOrZero(whole(r));
-    m.set(k, cur);
-  });
-  return [...m.entries()]
-    .map(([name, v]) => (whole ? { name, value: v.value, whole: Math.max(v.whole, v.value) } : { name, value: v.value }))
-    .filter((it) => it.value > 0);
-}
-
-export function apBars(items: { name: string; value: number; whole?: number }[], o: ApChartOpts) {
-  if (items.length < 2) return null;
-  return <RankedBars items={items} n={8} valueFmt={o.fmt} unitLabel={o.unit} note={o.note} ariaLabel={o.aria} ratio={o.fmt === apPct || !!o.ratio} />;
-}
-
-export const apPct = (v: number) => `${Number(v).toFixed(v >= 10 ? 0 : 1)}%`;
 
 export const AREA_CHART_PAGES: Record<string, Record<string, (p: ApPageProps) => React.JSX.Element>> = {
   // Warehouses and Queries draw their whole page in area_compute.tsx.

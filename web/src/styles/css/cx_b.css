@@ -73,9 +73,6 @@ button.cx-lbar:hover .cx-lbar-label, button.cx-nbar:hover .cx-nbar-name { color:
 .cx-stack > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 .cx-show-all { align-self: flex-start; margin-top: 14px; background: none; border: 0; padding: 0; color: var(--link); font: inherit; font-size: 14px; cursor: pointer; }
 
-/* Card head with links on the right (CSV, All findings). */
-.cx-pc-links { display: flex; gap: 14px; align-items: baseline; }
-
 /* Warehouses › Idle & settings. */
 .cx-dotname { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .cx-dotname .blk-dot { flex: 0 0 auto; transform: translateY(-1px); }

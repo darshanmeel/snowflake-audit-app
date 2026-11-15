@@ -3,16 +3,6 @@
    line and below-floor row muting on a finding's own raw table (finding_detail.tsx). Theme tokens
    only -- every --st-*, --text-* and --border variable used here is already defined for light and dark
    in web/src/styles.css. */
-
-.check-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
-.check-tab {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
-  background: var(--panel); color: var(--text-dim); font-size: 13px; cursor: pointer;
-  transition: border-color .12s ease, background .12s ease, color .12s ease;
-}
-.check-tab:hover { border-color: var(--focus); }
-.check-tab-count { font-family: var(--f-mono); font-size: 12px; color: var(--text-faint); }
 .check-tab.active { color: var(--text); background: var(--surface-2); font-weight: 600; }
 .check-tab.active .check-tab-count { color: var(--text-dim); }
 .check-tab.zero:not(.active) { opacity: .5; }
@@ -28,15 +18,6 @@
 .check-tab.tone-amber.active .check-tab-count,
 .check-tab.tone-sage.active .check-tab-count,
 .check-tab.tone-lavender.active .check-tab-count { color: inherit; opacity: .75; }
-
-/* A Critical row's own first action, under its title -- reads like the finding page's own
-   fix-line (finding_detail.tsx), just smaller since it now sits inside a table cell. */
-.ck-fixnow { color: var(--text-2); font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
-.ck-fixnow b { color: var(--text); }
-
-/* The reason a row sits in Not assessed/No data/OK-but-ranked, inline next to its title --
-   the same wording and colour findings_table.tsx's own collapsed groups used to show. */
-.ck-reason { color: var(--text-faint); font-size: 12px; margin-left: 6px; font-weight: 400; }
 
 /* The materiality-floor note under a finding's verdict line (finding_detail.tsx's FloorLine). */
 .floor-line { font-size: 12.5px; margin: 4px 0 2px; }
