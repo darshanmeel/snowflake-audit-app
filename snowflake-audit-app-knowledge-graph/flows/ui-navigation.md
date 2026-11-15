@@ -61,7 +61,7 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 | `actions` ("Fix these first" / CFO "What to do") | all lenses | `AreaPage` → `ActionsPanel` `tab_actions.tsx:634`, registered `tab_actions.tsx:852` | aggregate `cost_dollarized_by_service_day` (`tab_actions.tsx:643`), finding `sf_cost_contract_balance_burn`; `/api/rollup` (`useActions` `tab_actions.tsx:309`). |
 | `findings` (All findings) | all lenses | `AreaPage` → `AllFindingsPanel` `tab_findings.tsx:134`, registered `:277` | none of its own: reads `allFindingsIndex` |
 | `tags` | finops, cto | `TagsRoute` `App.tsx:735-751` → `TagsPage` `tab_tags.tsx:285` | `GET /api/tags/compliance`, `GET/PUT /api/settings/required-tags` (`api.ts:230-233`) |
-| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2743-2789` | `GET /api/guide` (`guide.tsx:2749`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2401`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:42-54`) |
+| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2743-2789` | `GET /api/guide` (`guide.tsx:2749`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2401`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:45-57`, with the page's window) |
 
 ### Guide routing (`focus=`)
 

@@ -420,6 +420,16 @@ def test_guide_sql_ends_on_a_picked_day_with_its_own_days_back(sql_client):
     assert sql_client.get("/api/guide/sql/sf_use_access_log", params={"days": 900}).status_code == 400
 
 
+def test_guide_sql_window_follows_the_page_and_days_back_overrides_it(sql_client):
+    page = sql_client.get("/api/guide/sql/cost_daily_spikes", params={"window": 90}).json()
+    assert page["days_param"] == "period_days" and page["params"]["period_days"] == 90
+    picked = sql_client.get("/api/guide/sql/cost_daily_spikes", params={"window": 90, "days": 7}).json()
+    assert picked["params"]["period_days"] == 7
+    # the page window never touches a snapshot check's own look-back
+    snap = sql_client.get("/api/guide/sql/sf_use_access_log", params={"window": 7}).json()
+    assert snap["params"]["lookback_days"] != 7
+
+
 def test_guide_sql_route_is_mounted_on_the_app():
     import app.api.app as api_app
     from app.api import guide as guide_api

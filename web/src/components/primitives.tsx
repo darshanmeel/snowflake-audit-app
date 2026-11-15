@@ -768,7 +768,7 @@ export function AreaPage({
       />
       {!summaryOnly && subtabs.length > 1 && <SubTabs tabs={subtabRows} active={active ? active.key : null} onChange={onSelect} />}
       {!summaryOnly && allIds.length > 0 && (
-        <div className="ris-bar"><RunInSnowflakeButton ids={allIds} title={active && subtabs.length > 1 ? `${title} › ${active.label}` : title} /></div>
+        <div className="ris-bar"><RunInSnowflakeButton ids={allIds} pageDays={filters.window} title={active && subtabs.length > 1 ? `${title} › ${active.label}` : title} /></div>
       )}
       <WindowCoverageNote meta={meta} windowDays={filters.window} />
       <FallbackSourceNote findings={areaKey === "overview" || areaKey === "actions" ? (findings || []) : scopedFindings} />

@@ -6,10 +6,11 @@ import { Api } from "../api";
 import { getCheckLabel } from "./labels";
 
 type Mode = "export" | "now" | "pick";
-type Sql = { phase: string; text: string; steps: number; windowed: boolean; error: string | null };
+type Sql = { phase: string; text: string; steps: number; daysNow: number | null; error: string | null };
 
 const DAYS = [7, 30, 90, 365];
-const todayIso = () => new Date().toISOString().slice(0, 10);
+// the viewer's own calendar day, not UTC
+const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 // No import from guide.tsx: it imports primitives.tsx, which draws this button.
 function copyText(text: string, done: () => void) {
@@ -25,12 +26,14 @@ function copyText(text: string, done: () => void) {
   else fallback();
 }
 
-export function RunInSnowflakePanel({ ids, title, onClose }: { ids: string[]; title?: string; onClose: () => void }) {
+// `pageDays` is the page's window, so "At the export" matches what the page shows.
+export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: string[]; title?: string; pageDays?: number; onClose: () => void }) {
   const [id, setId] = React.useState(ids[0]);
   const [mode, setMode] = React.useState<Mode>("export");
   const [end, setEnd] = React.useState(todayIso());
-  const [days, setDays] = React.useState(30);
-  const [sql, setSql] = React.useState<Sql>({ phase: "loading", text: "", steps: 1, windowed: false, error: null });
+  // null: the check's own window (the page's, or its own look-back) until a days back is picked
+  const [days, setDays] = React.useState<number | null>(null);
+  const [sql, setSql] = React.useState<Sql>({ phase: "loading", text: "", steps: 1, daysNow: null, error: null });
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
@@ -42,20 +45,22 @@ export function RunInSnowflakePanel({ ids, title, onClose }: { ids: string[]; ti
   React.useEffect(() => {
     let live = true;
     setSql((s) => ({ ...s, phase: "loading" }));
-    const opts = mode === "now" ? { live: true } : mode === "pick" ? { end, days } : {};
-    Api.guideSql(id, opts)
+    const opts = mode === "now" ? { live: true } : mode === "pick" ? { end, days: days ?? undefined } : {};
+    Api.guideSql(id, { ...opts, window: pageDays })
       .then((d) => {
         if (!live) return;
         const all = [...(d.pre || []), d.sql].map((s: string) => `${String(s).trim()};`);
-        setSql({ phase: "ready", text: all.join("\n\n"), steps: all.length, windowed: !!d.days_param, error: null });
+        setSql({ phase: "ready", text: all.join("\n\n"), steps: all.length, daysNow: d.days_param ? Number(d.params[d.days_param]) : null, error: null });
       })
-      .catch((e) => live && setSql({ phase: "error", text: "", steps: 1, windowed: false, error: e.message || String(e) }));
+      .catch((e) => live && setSql({ phase: "error", text: "", steps: 1, daysNow: null, error: e.message || String(e) }));
     return () => { live = false; };
-  }, [id, mode, end, days]);
+  }, [id, mode, end, days, pageDays]);
 
   const copy = () => copyText(sql.text, () => { setCopied(true); setTimeout(() => setCopied(false), 1200); });
   const label = (q: string) => getCheckLabel(q).title;
-  const oldPick = mode === "pick" && (Date.now() - new Date(end).getTime()) / 86400000 + days > 365;
+  const shownDays = days ?? sql.daysNow;
+  const dayChoices = shownDays != null && !DAYS.includes(shownDays) ? [...DAYS, shownDays].sort((a, b) => a - b) : DAYS;
+  const oldPick = mode === "pick" && (Date.now() - new Date(end).getTime()) / 86400000 + (shownDays ?? 0) > 365;
 
   return (
     <React.Fragment>
@@ -100,15 +105,16 @@ export function RunInSnowflakePanel({ ids, title, onClose }: { ids: string[]; ti
                 <input type="date" value={end} max={todayIso()} onChange={(e) => e.target.value && setEnd(e.target.value)} />
               </label>
               <label className="ris-field"><span>Days back</span>
-                <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={sql.phase === "ready" && !sql.windowed}>
-                  {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+                <select value={shownDays ?? ""} onChange={(e) => setDays(Number(e.target.value))} disabled={sql.phase === "ready" && sql.daysNow == null}>
+                  {shownDays == null && <option value="">–</option>}
+                  {dayChoices.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </label>
             </div>
           )}
           {mode === "now" && <p className="muted gd-small">Today is partial: the latest hours are not in the views yet.</p>}
           {oldPick && <p className="muted gd-small">This window starts more than 365 days ago, so the oldest days come back empty.</p>}
-          {sql.phase === "ready" && !sql.windowed && <p className="muted gd-small">This query reads the account as it is now, so the window does not change it.</p>}
+          {mode === "pick" && sql.phase === "ready" && sql.daysNow == null && <p className="muted gd-small">Days back does not apply here: this query has no window, or a fixed look-back of its own.</p>}
           {sql.phase === "loading" && <p className="muted">…</p>}
           {sql.phase === "error" && <p className="muted gd-small">{`The SQL for this check is not available: ${sql.error}`}</p>}
           {sql.phase === "ready" && (
@@ -126,7 +132,7 @@ export function RunInSnowflakePanel({ ids, title, onClose }: { ids: string[]; ti
   );
 }
 
-export function RunInSnowflakeButton({ ids, title }: { ids: string[]; title?: string }) {
+export function RunInSnowflakeButton({ ids, title, pageDays }: { ids: string[]; title?: string; pageDays?: number }) {
   const [open, setOpen] = React.useState(false);
   const close = React.useCallback(() => setOpen(false), []);
   if (!ids.length) return null;
@@ -136,7 +142,7 @@ export function RunInSnowflakeButton({ ids, title }: { ids: string[]; title?: st
         Run in Snowflake
       </button>
       {/* on the page body, so the check drawer's stacking never puts the top bar over it */}
-      {open && createPortal(<RunInSnowflakePanel ids={ids} title={title} onClose={close} />, document.body)}
+      {open && createPortal(<RunInSnowflakePanel ids={ids} title={title} pageDays={pageDays} onClose={close} />, document.body)}
     </React.Fragment>
   );
 }

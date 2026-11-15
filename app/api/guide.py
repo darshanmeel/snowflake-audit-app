@@ -451,11 +451,14 @@ def _literal(value) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def sql_text(query_id: str, live: bool = False, end: str | None = None, days: int | None = None) -> dict:
+def sql_text(query_id: str, live: bool = False, end: str | None = None, days: int | None = None,
+             window: int | None = None) -> dict:
     """The check's own read-only SQL (the audit's statement, never customer query text), includes
     expanded and every :param filled with the value in effect. live=True ends the window today, for a
     fresh answer in a worksheet; `end` (YYYY-MM-DD) ends it on that day; otherwise it ends at the
-    export's as-of date, matching the page. `days` sets a windowed check's period_days.
+    export's as-of date, matching the page. `window` is the page's window (a windowed check's
+    period_days); `days` overrides the check's window param: period_days, or a snapshot check's
+    lookback_days.
     Raises KeyError for an unknown id, ValueError for a bad end or days."""
     spec = next((s for s in registry.load_registry() if s.query_id == query_id and s.executable), None)
     if spec is None:
@@ -465,11 +468,13 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
     end_day = date.fromisoformat(end).isoformat() if end else None
     # the window param `days` sets: the page's period, or a snapshot check's own lookback
     days_param = "period_days" if spec.windowed else "lookback_days" if "lookback_days" in resolved else None
-    if days is not None:
-        if not 1 <= days <= 365:
+    for n in (window, days):
+        if n is not None and not 1 <= n <= 365:
             raise ValueError("days must be 1 to 365")
-        if days_param:
-            resolved[days_param] = days
+    if window is not None and spec.windowed:
+        resolved["period_days"] = window
+    if days is not None and days_param:
+        resolved[days_param] = days
     # a worksheet run (now or a picked day) reads the account it runs in
     worksheet = live or bool(end_day)
     common = registry.QUERIES_DIR / "common"
@@ -509,10 +514,11 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
 
 
 @router.get("/api/guide/sql/{query_id}")
-def get_guide_sql(query_id: str, live: bool = False, end: str | None = None, days: int | None = None) -> dict:
-    """GET /api/guide/sql/{query_id}: the check's own SQL, params filled with their defaults."""
+def get_guide_sql(query_id: str, live: bool = False, end: str | None = None, days: int | None = None,
+                  window: int | None = None) -> dict:
+    """GET /api/guide/sql/{query_id}: the check's own SQL, params filled with the values in effect."""
     try:
-        return sql_text(query_id, live, end, days)
+        return sql_text(query_id, live, end, days, window)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"No check named {query_id}") from None
     except ValueError as e:

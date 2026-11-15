@@ -103,4 +103,3 @@ flowchart TD
 ## Issues seen
 
 - `NO_ACCESS_CODES` comment names three Snowflake codes (2003, 3001, 2043) but the set has four, adding 2014 without a note (reasons.py:19-21).
-- GET /api/guide/sql/{query_id} docstring says the SQL is filled with "defaults", but `sql_text` fills the values in effect (thresholds.yml overrides) (guide.py:511-519 vs 454-509).

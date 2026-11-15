@@ -55,7 +55,7 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
   - `thresholds.yml` takes numbers only, so the old `grain` and `business_tz` settings are gone: `bucket_hours` and `business_utc_offset` replace them.
 - **Run in Snowflake (15 Nov 2026):**
   - Each sub-tab and each check drawer has a Run in Snowflake button: the screen's SQL (SHOW steps included) to copy into a worksheet, with a short how-to on top.
-  - The window ends at the export, today, or on a picked day with 7/30/90/365 days back (`/api/guide/sql/{id}?end=&days=`). Days back sets `period_days`, or `lookback_days` on a snapshot check that has one.
+  - The window ends at the export, today, or on a picked day with 7/30/90/365 days back (`/api/guide/sql/{id}?end=&days=`). The page's window (`window=`) sets `period_days`, so At the export matches the page; a picked days back overrides `period_days`, or `lookback_days` on a snapshot check that has one.
 - **Setup and live SQL (13 Nov 2026):**
   - The grant script (README, `grants.sql`) sets the audit user's query tag. The warehouse is either the audit's own X-Small with a monthly credit cap (resource monitor), or a shared warehouse that is already running.
   - The README says to run weekly.

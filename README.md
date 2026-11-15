@@ -400,7 +400,8 @@ cost is on Coverage & gaps (cost of running this audit).
 
 Between runs, any screen can be checked live. Each sub-tab and each check panel has a **Run in
 Snowflake** button with the SQL behind it (How it works has the same SQL per check). Pick where the
-window ends: at the export, today, or on a picked day with 7, 30, 90 or 365 days back. Copy it and run
+window ends: at the export, today, or on a picked day with 7, 30, 90 or 365 days back. It starts
+with the page's window (7, 30 or 90 days), or a check's own look-back where it has one. Copy it and run
 it in a Snowsight worksheet as `AUDIT_ROLE`. A check that starts with `SHOW` has several statements:
 run them all at once, in order, since the last one reads the `SHOW` output with `RESULT_SCAN`. It is
 the same read-only statement, with no customer query text.
