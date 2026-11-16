@@ -2399,7 +2399,7 @@ export function GuideSqlViewer({ queryId }: { queryId: string }) {
     if (!open || st.phase !== "idle") return;
     setSt({ phase: "loading", sql: "", error: null });
     Api.guideSql(queryId, { live })
-      .then((d) => setSt({ phase: "ready", sql: [d.session, ...(d.pre || []), d.sql].filter(Boolean).map((s) => `${String(s).trim()};`).join("\n\n"), error: null }))
+      .then((d) => setSt({ phase: "ready", sql: [...(d.session || []), ...(d.pre || []), d.sql].map((s) => `${String(s).trim()};`).join("\n\n"), error: null }))
       .catch((e) => setSt({ phase: "error", sql: "", error: e.message || String(e) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, st.phase]);

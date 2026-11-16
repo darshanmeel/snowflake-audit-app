@@ -396,7 +396,7 @@ def test_guide_sql_route_returns_every_check_with_params_filled(sql_client):
         if re.search(r"(?<![:\w]):[a-z_][a-z0-9_]*", code) or "__INCLUDE_" in text or re.search(r"__[A-Z_]+__", code):
             bad.append(qid)
         assert body["sql"].lstrip().upper().startswith(("WITH", "SELECT", "SHOW")), qid
-        assert body["session"] == f"ALTER SESSION SET TIMEZONE = 'UTC', QUERY_TAG = '{config.query_source()}'", qid
+        assert body["session"] == ["ALTER SESSION SET TIMEZONE = 'UTC'", f"ALTER SESSION SET QUERY_TAG = '{config.query_source()}'"], qid
     assert not bad, bad
 
 
