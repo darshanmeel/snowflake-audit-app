@@ -410,7 +410,7 @@ def test_guide_sql_route_fills_defaults_and_404s(sql_client):
 def test_guide_sql_as_of_now_ends_the_window_today_for_a_worksheet(sql_client):
     live = sql_client.get("/api/guide/sql/sf_use_access_log", params={"live": True}).json()
     assert live["live"] and live["as_of"] is None
-    assert "CURRENT_DATE()" in live["sql"] and "CURRENT_ACCOUNT()" in live["sql"] and "<account_id>" not in live["sql"]
+    assert "CURRENT_DATE()" in live["sql"] and "CURRENT_ACCOUNT()" in live["sql"] and "<account_id>" not in live["sql"] and "<cloud>" not in live["sql"]
 
 
 def test_guide_sql_ends_on_a_picked_day_with_its_own_days_back(sql_client):

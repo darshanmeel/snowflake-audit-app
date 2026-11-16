@@ -486,7 +486,8 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
     ctx = {
         "__AS_OF_DATE__": f"CAST('{end_day}' AS DATE)" if end_day else f"CAST('{as_of}' AS DATE)" if as_of and not live else "CURRENT_DATE()",
         "__ACCOUNT_ID__": "CURRENT_ACCOUNT()" if worksheet else "'<account_id>'",
-        "__CLOUD__": "'<cloud>'",
+        # CURRENT_REGION() reads like AWS_US_WEST_2, so a worksheet run finds its own cloud.
+        "__CLOUD__": "REGEXP_SUBSTR(CURRENT_REGION(), 'AWS|AZURE|GCP')" if worksheet else "'<cloud>'",
         "__CREDIT_PRICE__": _literal(price.get("credit_price_usd")),
         "__AI_CREDIT_PRICE__": _literal(price.get("ai_credit_price_usd")),
         "__STORAGE_PRICE_TB_MONTH__": _literal(price.get("storage_price_usd_tb_month")),
