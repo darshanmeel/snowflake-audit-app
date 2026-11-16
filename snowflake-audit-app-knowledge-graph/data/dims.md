@@ -1,6 +1,6 @@
 # dims.* — names for ids, and the "of M" count bases
 
-One-line summary: five small tables, one SQL file each in `app/queries/dims/`, run by the export into `dims/<name>.parquet` and loaded as `dims.<name>`; a dim that is missing becomes an empty stub so the app still starts and shows ids instead of names (tools/export_results.py:193-194, 916-923; tools/load_results.py:42-58, 600-635).
+One-line summary: five small tables, one SQL file each in `app/queries/dims/`, run by the export into `dims/<name>.parquet` and loaded as `dims.<name>`; a dim that is missing becomes an empty stub so the app still starts and shows ids instead of names (tools/export_results.py:193-194, 917-924; tools/load_results.py:42-58, 600-635).
 
 ```mermaid
 flowchart LR
@@ -22,8 +22,8 @@ flowchart LR
 | Dim | Key | Rows | Source | Used by |
 |---|---|---|---|---|
 | `dim_account` | `account_id` | 1 per account | app/queries/dims/dim_account.sql:3-4 | env filter, tag columns, `db_state` gate (app/core/data.py:201-219, 1555-1565) |
-| `dim_warehouse` | `warehouse_id` (text) | per id metered in 400 days; latest name | app/queries/dims/dim_warehouse.sql:2-6 | names, warehouse filter by name (app/core/data.py:438-442), `/api/warehouses` (app/api/app.py:1315-1352) |
-| `dim_task` | `task_full_name` = DB.SCHEMA.TASK | per task, newest graph version; dropped tasks kept | app/queries/dims/dim_task.sql:1-11 | task names, owner role, `/api/databases` schemas (app/api/app.py:1387-1389) |
+| `dim_warehouse` | `warehouse_id` (text) | per id metered in 400 days; latest name | app/queries/dims/dim_warehouse.sql:2-6 | names, warehouse filter by name (app/core/data.py:438-442), `/api/warehouses` (app/api/app.py:1316-1353) |
+| `dim_task` | `task_full_name` = DB.SCHEMA.TASK | per task, newest graph version; dropped tasks kept | app/queries/dims/dim_task.sql:1-11 | task names, owner role, `/api/databases` schemas (app/api/app.py:1388-1390) |
 | `dim_user` | `user_name` | live users only | app/queries/dims/dim_user.sql:2-4 | "N of M users" (app/core/finding_columns.py:90), tag compliance (app/core/tag_compliance.py:73-76) |
 | `dim_database` | `database_name` | live databases only | app/queries/dims/dim_database.sql:2-4 | "N of M databases" (app/core/finding_columns.py:91), tag compliance (app/core/tag_compliance.py:80-82) |
 
@@ -42,6 +42,6 @@ flowchart LR
 
 ## Notes / issues
 
-- `GET /api/warehouses` docstring says "the ones SHOW WAREHOUSES listed", but `dim_warehouse` comes from 400 days of metering, not SHOW (app/api/app.py:1317 vs app/queries/dims/dim_warehouse.sql:1-6). A warehouse with no metering in 400 days is not listed.
+- `GET /api/warehouses` docstring says "the ones SHOW WAREHOUSES listed", but `dim_warehouse` comes from 400 days of metering, not SHOW (app/api/app.py:1318 vs app/queries/dims/dim_warehouse.sql:1-6). A warehouse with no metering in 400 days is not listed.
 - names.tsx says "a database, schema, role or user has no dim" (web/src/components/names.tsx:15); dim_user and dim_database exist but are used only as count bases, not for names. Comment is accurate for name lookup only.
 - `read_dim_task` docstring omits `task_id`, which it selects (app/core/data.py:1604-1611).

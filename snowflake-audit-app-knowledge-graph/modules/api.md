@@ -82,7 +82,7 @@ flowchart LR
 | GET/PUT | /api/settings/required-tags | app.py:425-440 | `{keys, default, max}` (max = 20, config.py:145). |
 | GET | /api/refresh | `get_refresh` app.py:484-486 -> refresh.py:26-29 | `{running, step, days, started_at, finished_at, error, elapsed_s}`. |
 | POST | /api/refresh | `post_refresh` app.py:489-492 -> refresh.py:32-39 | Starts one background export + load (`days` 1-90, default 30); a second call while running returns the running state. |
-| GET | / and any non-file page path | `_WebFiles` app.py:1427-1447, `_branded_index` 1522-1534 | `app/web/dist/index.html` with brand in `<title>` and `window.APP_BRAND`, `Cache-Control: no-cache`; `/api/*` and missing files keep 404. Without a build: plain-text 404 (app.py:1467-1471). |
+| GET | / and any non-file page path | `_WebFiles` app.py:1434-1454, `_branded_index` 1457-1475 | `app/web/dist/index.html` with the brand (`config.brand()`, config.py:537-544) in `<title>`, the author and copyright meta, and `window.APP_BRAND`, `Cache-Control: no-cache`; `/api/*` and missing files keep 404. Without a build: plain-text 404 (app.py:1467-1471). |
 
 ## Refresh (POST /api/refresh)
 

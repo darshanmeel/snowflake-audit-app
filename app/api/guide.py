@@ -505,6 +505,8 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
 
     return {
         "query_id": query_id,
+        # Run first in the worksheet: the page's UTC days, and the audit's tag so the run counts as its cost.
+        "session": f"ALTER SESSION SET TIMEZONE = 'UTC', QUERY_TAG = {_literal(app_config.query_source())}",
         "pre": [fill(p) for p in spec.pre],
         "sql": fill(spec.body),
         "params": dict(resolved), "live": live, "as_of": end_day or (None if live else as_of),

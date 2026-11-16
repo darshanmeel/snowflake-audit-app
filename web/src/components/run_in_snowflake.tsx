@@ -50,7 +50,7 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
     Api.guideSql(id, { ...opts, window: pageDays })
       .then((d) => {
         if (!live) return;
-        const all = [...(d.pre || []), d.sql].map((s: string) => `${String(s).trim()};`);
+        const all = [d.session, ...(d.pre || []), d.sql].filter(Boolean).map((s: string) => `${String(s).trim()};`);
         setSql({ phase: "ready", text: all.join("\n\n"), steps: all.length, daysNow: d.days_param ? Number(d.params[d.days_param]) : null, error: null });
       })
       .catch((e) => live && setSql({ phase: "error", text: "", steps: 1, daysNow: null, error: e.message || String(e) }));
@@ -83,7 +83,7 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
               <li>The views lag up to several hours (organization billing up to 3 days) and keep 365 days. A window that starts earlier returns fewer rows, with no error.</li>
               <li>The answer comes back as rows, not as the page's charts. Dollars use the prices in this export.</li>
             </ul>
-            <p className="muted gd-small">The page's days are UTC: run <code>ALTER SESSION SET TIMEZONE = 'UTC';</code> in the worksheet first, or its day bounds shift.</p>
+            <p className="muted gd-small">The first statement sets the worksheet to UTC, the page's days, and to the audit's query tag, so the run counts as the audit's own cost.</p>
           </div>
           {ids.length > 1 && (
             <label className="ris-field">

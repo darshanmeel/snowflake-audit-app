@@ -42,15 +42,15 @@ flowchart LR
   - TAG_REFERENCES;
   - masking and row access policies.
 
-  The export skips these checks as `edition_too_low` (`tools/export_results.py:800-810`).
+  The export skips these checks as `edition_too_low` (`tools/export_results.py:801-811`).
 - **Retention.** AU keeps 365 days (`references/traps.md:56`). `common/cost_lines.sql:20` asks for 400 days, and AU silently returns 365.
 - **Latency.** 45 min (queries) to 3 h for most views; cloud services 6 h; attribution 8 h; OU billing 72 h (`references/traps.md:45-53`).
-- **Probe.** Before any check runs, the export probes every view the checks read with `SELECT 1 ... LIMIT 0` (`tools/export_results.py:522-538`).
+- **Probe.** Before any check runs, the export probes every view the checks read with `SELECT 1 ... LIMIT 0` (`tools/export_results.py:523-539`).
 - **Which views a check may read.** The registry allows only the views in `SOURCE_CONTRACT` (`app/core/registry.py:33-60`).
 
 ## Notes on specific views
 
-- **QUERY_HISTORY** has the most readers (77), then WAREHOUSE_METERING_HISTORY (45). The checks never select `QUERY_TEXT` (`README.md:58-59`; `references/traps.md:114`).
+- **QUERY_HISTORY** has the most readers (77), then WAREHOUSE_METERING_HISTORY (45). The checks never select `QUERY_TEXT` (`README.md:58-69`; `references/traps.md:114`).
 - **CORTEX_FUNCTIONS_USAGE_HISTORY** is still in `SOURCE_CONTRACT` (`app/core/registry.py:44`), but no check reads it; the counts below show it is absent.
 - **OU.REPLICATION_USAGE_HISTORY** is read by `sf_org_replication_cost` (`checks/sf_org_replication_cost.sql:6, 39`). `traps.md:190` lists REPLICATION_USAGE_HISTORY as deprecated, without saying which schema.
 - **Views not in the skill catalog.** Rows marked "not in catalog" below are views the checks read that have no row in `views.md`. The skill says to look a view up there first, and add a row if it is missing (`SKILL.md:12-14`). Some of these are listed in `traps.md:201-205` as still to verify.

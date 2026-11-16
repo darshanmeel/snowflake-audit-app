@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.api import guide
 from app.api.app import app
-from app.core import registry, snowflake_docs
+from app.core import config, registry, snowflake_docs
 from tools import header_schema
 
 client = TestClient(app)
@@ -396,6 +396,7 @@ def test_guide_sql_route_returns_every_check_with_params_filled(sql_client):
         if re.search(r"(?<![:\w]):[a-z_][a-z0-9_]*", code) or "__INCLUDE_" in text or re.search(r"__[A-Z_]+__", code):
             bad.append(qid)
         assert body["sql"].lstrip().upper().startswith(("WITH", "SELECT", "SHOW")), qid
+        assert body["session"] == f"ALTER SESSION SET TIMEZONE = 'UTC', QUERY_TAG = '{config.query_source()}'", qid
     assert not bad, bad
 
 
@@ -432,7 +433,8 @@ def test_guide_sql_window_follows_the_page_and_days_back_overrides_it(sql_client
 
 def test_guide_sql_route_is_mounted_on_the_app():
     import app.api.app as api_app
-    assert any(getattr(r, "path", "") == "/api/guide/sql/{query_id}" for r in api_app.app.routes)
+    # FastAPI 0.138 nests included routers, so app.routes no longer lists their paths; the schema does.
+    assert "/api/guide/sql/{query_id}" in api_app.app.openapi()["paths"]
 
 
 # ------------------------------------------------------------------------------------------

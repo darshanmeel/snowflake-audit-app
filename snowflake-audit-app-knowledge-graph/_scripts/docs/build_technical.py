@@ -243,7 +243,7 @@ def sec_export():
         ("Pick the money cut-off <code>_cutoff</code>", "now 2026-09-21 03:00 UTC, <code>include_today</code> true", "<code>as_of_date 2026-09-22</code> (first day left out)"),
         ("Refuse an output inside the repo", "<code>--out</code> under the repo", "exit 2: choose a folder outside it"),
         ("Load checks, thresholds, windows", "<code>--windows 30</code>", "plan <code>[(7,7),(30,30),(90,30)]</code>, alias <code>90 -&gt; 30</code>"),
-        ("Connect: key file, else password, else browser", "<code>SNOWFLAKE_PRIVATE_KEY_FILE</code> set", "session <code>TIMEZONE=UTC</code>, <code>QUERY_TAG</code>, timeout 900 s"),
+        ("Connect: key file, else password, else browser", "<code>SNOWFLAKE_PRIVATE_KEY_FILE</code> set", "session <code>TIMEZONE=UTC</code>, <code>QUERY_TAG</code> (<code>query_source</code>), client name (<code>brand.name</code>), timeout 900 s"),
         ("Fix three prices once", "no CLI price, invoice readable", "credit <code>3.0</code> source <code>usage_in_currency_daily</code>; storage <code>0.75 x 30.4 = 22.8</code>"),
         ("Probe every view", "<code>SELECT 1 FROM SNOWFLAKE.ACCOUNT_USAGE.V LIMIT 0</code>", "set of unreadable views + warehouse gap count"),
         ("Detect edition", "<code>ORGANIZATION_USAGE.ACCOUNTS</code> readable?", "edition, or &quot;ENTERPRISE&quot; meaning at least, or unknown"),
@@ -885,7 +885,7 @@ def sec_deploy():
         ["Python", "3.11+ (tested on 3.12); <code>start.py</code> exits 2 below 3.11", cite("README.md:62; start.py:292-299")],
         ["Node", "20+, only to change the UI; built UI is committed", cite("README.md:77")],
         ["Packages", "duckdb 1.5.1, <code>snowflake-connector-python</code> &gt;=3.12,&lt;5, sqlglot, pyarrow, pyyaml, pandas 3.0.3, fastapi, uvicorn, httpx", cite("requirements.txt:1-9")],
-        ["Sign-in", "key-pair (PKCS8 <code>.p8</code>) for a service user; password or browser also work", cite("tools/export_results.py:297-320")],
+        ["Sign-in", "key-pair (PKCS8 <code>.p8</code>) for a service user; password, or browser SSO (one check at a time; <code>ALLOW_ID_TOKEN</code> reuses one sign-in)", cite("tools/export_results.py:298-321; README.md:112-144")],
         ["Role", "read-only role with grants below", cite("README.md:148-205")],
     ])
     b += sub("Secrets and config (names only)")
@@ -893,8 +893,9 @@ def sec_deploy():
         [c("SNOWFLAKE_ACCOUNT"), "account identifier", "yes"], [c("SNOWFLAKE_USER"), "sign-in user", "yes"],
         [c("SNOWFLAKE_PRIVATE_KEY_FILE"), "path to the <code>.p8</code> key", "for key-pair"],
         [c("SNOWFLAKE_PRIVATE_KEY_PASSPHRASE"), "only for an encrypted key", "no"], [c("SNOWFLAKE_PASSWORD"), "password sign-in", "no"],
-        [c("SNOWFLAKE_AUTHENTICATOR"), "defaults to <code>externalbrowser</code> when no key or password", "no (undocumented in .env.example)"],
+        [c("SNOWFLAKE_AUTHENTICATOR"), "defaults to <code>externalbrowser</code> when no key or password", "no (README &quot;Sign in through the browser&quot;)"],
         [c("SNOWFLAKE_ROLE / SNOWFLAKE_WAREHOUSE"), "role and warehouse for the session", "no"],
+        [c("brand / query_source"), "settings: brand name on the page, Streamlit title and Snowflake client name; the <code>QUERY_TAG</code>", "no"],
         [c("AUDIT_DATA_DIR / AUDIT_DB"), "data folder; pick one db file", "no"], [c("AUDIT_API_HOST / AUDIT_API_PORT"), "bind address (127.0.0.1:8000)", "no"],
     ])
     b += "<p class=\"key\">Values live in <code>.env</code> (git-ignored) or the environment; no password or token flag exists on any command " + cite("tools/first_run.py:15-19; .env.example") + "</p>"

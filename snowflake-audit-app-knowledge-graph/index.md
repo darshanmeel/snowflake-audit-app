@@ -29,16 +29,16 @@ flowchart LR
 |---|---|
 | One command: venv, sign-in, 7-day export, load, open app | start.py:275 (`main`), args start.py:50-56 |
 | First run (export + load, 30 days) | tools/first_run.py:183 |
-| Export CLI | tools/export_results.py:1099 (`build_parser`), 1547 (`main`) |
+| Export CLI | tools/export_results.py:1100 (`build_parser`), 1547 (`main`) |
 | Load CLI | tools/load_results.py:716 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:35 (`uvicorn.run`) |
-| FastAPI app object and routers | app/api/app.py:128, 736-738 |
-| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1465-1471 |
+| FastAPI app object and routers | app/api/app.py:129, 737-739 |
+| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1472-1478 |
 | React root | web/src/main.tsx:30 |
 | Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:472-503 |
 | Check catalog generator | tools/build_manifest.py:105 |
 | Export kit generator / kit runner | tools/make_export_kit.py:262 / tools/export_kit/run_export.py:1514 |
-| Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:162 / tools/streamlit_deploy/streamlit_app.py:1-221 |
+| Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:171 / tools/streamlit_deploy/streamlit_app.py:1-221 |
 | Pre-commit check runner | tools/gate.py:52 |
 | Demo database builder | tools/build_demo_db.py:121 |
 

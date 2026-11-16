@@ -38,7 +38,7 @@ sequenceDiagram
 ## Steps with code
 
 1. **Page start**: `server_checks()` once per server; `PAGE_CSS` hides Streamlit chrome; if `frame/` exists → v1 `declare_component(path=frame)`, else v2 `components.v2.component(html, css, js)` (tools/streamlit_deploy/streamlit_app.py:106-120, 204-218).
-2. **Frame page** is written by `deploy.py`: stylesheet with `url(/assets/` rewritten to relative, `data-bundle` naming the JS, then `bridge_core.js` and `bridge_frame.js` (tools/streamlit_deploy/deploy.py:23-33, 60-72).
+2. **Frame page** is written by `deploy.py`: stylesheet with `url(/assets/` rewritten to relative, `data-bundle` naming the JS, then `bridge_core.js` and `bridge_frame.js` (tools/streamlit_deploy/deploy.py:24-34, 68-80).
 3. **Handshake**: `bridge_frame.js` posts `streamlit:componentReady`; on each `streamlit:render` it hands `args.out` to `bridge.receive`, and on the first one sets `APP_BRAND`, `APP_HOSTED`, theme, loads the bundle and sets frame height (tools/streamlit_deploy/bridge_frame.js:1-33).
 4. **Intercept**: `window.fetch` is replaced; only string URLs starting `/api/` are queued as `{id, method, path, body, headers}`; everything else uses the real fetch (tools/streamlit_deploy/bridge_core.js:70-81).
 5. **Batch**: one batch in flight; `flush` sends up to `MAX_BATCH = 8` after `BATCH_DELAY_MS = 15`; no answer in 300 s → all its requests reject "The app did not answer. Reload the page." (tools/streamlit_deploy/bridge_core.js:3-7, 25-50).
