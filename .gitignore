@@ -26,3 +26,6 @@ snowflake-audit-app-knowledge-graph/graph/nodes.jsonl
 snowflake-audit-app-knowledge-graph/graph/edges.jsonl
 snowflake-audit-app-knowledge-graph/meta.json
 !/snowflake-audit-app-knowledge-graph/data/
+
+# Local notebooks and their outputs (can hold account data)
+/analysis/
