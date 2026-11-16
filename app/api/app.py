@@ -130,7 +130,7 @@ from app.core import tags as app_core_tags  # noqa: E402
 
 WEB_DIR = _ROOT / "app" / "web" / "dist"
 
-app = FastAPI(title="Crosshire API", version="0.1.0")
+app = FastAPI(title=f"{app_config.brand()['name']} API", version="0.1.0")
 
 # Read-only GETs whose answer depends only on the db file, the settings and the URL: kept once
 # built, so a page visited again (or a window switched back) reads in milliseconds.
