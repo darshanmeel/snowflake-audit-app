@@ -305,7 +305,8 @@ def connect(env: dict | None = None):
         "role": env.get("SNOWFLAKE_ROLE"), "warehouse": env.get("SNOWFLAKE_WAREHOUSE"),
         "session_parameters": {"TIMEZONE": "UTC", "QUERY_TAG": app_config.query_source(),
                                "STATEMENT_TIMEOUT_IN_SECONDS": int(_statement_timeout_s)},
-        "application": "Crosshire",
+        # The client name Snowflake logs per session; the connector wants it to start with a word character.
+        "application": re.sub(r"\W+", "_", app_config.brand()["name"]).strip("_") or "Crosshire",
     }
     if env.get("SNOWFLAKE_PRIVATE_KEY_FILE"):
         kwargs["private_key_file"] = env["SNOWFLAKE_PRIVATE_KEY_FILE"]

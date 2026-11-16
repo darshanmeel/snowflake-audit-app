@@ -22,7 +22,7 @@ python tools/streamlit_deploy/deploy.py --warehouse MY_WH --run
 
 On macOS or Linux, use `source .venv/bin/activate` and `export SNOWFLAKE_ROLE=MY_DEPLOY_ROLE`, and the same for the other two. If the deploy key is encrypted, set `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` the same way; `.env`'s passphrase isn't used for it.
 
-Then log in to Snowsight as a person who holds the deploy role and open **Snowflake audit** under Projects > Streamlit. The first start can take a few minutes. Export in a new window afterwards, because these settings beat `.env` and the export would sign in as the deploy user.
+Then log in to Snowsight as a person who holds the deploy role and open the app under Projects > Streamlit. Its title is `brand.name` from the settings (Crosshire by default). The first start can take a few minutes. Export in a new window afterwards, because these settings beat `.env` and the export would sign in as the deploy user.
 
 The steps below give the details and the SnowSQL way.
 

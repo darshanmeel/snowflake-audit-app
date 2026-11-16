@@ -19,8 +19,8 @@ its figures recomputed from the source views. Each still says "needs confirmatio
 confidence note until it has run on a busy account. The test queries ("Check the numbers
 yourself") let you check the figures on your own account.
 
-**Contents:** [Quick start](#quick-start) · [What you need](#what-you-need) · [Make the key pair](#make-the-key-pair) ·
-[Roles and privileges](#roles-and-privileges) · [Set up once](#set-up-once) · [Run](#run) ·
+**Contents:** [Quick start](#quick-start) · [Where the data goes](#where-the-data-goes) · [What you need](#what-you-need) · [Make the key pair](#make-the-key-pair) ·
+[Sign in through the browser (SSO)](#sign-in-through-the-browser-sso) · [Roles and privileges](#roles-and-privileges) · [Set up once](#set-up-once) · [Run](#run) ·
 [Run inside Snowflake](#run-inside-snowflake) ·
 [Update to a new version](#update-to-a-new-version) · [What the app shows](#what-the-app-shows) ·
 [What the numbers mean](#what-the-numbers-mean) · [What it checks](#what-it-checks) ·
@@ -55,6 +55,16 @@ are saved in `.env` in the folder; edit or delete it to change them.
 
 Start on Overview, then Fix these first; How it works (left rail) explains any number. The sections
 below are the same steps by hand, and what each grant opens.
+
+## Where the data goes
+
+- **Snowflake:** the export runs read-only queries there, tagged with `query_source` as the
+  `QUERY_TAG` and `brand.name` as the client name, so they are easy to find in `QUERY_HISTORY`. The
+  connector also makes its usual certificate (OCSP) checks and sends its client telemetry to Snowflake.
+- **Your machine:** the results and `audit.duckdb` stay here. The app listens on `127.0.0.1` only,
+  and the page calls only its own `/api`. Nothing loads from a CDN, and the app has no tracking.
+- **Streamlit in Snowflake**, only if you deploy it: the code and the DuckDB file go to your stage.
+  Keys and `.env` are not uploaded, and Streamlit's usage stats are off.
 
 ## What you need
 
@@ -101,13 +111,30 @@ Then set `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` in `.env`.
 
 ## Sign in through the browser (SSO)
 
-To run the audit as yourself, with your own login and SSO, leave out the key and the password:
+To run the audit as yourself, with your own login and SSO, leave out the key and the password.
+You need Python 3.11 or newer and nothing else: `start.py` makes `.venv` and runs
+`pip install -r requirements.txt` (the Snowflake connector, DuckDB, pandas, FastAPI) on the first run.
+
+For 30 days, from the unzipped folder:
+
+```
+python start.py --windows 30            # first run; leave the private key blank
+python start.py --refresh --windows 30  # later, for fresh data
+```
+
+Or by hand, with these lines in `.env` and the steps in [Set up once](#set-up-once) and [Run](#run):
 
 ```
 SNOWFLAKE_ACCOUNT=<orgname>-<account_name>
 SNOWFLAKE_USER=<your login name>
 SNOWFLAKE_ROLE=<a role you hold>
 SNOWFLAKE_WAREHOUSE=<a warehouse that role can use>
+```
+
+```
+python -m pip install -r requirements.txt
+python tools/first_run.py --windows 30
+python -m app.api
 ```
 
 - The export opens a browser tab for you to sign in (`authenticator="externalbrowser"`).
@@ -566,7 +593,7 @@ $env:SNOWFLAKE_PRIVATE_KEY_FILE = "path\to\deploy_key.p8"
 python tools/streamlit_deploy/deploy.py --warehouse MY_WH --run
 ```
 
-Then open **Snowflake audit** in Snowsight under Projects > Streamlit. To use SnowSQL instead, leave off
+Then open the app, titled with `brand.name` (Crosshire by default), in Snowsight under Projects > Streamlit. To use SnowSQL instead, leave off
 `--run` and run the generated `data/streamlit_deploy/upload.sql` and `create_app.sql`. Run it without
 `--run` first to see which file ships, and export from a new window afterwards, because these settings
 would otherwise sign the export in as the deploy user.
@@ -762,7 +789,7 @@ These live in `config/settings.yml`:
 | `query_source` | The `QUERY_TAG` on the app's own queries (`crosshire-audit`). |
 | `env_patterns` | Word lists that classify an account name as prod, uat or dev. |
 | `export_tag_keys` | Keep only these tag names in the export. The cost center, required and `tag_aliases.yml` tags are always kept. |
-| `brand` | Name shown in the header and footer. |
+| `brand` | Name shown in the page title, header and footer, the app's title in Streamlit in Snowflake, and the client name Snowflake logs for the export's sessions. |
 | `ui.max_rows`, `ui.max_chart_categories` | Rows a table shows before "Load more" (500), and bars a chart shows before folding the rest into Other (8). |
 | `tag_share_floor`, `tag_coverage_floor` | Below these, an account's tag value reads `mixed` (0.6) or `untagged` (0.5). |
 | `load.memory_limit`, `load.threads` | DuckDB memory (`1GB`, or e.g. `1500MB`) and threads (4, 1-64) for the load and the app. Above the memory cap the load spills to a `.tmp` folder next to the database file. Lower both on a busy laptop. |

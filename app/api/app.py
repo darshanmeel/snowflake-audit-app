@@ -89,6 +89,7 @@ from __future__ import annotations
 
 import dataclasses
 import html
+import re
 import json
 import mimetypes
 import sys
@@ -1457,11 +1458,17 @@ def _branded_index() -> Response:
     """index.html with the settings brand in <title> and window.APP_BRAND, so the first paint
     already reads it. Never cached: it names the hashed bundles."""
     try:
-        name = str((app_config.load_settings().get("brand") or {}).get("name") or "Crosshire")
+        brand = app_config.brand()
     except Exception:  # noqa: BLE001 -- a broken settings file still serves the page
-        name = "Crosshire"
+        brand = dict(app_config.DEFAULT_SETTINGS["brand"])
+    name = brand["name"]
+    author = ", ".join(v for v in (brand["contact_name"], name, brand["url"], brand["contact_email"]) if v)
     text = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     text = text.replace("<title>Crosshire</title>", f"<title>{html.escape(name)}</title>", 1)
+    text = re.sub(r'<meta name="author" content="[^"]*">',
+                  f'<meta name="author" content="{html.escape(author)}">', text, count=1)
+    text = re.sub(r'<meta name="copyright" content="[^"]*">',
+                  f'<meta name="copyright" content="{html.escape(name)}">', text, count=1)
     # Every < is escaped so a brand name can never close the script tag or open a comment in it.
     value = json.dumps(name).replace("<", "\\u003c")
     text = text.replace("</head>", f"  <script>window.APP_BRAND = {value};</script>\n</head>", 1)

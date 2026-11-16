@@ -9,6 +9,7 @@ It ships the database the local app opens, or --db. The output goes to data/stre
 from __future__ import annotations
 
 import argparse
+import html
 import os
 import re
 import shutil
@@ -22,7 +23,7 @@ DIST = ROOT / "app" / "web" / "dist" / "assets"
 STREAMLIT_CONFIG = '[client]\ntoolbarMode = "minimal"\n\n[browser]\ngatherUsageStats = false\n'
 FRAME_HTML = """<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Snowflake audit</title><link rel="stylesheet" href="assets/{css}"></head>
+<head><meta charset="utf-8"><title>{title}</title><link rel="stylesheet" href="assets/{css}"></head>
 <body data-bundle="assets/{js}">
 <div id="root"><div class="loading-note">Loading…</div></div>
 <details style="font:12px monospace;padding:8px 24px"><summary>Browser checks</summary><pre id="audit-browser-checks" style="white-space:pre-wrap">The bridge script has not run.</pre></details>
@@ -31,6 +32,13 @@ FRAME_HTML = """<!doctype html>
 </body>
 </html>
 """
+
+
+def brand_name() -> str:
+    """The settings brand name, shown as the app's title in Snowsight and the browser tab."""
+    sys.path.insert(0, str(ROOT))
+    from app.core import config
+    return config.brand()["name"]
 
 
 def default_db() -> Path:
@@ -67,7 +75,7 @@ def build_frame(frame: Path) -> None:
     # The stylesheet sits beside the fonts, and a page in a frame has no /assets at its root.
     (frame / "assets" / css.name).write_text(
         re.sub(r"url\(/assets/", "url(", css.read_text(encoding="utf-8")), encoding="utf-8")
-    (frame / "index.html").write_text(FRAME_HTML.format(css=css.name, js=js.name), encoding="utf-8")
+    (frame / "index.html").write_text(FRAME_HTML.format(css=css.name, js=js.name, title=html.escape(brand_name())), encoding="utf-8")
     for name in ("bridge_core.js", "bridge_frame.js"):
         shutil.copy2(HERE / name, frame / name)
 
@@ -128,6 +136,7 @@ def upload_statements(bundle: Path, stage: str) -> list[str]:
 
 def create_statements(stage: str, warehouse: str, name: str, runtime: str, pool: str) -> list[str]:
     # Named even for the warehouse: leaving it out now means container runtime on commercial accounts.
+    title = brand_name().replace("'", "''")
     extra = "\n  RUNTIME_NAME = 'SYSTEM$WAREHOUSE_RUNTIME'"
     if runtime == "container":
         extra = (f"\n  RUNTIME_NAME = 'SYSTEM$ST_CONTAINER_RUNTIME_PY3_11'\n  COMPUTE_POOL = {pool}"
@@ -136,7 +145,7 @@ def create_statements(stage: str, warehouse: str, name: str, runtime: str, pool:
   FROM @{stage}/app_src
   MAIN_FILE = 'streamlit_app.py'
   QUERY_WAREHOUSE = {warehouse}{extra}
-  TITLE = 'Snowflake audit'""", f"ALTER STREAMLIT {name} ADD LIVE VERSION FROM LAST"]
+  TITLE = '{title}'""", f"ALTER STREAMLIT {name} ADD LIVE VERSION FROM LAST"]
 
 
 def run(statements: list[str]) -> None:

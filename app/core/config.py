@@ -534,6 +534,16 @@ def _validate_thresholds(thresholds: dict) -> dict:
     return thresholds
 
 
+def brand() -> dict:
+    """The settings brand, a blank or missing key falling back to the default."""
+    try:
+        settings = load_settings()
+    except ConfigError:
+        settings = DEFAULT_SETTINGS
+    given = settings.get("brand") or {}
+    return {k: str(given.get(k) or v) for k, v in DEFAULT_SETTINGS["brand"].items()}
+
+
 def query_source() -> str:
     """The QUERY_TAG on this app's queries: settings query_source, else the default."""
     try:

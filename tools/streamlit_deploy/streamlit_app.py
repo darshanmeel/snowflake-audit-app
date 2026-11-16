@@ -201,7 +201,7 @@ def app_view(component) -> None:
         component(key="bridge", data={"out": out, "brand": brand}, on_batch_change=_on_batch)
 
 
-st.set_page_config(page_title="Snowflake audit", layout="wide")
+st.set_page_config(page_title=_brand(), layout="wide")
 checks_ok, checks = server_checks()
 if not checks_ok:
     st.error("The app cannot start here. The failed lines below say why.")
