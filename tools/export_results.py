@@ -50,7 +50,7 @@ TOOL_VERSION = "0.1.0"
 SQL_DIR = ROOT / "app" / "queries"
 DOTENV_PATH = ROOT / ".env"
 ENV_VARS = (
-    "SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER", "SNOWFLAKE_PASSWORD", "SNOWFLAKE_AUTHENTICATOR",
+    "SNOWFLAKE_ACCOUNT", "SNOWFLAKE_HOST", "SNOWFLAKE_USER", "SNOWFLAKE_PASSWORD", "SNOWFLAKE_AUTHENTICATOR",
     "SNOWFLAKE_PRIVATE_KEY_FILE", "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE", "SNOWFLAKE_ROLE",
     "SNOWFLAKE_WAREHOUSE",
 )
@@ -301,7 +301,8 @@ def connect(env: dict | None = None):
 
     env = env or _load_env()
     kwargs = {
-        "account": env["SNOWFLAKE_ACCOUNT"], "user": env["SNOWFLAKE_USER"],
+        # host: a PrivateLink address, where a network policy blocks the public one
+        "account": env["SNOWFLAKE_ACCOUNT"], "host": env.get("SNOWFLAKE_HOST"), "user": env["SNOWFLAKE_USER"],
         "role": env.get("SNOWFLAKE_ROLE"), "warehouse": env.get("SNOWFLAKE_WAREHOUSE"),
         "session_parameters": {"TIMEZONE": "UTC", "QUERY_TAG": app_config.query_source(),
                                "STATEMENT_TIMEOUT_IN_SECONDS": int(_statement_timeout_s)},
@@ -388,10 +389,12 @@ def explain_connection_error(exc: Exception) -> str:
     elif code == "606" or "no active warehouse" in low:
         fix = ("set SNOWFLAKE_WAREHOUSE to a warehouse the role can use: "
                "GRANT USAGE ON WAREHOUSE <warehouse> TO ROLE <role>")
+    # before the generic connect failure: Snowflake wraps this one in "Failed to connect to DB"
+    elif "network policy" in low or code == "390422" or "is not allowed to access" in low:
+        fix = ("the network policy blocks this address: behind PrivateLink set SNOWFLAKE_HOST to "
+               "<orgname>-<account_name>.privatelink.snowflakecomputing.com, else ask the security admin to allow this IP")
     elif code in ("250001", "250003") or "failed to connect" in low or "could not connect" in low:
-        fix = "check SNOWFLAKE_ACCOUNT (orgname-accountname, or locator.region) and the network or proxy"
-    elif "network policy" in low or code == "390422":
-        fix = "the account's network policy blocks this IP: ask the security admin to allow it"
+        fix = "check SNOWFLAKE_ACCOUNT (orgname-accountname, or locator.region), SNOWFLAKE_HOST and the network or proxy"
     else:
         fix = "check the SNOWFLAKE_* settings in .env"
     label = type(exc).__name__ + (f" {code}" if code else "")

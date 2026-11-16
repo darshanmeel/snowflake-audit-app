@@ -2,7 +2,7 @@
 
 298 read-only SQL checks over `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, each one file with a comment header that drives the export, the manifest and every number the app shows.
 
-Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-272`, `tools/build_manifest.py:20-100`, `tools/export_results.py:59-286, 553-614, 691-846`, `tools/common.py:20-84`, `app/core/registry.py:1-60, 100-130, 239-301`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1105-1239`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-519`, `tools/check_registry_ids.py:1-70`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
+Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-272`, `tools/build_manifest.py:20-100`, `tools/export_results.py:59-286, 556-617, 694-849`, `tools/common.py:20-84`, `app/core/registry.py:1-60, 100-130, 239-301`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1105-1239`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-519`, `tools/check_registry_ids.py:1-70`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
 
 ## Folder layout
 
@@ -55,9 +55,9 @@ flowchart TD
   DB -->|app/core/data.py money + entity| UI[tiles, N of M counts]
 ```
 
-- Edition gate, role gate, fallback branch: `tools/export_results.py:796-862`.
-- Probe: `tools/export_results.py:523-560`.
-- Run per window and overwrite `window_days` with the label: `tools/export_results.py:574-589`.
+- Edition gate, role gate, fallback branch: `tools/export_results.py:799-865`.
+- Probe: `tools/export_results.py:526-563`.
+- Run per window and overwrite `window_days` with the label: `tools/export_results.py:577-592`.
 
 ## Header format
 
@@ -112,13 +112,13 @@ flowchart LR
   - Example: `:top_n` in `cost_daily_by_resource` -> `100`; `:period_days` -> `7`, `30` or `30` again for the 90 label when the export has 30 days.
 - Literal rules: `None` -> `CAST(NULL AS DOUBLE)`, bool -> `TRUE/FALSE`, string quoted (`tools/export_shared.py:90-97`). So an unpriced export renders `__CREDIT_PRICE__` as `CAST(NULL AS DOUBLE)` and every `credits * price` is NULL, never 0.
 - Read-only guard: one `SELECT`/`WITH`/`SHOW`, no `;` outside quotes (`tools/export_results.py:268-274`).
-- `pre:` SHOW lines run first on the same cursor; the check reads them with `RESULT_SCAN(LAST_QUERY_ID())`, pinned to the SHOW's id (`tools/export_results.py:580-581, 339-347`; `common/warehouse_config.sql:8-10`).
+- `pre:` SHOW lines run first on the same cursor; the check reads them with `RESULT_SCAN(LAST_QUERY_ID())`, pinned to the SHOW's id (`tools/export_results.py:583-584, 340-348`; `common/warehouse_config.sql:8-10`).
 
 ## Windows
 
 - `WINDOW_LABELS = (7, 30, 90)`; `window_plan(30)` -> `[(7,7),(30,30),(90,30)]`; `window_sources` runs each distinct day count once at its smallest label (`tools/common.py:19, 22-32`).
-- Export default `--windows 30` (`tools/export_results.py:1103`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:798`).
-- Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:51-52`). The export overwrites `window_days` with the label (`tools/export_results.py:585-587`).
+- Export default `--windows 30` (`tools/export_results.py:1106`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:801`).
+- Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:51-52`). The export overwrites `window_days` with the label (`tools/export_results.py:588-590`).
 - 219 of 298 checks are `windowed: yes` (manifest.json).
 
 ## Money and entity fields drive the app
@@ -136,7 +136,7 @@ flowchart LR
 - `money:` names the one headline column (59 of 298 checks declare one); others fall back to name maps (`app/core/finding_columns.py:25-51, 134-151`).
 - Kinds are never added together; waste/saving/gap count flagged rows only (`app/core/finding_columns.py:15-24, 55`; `app/core/data.py:1119-1129`).
 - Unpriced: no non-null amount -> `reason: unpriced`, `usd: None`, never $0 (`app/core/data.py:1157-1172`).
-- Export blanks `est_wasted_*`, `est_saving_*`, `est_idle_usd*` on rows that are not WARN/CRITICAL (`tools/common.py:66-83`, called at `tools/export_results.py:588`).
+- Export blanks `est_wasted_*`, `est_saving_*`, `est_idle_usd*` on rows that are not WARN/CRITICAL (`tools/common.py:66-83`, called at `tools/export_results.py:591`).
 - `is_total_row` rows are left out of sums and entity counts; `is_alt_basis` rows are left out of the money sum only (`app/core/finding_columns.py:60-67`; `app/core/data.py:1124-1128, 1139-1140`). 10 checks set `is_total_row`, 3 set `is_alt_basis` (grep).
 - `entity:` gives the "N of M" count; with no header the most specific id column wins (task before warehouse, table before schema) (`app/core/finding_columns.py:71-99, 168-189`). Rows named `(...)` (remainders such as `(unallocated idle)`) stay in money but are not entities (`app/core/data.py:1202-1208`). When a check lists only flagged rows, M comes from the dim table (`app/core/data.py:1219-1231`).
   - Example: `sf_secx_password_policy_posture` declares `entity: password policies = policy_name` (`checks/sf_secx_password_policy_posture.sql:4`).

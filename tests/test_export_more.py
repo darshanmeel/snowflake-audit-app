@@ -203,6 +203,8 @@ def test_the_reason_is_carried_into_the_run_results_and_the_api_vocabulary(tmp_p
     (SnowflakeError("Role 'X' specified in the connect string is not granted to this user.", 390189), "390189", "GRANT ROLE"),
     (SnowflakeError("No active warehouse selected in the current session.", 606), "606", "SNOWFLAKE_WAREHOUSE"),
     (SnowflakeError("Failed to connect to DB: abc.snowflakecomputing.com:443", 250001), "250001", "SNOWFLAKE_ACCOUNT"),
+    (SnowflakeError("Failed to connect to DB: abc.snowflakecomputing.com:443. Incoming request with IP/Token 192.0.2.1 "
+                    "is not allowed to access Snowflake.", 250001), "250001", "SNOWFLAKE_HOST"),
     (FileNotFoundError("[Errno 2] No such file or directory: 'rsa_key.p8'"), None, "SNOWFLAKE_PRIVATE_KEY_FILE"),
     (ImportError("DLL load failed"), None, "pip install"),
 ])

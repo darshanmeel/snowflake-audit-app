@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 QUERIES = HERE / "queries"
 TOOL_VERSION = "kit-0.1.0"
 ENV_VARS = (
-    "SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER", "SNOWFLAKE_PASSWORD", "SNOWFLAKE_AUTHENTICATOR",
+    "SNOWFLAKE_ACCOUNT", "SNOWFLAKE_HOST", "SNOWFLAKE_USER", "SNOWFLAKE_PASSWORD", "SNOWFLAKE_AUTHENTICATOR",
     "SNOWFLAKE_PRIVATE_KEY_FILE", "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE", "SNOWFLAKE_ROLE",
     "SNOWFLAKE_WAREHOUSE",
 )
@@ -1003,7 +1003,8 @@ def connect(timeout_s: int, query_tag: str):
 
     env = load_env()
     kwargs = {
-        "account": env["SNOWFLAKE_ACCOUNT"], "user": env["SNOWFLAKE_USER"],
+        # host: a PrivateLink address, where a network policy blocks the public one
+        "account": env["SNOWFLAKE_ACCOUNT"], "host": env.get("SNOWFLAKE_HOST"), "user": env["SNOWFLAKE_USER"],
         "role": env.get("SNOWFLAKE_ROLE"), "warehouse": env.get("SNOWFLAKE_WAREHOUSE"),
         "session_parameters": {"TIMEZONE": "UTC", "QUERY_TAG": query_tag,
                                "STATEMENT_TIMEOUT_IN_SECONDS": int(timeout_s)},

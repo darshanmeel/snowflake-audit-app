@@ -129,6 +129,8 @@ SNOWFLAKE_ACCOUNT=<orgname>-<account_name>
 SNOWFLAKE_USER=<your login name>
 SNOWFLAKE_ROLE=<a role you hold>
 SNOWFLAKE_WAREHOUSE=<a warehouse that role can use>
+# only behind PrivateLink, where the network policy blocks the public address:
+# SNOWFLAKE_HOST=<orgname>-<account_name>.privatelink.snowflakecomputing.com
 ```
 
 ```
@@ -353,6 +355,7 @@ roles per view, at 306 checks. A check can need more than one grant, so they ove
 3. **Fill in `.env`** (open it in any text editor):
 
    - `SNOWFLAKE_ACCOUNT`: `<orgname>-<account_name>`, or the locator with its region
+   - `SNOWFLAKE_HOST`: only behind PrivateLink, `<orgname>-<account_name>.privatelink.snowflakecomputing.com`
    - `SNOWFLAKE_USER`
    - `SNOWFLAKE_PRIVATE_KEY_FILE`: the full path of `rsa_key.p8`
    - `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE`: only if the key is encrypted
@@ -909,6 +912,7 @@ the fix.
 |---|---|
 | Step 1 exits 2 and names a missing credential | Fill in `.env`, or set the variables. |
 | Step 1 exits 1 with `390144` or "JWT token is invalid" | The public key on the user does not match the private key file: `ALTER USER ... SET RSA_PUBLIC_KEY`. |
+| "Incoming request with IP/Token … is not allowed to access Snowflake" | A network policy blocks the public address. Behind PrivateLink, set `SNOWFLAKE_HOST` to `<orgname>-<account_name>.privatelink.snowflakecomputing.com`; otherwise an admin adds the IP to the policy. |
 | Step 1 exits 1 with `390100` or "Incorrect username or password" | Check `SNOWFLAKE_USER`, the key pair and that the user is enabled. |
 | Step 1 exits 1 and names the role or the warehouse | The role is not granted to the user, or has no `USAGE` on the warehouse. |
 | `ImportError` or "DLL load failed" | Run `python -m pip install -r requirements.txt` with the same `python`. |
