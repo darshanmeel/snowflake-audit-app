@@ -73,7 +73,7 @@ sequenceDiagram
 22. **report.md.** Failed first, then not assessed, then all-NOT_ASSESSED rows, then the rest; header has price, edition, timeout, copies read, role visibility (tools/export_results.py:673-704, 628-655).
 23. **Exit codes.** 2 = config error (`ExportConfigError`), 1 = connection error, 0 = done; prints the next command (tools/export_results.py:1183-1197).
 
-There is **no zip step** in `export_results.py`; only the kit zips its output (`--no-zip` to skip, tools/export_kit/run_export.py:1555-1557). README says "zip the folder to move it" (README.md:739).
+There is **no zip step** in `export_results.py`; only the kit zips its output (`--no-zip` to skip, tools/export_kit/run_export.py:1555-1557). README says "zip the folder to move it" (README.md:756).
 
 ## Statuses written per check
 

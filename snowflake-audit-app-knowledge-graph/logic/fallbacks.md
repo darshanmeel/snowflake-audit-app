@@ -52,7 +52,7 @@ flowchart TD
 4. Run all `show:` statements at once; bodies then read their SHOW with `RESULT_SCAN`, 50 per UNION statement (tools/export_shared.py:103-142, 198-203; tools/export_shared.py:329, 426-427).
 5. Join each shim's parts 100 results per statement until one id is left; a failed join loses the whole shim (tools/export_shared.py:438-449).
 6. A part that fails drops only that object; `shim_gaps` says e.g. "3 of 40 (database) could not be read: ..." and the check's `source_note` repeats it (tools/export_shared.py:466-468; tools/export_results.py:818-820).
-7. Small results (<= 5,000 rows) are passed as literal `VALUES`, because Snowflake aborts with internal error 300010 when one statement reads table-function rows through a CTE used twice (tools/export_shared.py:218, 237-255; README.md:440-442).
+7. Small results (<= 5,000 rows) are passed as literal `VALUES`, because Snowflake aborts with internal error 300010 when one statement reads table-function rows through a CTE used twice (tools/export_shared.py:218, 237-255; README.md:457-459).
 
 Example (COPY_HISTORY, `each: database`): 3 databases -> 3 `LOAD_HISTORY` statements -> one UNION join -> one result id the COPY checks read; if database 2 fails: note "1 of 3 (database) could not be read" (logic from tools/export_shared.py:386-468; header app/queries/shims/COPY_HISTORY.sql:1-5).
 
@@ -72,7 +72,7 @@ Not to be confused with `tools/gate.py`, the pre-commit check runner (tools/gate
 - Fallbacks read them via `__IS_QUERY_HISTORY_SCANS__` -> `UNION ALL` of `RESULT_SCAN`s; no slice at all -> render raises (tools/export_results.py:247-253).
 - Missing slices -> note "N x 6 of the last 168 hours are missing" (tools/export_shared.py:258-264).
 - Example: 2 slices time out -> 26 ids kept, note "12 of the last 168 hours are missing".
-- A slice that hits the 10,000-row limit is not flagged, so busy accounts can undercount (README.md:448-449).
+- A slice that hits the 10,000-row limit is not flagged, so busy accounts can undercount (README.md:465-466).
 
 ## 7. Your own copies (`sources:`)
 
@@ -90,7 +90,7 @@ Not to be confused with `tools/gate.py`, the pre-commit check runner (tools/gate
 
 ## 8. What fallbacks cannot cover
 
-22 coverable checks left out on purpose (spill, password age, IP lists, policy settings, revoked grants, Snowpipe loads), and views with no equivalent (access history, query attribution, tag references, table storage metrics, warehouse events, AI usage, org views) (README.md:422-438; STATUS.md).
+22 coverable checks left out on purpose (spill, password age, IP lists, policy settings, revoked grants, Snowpipe loads), and views with no equivalent (access history, query attribution, tag references, table storage metrics, warehouse events, AI usage, org views) (README.md:439-455; STATUS.md).
 
 ## Issues found
 

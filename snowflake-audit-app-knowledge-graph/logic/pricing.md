@@ -43,7 +43,7 @@ Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0, stora
 
 ## 3. Invoice-derived prices and the discount what-if
 
-- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2197-2217; README.md:395-396).
+- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2197-2217; README.md:412-413).
 - `pricing.apply(df, discount_pct)` adds `<col>_disc = col x (1 - discount_pct)` only for list-price $ columns matched by `_LIST_COL_RE`; `*_share`/`*_pct`, `app_credit_price_usd`, `monthly_budget_usd` and invoice-currency amounts are never scaled (app/core/pricing.py:24-33, 75-84).
   - Example: `est_usd_list = 100`, `discount_pct = 0.15` -> `est_usd_list_disc = 85`; `est_usd_list_share` unchanged (app/core/pricing.py:24-33, 75-84; inferred from the regex, no direct test opened).
 - Org-check amounts in invoice currency (`amount`, `est_cost`, `prepaid_balance`, ...) are money but labelled "invoice currency (not discounted)" (app/core/pricing.py:35-49, 66-72).
@@ -78,4 +78,4 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 
 ## Open points
 
-- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:435-437; tools/export_kit/run_export.py:1097-1098). Code and README.md:379-389 include it.
+- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:435-437; tools/export_kit/run_export.py:1097-1098). Code and README.md:396-406 include it.

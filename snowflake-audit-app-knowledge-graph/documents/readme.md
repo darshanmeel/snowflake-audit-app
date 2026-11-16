@@ -1,6 +1,6 @@
 # README.md
 
-The user manual: what the audit is, how to install, grant, export, load, run (locally or in Streamlit in Snowflake), read the numbers, configure, mask, troubleshoot and test (README.md:1-923).
+The user manual: what the audit is, how to install, grant, export, load, run (locally or in Streamlit in Snowflake), read the numbers, configure, mask, troubleshoot and test (README.md:1-940).
 
 ## Map of sections
 
@@ -8,7 +8,8 @@ The user manual: what the audit is, how to install, grant, export, load, run (lo
 flowchart LR
   QS[Quick start<br/>27-53] --> NEED[What you need<br/>55-72]
   NEED --> KEY[Make the key pair<br/>74-96]
-  KEY --> ROLES[Roles and privileges<br/>98-254]
+  KEY --> SSO[Sign in through the browser<br/>102-118]
+  SSO --> ROLES[Roles and privileges<br/>98-254]
   ROLES --> SET[Set up once<br/>256-299]
   SET --> RUN[Run<br/>301-494]
   RUN --> SIS[Run inside Snowflake<br/>496-533]
@@ -48,11 +49,12 @@ flowchart LR
 
 ## Key facts it states
 
+- Sign-in: key pair, then password, else the browser (`externalbrowser`, one check at a time; `ALLOW_ID_TOKEN` reuses one sign-in) (README.md:102-118; tools/export_results.py:310-319).
 - Read-only: checks are `SELECT`, `WITH`, `SHOW`; deploy to Streamlit is the only step that creates objects (README.md:8-11). Enforced in code by `assert_read_only` (tools/export_results.py:268-273).
-- A check that did not run shows "–" and the reason, never $0 (README.md:589-590, 636).
-- Spend, change, waste and savings are never added together (README.md:583, 647-650).
-- Prices: CLI → rate sheet → 90-day invoice rate → settings 3.00 / 2.00 (README.md:378-396).
-- Data lives outside the repo; export / load refuse a folder inside it (README.md:479-496, 838).
+- A check that did not run shows "–" and the reason, never $0 (README.md:606-607, 653).
+- Spend, change, waste and savings are never added together (README.md:600, 664-667).
+- Prices: CLI → rate sheet → 90-day invoice rate → settings 3.00 / 2.00 (README.md:395-413).
+- Data lives outside the repo; export / load refuse a folder inside it (README.md:496-513, 855).
 
 ## Who uses it
 
@@ -61,7 +63,7 @@ flowchart LR
 
 ## Inconsistencies noticed
 
-- Title is the brand "Crosshire" (README.md:1); the project and Streamlit app are called "Snowflake audit" elsewhere (CLAUDE.md:1; tools/streamlit_deploy/deploy.py:25, 139). Brand is a setting (README.md:714).
-- "`first_run.py` takes `--windows` and the three prices" (README.md:356) but it also takes `--workers` (tools/first_run.py:84-87).
+- Title is the brand "Crosshire" (README.md:1); the project and Streamlit app are called "Snowflake audit" elsewhere (CLAUDE.md:1; tools/streamlit_deploy/deploy.py:25, 139). Brand is a setting (README.md:731).
+- "`first_run.py` takes `--windows` and the three prices" (README.md:373) but it also takes `--workers` (tools/first_run.py:84-87).
 - `SNOWFLAKE_AUTHENTICATOR` is read by the export (tools/export_results.py:53, 317) but not documented in README or `.env.example`.
-- Network allowlist: README says `*.snowflake.app` and WebSockets (README.md:535); the deploy README adds `*.snowflake.com` and `*.snowflakecomputing.app` (tools/streamlit_deploy/README.md:50).
+- Network allowlist: README says `*.snowflake.app` and WebSockets (README.md:552); the deploy README adds `*.snowflake.com` and `*.snowflakecomputing.app` (tools/streamlit_deploy/README.md:50).

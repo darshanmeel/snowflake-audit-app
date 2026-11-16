@@ -37,7 +37,7 @@ flowchart TD
 - `start.py` is stdlib only, runs on the system Python, refuses < 3.11 with exit 2 (start.py:12, 292-294, 297-299).
 - It makes `.venv` (rebuilt if pip is missing or Python < 3.11) and installs `requirements.txt` only when the file's sha256 differs from `.venv/requirements.sha256` (start.py:62-85).
   - Example: edit `requirements.txt` → next `python start.py` prints "Installing packages (a few minutes the first time) ..." again; unchanged → skipped (start.py:78-81).
-- By hand: `py -3.12 -m venv .venv`, activate, `python -m pip install -r requirements.txt`, `copy .env.example .env` (README.md:265-290).
+- By hand: `py -3.12 -m venv .venv`, activate, `python -m pip install -r requirements.txt`, `copy .env.example .env` (README.md:282-307).
 - Runtime packages: duckdb 1.5.1, snowflake-connector-python >=3.12,<5, sqlglot, pyarrow, pyyaml, pandas 3.0.3, fastapi, uvicorn, httpx (requirements.txt:1-9).
 - Node is not needed: the built UI is committed in `app/web/dist` (README.md:72; app/api/app.py:1465-1471).
 
@@ -72,27 +72,27 @@ flowchart LR
   O[optional: ORGANIZATION_BILLING_VIEWER,<br/>ORGANIZATION_USAGE_VIEWER] -.-> R
 ```
 
-- The script lives once, in README "The grant script" (README.md:143-201); `tools/make_export_kit.py` copies it into `tools/export_kit/grants.sql` so the two never differ (tools/make_export_kit.py:112-132).
-- Who runs what: `USERADMIN` creates role/user, `SECURITYADMIN` grants the role, `ACCOUNTADMIN` grants `IMPORTED PRIVILEGES` and the viewer roles, `SYSADMIN` the warehouse (README.md:108-113).
-- Any role works; what it cannot read shows as "the role can't see it", never zero (README.md:46-48, 203-206).
-- Without `IMPORTED PRIVILEGES`, the four database roles open 249 of 298 checks (269 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:153-159, 212, 217).
-- No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:246-249).
-- Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:130-134).
-- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:347-354; tools/export_results.py:1151-1175).
+- The script lives once, in README "The grant script" (README.md:160-218); `tools/make_export_kit.py` copies it into `tools/export_kit/grants.sql` so the two never differ (tools/make_export_kit.py:112-132).
+- Who runs what: `USERADMIN` creates role/user, `SECURITYADMIN` grants the role, `ACCOUNTADMIN` grants `IMPORTED PRIVILEGES` and the viewer roles, `SYSADMIN` the warehouse (README.md:125-130).
+- Any role works; what it cannot read shows as "the role can't see it", never zero (README.md:46-48, 220-223).
+- Without `IMPORTED PRIVILEGES`, the four database roles open 249 of 298 checks (269 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:170-176, 229, 234).
+- No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:263-266).
+- Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:147-151).
+- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:364-371; tools/export_results.py:1151-1175).
   - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1165-1170).
 
 ## 4. Export
 
 - `first_run.py` makes `<data dir>/results/<UTC stamp>` such as `results/20260929T101500Z` (tools/first_run.py:106-113; app/core/datasource.py:45-49).
-- Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:479-487).
+- Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:496-504).
 - An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:723-724, 989; app/core/datasource.py:36-38).
 - Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:268-273).
 - Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 900 default (tools/export_results.py:59, 306-307).
-- Expected output: one line per check, `[12/298] check_id: ok, 34 rows, 1.2s` (README.md:339; tools/export_results.py:1125-1134), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1188-1195).
+- Expected output: one line per check, `[12/298] check_id: ok, 34 rows, 1.2s` (README.md:356; tools/export_results.py:1125-1134), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1188-1195).
 - Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1182-1196); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 194-199).
-- Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:378-396).
-  - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:391-393).
-- Main options: `--windows`, `--max-rows` (50,000), `--statement-timeout` (900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:360-371).
+- Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:395-413).
+  - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:408-410).
+- Main options: `--windows`, `--max-rows` (50,000), `--statement-timeout` (900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:377-388).
 
 ## 5. Load
 
@@ -101,7 +101,7 @@ flowchart LR
 - Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:762-765; app/core/datasource.py:73-97).
 - It builds the `tags.*` tables from `tags_src/*.parquet` via `tools/build_tags.py` (tools/load_results.py:387-428; tools/build_tags.py:1-13).
 - Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:767-806).
-- On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" (README.md:314-315; start.py:180-191, 233-235).
+- On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" (README.md:331-332; start.py:180-191, 233-235).
 
 ## 6. Start the app
 

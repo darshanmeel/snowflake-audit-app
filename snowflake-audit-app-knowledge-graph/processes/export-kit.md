@@ -1,6 +1,6 @@
 # Export kit: someone else runs the SQL
 
-`tools/export_kit/` is a standalone copy of the export (one Python file plus every statement as plain `.sql`) that a customer runs on their own machine without the repo; they send back `sf-audit-out.zip`, which `tools/load_results.py` loads like a normal export (README.md:752-776).
+`tools/export_kit/` is a standalone copy of the export (one Python file plus every statement as plain `.sql`) that a customer runs on their own machine without the repo; they send back `sf-audit-out.zip`, which `tools/load_results.py` loads like a normal export (README.md:769-793).
 
 ```mermaid
 sequenceDiagram
@@ -35,13 +35,13 @@ sequenceDiagram
    - the shared block inside `run_export.py`, copied from `tools/export_shared.py` the same way: SQL literals, the read-only SHOW runner `run_all`, shim and fallback helpers, `normalise`, `info_schema_db`, `short`. `tools/export_results.py` imports the same module, so a change there reaches both exports. `tests/test_export_kit.py::test_the_committed_kit_is_up_to_date` fails when the kit was not refreshed.
    - A kit folder elsewhere must be outside the repo (tools/make_export_kit.py:171-172).
 3. **Zip to send.** `--zip DIR` (outside the repo) copies the kit without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` and writes `DIR/export_kit.zip` (tools/make_export_kit.py:247-259). Test: tests/test_export_kit.py:59-64.
-4. **Customer grants.** `grants.sql` creates placeholder `AUDIT_ROLE`, service `AUDIT_USER` with a public key, XS `AUDIT_WH`; grants `IMPORTED PRIVILEGES` (or four `SNOWFLAKE.*_VIEWER` database roles: 249 of 298 checks), `MONITOR USAGE`, `MONITOR EXECUTION`, Trust Center / Budget / Data quality application roles, optional `APPLY AUTHENTICATION|PASSWORD POLICY` (commented out: they let the role change those policies); per-warehouse `MONITOR` and org billing roles are commented (tools/export_kit/grants.sql:1-57). What each grant opens: README.md:203-230.
+4. **Customer grants.** `grants.sql` creates placeholder `AUDIT_ROLE`, service `AUDIT_USER` with a public key, XS `AUDIT_WH`; grants `IMPORTED PRIVILEGES` (or four `SNOWFLAKE.*_VIEWER` database roles: 249 of 298 checks), `MONITOR USAGE`, `MONITOR EXECUTION`, Trust Center / Budget / Data quality application roles, optional `APPLY AUTHENTICATION|PASSWORD POLICY` (commented out: they let the role change those policies); per-warehouse `MONITOR` and org billing roles are commented (tools/export_kit/grants.sql:1-57). What each grant opens: README.md:220-247.
 5. **Customer sign-in.** `.env` next to `run_export.py` or environment: the same 8 `SNOWFLAKE_*` keys; key file > password > browser (tools/export_kit/run_export.py:39-43, 987-1021).
 6. **Run.** `python run_export.py` (tools/export_kit/run_export.py:1514-1558). Flags: `--out` (default `sf-audit-out`), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--only`, `--max-rows`, `--statement-timeout` (900), `--no-zip`, `--mask`, `--mask-salt`, `--source VIEW=COPY` (repeatable) (tools/export_kit/run_export.py:1516-1533).
 7. **Same decisions as the full export**, on one session: account context, probe, edition, fallback prerequisites, query feed, shims, then per check edition / fallback / not assessed / run (tools/export_kit/run_export.py:1317-1442). Prices default to `index.json` defaults instead of settings (tools/export_kit/run_export.py:1095-1139, 1319-1320).
 8. **Ctrl+C** keeps what ran, marks the rest `failed` "not run: the export was stopped ...", skips remaining tag sources and dims, and still writes `manifest.json` (`stopped_early: true`) and `report.md` (tools/export_kit/run_export.py:1349-1354, 1387-1393, 1424-1430, 1445, 1455-1456, 1469-1470, 1502; report line 1252-1253). Test: tests/test_export_kit.py:125-163.
 9. **Output.** Same folder layout and manifest keys as `export_results.py`, masked before the manifest is written, renamed from `.tmp`, then zipped to `<out>.zip` unless `--no-zip` (tools/export_kit/run_export.py:1481-1511, 1555-1557). Test that both write the same: tests/test_export_kit.py:67-88.
-10. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:768-770; tools/load_results.py:716-734).
+10. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:785-787; tools/load_results.py:716-734).
 
 ## Business rules
 

@@ -99,6 +99,23 @@ Then set `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` in `.env`.
   and `-----END PUBLIC KEY-----` lines, without those two lines and without line breaks. Paste it
   into the `CREATE USER` statement below (or run `ALTER USER AUDIT_USER SET RSA_PUBLIC_KEY='...'`).
 
+## Sign in through the browser (SSO)
+
+To run the audit as yourself, with your own login and SSO, leave out the key and the password:
+
+```
+SNOWFLAKE_ACCOUNT=<orgname>-<account_name>
+SNOWFLAKE_USER=<your login name>
+SNOWFLAKE_ROLE=<a role you hold>
+SNOWFLAKE_WAREHOUSE=<a warehouse that role can use>
+```
+
+- The export opens a browser tab for you to sign in (`authenticator="externalbrowser"`).
+- Each new session asks you to sign in again, so the export runs one check at a time.
+- To sign in once per run, an admin runs `ALTER ACCOUNT SET ALLOW_ID_TOKEN = TRUE;` once. The
+  connector then keeps the token in the operating system's keystore.
+- `SNOWFLAKE_AUTHENTICATOR` picks another authenticator; the default is `externalbrowser`.
+
 ## Roles and privileges
 
 The export signs in with one role, and that role decides what you see. Everything below is
