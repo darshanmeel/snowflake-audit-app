@@ -1026,6 +1026,7 @@ function WhLoad(p: ApPageProps) {
         )}
       <HourVolume p={p} src={hours} />
       <EfficiencyByWarehouse p={p} press={press} cache={cacheAgg} prune={pruneAgg} />
+      <QueryTimeByWarehouse p={p} press={press} />
       <StartsResumes p={p} src={sr} />
       <ChartCard title="Warehouse spend by calendar month" subtitle="Last 12 months and this month · compute and billed cloud services · the top 4 warehouses and the rest" onOpenCheck={openCheck(p, "sf_wh_spend_monthly")} takeaway={null}>
         <WarehouseSpendMonths filters={p.filters} meta={p.meta} />
@@ -1192,6 +1193,94 @@ function EfficiencyByWarehouse({ p, press, cache, prune }: { p: ApPageProps; pre
           {sideNote.length > 0 && <div className="chart-note-oneline">{`Cache miss or pruning: ${sideNote.map((n) => n!.replace(/^– /, "")).join("; ")}`}</div>}
         </>
       ) : <div className="chart-note-oneline">{`No warehouse ran queries in ${rangeOf(p) || "this window"}.`}</div>)}
+    </WPanel>
+  );
+}
+
+// ═══════════════════════ Where query time goes ═══════════════════════
+
+const QT_PARTS = [
+  { k: "compile", col: "compile_s_sum", label: "Compile", color: "var(--c3)", tip: "Planning the statement, in cloud services" },
+  { k: "queued", col: "waiting_at_capacity_s_sum", label: "Queued (full)", color: "var(--c2)", tip: "Waiting because every cluster was busy" },
+  { k: "startup", col: "waiting_for_compute_s_sum", label: "Waited for start", color: "var(--c4)", tip: "Waiting for the warehouse to resume or a cluster to start" },
+  { k: "blocked", col: "blocked_s_sum", label: "Blocked", color: "var(--c5)", tip: "Waiting on a lock held by another transaction" },
+  { k: "running", col: "execution_s_sum", label: "Running", color: "var(--c1)", tip: "Executing on the warehouse" },
+] as const;
+type QtKey = (typeof QT_PARTS)[number]["k"];
+
+/** Each warehouse's statement time split compile / queued / waited for start / blocked / running, as a
+ * 100% bar of the parts picked; idle billed hours sit beside it, never in it (another unit). */
+function QueryTimeByWarehouse({ p, press }: { p: ApPageProps; press: Src }) {
+  const [on, setOn] = React.useState<Set<QtKey>>(() => new Set(QT_PARTS.map((x) => x.k)));
+  const [sort, setSort] = React.useState<QtKey | "overhead">("overhead");
+  const [all, setAll] = React.useState(false);
+  const rows = rowsOf(press);
+  const daily = rowsOf(useRows(p, "sf_qry_daily_by_warehouse"));
+  const idleRows = rowsOf(useRows(p, "sf_wh_idle_minutes"));
+  const nameById = new Map<string, string>();
+  (daily || []).forEach((r) => { if (r.warehouse_id != null && r.warehouse_name) nameById.set(String(r.warehouse_id), String(r.warehouse_name)); });
+  const idleById = new Map<string, number>();
+  (idleRows || []).forEach((r) => { if (r.warehouse_id != null && r.idle_minutes != null) idleById.set(String(r.warehouse_id), (idleById.get(String(r.warehouse_id)) || 0) + numOrZero(r.idle_minutes)); });
+  // An export from before compile and blocked were split has no such column: that chip reads "–".
+  const has = (col: string) => (rows || []).some((r) => r[col] != null);
+  const parts = QT_PARTS.filter((x) => on.has(x.k) && has(x.col));
+  const list = (rows || []).map((r) => {
+    const v = Object.fromEntries(QT_PARTS.map((x) => [x.k, numOrZero(r[x.col])])) as Record<QtKey, number>;
+    const total = parts.reduce((s, x) => s + v[x.k], 0);
+    const id = r.warehouse_id != null ? String(r.warehouse_id) : null;
+    return { r, v, total, id, name: id && nameById.has(id) ? `${nameById.get(id)} (${id})` : whLabel(r, p) };
+  }).filter((x) => x.total > 0);
+  const share = (x: { v: Record<QtKey, number>; total: number }, k: QtKey | "overhead") =>
+    k === "overhead" ? parts.filter((y) => y.k !== "running").reduce((s, y) => s + x.v[y.k], 0) / x.total : x.v[k] / x.total;
+  list.sort((a, b) => share(b, sort) - share(a, sort));
+  const shown = all ? list : list.slice(0, 12);
+  const toggle = (k: QtKey) => setOn((cur) => { const n = new Set(cur); if (n.has(k)) { if (n.size > 1) n.delete(k); } else n.add(k); return n; });
+  return (
+    <WPanel p={p} src={press} title="Where query time goes, by warehouse"
+      subtitle="Share of each warehouse's statement time · pick the parts to compare · time, not dollars · idle billed hours beside the bar, never in it">
+      {rows && (
+        <div className="qtime-wrap">
+          <div className="qtime-controls">
+            <div className="qtime-chips" role="group" aria-label="Parts shown">
+              {QT_PARTS.map((x) => {
+                const avail = has(x.col);
+                return (
+                  <button key={x.k} type="button" className={`qtime-chip${on.has(x.k) && avail ? " on" : ""}`} aria-pressed={on.has(x.k) && avail}
+                    disabled={!avail} title={avail ? x.tip : "– Not in this export: run the export again."} onClick={() => toggle(x.k)}>
+                    <span className="qtime-sw" style={{ background: x.color }} aria-hidden="true" />{x.label}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="qtime-sort">Sort by{" "}
+              <select value={sort} onChange={(e) => setSort(e.target.value as QtKey | "overhead")}>
+                <option value="overhead">Everything but running</option>
+                {parts.map((x) => <option key={x.k} value={x.k}>{x.label}</option>)}
+              </select>
+            </label>
+          </div>
+          {list.length ? (
+            <>
+              {shown.map((x) => {
+                const idle = x.id != null && idleById.has(x.id) ? idleById.get(x.id)! : null;
+                const text = parts.map((y) => ({ y, s: (100 * x.v[y.k]) / x.total })).filter((z) => z.s >= 1).map((z) => `${z.y.label.toLowerCase()} ${fmtShare(z.s)}`).join(" · ");
+                return (
+                  <button key={whKey(x.r)} type="button" className="qtime-row" title={`${x.name}: ${fmtDur(x.total)} of statement time`}
+                    onClick={() => DrawerBus.open({ id: "query_warehouse_pressure", col: "warehouse_id", val: x.id, label: x.name })}>
+                    <span className="qtime-name"><NameIdText text={x.name} /></span>
+                    <span className="qtime-bar" aria-label={text}>
+                      {parts.map((y) => x.v[y.k] > 0 && <span key={y.k} style={{ width: `${(100 * x.v[y.k]) / x.total}%`, background: y.color }} />)}
+                    </span>
+                    <span className="qtime-idle">{idle == null ? "idle –" : idle < 60 ? "idle < 1 h" : `idle ${fmtInt(Math.round(idle / 60))} h`}</span>
+                    <span className="qtime-text">{text}</span>
+                  </button>
+                );
+              })}
+              {list.length > 12 && <button type="button" className="cx-show-all" onClick={() => setAll(!all)}>{all ? "Show the first 12" : `Show all ${fmtInt(list.length)} warehouses`}</button>}
+            </>
+          ) : <div className="chart-note-oneline">{`No warehouse ran queries in ${rangeOf(p) || "this window"}.`}</div>}
+        </div>
+      )}
     </WPanel>
   );
 }
@@ -1685,6 +1774,7 @@ function QWaiting(p: ApPageProps) {
   const queued = all;
   const prov = useAgg(p, "query_queuing_waits", ["warehouse_id"], "sum", "waited_for_compute_count", { also: ["waiting_for_compute_ms_sum"] });
   const locks = useRows(p, "sf_query_blocked_lock_waits");
+  const press = useRows(p, "query_warehouse_pressure");
   const aHour = useAgg(p, "query_queuing_waits", ["day_of_week", "hour_of_day"], "sum", "query_count", { also: ["queued_at_capacity_count"] });
   const qg = alsoGroups(all, "queued_at_capacity_count"), ag = groupsOf(all), pg = groupsOf(prov);
   const key = (wh: any, d: any) => `${wh}|${String(d).slice(0, 10)}`;
@@ -1745,6 +1835,7 @@ function QWaiting(p: ApPageProps) {
           cause={lockTop && lockMin > 0 ? `${fmtShare(pctOf(numOrZero(lockTop.blocked_minutes), lockMin))} of it on ${chartLabel(lockTop.object_name, lockTop.object_id)}.` : null}
           status={statusOf(locks.f)} onOpen={() => scrollToAnchor("ac-wait-locks")} openLabel="By object ↓" />
       </Tiles>
+      <QueryTimeByWarehouse p={p} press={press} />
       <div id="ac-wait-hour">
         <HourPanel p={p} src={aHour} title="Queued %, weekday by hour (UTC)" subtitle="share of queries that queued at capacity · darker is worse">
           {(() => {

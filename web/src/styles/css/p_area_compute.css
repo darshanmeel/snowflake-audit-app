@@ -102,3 +102,24 @@
 /* Change these settings: one chip per setting, wrapping inside the cell. */
 #ac-set-changes { margin-bottom: 14px; }
 
+
+/* Where query time goes, by warehouse */
+.qtime-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.qtime-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qtime-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-3); font: inherit; font-size: 13px; cursor: pointer; }
+.qtime-chip.on { color: var(--text); border-color: var(--text-3); }
+.qtime-chip:not(.on) .qtime-sw { opacity: 0.3; }
+.qtime-chip:disabled { cursor: default; opacity: 0.6; }
+.qtime-sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.qtime-sort { font-size: 13px; color: var(--text-2); }
+.qtime-sort select { font: inherit; margin-left: 4px; }
+.qtime-row { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(160px, 3fr) 88px; grid-template-areas: "name bar idle" ". text text"; gap: 2px 12px; width: 100%; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.qtime-row:hover { background: var(--surface-2, rgba(0, 0, 0, 0.03)); }
+.qtime-name { grid-area: name; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qtime-bar { grid-area: bar; display: flex; height: 14px; align-self: center; border-radius: 3px; overflow: hidden; background: var(--border); }
+.qtime-bar > span { height: 100%; }
+.qtime-idle { grid-area: idle; font-size: 12px; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.qtime-text { grid-area: text; font-size: 12px; color: var(--text-3); }
+@media (max-width: 640px) {
+  .qtime-row { grid-template-columns: 1fr 72px; grid-template-areas: "name idle" "bar bar" "text text"; }
+}

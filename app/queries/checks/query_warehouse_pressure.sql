@@ -61,7 +61,9 @@
 -- not_assessed_reasons: too_few_queries: too few statements ran on this warehouse in the window to
 --   judge
 -- caveats: Snowflake version: memory pressure = spill (local and remote); concurrency pressure =
---   queued_overload_time; cold start = queued_provisioning_time. Scaling events from
+--   queued_overload_time; cold start = queued_provisioning_time. compile_s_sum and blocked_s_sum
+--   (compilation_time, transaction_blocked_time) split the rest of total statement time for the
+--   "where query time goes" chart. Scaling events from
 --   WAREHOUSE_EVENTS_HISTORY. warehouse_deleted is TRUE only when the warehouse's last create or drop
 --   event is a drop; warehouse_not_visible is TRUE when it is not in SHOW WAREHOUSES and not dropped (the
 --   role cannot see it: size, clusters and the ceiling are then unknown).
@@ -79,6 +81,9 @@ q AS (
          COUNT_IF(queued_provisioning_time > 0) AS waited_for_compute_count,
          SUM(queued_provisioning_time) / 1000 AS provisioning_s,
          SUM(execution_time) / 1000 AS execution_s,
+         -- compile runs in cloud services and blocked waits on a lock: both inside total_elapsed_time
+         SUM(compilation_time) / 1000 AS compile_s,
+         SUM(transaction_blocked_time) / 1000 AS blocked_s,
          SUM(total_elapsed_time) / 1000 AS total_s
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
@@ -162,7 +167,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id,
        read_gb AS read_gb_sum, CAST(NULL AS DOUBLE) AS shuffle_read_gb_sum,
        queued_at_capacity_count, capacity_wait_pct, overload_s AS waiting_at_capacity_s_sum,
        waited_for_compute_count, cold_start_wait_pct, provisioning_s AS waiting_for_compute_s_sum,
-       execution_s AS execution_s_sum, total_s AS total_duration_s_sum,
+       execution_s AS execution_s_sum, compile_s AS compile_s_sum, blocked_s AS blocked_s_sum,
+       total_s AS total_duration_s_sum,
        CAST(max_cluster_seen AS INTEGER) AS max_cluster_count_seen, scaling_events, at_ceiling,
        pressure,
        CASE pressure
