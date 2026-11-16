@@ -66,7 +66,7 @@ flowchart TD
 | `use_json.ts` | GET hook for the routes that are not check findings (/api/access/*, /api/policies/*) | `web/src/components/use_json.ts` |
 | `area_pipelines.tsx` | Tasks, Loading and Serverless pages | `web/src/components/area_pages.tsx:21`, `184-186` |
 | `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:25-53`, `87` |
-| `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (SHOW steps first) | `web/src/components/run_in_snowflake.tsx:30-150` |
+| `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (the two ALTER SESSION statements, then SHOW steps, then the query) | `web/src/components/run_in_snowflake.tsx:30-150` |
 | `waste_total.tsx` | The one waste, saving and storage-per-month calculation | `web/src/components/waste_total.tsx:1-12`, `143-193` |
 | `overview_tile.tsx` | `SummaryTile`, `tileFromFinding`, the money cut-off, window labels | `web/src/components/overview_tile.tsx:135-168`, `237-274`, `283-348` |
 | `scope.tsx` | Wording for why a check did not run, and for filter reach | `web/src/components/scope.tsx:1-53` |
