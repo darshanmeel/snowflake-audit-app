@@ -1,6 +1,6 @@
 -- query_id: sf_gov_dmf_expectation_failures
 -- title: Data quality expectations that fail, or are never checked
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: yes
 -- entity: tables = table_fqn
 -- reads: SNOWFLAKE.LOCAL.DATA_QUALITY_MONITORING_EXPECTATION_STATUS,

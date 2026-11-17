@@ -41,6 +41,7 @@ export function notAssessedText(data: Row | null | undefined) {
   if (src) return `Not assessed: ${src.source} is ${src.reason === "no_grant" ? "not readable by the audit role" : "not in this export"}.`;
   if (info.status === "failed" || info.status === "error") {
     const msg = String(info.message || "");
+    if (/^deep_check/.test(msg)) return "Not assessed: a deep check. Export with --deep to run it.";
     if (/^edition_too_low/.test(msg)) return `Not assessed: ${msg.replace(/^edition_too_low:\s*/, "")}.`.replace(/\.\.$/, ".");
     if (/^role_cannot_see|not authorized/i.test(msg)) {
       const view = msg.match(/(?:ACCOUNT_USAGE|ORGANIZATION_USAGE)\.\w+/);

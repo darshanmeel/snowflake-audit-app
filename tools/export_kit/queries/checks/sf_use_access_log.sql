@@ -1,6 +1,6 @@
 -- query_id: sf_use_access_log
 -- title: Who read or changed each table, view and stage, when and how often
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: objects = object_fqn
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,

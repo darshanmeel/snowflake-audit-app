@@ -28,12 +28,12 @@
 --   stand-in for it), so such a holder can read "password without MFA";
 --   disabled holders are listed as OK for completeness. Lags up to 2 hours.
 WITH __INCLUDE_sf_sec_users__,
-__INCLUDE_sf_sec_user_roles__,
+__INCLUDE_sf_sec_admin_user_roles__,
 -- The shortest path per user and admin role; on a tie, through a system admin role, then by name, so a rerun
 -- picks the same path.
 best AS (
   SELECT user_name, role_name AS admin_role, depth, path AS grant_path, granted_role
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN')
   QUALIFY ROW_NUMBER() OVER (PARTITION BY user_name, role_name
                              ORDER BY depth, IFF(granted_role IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN'), 0, 1), granted_role, path) = 1

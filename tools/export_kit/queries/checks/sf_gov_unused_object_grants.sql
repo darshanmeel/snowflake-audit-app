@@ -1,6 +1,6 @@
 -- query_id: sf_gov_unused_object_grants
 -- title: Table grants that roles in use did not use
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: yes
 -- entity: roles = role_name
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,

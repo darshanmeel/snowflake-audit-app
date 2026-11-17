@@ -1,6 +1,6 @@
 -- query_id: access_tags_inventory
 -- title: Manual governance tags inventory
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: tags = object_scope, tag_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES

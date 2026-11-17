@@ -1,6 +1,6 @@
 -- query_id: sf_gov_tag_objects
 -- title: Which databases, schemas, tables and columns carry each tag
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: tagged objects = tag_fqn, tag_value, level, database_name, schema_name, table_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES

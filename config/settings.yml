@@ -13,9 +13,6 @@ include_today: true
 # Show Snowflake's own tasks (SNOWFLAKE database, or none: Trust Center scans, cost anomalies, Cortex) in the
 # task health checks. Their credits always count in the cost checks. Next export.
 include_snowflake_tasks: false
-# The checks that work out every role a user can use through role-to-role grants (admin holders, MFA,
-# sensitive reach, ...). false skips them; the app shows them as not in this export. Next export.
-include_role_hierarchy: true
 # USD per credit, per AI credit (Cortex AI, Copilot) and per TB-month of storage. The export reads
 # your real rates from the organization billing view first; these are used only when that view is
 # not readable or has no rows yet. 3.00 is Enterprise list price; AI credits are 2.00 (global routing).

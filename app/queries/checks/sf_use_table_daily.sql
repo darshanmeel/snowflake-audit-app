@@ -1,6 +1,6 @@
 -- query_id: sf_use_table_daily
 -- title: Each busy table, day by day: reads, writes, DDL and rows changed
--- domain: storage   tier: standard
+-- domain: storage   tier: deep
 -- entity: tables = table_fqn
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,

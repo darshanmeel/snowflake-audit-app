@@ -1,6 +1,6 @@
 -- query_id: sf_use_streamlit_access
 -- title: Who opened each Streamlit app, when and from where, and what the app ran as
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: apps = app_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.SESSIONS,

@@ -1,6 +1,6 @@
 -- query_id: sf_use_last_active
 -- title: When each table and object was last active
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: objects = object_key
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS,

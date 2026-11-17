@@ -1,6 +1,6 @@
 -- query_id: sf_secx_user_auth_state
 -- title: Users with MFA bypass active, locked, or past expiry but still enabled
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,
 --   SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES, SNOWFLAKE.ACCOUNT_USAGE.ROLES

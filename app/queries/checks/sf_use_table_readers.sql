@@ -1,6 +1,6 @@
 -- query_id: sf_use_table_readers
 -- title: Who reads and writes the busiest tables, by user and role
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: tables = table_fqn
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,

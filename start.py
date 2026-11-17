@@ -56,8 +56,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                     help="checks run at once (default 4, or 1 with browser sign-in; each session signs in once)")
     ap.add_argument("--timeout-minutes", type=int, default=None, metavar="N",
                     help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)")
-    ap.add_argument("--skip-role-hierarchy", action="store_true",
-                    help="skip the role hierarchy checks (admin holders, MFA, sensitive reach): faster on large accounts")
+    ap.add_argument("--deep", action="store_true",
+                    help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
     ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser")
     ap.add_argument(INNER, action="store_true", help=argparse.SUPPRESS)
@@ -262,8 +262,8 @@ def export(args: argparse.Namespace) -> int:
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
     if args.workers:
         cmd += ["--workers", str(args.workers)]
-    if args.skip_role_hierarchy:
-        cmd.append("--skip-role-hierarchy")
+    if args.deep:
+        cmd.append("--deep")
     if args.timeout_minutes:
         cmd += ["--timeout-minutes", str(args.timeout_minutes)]
     rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "AUDIT_FROM_START": "1"}).returncode

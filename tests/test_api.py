@@ -519,7 +519,7 @@ def test_findings_default_window_comes_from_settings_and_a_bad_window_is_422():
 
 def test_findings_list_carries_tier_domain_and_cap(findings_by_window):
     rows = {r["query_id"]: r for r in findings_by_window[30]["findings"]}
-    assert {r["tier"] for r in rows.values()} == {"lite", "standard", "deep"}
+    assert {r["tier"] for r in rows.values()} == {"standard", "deep"}
     assert {r["domain"] for r in rows.values()} == {
         "cost", "governance_access", "jobs_pipelines", "performance", "storage", "compute", "serving_ai"}
     assert rows["cost_period_over_period"]["severity_cap"] == "WARN" and rows[WINDOWED_CHECK]["severity_cap"] is None

@@ -1,6 +1,6 @@
 -- query_id: sf_acc_sensitive_reach
 -- title: Who can read or change each table with sensitive columns
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES, SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES,
 --   SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,

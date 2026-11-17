@@ -1,6 +1,6 @@
 -- query_id: sf_secx_session_policy_coverage
 -- title: People whose sessions have no idle timeout policy, or a long one
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.SESSION_POLICIES, SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES,

@@ -1,6 +1,6 @@
 -- query_id: sf_secx_pat_hygiene
 -- title: Programmatic access tokens: long-lived, unused, unrestricted or outside a network policy
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: yes
 -- pre: SHOW PARAMETERS LIKE 'NETWORK_POLICY' IN ACCOUNT
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.CREDENTIALS, SNOWFLAKE.ACCOUNT_USAGE.USERS,

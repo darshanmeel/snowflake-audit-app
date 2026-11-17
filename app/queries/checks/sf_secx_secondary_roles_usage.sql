@@ -1,6 +1,6 @@
 -- query_id: sf_secx_secondary_roles_usage
 -- title: Users whose sessions activate all their roles at once
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES,

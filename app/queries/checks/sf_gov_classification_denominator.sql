@@ -1,6 +1,6 @@
 -- query_id: sf_gov_classification_denominator
 -- title: Columns carrying a sensitive or semantic tag, out of all columns, per database
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: databases = database_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.COLUMNS, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES, SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES

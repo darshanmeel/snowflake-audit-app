@@ -1,6 +1,6 @@
 -- query_id: sf_gov_policy_separation_of_duties
 -- title: Masking and row access policies owned by the same role as the data they protect
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- entity: tables = table_fqn
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES, SNOWFLAKE.ACCOUNT_USAGE.MASKING_POLICIES,

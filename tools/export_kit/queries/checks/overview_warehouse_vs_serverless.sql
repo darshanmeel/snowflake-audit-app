@@ -1,6 +1,6 @@
 -- query_id: overview_warehouse_vs_serverless
 -- title: Warehouse vs serverless split - net credits and shares by account
--- domain: cost   tier: lite
+-- domain: cost   tier: standard
 -- entity: accounts = account_id
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY

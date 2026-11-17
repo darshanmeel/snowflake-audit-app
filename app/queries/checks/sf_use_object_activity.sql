@@ -1,6 +1,6 @@
 -- query_id: sf_use_object_activity
 -- title: Which stages, views, functions, procedures, pipes, tasks and streams are in use
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: objects = object_domain, object_key
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.VIEWS,

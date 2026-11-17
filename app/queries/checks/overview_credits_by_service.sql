@@ -1,6 +1,6 @@
 -- query_id: overview_credits_by_service
 -- title: Where the credits go - net credits by account and service type
--- domain: cost   tier: lite
+-- domain: cost   tier: standard
 -- entity: services = billing_origin_product
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY

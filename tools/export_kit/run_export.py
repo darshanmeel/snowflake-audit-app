@@ -1275,7 +1275,8 @@ def render_report(manifest: dict) -> str:
 def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None, credit_price=None,
                storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 300,
                connect_fn=None, now: dt.datetime | None = None, queries: Path = QUERIES,
-               mask=None, mask_salt: str | None = None, sources=None, all_windows: bool = False) -> dict:
+               mask=None, mask_salt: str | None = None, sources=None, all_windows: bool = False,
+               deep: bool = False) -> dict:
     """Run every check, tag source and dim into out_dir; one failure is recorded and the rest go on.
     `mask` lists the kinds of names to replace with tokens before the manifest and report are written.
     `sources` maps SNOWFLAKE views or schemas to your copies ({"ACCOUNT_USAGE": "MY_DB.AU_COPY"})."""
@@ -1361,7 +1362,11 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             started = time.monotonic()
             blocked = [s for s in meta["sources"] if s in visibility["unreadable"]]
             blocked += [s for s in meta["pre"] if s in visibility["failed_pre"]]
-            if below_enterprise and meta["needs_enterprise"]:
+            if not deep and not only and meta.get("tier") == "deep":
+                # left out of a standard export on purpose: role hierarchy, tags, lineage, who reads what
+                findings[qid] = _skipped("deep_check", "deep_check",
+                                         "deep_check: a deep check; export with --deep to run it", meta["domain"])
+            elif below_enterprise and meta["needs_enterprise"]:
                 findings[qid] = _skipped("edition_too_low", "edition_too_low",
                                          f"edition_too_low: needs Enterprise Edition or higher; this account is "
                                          f"{edition['edition']}", meta["domain"])
@@ -1491,7 +1496,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "last_complete_day": ((now - dt.timedelta(hours=LAG_HOURS)).date() - dt.timedelta(days=1)).isoformat(),
         "export_date": now.date().isoformat(), "lag_hours": LAG_HOURS, "visibility": visibility,
         "sources": _SOURCES or {},
-        "edition": edition, "statement_timeout_s": int(timeout_s),
+        "edition": edition, "statement_timeout_s": int(timeout_s), "deep": bool(deep or only),
         "monitor_usage": ctx.get("monitor_usage"),
         "manage_grants": bool({"ACCOUNTADMIN", "MANAGE GRANTS"} & (ctx.get("account_privileges") or set())),
         "windows": [w for w, _ in plan], "window_coverage": {str(w): d for w, d in plan},
@@ -1522,6 +1527,8 @@ def main(argv=None) -> int:
     p.add_argument("--out", type=Path, default=Path("sf-audit-out"), help="output folder (default sf-audit-out)")
     p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
     p.add_argument("--all-windows", action="store_true", help="also run the shorter windows (7 and 30 days): slower")
+    p.add_argument("--deep", action="store_true",
+                   help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
     p.add_argument("--credit-price", type=float, help="USD per credit, when the org billing view is not readable")
     p.add_argument("--ai-credit-price", type=float, help="USD per AI credit (Cortex, Copilot), same")
     p.add_argument("--use-fallbacks", action="store_true",
@@ -1548,7 +1555,7 @@ def main(argv=None) -> int:
                               credit_price=args.credit_price, storage_price=args.storage_price,
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, timeout_s=max(args.statement_timeout, 1),
-                              mask=args.mask, mask_salt=args.mask_salt, all_windows=args.all_windows,
+                              mask=args.mask, mask_salt=args.mask_salt, all_windows=args.all_windows, deep=args.deep,
                               sources=dict(x.split("=", 1) for x in args.source))
     except StopExport as exc:
         print(f"error: {exc}", file=sys.stderr)

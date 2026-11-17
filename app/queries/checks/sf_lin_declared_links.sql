@@ -1,6 +1,6 @@
 -- query_id: sf_lin_declared_links
 -- title: Every declared lineage link: which object is built on which
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: lineage links = source_fqn, target_fqn
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES

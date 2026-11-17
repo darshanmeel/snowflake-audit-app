@@ -144,8 +144,8 @@ python -m app.api
   For more at once, `python start.py --windows 30 --workers 4`: the sessions sign in one after
   another, one browser tab each (setup plus 4).
 - Large account: each statement stops after 5 minutes by default; `--timeout-minutes 10` (or 15)
-  gives heavy checks longer, and `--skip-role-hierarchy` leaves out the 23 checks that walk
-  role-to-role grants, the slowest part on accounts with many roles.
+  gives heavy checks longer.
+- Standard or deep, and the other flags: see [Standard or deep](#standard-or-deep) under Run.
 - To sign in once per run, an admin runs `ALTER ACCOUNT SET ALLOW_ID_TOKEN = TRUE;` once. The
   connector then keeps the token in the operating system's keystore.
 - `SNOWFLAKE_AUTHENTICATOR` picks another authenticator; the default is `externalbrowser`.
@@ -380,6 +380,37 @@ python -m app.api
 ```
 
 Then open `http://127.0.0.1:8000/`. Stop the app with Ctrl+C.
+
+### Standard or deep
+
+| Run | What it covers | When |
+|---|---|---|
+| Standard (default) | Cost, waste, compute, queries, pipelines, storage, AI, sharing, and the user and admin security checks | Every run. Each statement stops after 5 minutes. |
+| Deep (`--deep`) | Standard plus 52 deep checks: the full role hierarchy (roles users get through other roles), tags and sensitive data, data quality, lineage, and who reads what (the access log) | An access or data-governance review. It takes longer on accounts with many roles, tags or queries. |
+
+In a standard run the deep checks read "a deep check: export with --deep" in the app, never as
+clean. The admin checks (MFA, admin holders, stale users, network policy) find admin roles at any
+depth in both runs.
+
+### Flags
+
+The same flags work on `start.py` and `tools/first_run.py`:
+
+| Flag | Effect |
+|---|---|
+| `--windows N` | Days of history, run once (default 30 for `first_run.py`, 7 for `start.py`) |
+| `--deep` | Also run the deep checks |
+| `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
+| `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |
+
+`tools/first_run.py` also takes `--all-windows` (run the 7- and 30-day windows too, so every window
+button is filled; slower) and the price flags. `start.py` also takes `--refresh` (export again),
+`--port` and `--no-browser`. For example:
+
+```
+python start.py --refresh --windows 30 --workers 4 --timeout-minutes 10
+python start.py --refresh --windows 30 --workers 4 --deep
+```
 
 Stop the app before you run `first_run.py` again: on Windows the load cannot replace
 `audit.duckdb` while the app has it open. Refresh in the app does not have this problem.
@@ -787,7 +818,6 @@ These live in `config/settings.yml`:
 |---|---|
 | `default_window` | The window a page opens on: 7, 30 or 90 (30). The export's days are set by `--windows` (default 30). |
 | `include_snowflake_tasks` | Show Snowflake's own tasks in the task health checks at the next export (`false`). Their credits always count in the cost checks. |
-| `include_role_hierarchy` | Export the 23 checks that work out every role a user can use through role-to-role grants (`true`). `false` skips them at the next export; they read "not in this export". |
 | `include_today` | Export today up to the run time, marked partial (`true`). `false` = complete days only. |
 | `credit_price_usd`, `ai_credit_price_usd`, `storage_price_usd_tb_month` | The export's prices when the organization billing views are not readable or empty and no flag is given (3.0, 2.0, empty). |
 | `cost_center_tag_keys` | Which tag names count as "Cost center" (default `[cost_center]`, up to 5). |

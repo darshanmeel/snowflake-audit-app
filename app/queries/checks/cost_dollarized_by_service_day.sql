@@ -1,6 +1,6 @@
 -- query_id: cost_dollarized_by_service_day
 -- title: Dollarized cost by service and day (list price)
--- domain: cost   tier: deep
+-- domain: cost   tier: standard
 -- entity: service-days = billing_origin_product, usage_date
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE,

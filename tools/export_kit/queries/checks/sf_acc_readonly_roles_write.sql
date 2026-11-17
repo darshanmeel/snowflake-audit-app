@@ -1,6 +1,6 @@
 -- query_id: sf_acc_readonly_roles_write
 -- title: Read-only roles that can change data
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ROLES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES,
 --   SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS

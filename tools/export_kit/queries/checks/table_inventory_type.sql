@@ -1,6 +1,6 @@
 -- query_id: table_inventory_type
 -- title: Table and view inventory by type and format
--- domain: storage   tier: deep
+-- domain: storage   tier: standard
 -- entity: table groups = table_catalog, table_schema, table_type
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TABLES

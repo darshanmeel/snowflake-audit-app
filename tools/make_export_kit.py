@@ -185,7 +185,7 @@ def build(kit: Path = KIT) -> Path:
     for qid, text in ex.load_checks().items():
         spec = app_registry.by_id(qid)
         _write(kit / "queries" / "checks" / f"{qid}.sql", inline(text))
-        checks[qid] = {"domain": spec.domain, "windowed": bool(spec.windowed), "pre": list(spec.pre),
+        checks[qid] = {"domain": spec.domain, "tier": spec.tier, "windowed": bool(spec.windowed), "pre": list(spec.pre),
                        "sources": [f"{sch}.{name}" for sch, name in spec.sources],
                        "params": ex.params_for(qid, thresholds),
                        "needs_enterprise": app_reasons.needs_enterprise(spec.requires, spec.empty_if)}

@@ -377,6 +377,8 @@ def split_shows(cur, shows) -> None:
             continue
         where = [f"{_ident(r['db'])}.{_ident(r['sch'])}" for r in rows] or ["SNOWFLAKE.ACCOUNT_USAGE"]
         _SHOW_SPLIT[stmt] = [stmt.replace("IN ACCOUNT", f"IN SCHEMA {w}") for w in where]
+        for part in _SHOW_SPLIT[stmt]:
+            assert_read_only(part)
         step(f"  {stmt}: {len(rows)} schemas hold one" + ("" if rows else "; none, so nothing to list"))
 
 
@@ -760,9 +762,18 @@ def cache_blocks(cur, text: str, *, days: int, params: dict, ctx: dict, sql_dir:
         block = (sql_dir / "common" / f"{name}.sql").read_text(encoding="utf-8").strip()
         body = "\n".join(line for line in block.splitlines() if not line.strip().startswith("--"))
         ctes = _CTE_NAME.findall(body)
-        rest = text.replace(m.group(0), " ")
+        # the check plus every other block, expanded: a CTE one block reads from another counts as used
+        rest = _INCLUDE_RE.sub(lambda o: " " if o.group(0) == m.group(0) else
+                               (sql_dir / "common" / f"{o.group(1)}.sql").read_text(encoding="utf-8"), text)
         used = [c for c in ctes if re.search(rf"\b{re.escape(c)}\b", rest, re.IGNORECASE)] or ctes[-1:]
-        rendered = pin_result_scans(render(block, days=days, params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
+        # a block that reads another block's CTE (sf_use_query_metrics reads sf_use_ah) runs with that block
+        deps = []
+        for other in sorted({o.group(1) for o in _INCLUDE_RE.finditer(text)} - {name}):
+            other_block = (sql_dir / "common" / f"{other}.sql").read_text(encoding="utf-8").strip()
+            if any(re.search(rf"\b{re.escape(c)}\b", body, re.IGNORECASE) for c in _CTE_NAME.findall(other_block)):
+                deps.append(other_block)
+        rendered = pin_result_scans(render(",\n".join(deps + [block]), days=days, params=params, ctx=ctx,
+                                           sql_dir=sql_dir), show_ids)
         reads = []
         for c in used:
             qid = _block_result(cur, f"WITH {rendered}\nSELECT * FROM {c}")
@@ -915,7 +926,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                only: list[str] | None = None, mask: list[str] | None = None, mask_salt: str | None = None,
                connect_fn=None, workers: int = 1,
                include_today: bool = False, progress=None, all_windows: bool = False,
-               skip_role_hierarchy: bool = False,
+               deep: bool = False,
                now: dt.datetime | None = None, sql_dir: Path = SQL_DIR) -> dict:
     """Run every check into out_dir; a failed check is recorded, never fatal. `progress(i, n, qid, entry)`
     is called after each check. `workers` sessions run checks at once. `mask` lists the kinds of names to mask (app/core/masking.py); the files
@@ -935,10 +946,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if unknown:
             raise ExportConfigError(f"no Snowflake check for: {unknown}")
         checks = {q: checks[q] for q in only}
-    if skip_role_hierarchy or not app_config.load_settings().get("include_role_hierarchy", True):
-        skipped = [q for q, t in checks.items() if "__INCLUDE_sf_sec_user_roles__" in t]
-        checks = {q: t for q, t in checks.items() if q not in skipped}
-        step(f"role hierarchy off: {len(skipped)} checks skipped (they read 'not in this export')")
+    # A standard export leaves the deep checks out (role hierarchy, tags and sensitive data, lineage,
+    # who reads what); --deep, or naming checks with --only, runs them.
+    skip_deep = not deep and not only
     thresholds = app_config.load_thresholds()
     plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
     sources = window_sources(plan)
@@ -1023,7 +1033,14 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             blocked = unreadable_sources(spec, visibility)
             too_low = (app_reasons.edition_at_least(edition["edition"], "ENTERPRISE") is False
                        and app_reasons.needs_enterprise(spec.requires, spec.empty_if))
-            if too_low:
+            if skip_deep and spec.tier == "deep":
+                # Not run: a deep check, left out of a standard export on purpose.
+                entry = {"status": "not_assessed", "exported_rows": None, "truncated": False,
+                         "truncated_windows": [], "columns": None, "not_assessed_rows": None,
+                         "not_assessed_reason": "deep_check", "cause": "deep_check", "unreadable": [],
+                         "error": "deep_check: a deep check; export with --deep to run it",
+                         "duration_s": 0.0, "domain": _domain(qid, text)}
+            elif too_low:
                 # Not run: the account's edition lacks the feature, and a grant changes nothing.
                 entry = {"status": "not_assessed", "exported_rows": None, "truncated": False,
                          "truncated_windows": [], "columns": None, "not_assessed_rows": None,
@@ -1160,7 +1177,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "last_complete_day": ((now - dt.timedelta(hours=LAG_HOURS)).date() - dt.timedelta(days=1)).isoformat(),
         "export_date": now.date().isoformat(), "lag_hours": LAG_HOURS, "visibility": visibility,
         "sources": _SOURCES or {},
-        "edition": edition, "statement_timeout_s": int(_statement_timeout_s),
+        "edition": edition, "statement_timeout_s": int(_statement_timeout_s), "deep": not skip_deep,
         "monitor_usage": ctx.get("monitor_usage"),
         "manage_grants": bool({"ACCOUNTADMIN", "MANAGE GRANTS"} & (ctx.get("account_privileges") or set())),
         "windows": [w for w, _ in plan], "window_coverage": {str(w): d for w, d in plan},
@@ -1334,9 +1351,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", required=True, type=Path, help="results folder, outside the repo")
     p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
-    p.add_argument("--skip-role-hierarchy", action="store_true",
-                   help="skip the checks that walk role-to-role grants (admin holders, MFA, sensitive reach); "
-                        "the same as include_role_hierarchy: false in the settings")
+    p.add_argument("--deep", action="store_true",
+                   help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
     p.add_argument("--all-windows", action="store_true",
                    help="also run the shorter windows (7 and 30 days), one run each: slower, every window button filled")
     p.add_argument("--credit-price", type=float, help="USD per credit when the org billing view is not readable")
@@ -1419,7 +1435,7 @@ def main(argv: list[str] | None = None) -> int:
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, mask=mask_kinds(args.mask), mask_salt=args.mask_salt,
                               workers=max(int(args.workers or default_workers()), 1), include_today=include_today_setting(), progress=_print_progress,
-                              all_windows=args.all_windows, skip_role_hierarchy=args.skip_role_hierarchy)
+                              all_windows=args.all_windows, deep=args.deep)
     except ExportConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

@@ -1,6 +1,6 @@
 -- query_id: sf_gov_sensitive_columns_unprotected
 -- title: Sensitive columns with no masking policy
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES, SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database

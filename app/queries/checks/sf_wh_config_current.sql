@@ -1,6 +1,6 @@
 -- query_id: sf_wh_config_current
 -- title: Warehouse configuration (current)
--- domain: compute   tier: lite
+-- domain: compute   tier: standard
 -- windowed: no
 -- pre: SHOW WAREHOUSES
 -- reads: SHOW WAREHOUSES, SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY

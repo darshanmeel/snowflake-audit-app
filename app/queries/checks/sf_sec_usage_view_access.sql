@@ -1,6 +1,6 @@
 -- query_id: sf_sec_usage_view_access
 -- title: Who can read the account usage views
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: roles = role_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,

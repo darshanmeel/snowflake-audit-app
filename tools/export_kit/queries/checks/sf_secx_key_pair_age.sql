@@ -1,6 +1,6 @@
 -- query_id: sf_secx_key_pair_age
 -- title: Key pairs: age, last use and who holds them
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: key pairs = user_name, credential_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.CREDENTIALS, SNOWFLAKE.ACCOUNT_USAGE.USERS,

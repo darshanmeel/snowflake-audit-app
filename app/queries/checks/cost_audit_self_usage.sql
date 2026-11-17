@@ -1,6 +1,6 @@
 -- query_id: cost_audit_self_usage
 -- title: Cost of running this audit itself, by warehouse
--- domain: cost   tier: lite
+-- domain: cost   tier: standard
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY,

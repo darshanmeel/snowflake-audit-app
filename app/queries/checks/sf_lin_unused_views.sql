@@ -1,6 +1,6 @@
 -- query_id: sf_lin_unused_views
 -- title: Views that no query has read and nothing depends on
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: views = view_fqn
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.VIEWS, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,

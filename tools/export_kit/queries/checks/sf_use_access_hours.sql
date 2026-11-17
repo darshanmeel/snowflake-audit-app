@@ -1,6 +1,6 @@
 -- query_id: sf_use_access_hours
 -- title: When people use each table, view and stage, hour by hour, and what falls outside business hours
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: people = user_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,

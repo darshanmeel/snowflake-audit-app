@@ -1,6 +1,6 @@
 -- query_id: sf_audit_admin_sessions
 -- title: Sessions of admin-capable users, by how they signed in and how long they stay open
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: admin users = user_name
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.SESSIONS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,

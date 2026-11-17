@@ -1,6 +1,6 @@
 -- query_id: sf_gov_shares_sensitive_columns
 -- title: Outbound shares that carry columns tagged sensitive
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: shares = share_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES, SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES,

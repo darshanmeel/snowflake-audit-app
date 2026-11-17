@@ -1,6 +1,6 @@
 -- query_id: sf_sec_privatelink_bypass
 -- title: Users reaching the account over the public internet while the rest use private link
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: users = user_name
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.INGRESS_NETWORK_ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.USERS,

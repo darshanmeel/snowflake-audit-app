@@ -1,6 +1,6 @@
 -- query_id: sf_use_user_data_io
 -- title: Which users and roles read, write and change the most data objects
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: users and roles = row_level, user_name, role_name
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,

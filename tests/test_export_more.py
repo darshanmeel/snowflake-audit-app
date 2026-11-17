@@ -446,7 +446,112 @@ def test_the_readme_counts_the_checks_that_exist():
     assert not re.search(r"[A-Za-z]:\\Users\\", text), "no absolute local path in the README"
 
 
-def test_skip_role_hierarchy_leaves_out_only_the_checks_that_walk_role_grants(tmp_path):
-    role_check = next(q for q, t in ex.load_checks().items() if "__INCLUDE_sf_sec_user_roles__" in t)
-    manifest = _export(tmp_path, Cursor(), only=[CHECK, role_check], skip_role_hierarchy=True)
-    assert CHECK in manifest["findings"] and role_check not in manifest["findings"]
+def test_a_standard_export_marks_deep_checks_not_assessed_and_deep_runs_them(tmp_path):
+    from app.core import registry
+    deep_check = next(s.query_id for s in registry.load_registry() if s.tier == "deep" and s.executable)
+    every = [q for q in ex.load_checks() if q in (CHECK, deep_check)]
+    # no --only: a standard export; a fake load_checks keeps it to these two checks
+    real = ex.load_checks
+    ex.load_checks = lambda *a, **k: {q: t for q, t in real(*a, **k).items() if q in every}
+    try:
+        std = ex.run_export(tmp_path / "std", windows=30, connect_fn=lambda: Conn(Cursor()), now=NOW)
+        full = ex.run_export(tmp_path / "deep", windows=30, connect_fn=lambda: Conn(Cursor()), now=NOW, deep=True)
+    finally:
+        ex.load_checks = real
+    assert std["findings"][deep_check]["not_assessed_reason"] == "deep_check" and not std["deep"]
+    assert full["findings"][deep_check].get("not_assessed_reason") != "deep_check" and full["deep"]
+
+
+def test_the_standard_admin_checks_walk_up_from_the_admin_roles_only():
+    checks = ex.load_checks()
+    ctx = {"as_of_date": "2026-09-21", "account_id": "A", "cloud": "AWS"}
+    for qid in ("sf_sec_admin_role_holders", "sf_sec_users_without_mfa", "sf_sec_stale_users",
+                "sf_sec_network_policy_coverage"):
+        sql = ex.render(checks[qid], days=30, params=ex.params_for(qid, {}), ctx=ctx)
+        # every depth, but only the admin roles' ancestors: never the walk down from every role
+        assert "FROM sf_sec_admin_reach r" in sql and "sf_sec_role_reach" not in sql, qid
+
+
+def _undefined_ctes(sql: str, block_ctes: set) -> set:
+    import sqlglot
+    from sqlglot import exp
+    tree = sqlglot.parse_one(sql, read="snowflake")
+    defined = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+    used = {t.name.lower() for t in tree.find_all(exp.Table) if not t.db}
+    return (used & block_ctes) - defined
+
+
+def test_block_reuse_never_leaves_a_cte_undefined():
+    # A real connection runs each shared block once; a block that reads a CTE it lacks fails there.
+    block_ctes = {n.lower() for p in (ex.SQL_DIR / "common").glob("*.sql")
+                  for n in ex._CTE_NAME.findall(p.read_text(encoding="utf-8"))}
+
+    class Async:
+        n = 0
+
+        def execute(self, sql):
+            if _undefined_ctes(sql, block_ctes):
+                fell_back.append(sql.rsplit("FROM", 1)[-1].strip())
+                raise SnowflakeError("Object does not exist or not authorized.", 2003)
+            Async.n += 1
+            self.sfqid = f"q{Async.n}"
+
+        def execute_async(self, sql):
+            self.execute(sql)
+
+    fell_back = []
+    from app.core import config
+    ctx = {"as_of_date": "2026-09-21", "account_id": "A", "cloud": "AWS", "credit_price_usd": 3.0}
+    thresholds = config.load_thresholds()
+    bad = {}
+    for qid, text in ex.load_checks().items():
+        if "__INCLUDE_" not in text:
+            continue
+        ex._BLOCK_IDS.clear()
+        params = ex.params_for(qid, thresholds)
+        cached = ex.cache_blocks(Async(), text, days=30, params=params, ctx=ctx, sql_dir=ex.SQL_DIR,
+                                 show_ids=["s1", "s2"])
+        sql = ex.pin_result_scans(ex.render(cached, days=30, params=params, ctx=ctx), ["s1", "s2"])
+        missing = _undefined_ctes(sql, block_ctes)
+        if missing:
+            bad[qid] = missing
+    assert not bad, bad
+    # every block runs on its own (with the blocks it reads), so none falls back to inline
+    assert not fell_back, sorted(set(fell_back))
+
+
+def test_a_split_show_reads_as_one_union_and_a_plain_show_by_its_id():
+    sql = ("SELECT * FROM TABLE(RESULT_SCAN(LAST_QUERY_ID(-2))) a "
+           "JOIN TABLE(RESULT_SCAN(LAST_QUERY_ID())) b ON a.x = b.x")
+    out = ex.pin_result_scans(sql, [["p1", "p2"], "w1"])
+    assert "(SELECT * FROM TABLE(RESULT_SCAN('p1')) UNION ALL SELECT * FROM TABLE(RESULT_SCAN('p2'))) a" in out
+    assert "TABLE(RESULT_SCAN('w1')) b" in out
+
+
+def test_the_admin_walk_returns_the_same_admin_rows_as_the_full_walk():
+    import duckdb
+    from tools import sql_smoke
+    con = duckdb.connect()
+    con.execute("ATTACH ':memory:' AS snowflake")
+    con.execute("CREATE SCHEMA snowflake.account_usage")
+    con.execute("CREATE TABLE snowflake.account_usage.roles (name VARCHAR, deleted_on TIMESTAMP)")
+    con.execute("CREATE TABLE snowflake.account_usage.grants_to_roles (name VARCHAR, grantee_name VARCHAR, "
+                "granted_on VARCHAR, granted_to VARCHAR, privilege VARCHAR, table_catalog VARCHAR, deleted_on TIMESTAMP)")
+    con.execute("CREATE TABLE snowflake.account_usage.grants_to_users (grantee_name VARCHAR, role VARCHAR, deleted_on TIMESTAMP)")
+    roles = ["ACCOUNTADMIN", "SECURITYADMIN", "SYSADMIN", "USERADMIN", "ORGADMIN", "PLATFORM", "TEAM", "ANALYST"]
+    con.executemany("INSERT INTO snowflake.account_usage.roles VALUES (?, NULL)", [[r] for r in roles])
+    # child, parent: the parent holds the child. TEAM > PLATFORM > ACCOUNTADMIN is two hops above a user.
+    edges = [("PLATFORM", "TEAM"), ("ACCOUNTADMIN", "PLATFORM"), ("SYSADMIN", "ACCOUNTADMIN"),
+             ("SECURITYADMIN", "ACCOUNTADMIN"), ("USERADMIN", "SECURITYADMIN"), ("ANALYST", "SYSADMIN")]
+    con.executemany("INSERT INTO snowflake.account_usage.grants_to_roles VALUES (?, ?, 'ROLE', 'ROLE', 'USAGE', NULL, NULL)", edges)
+    con.executemany("INSERT INTO snowflake.account_usage.grants_to_users VALUES (?, ?, NULL)",
+                    [("U1", "TEAM"), ("U2", "ANALYST"), ("U3", "SYSADMIN"), ("U4", "SECURITYADMIN")])
+    common = ex.SQL_DIR / "common"
+    admins = "('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN', 'SYSADMIN')"
+    cols = "user_name, granted_role, role_name, depth, path"
+    full = (f"WITH {(common / 'sf_sec_user_roles.sql').read_text(encoding='utf-8')} "
+            f"SELECT {cols} FROM sf_sec_user_roles WHERE role_name IN {admins}")
+    walk = f"WITH {(common / 'sf_sec_admin_user_roles.sql').read_text(encoding='utf-8')} SELECT {cols} FROM sf_sec_admin_user_roles"
+    got = [sorted(con.execute(sql_smoke.to_duckdb(q, [])).fetchall()) for q in (full, walk)]
+    assert got[0] == got[1]
+    assert ("U1", "TEAM", "ACCOUNTADMIN", 2, "TEAM > PLATFORM > ACCOUNTADMIN") in got[1]

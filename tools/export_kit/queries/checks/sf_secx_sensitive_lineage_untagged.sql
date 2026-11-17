@@ -1,6 +1,6 @@
 -- query_id: sf_secx_sensitive_lineage_untagged
 -- title: Sensitive columns copied into columns with no tag or mask
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: columns = target_table, target_column
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES,

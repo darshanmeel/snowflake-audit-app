@@ -1,6 +1,6 @@
 -- query_id: sf_lin_table_flows
 -- title: Tables that feed the most other tables, from what queries actually wrote
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: tables = table_fqn
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY

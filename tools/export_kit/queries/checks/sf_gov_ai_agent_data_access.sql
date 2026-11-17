@@ -1,6 +1,6 @@
 -- query_id: sf_gov_ai_agent_data_access
 -- title: Tables AI agents read, and the sensitive columns among them
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: yes
 -- entity: tables = table_fqn
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES,

@@ -1,6 +1,6 @@
 -- query_id: sf_gov_sensitive_suggestions
 -- title: Columns whose names look sensitive but carry no sensitive tag
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: columns = database_name, schema_name, table_name, column_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.COLUMNS, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES,

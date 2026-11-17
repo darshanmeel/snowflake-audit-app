@@ -1,6 +1,6 @@
 -- query_id: sf_secx_policy_body_exemptions
 -- title: Who a masking or row access policy lets through, read from its body
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: policies = policy_fqn
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.MASKING_POLICIES, SNOWFLAKE.ACCOUNT_USAGE.ROW_ACCESS_POLICIES,

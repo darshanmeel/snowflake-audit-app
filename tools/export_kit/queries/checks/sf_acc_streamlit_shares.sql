@@ -1,6 +1,6 @@
 -- query_id: sf_acc_streamlit_shares
 -- title: Who each Streamlit app was shared with, by whom and when
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: apps = app_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES

@@ -1,6 +1,6 @@
 -- query_id: sf_lin_copied_links
 -- title: Every copy between tables in the window: which table was written from which
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: lineage links = source_fqn, target_fqn
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY

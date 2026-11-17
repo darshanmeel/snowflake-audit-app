@@ -1,6 +1,6 @@
 -- query_id: sf_gov_classification_coverage
 -- title: Columns classification found sensitive but left untagged or unmasked
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.DATA_CLASSIFICATION_LATEST, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES,
 --   SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES

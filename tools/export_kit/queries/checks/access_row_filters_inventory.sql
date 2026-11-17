@@ -1,6 +1,6 @@
 -- query_id: access_row_filters_inventory
 -- title: Row filters inventory
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database

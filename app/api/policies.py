@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.api import access_log, explorer
 from app.core import data as app_core_data
-from app.core import identity
+from app.core import identity, registry
 
 router = APIRouter()
 
@@ -25,11 +25,13 @@ MASKS = "findings.f_access_column_masks_inventory"
 FILTERS = "findings.f_access_row_filters_inventory"
 
 
-def _rows_or_503(sql: str, params: list, what: str) -> list[dict]:
+def _rows_or_503(sql: str, params: list, what: str, query_id: str) -> list[dict]:
     try:
         return access_log._rows(sql, params)
     except duckdb.Error:
-        raise HTTPException(503, f"No {what} in this export: run it again.")
+        spec = next((s for s in registry.load_registry() if s.query_id == query_id), None)
+        how = "it is a deep check, so export with --deep" if spec and spec.tier == "deep" else "export again"
+        raise HTTPException(503, f"No {what} in this export ({query_id}): {how}.")
 
 
 def _fold(roles) -> set:
@@ -117,7 +119,7 @@ def get_hits(window: int = 30) -> dict:
         f"SELECT policy_fqn, policy_kind, role_name, SUM(queries) AS queries, COUNT(DISTINCT user_name) AS users, "
         f"COUNT(DISTINCT object_fqn) AS objects, MAX(last_at) AS last_at FROM {HITS} "
         f"WHERE policy_fqn IS NOT NULL AND usage_date >= ? AND usage_date < ? GROUP BY 1, 2, 3 "
-        f"ORDER BY 1, queries DESC", [start, end], "policy use log")
+        f"ORDER BY 1, queries DESC", [start, end], "policy use log", "sf_gov_policy_hits")
     return {"window": window, "start": start, "end": end, "rows": rows, **_cut()}
 
 
@@ -129,7 +131,7 @@ def get_clear_text(window: int = 30) -> dict:
         f"array_to_string(list_sort(list_distinct(flatten(list(string_split(COALESCE(columns, ''), ', '))))), ', ') AS columns, "
         f"SUM(queries) AS queries, MAX(last_at) AS last_at FROM {HITS} "
         f"WHERE policy_kind = 'MASKING_POLICY' AND usage_date >= ? AND usage_date < ? GROUP BY 1, 2, 3, 4",
-        [start, end], "policy use log")
+        [start, end], "policy use log", "sf_gov_policy_hits")
     ex, g = _exemptions(), _graph()
     out = {"clear": [], "masked": 0, "unknown": 0}
     for r in rows:
@@ -147,9 +149,9 @@ def get_clear_text(window: int = 30) -> dict:
 def get_reach() -> dict:
     ex, g = _exemptions(), _graph()
     if not ex:
-        raise HTTPException(503, "No policy exemptions in this export: run it again with sf_secx_policy_body_exemptions.")
+        raise HTTPException(503, "No policy exemptions in this export: sf_secx_policy_body_exemptions is a deep check, so export with --deep.")
     if g is None:
-        raise HTTPException(503, "No grant links in this export: run it again with sf_acc_grant_links.")
+        raise HTTPException(503, "No grant links in this export: sf_acc_grant_links is a deep check, so export with --deep.")
     mask = identity.masking_enabled()
     every = sorted(explorer._who(u, mask) for u in g["users"])
     policies = {}
@@ -193,7 +195,7 @@ def get_changes(window: int = 30) -> dict:
         f"{access_log._merged('ddl_operations')} AS operations, SUM(ddl_queries) AS ddl, MAX(last_at) AS last_at "
         f"FROM {access_log.LOG} WHERE ddl_queries > 0 AND object_domain LIKE '%POLICY%' "
         f"AND bucket_start >= ? AND bucket_start < ? GROUP BY 1, 2, 3, 4, 5 ORDER BY 1 DESC, 5",
-        [start, end], "access log")
+        [start, end], "access log", "sf_use_access_log")
     for r in rows:
         r["user_name"] = access_log._who(r["user_name"])
     return {"window": window, "start": start, "end": end, "rows": rows}

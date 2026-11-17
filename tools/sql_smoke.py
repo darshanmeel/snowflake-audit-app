@@ -431,7 +431,7 @@ def run_smoke(*, windows: int = 90, only: list[str] | None = None,
     out = work / "export"
     try:
         # every window, so the demo and the test fixtures fill each window button
-        manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect, all_windows=True,
+        manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect, all_windows=True, deep=True,
                                  include_today=False, now=now)
         counts = {qid: _status_counts(out / "findings" / f"{qid}.parquet")
                   for qid, f in manifest["findings"].items() if f["status"] != "failed"}

@@ -90,8 +90,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)",
     )
     ap.add_argument(
-        "--skip-role-hierarchy", action="store_true",
-        help="skip the role hierarchy checks, passed to tools/export_results.py; much faster on large accounts",
+        "--deep", action="store_true",
+        help="also run the deep checks (role hierarchy, tags, lineage, who reads what), passed to tools/export_results.py",
     )
     ap.add_argument(
         "--all-windows", action="store_true",
@@ -142,8 +142,8 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
         cmd += ["--workers", str(args.workers)]
     if args.all_windows:
         cmd.append("--all-windows")
-    if args.skip_role_hierarchy:
-        cmd.append("--skip-role-hierarchy")
+    if args.deep:
+        cmd.append("--deep")
     if args.timeout_minutes:
         cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
     return cmd

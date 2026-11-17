@@ -1,6 +1,6 @@
 -- query_id: sf_use_table_columns
 -- title: The columns queries filter and join on, per table
--- domain: storage   tier: standard
+-- domain: storage   tier: deep
 -- entity: table columns = table_fqn, column_name, access_type
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.COLUMN_QUERY_PRUNING_HISTORY

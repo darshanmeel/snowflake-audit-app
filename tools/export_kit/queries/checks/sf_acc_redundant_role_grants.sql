@@ -1,6 +1,6 @@
 -- query_id: sf_acc_redundant_role_grants
 -- title: Role grants a user or role already gets through another role
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ROLES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES,
 --   SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS

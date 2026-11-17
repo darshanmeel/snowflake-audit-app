@@ -1,6 +1,6 @@
 -- query_id: access_grants_inventory
 -- title: Table and database grants inventory
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: grant groups = object_scope, privilege_type, GRANTEE
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS

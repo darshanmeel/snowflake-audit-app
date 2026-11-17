@@ -1,6 +1,6 @@
 -- query_id: sf_gov_tag_hygiene
 -- title: Tags nobody uses, look-alike tags and values that differ only in spelling
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: tags = tag_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TAGS, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES

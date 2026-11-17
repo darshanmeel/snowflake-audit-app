@@ -1,6 +1,6 @@
 -- query_id: sf_audit_admin_signins
 -- title: How users who can use an admin role signed in
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: admin users = user_name
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,

@@ -11,7 +11,6 @@ directory, then os.replace().
     default_window: int                    # one of 7, 30, 90
     include_today: bool                    # the export keeps today's partial day
     include_snowflake_tasks: bool          # task health checks keep Snowflake's own tasks
-    include_role_hierarchy: bool           # export the checks that walk role-to-role grants
     ui: {max_rows, max_chart_categories}   # row cap per read; charts group the rest into "Other"
     tag_share_floor / tag_coverage_floor   # floors for the tag-attribute inference, in [0, 1]
     brand: {name, url, contact_name, contact_email}
@@ -128,7 +127,6 @@ SETTINGS_KEYS = {
     "export_tag_keys",  # tag names the export keeps per object; None = all
     "include_today",  # export today's partial day too
     "include_snowflake_tasks",  # task health checks keep the SNOWFLAKE database's own tasks
-    "include_role_hierarchy",  # export the checks that walk role-to-role grants
     "credit_price_usd",  # USD per credit for the export when the org billing view is unreadable
     "ai_credit_price_usd",  # USD per AI credit, same
     "storage_price_usd_tb_month",  # USD per TB-month, same
@@ -164,7 +162,6 @@ DEFAULT_SETTINGS: dict = {
     "export_tag_keys": None,  # None = every tag
     "include_today": True,
     "include_snowflake_tasks": False,
-    "include_role_hierarchy": True,
     # no price in code: without settings.yml a figure reads unpriced, never an invented price
     "credit_price_usd": None,
     "ai_credit_price_usd": None,
@@ -214,9 +211,14 @@ def _find_key_line(text: str, key: str) -> int | None:
     return None
 
 
+# Keys an earlier version accepted: still allowed and ignored, so an old settings.local.yml keeps working.
+RETIRED_KEYS = {"include_role_hierarchy"}  # replaced by --deep
+
+
 def _validate_settings(settings: dict) -> dict:
     if not isinstance(settings, dict):
         raise SettingsError("settings.yml must be a mapping")
+    settings = {k: v for k, v in settings.items() if k not in RETIRED_KEYS}
     unknown = set(settings) - SETTINGS_KEYS
     if unknown:
         # YAML 1.1 reads some unquoted scalars (2, on, yes, ...) as int/bool, not str, so an
@@ -261,8 +263,6 @@ def _validate_settings(settings: dict) -> dict:
         raise SettingsError("include_today must be true or false", key="include_today")
     if not isinstance(out["include_snowflake_tasks"], bool):
         raise SettingsError("include_snowflake_tasks must be true or false", key="include_snowflake_tasks")
-    if not isinstance(out["include_role_hierarchy"], bool):
-        raise SettingsError("include_role_hierarchy must be true or false", key="include_role_hierarchy")
     if out["default_window"] not in WINDOW_CHOICES:
         raise SettingsError(f"default_window must be one of {WINDOW_CHOICES}", key="default_window")
     if not _is_number(out["tag_share_floor"]) or not (0 <= out["tag_share_floor"] <= 1):

@@ -1,6 +1,6 @@
 -- query_id: sf_lin_blast_radius
 -- title: Tables and views that the most other objects depend on
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: source objects = source_fqn
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES, SNOWFLAKE.ACCOUNT_USAGE.TABLES

@@ -1,6 +1,6 @@
 -- query_id: sf_gov_dmf_coverage
 -- title: Tables watched by a data metric function, per database
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: databases = database_name
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.DATA_METRIC_FUNCTION_REFERENCES, SNOWFLAKE.ACCOUNT_USAGE.TABLES,

@@ -1,6 +1,6 @@
 -- query_id: sf_ai_spcs_public_endpoints
 -- title: Container services that can take internet traffic (owner holds BIND SERVICE ENDPOINT)
--- domain: serving_ai   tier: standard
+-- domain: serving_ai   tier: deep
 -- entity: container services = service_id
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.SERVICES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES,

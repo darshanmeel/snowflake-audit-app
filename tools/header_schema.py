@@ -59,7 +59,7 @@ EMPTY_IF_VOCAB = {
 }
 
 CONFIDENCE_ENUM = {"confirmed", "needs_confirmation"}
-TIER_ENUM = {"lite", "standard", "deep"}
+TIER_ENUM = {"standard", "deep"}
 DOMAINS = {
     "cost",
     "performance",

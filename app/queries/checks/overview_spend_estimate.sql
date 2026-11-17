@@ -1,6 +1,6 @@
 -- query_id: overview_spend_estimate
 -- title: Estimated net spend - net credits x credit price by account
--- domain: cost   tier: lite
+-- domain: cost   tier: standard
 -- entity: accounts = account_id
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE,

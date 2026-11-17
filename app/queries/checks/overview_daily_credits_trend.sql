@@ -1,6 +1,6 @@
 -- query_id: overview_daily_credits_trend
 -- title: Daily net-credit trend by account
--- domain: cost   tier: lite
+-- domain: cost   tier: standard
 -- entity: days = usage_date
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY

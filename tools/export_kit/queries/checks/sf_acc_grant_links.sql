@@ -1,6 +1,6 @@
 -- query_id: sf_acc_grant_links
 -- title: Every live grant link: users to roles, roles to roles, roles to objects
--- domain: governance_access   tier: standard
+-- domain: governance_access   tier: deep
 -- entity: grant links = link_kind, grantee, name, privilege
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,
