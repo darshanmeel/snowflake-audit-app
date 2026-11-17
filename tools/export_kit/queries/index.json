@@ -1165,8 +1165,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role), SHOW SERVICES",
-    "note": "account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users; live services only; the name stands in for ids",
+    "reads": "INFORMATION_SCHEMA table functions SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role), SHOW SERVICES",
+    "note": "current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users; live services only; the name stands in for ids",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -1237,8 +1237,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY",
-    "note": "account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day",
+    "reads": "INFORMATION_SCHEMA table functions SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY",
+    "note": "current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -2245,8 +2245,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role)",
-    "note": "account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users",
+    "reads": "INFORMATION_SCHEMA table functions SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role)",
+    "note": "current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -3524,8 +3524,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role)",
-    "note": "live users only; no password-change dates; the name stands in for the user id; account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users",
+    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role)",
+    "note": "live users only; no password-change dates; the name stands in for the user id; current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -3679,8 +3679,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY",
-    "note": "live users only; no password-change dates; the name stands in for the user id; account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day",
+    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY",
+    "note": "live users only; no password-change dates; the name stands in for the user id; current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -3794,8 +3794,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role)",
-    "note": "live users only; no password-change dates; the name stands in for the user id; account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users",
+    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role)",
+    "note": "live users only; no password-change dates; the name stands in for the user id; current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -3846,8 +3846,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role)",
-    "note": "live users only; no password-change dates; the name stands in for the user id; account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users",
+    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role)",
+    "note": "live users only; no password-change dates; the name stands in for the user id; current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -3875,8 +3875,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY",
-    "note": "live users only; no password-change dates; the name stands in for the user id; account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day",
+    "reads": "INFORMATION_SCHEMA table functions SHOW USERS, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY",
+    "note": "live users only; no password-change dates; the name stands in for the user id; current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -4216,8 +4216,8 @@
    "needs_enterprise": false,
    "fallback": {
     "pre": [],
-    "reads": "INFORMATION_SCHEMA table functions SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role), SHOW USERS",
-    "note": "account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users; live users only; no password-change dates; the name stands in for the user id",
+    "reads": "INFORMATION_SCHEMA table functions SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role), SHOW USERS",
+    "note": "current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users; live users only; no password-change dates; the name stands in for the user id",
     "needs": null,
     "query_feed": false,
     "shims": [
@@ -5840,5 +5840,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "e1ea3bb065b2a2964da97b39d52db724bf6f6a32a989912f8995b26402feb533"
+ "queries_sha256": "10775c2e7715ac428d31fba244ae7f91ac6f2dd40993b875ac278915f9507aba"
 }

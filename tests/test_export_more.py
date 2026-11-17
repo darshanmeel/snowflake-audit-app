@@ -444,3 +444,9 @@ def test_the_readme_counts_the_checks_that_exist():
     assert "BUDGET_VIEWER" in text and "APPLY AUTHENTICATION POLICY" in text and "Download ZIP" in text
     assert "source .venv/bin/activate" in text and r".venv\Scripts\Activate.ps1" in text
     assert not re.search(r"[A-Za-z]:\\Users\\", text), "no absolute local path in the README"
+
+
+def test_skip_role_hierarchy_leaves_out_only_the_checks_that_walk_role_grants(tmp_path):
+    role_check = next(q for q, t in ex.load_checks().items() if "__INCLUDE_sf_sec_user_roles__" in t)
+    manifest = _export(tmp_path, Cursor(), only=[CHECK, role_check], skip_role_hierarchy=True)
+    assert CHECK in manifest["findings"] and role_check not in manifest["findings"]

@@ -784,6 +784,7 @@ These live in `config/settings.yml`:
 |---|---|
 | `default_window` | The window a page opens on: 7, 30 or 90 (30). The export's days are set by `--windows` (default 30). |
 | `include_snowflake_tasks` | Show Snowflake's own tasks in the task health checks at the next export (`false`). Their credits always count in the cost checks. |
+| `include_role_hierarchy` | Export the 23 checks that work out every role a user can use through role-to-role grants (`true`). `false` skips them at the next export; they read "not in this export". |
 | `include_today` | Export today up to the run time, marked partial (`true`). `false` = complete days only. |
 | `credit_price_usd`, `ai_credit_price_usd`, `storage_price_usd_tb_month` | The export's prices when the organization billing views are not readable or empty and no flag is given (3.0, 2.0, empty). |
 | `cost_center_tag_keys` | Which tag names count as "Cost center" (default `[cost_center]`, up to 5). |

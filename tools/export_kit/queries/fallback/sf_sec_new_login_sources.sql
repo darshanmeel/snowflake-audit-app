@@ -1,7 +1,7 @@
 -- query_id: sf_sec_new_login_sources
--- shims: USERS, ROLES, GRANTS_TO_ROLES, GRANTS_TO_USERS, LOGIN_HISTORY
--- reads: INFORMATION_SCHEMA table functions SHOW USERS, SHOW ROLES, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY
--- fallback_note: live users only; no password-change dates; the name stands in for the user id; account roles only (no database or instance roles); the name stands in for the role id; current grants to account and database roles; no inherited or future grants; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day
+-- shims: USERS, GRANTS_TO_ROLES, ROLES, GRANTS_TO_USERS, LOGIN_HISTORY
+-- reads: INFORMATION_SCHEMA table functions SHOW USERS, SHOW GRANTS TO ROLE and SHOW GRANTS TO DATABASE ROLE (per role), SHOW ROLES, SHOW GRANTS OF ROLE (per role), LOGIN_HISTORY
+-- fallback_note: live users only; no password-change dates; the name stands in for the user id; current grants to account and database roles; no inherited or future grants; account roles only (no database or instance roles); the name stands in for the role id; current role grants to users; sign-ins for the last 7 days at most, only the users this role can monitor, up to 10,000 a day
 WITH -- Live users with the auth flags normalised: DISABLED and EXT_AUTHN_DUO can come back as VARIANT
 -- text, and a NULL TYPE behaves as PERSON.
 sf_sec_users AS (
@@ -21,21 +21,24 @@ sf_sec_users AS (
 ),
 -- Role hierarchy from live role-to-role grants: every role a role inherits (itself at depth 0), and
 -- every role a user can use through a direct grant. A child role is NAME, its parent GRANTEE_NAME.
+-- The role-to-role grants, read once: a recursive step that reads the view itself re-reads it per level.
+-- A database role is named DATABASE.ROLE, as in the Access Explorer, so it never clashes with an account role.
+sf_sec_role_edges AS (
+  SELECT IFF(granted_on = 'DATABASE_ROLE' AND NOT CONTAINS(name, '.'), table_catalog || '.' || name, name) AS child,
+         IFF(granted_to = 'DATABASE_ROLE' AND NOT CONTAINS(grantee_name, '.'),
+             table_catalog || '.' || grantee_name, grantee_name) AS parent
+  FROM __SHIM_GRANTS_TO_ROLES__
+  WHERE granted_on IN ('ROLE', 'DATABASE_ROLE') AND granted_to IN ('ROLE', 'ACCOUNT ROLE', 'DATABASE_ROLE')
+    AND privilege = 'USAGE' AND deleted_on IS NULL
+),
 sf_sec_role_reach AS (
   SELECT name AS top_role, name AS role_name, 0 AS depth, CAST(name AS VARCHAR) AS path
   FROM __SHIM_ROLES__
   WHERE deleted_on IS NULL
   UNION ALL
-  -- A database role is named DATABASE.ROLE, as in the Access Explorer, so it never clashes with an account role.
   SELECT r.top_role, g.child, r.depth + 1, r.path || ' > ' || g.child
   FROM sf_sec_role_reach r
-  JOIN (SELECT IFF(granted_on = 'DATABASE_ROLE' AND NOT CONTAINS(name, '.'), table_catalog || '.' || name, name) AS child,
-               IFF(granted_to = 'DATABASE_ROLE' AND NOT CONTAINS(grantee_name, '.'),
-                   table_catalog || '.' || grantee_name, grantee_name) AS parent
-        FROM __SHIM_GRANTS_TO_ROLES__
-        WHERE granted_on IN ('ROLE', 'DATABASE_ROLE') AND granted_to IN ('ROLE', 'ACCOUNT ROLE', 'DATABASE_ROLE')
-          AND privilege = 'USAGE' AND deleted_on IS NULL) g
-    ON g.parent = r.role_name
+  JOIN sf_sec_role_edges g ON g.parent = r.role_name
   -- Snowflake forbids cycles; the cap only guards against a malformed history.
   WHERE r.depth < 20
 ),

@@ -430,7 +430,8 @@ def run_smoke(*, windows: int = 90, only: list[str] | None = None,
     work = Path(tempfile.mkdtemp(prefix="sql_smoke_"))
     out = work / "export"
     try:
-        manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect,
+        # every window, so the demo and the test fixtures fill each window button
+        manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect, all_windows=True,
                                  include_today=False, now=now)
         counts = {qid: _status_counts(out / "findings" / f"{qid}.parquet")
                   for qid, f in manifest["findings"].items() if f["status"] != "failed"}

@@ -43,6 +43,7 @@ from tools.common import (  # noqa: E402
     git_commit,
     window_aliases_map,
     window_plan,
+    single_window_plan,
     window_sources,
 )
 
@@ -594,20 +595,26 @@ _VIEW_SCHEMAS = {"ACCOUNT_USAGE", "ORGANIZATION_USAGE", "READER_ACCOUNT_USAGE", 
                  "TRUST_CENTER", "LOCAL"}
 
 
-_BUSY: dict = {"what": None, "since": 0.0}
+_BUSY: dict = {}  # thread name -> (what it waits on, since); each worker has its own
 
 
 def busy(what: str | None) -> None:
-    """What the export waits on now; the heartbeat names it when it takes longer than a minute."""
-    _BUSY.update(what=what, since=time.monotonic())
+    """What this thread waits on now; the heartbeat names the longest wait past a minute."""
+    name = threading.current_thread().name
+    if what is None:
+        _BUSY.pop(name, None)
+    else:
+        _BUSY[name] = (what, time.monotonic())
 
 
 def _heartbeat(every: int = 60) -> None:
     while True:
         time.sleep(every)
-        what, since = _BUSY["what"], _BUSY["since"]
-        if what and time.monotonic() - since >= every:
-            print(f"[{time.strftime('%H:%M:%S')}] still waiting {int(time.monotonic() - since)} s on: {what}", flush=True)
+        now = time.monotonic()
+        waits = sorted(((now - since, what) for what, since in list(_BUSY.values())), reverse=True)
+        if waits and waits[0][0] >= every:
+            more = f" (and {len(waits) - 1} more)" if len(waits) > 1 else ""
+            print(f"[{time.strftime('%H:%M:%S')}] still waiting {int(waits[0][0])} s on: {waits[0][1]}{more}", flush=True)
 
 
 def step(msg: str) -> None:
@@ -714,6 +721,58 @@ def unreadable_sources(spec, visibility: dict) -> list[str]:
 # ------------------------------------------------------------------------------------------
 
 
+# A shared block (app/queries/common) used by many checks runs once per export: each of its CTEs that a
+# check names is read back with RESULT_SCAN. Only on a real connection; the test fake has no query ids.
+_BLOCK_IDS: dict[str, str | None] = {}
+_BLOCK_LOCKS: dict[str, threading.Lock] = {}
+_BLOCK_GUARD = threading.Lock()
+_CTE_NAME = re.compile(r"(?:^|,)\s*([a-z_][a-z0-9_]*)\s+AS\s*\(", re.IGNORECASE | re.MULTILINE)
+_NOT_CACHED = ("is_query_history", "is_query_history_feed")  # fallbacks over INFORMATION_SCHEMA
+
+
+def _block_result(cur, sql: str) -> str | None:
+    """The query id of `sql`, run once per export (never fetched: the result stays in Snowflake)."""
+    with _BLOCK_GUARD:
+        lock = _BLOCK_LOCKS.setdefault(sql, threading.Lock())
+    with lock:
+        if sql not in _BLOCK_IDS:
+            busy("a shared block: " + " ".join(sql.split())[5:90])
+            try:
+                assert_read_only(sql)
+                cur.execute(app_config.apply_sources(sql, _SOURCES))
+                _BLOCK_IDS[sql] = getattr(cur, "sfqid", None)
+            except Exception:  # noqa: BLE001 -- the check then runs the block inline, as before
+                _BLOCK_IDS[sql] = None
+            finally:
+                busy(None)
+        return _BLOCK_IDS[sql]
+
+
+def cache_blocks(cur, text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path, show_ids: list) -> str:
+    """`text` with each shared block swapped for RESULT_SCAN reads of the block's own CTEs the check uses."""
+    if not hasattr(cur, "execute_async"):
+        return text
+
+    def swap(m: re.Match) -> str:
+        name = m.group(1)
+        if name in _NOT_CACHED:
+            return m.group(0)
+        block = (sql_dir / "common" / f"{name}.sql").read_text(encoding="utf-8").strip()
+        body = "\n".join(line for line in block.splitlines() if not line.strip().startswith("--"))
+        ctes = _CTE_NAME.findall(body)
+        rest = text.replace(m.group(0), " ")
+        used = [c for c in ctes if re.search(rf"\b{re.escape(c)}\b", rest, re.IGNORECASE)] or ctes[-1:]
+        rendered = pin_result_scans(render(block, days=days, params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
+        reads = []
+        for c in used:
+            qid = _block_result(cur, f"WITH {rendered}\nSELECT * FROM {c}")
+            if not qid:
+                return m.group(0)
+            reads.append(f"{c} AS (SELECT * FROM TABLE(RESULT_SCAN('{qid}')))")
+        return ",\n".join(reads)
+    return _INCLUDE_RE.sub(swap, text)
+
+
 def _run_check(cur, qid: str, text: str, *, labels_days: list[tuple[int, int]], params: dict,
                ctx: dict, max_rows: int, sql_dir: Path, pre: list[str] | None = None) -> tuple[pa.Table, list[int]]:
     """One check over its windows, each cut at max_rows (row_cap gives it); returns the rows and the cut windows."""
@@ -721,7 +780,8 @@ def _run_check(cur, qid: str, text: str, *, labels_days: list[tuple[int, int]], 
     tables, truncated = [], []
     for label, days in labels_days:
         show_ids = [show_id(cur, stmt) for stmt in pre]
-        sql = pin_result_scans(render(text, days=days, params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
+        cached = cache_blocks(cur, text, days=days, params=params, ctx=ctx, sql_dir=sql_dir, show_ids=show_ids)
+        sql = pin_result_scans(render(cached, days=days, params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
         table = run_sql(cur, f"{sql}\nLIMIT {int(max_rows) + 1}", qid)
         if table.num_rows > max_rows:
             table, truncated = table.slice(0, max_rows), truncated + [label]
@@ -733,11 +793,12 @@ def _run_check(cur, qid: str, text: str, *, labels_days: list[tuple[int, int]], 
 
 
 def _run_source(cur, name: str, text: str, *, windows: int, ctx: dict, max_rows: int,
-                sql_dir: Path) -> tuple[pa.Table, bool]:
+                sql_dir: Path, all_windows: bool = False) -> tuple[pa.Table, bool]:
     """One tag source over every window (a `-- windowed: yes` file) or once; window_days carries the label.
     Also returns whether any window was cut at max_rows."""
     windowed = parse_header(text).get("windowed", "no").strip().lower().startswith("yes")
-    labels_days = window_sources(window_plan(int(windows))) if windowed else [(0, int(windows))]
+    plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
+    labels_days = window_sources(plan) if windowed else [(0, int(windows))]
     tables, cut = [], False
     for label, days in labels_days:
         sql = render(text, days=days, params={}, ctx=ctx, sql_dir=sql_dir)
@@ -853,7 +914,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                ai_credit_price: float | None = None, use_fallbacks: bool = False,
                only: list[str] | None = None, mask: list[str] | None = None, mask_salt: str | None = None,
                connect_fn=None, workers: int = 1,
-               include_today: bool = False, progress=None,
+               include_today: bool = False, progress=None, all_windows: bool = False,
+               skip_role_hierarchy: bool = False,
                now: dt.datetime | None = None, sql_dir: Path = SQL_DIR) -> dict:
     """Run every check into out_dir; a failed check is recorded, never fatal. `progress(i, n, qid, entry)`
     is called after each check. `workers` sessions run checks at once. `mask` lists the kinds of names to mask (app/core/masking.py); the files
@@ -873,8 +935,12 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if unknown:
             raise ExportConfigError(f"no Snowflake check for: {unknown}")
         checks = {q: checks[q] for q in only}
+    if skip_role_hierarchy or not app_config.load_settings().get("include_role_hierarchy", True):
+        skipped = [q for q, t in checks.items() if "__INCLUDE_sf_sec_user_roles__" in t]
+        checks = {q: t for q, t in checks.items() if q not in skipped}
+        step(f"role hierarchy off: {len(skipped)} checks skipped (they read 'not in this export')")
     thresholds = app_config.load_thresholds()
-    plan = window_plan(int(windows))
+    plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
     sources = window_sources(plan)
     aliases = window_aliases_map(plan)
 
@@ -886,6 +952,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
 
     try:
         _SHOW_IDS.clear()
+        _BLOCK_IDS.clear()
         step("signing in (a browser tab opens for SSO)")
         busy("the sign-in (finish it in the browser tab)")
         conn = (connect_fn or connect)()
@@ -1062,7 +1129,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         (work / "tags_src").mkdir()
         for name, text in load_tag_sources(sql_dir).items():
             try:
-                table, cut = _run_source(cur, name, text, windows=int(windows), ctx=ctx, max_rows=max_rows or DEFAULT_MAX_ROWS, sql_dir=sql_dir)
+                table, cut = _run_source(cur, name, text, windows=int(windows), ctx=ctx, max_rows=max_rows or DEFAULT_MAX_ROWS, sql_dir=sql_dir,
+                                            all_windows=all_windows)
                 pq.write_table(table, work / "tags_src" / f"{name}.parquet")
                 tag_sources_ok.append(name)
                 if cut:
@@ -1156,6 +1224,7 @@ def run_validate(out_dir: Path, *, windows: int = 7, only: list[str] | None = No
     thresholds = app_config.load_thresholds()
     try:
         _SHOW_IDS.clear()
+        _BLOCK_IDS.clear()
         step("signing in (a browser tab opens for SSO)")
         busy("the sign-in (finish it in the browser tab)")
         conn = (connect_fn or connect)()
@@ -1264,7 +1333,12 @@ def _domain(qid: str, text: str) -> str:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", required=True, type=Path, help="results folder, outside the repo")
-    p.add_argument("--windows", type=int, default=30, help="days of history (default 30; 90 fills every window)")
+    p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
+    p.add_argument("--skip-role-hierarchy", action="store_true",
+                   help="skip the checks that walk role-to-role grants (admin holders, MFA, sensitive reach); "
+                        "the same as include_role_hierarchy: false in the settings")
+    p.add_argument("--all-windows", action="store_true",
+                   help="also run the shorter windows (7 and 30 days), one run each: slower, every window button filled")
     p.add_argument("--credit-price", type=float, help="USD per credit when the org billing view is not readable")
     p.add_argument("--ai-credit-price", type=float, help="USD per AI credit (Cortex, Copilot), same")
     p.add_argument("--use-fallbacks", action="store_true",
@@ -1344,7 +1418,8 @@ def main(argv: list[str] | None = None) -> int:
                               credit_price=args.credit_price, storage_price=args.storage_price,
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, mask=mask_kinds(args.mask), mask_salt=args.mask_salt,
-                              workers=max(int(args.workers or default_workers()), 1), include_today=include_today_setting(), progress=_print_progress)
+                              workers=max(int(args.workers or default_workers()), 1), include_today=include_today_setting(), progress=_print_progress,
+                              all_windows=args.all_windows, skip_role_hierarchy=args.skip_role_hierarchy)
     except ExportConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

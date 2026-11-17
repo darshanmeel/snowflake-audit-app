@@ -968,6 +968,11 @@ def window_plan(days: int) -> list:
     return [(w, min(w, days)) for w in WINDOW_LABELS]
 
 
+def single_window_plan(days: int) -> list:
+    """Only the labels the asked days fill, e.g. 30 -> [(30,30),(90,30)]: one run per check."""
+    return [(w, d) for w, d in window_plan(days) if d == days]
+
+
 def window_sources(plan: list) -> list:
     """One (label, days) per distinct days value, at the smallest label that has it."""
     first: dict = {}
@@ -1270,7 +1275,7 @@ def render_report(manifest: dict) -> str:
 def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None, credit_price=None,
                storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 900,
                connect_fn=None, now: dt.datetime | None = None, queries: Path = QUERIES,
-               mask=None, mask_salt: str | None = None, sources=None) -> dict:
+               mask=None, mask_salt: str | None = None, sources=None, all_windows: bool = False) -> dict:
     """Run every check, tag source and dim into out_dir; one failure is recorded and the rest go on.
     `mask` lists the kinds of names to replace with tokens before the manifest and report are written.
     `sources` maps SNOWFLAKE views or schemas to your copies ({"ACCOUNT_USAGE": "MY_DB.AU_COPY"})."""
@@ -1296,7 +1301,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if unknown:
             raise StopExport(f"no check called: {unknown}")
         checks = {q: checks[q] for q in only}
-    plan = window_plan(int(windows))
+    plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
     sources = window_sources(plan)
 
     work = out_dir.with_name(out_dir.name + ".tmp")
@@ -1515,7 +1520,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Run the Snowflake audit SQL and write parquet files.")
     p.add_argument("--out", type=Path, default=Path("sf-audit-out"), help="output folder (default sf-audit-out)")
-    p.add_argument("--windows", type=int, default=30, help="days of history (default 30; 90 fills every window)")
+    p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
+    p.add_argument("--all-windows", action="store_true", help="also run the shorter windows (7 and 30 days): slower")
     p.add_argument("--credit-price", type=float, help="USD per credit, when the org billing view is not readable")
     p.add_argument("--ai-credit-price", type=float, help="USD per AI credit (Cortex, Copilot), same")
     p.add_argument("--use-fallbacks", action="store_true",
@@ -1542,7 +1548,7 @@ def main(argv=None) -> int:
                               credit_price=args.credit_price, storage_price=args.storage_price,
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, timeout_s=max(args.statement_timeout, 1),
-                              mask=args.mask, mask_salt=args.mask_salt,
+                              mask=args.mask, mask_salt=args.mask_salt, all_windows=args.all_windows,
                               sources=dict(x.split("=", 1) for x in args.source))
     except StopExport as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -24,6 +24,12 @@ def window_plan(days: int) -> list[tuple[int, int]]:
     return [(w, min(w, days)) for w in WINDOW_LABELS]
 
 
+def single_window_plan(days: int) -> list[tuple[int, int]]:
+    """Only the labels the asked days fill, e.g. 30 -> [(30,30),(90,30)]: one run per check, and the
+    shorter windows read "not in this export" in the app."""
+    return [(w, d) for w, d in window_plan(days) if d == days]
+
+
 def window_sources(plan: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """One (label, days) per distinct days value, at the smallest label that has it."""
     first: dict[int, int] = {}
