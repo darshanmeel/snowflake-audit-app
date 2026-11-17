@@ -883,6 +883,46 @@ def include_today_setting() -> bool:
 LAG_HOURS = 8
 
 
+RUN_INFO_FILE = "run.json"
+PROGRESS_FILE = "progress.jsonl"
+# A check with one of these is done; a failed or timed-out one runs again on resume.
+_DONE_STATUSES = ("ok", "empty", "not_assessed")
+
+
+def write_run_info(work: Path, *, now: dt.datetime, windows: int, deep: bool, all_windows: bool, total: int) -> None:
+    """What a resumed run must repeat exactly: the same cut-off, window and checks."""
+    (work / RUN_INFO_FILE).write_text(json.dumps({"now": now.isoformat(), "windows": windows, "deep": deep,
+                                                  "all_windows": all_windows, "total": total}), encoding="utf-8")
+
+
+def read_run_info(work: Path) -> dict | None:
+    try:
+        return json.loads((work / RUN_INFO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def resumed_entries(work: Path) -> dict:
+    """{qid: entry} of the checks a cut-short run finished; ok/empty only when their file is there."""
+    out: dict = {}
+    try:
+        lines = (work / PROGRESS_FILE).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue  # the last line can be cut off by the stop
+        entry = rec.get("entry") or {}
+        status = entry.get("status")
+        if status in _DONE_STATUSES and (status == "not_assessed" or (work / "findings" / f"{rec['qid']}.parquet").exists()):
+            out[rec["qid"]] = entry
+        else:
+            out.pop(rec.get("qid"), None)
+    return out
+
+
 def _cutoff(now: dt.datetime, include_today: bool) -> dt.date:
     """The first day the export leaves out: the day after the last complete one (now minus the
     lag), or tomorrow when today's partial day is kept."""
@@ -987,7 +1027,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                only: list[str] | None = None, mask: list[str] | None = None, mask_salt: str | None = None,
                connect_fn=None, workers: int = 1,
                include_today: bool = False, progress=None, all_windows: bool = False,
-               deep: bool = False,
+               deep: bool = False, resume: bool = False,
                now: dt.datetime | None = None, sql_dir: Path = SQL_DIR) -> dict:
     """Run every check into out_dir; a failed check is recorded, never fatal. `progress(i, n, qid, entry)`
     is called after each check. `workers` sessions run checks at once. `mask` lists the kinds of names to mask (app/core/masking.py); the files
@@ -1016,10 +1056,16 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     aliases = window_aliases_map(plan)
 
     work = out_dir.with_name(out_dir.name + ".tmp")
-    if work.exists():
-        shutil.rmtree(work)
-    (work / "findings").mkdir(parents=True)
-    (work / "dims").mkdir()
+    kept = resumed_entries(work) if resume else {}
+    if not resume:
+        if work.exists():
+            shutil.rmtree(work)
+        (work / "findings").mkdir(parents=True)
+        (work / "dims").mkdir()
+        write_run_info(work, now=now, windows=int(windows), deep=deep, all_windows=all_windows,
+                       total=len([q for q in checks if deep or only or app_registry.by_id(q).tier != "deep"]))
+    elif kept:
+        step(f"resuming: {len(kept)} checks already done are kept, the rest run now")
 
     try:
         _SHOW_IDS.clear()
@@ -1031,10 +1077,12 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         busy(None)
         step("signed in")
     except ExportConfigError:
-        shutil.rmtree(work, ignore_errors=True)
+        if not resume:
+            shutil.rmtree(work, ignore_errors=True)
         raise
     except Exception as exc:  # noqa: BLE001 -- sign-in and session setup: one line, never a traceback
-        shutil.rmtree(work, ignore_errors=True)
+        if not resume:
+            shutil.rmtree(work, ignore_errors=True)
         raise ExportConnectionError(explain_connection_error(exc)) from exc
     try:
         try:
@@ -1043,7 +1091,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                                   ai_credit_price=ai_credit_price)
             ctx.update(transfer_rates(params_for(EGRESS_CHECK, thresholds)))
         except Exception as exc:  # noqa: BLE001 -- the first statement failing is a session problem
-            shutil.rmtree(work, ignore_errors=True)
+            if not resume:
+                shutil.rmtree(work, ignore_errors=True)
             raise ExportConnectionError(explain_connection_error(exc)) from exc
         visibility = probe_visibility(cur, [app_registry.by_id(q) for q in checks], as_of=as_of)
         step("detecting the edition")
@@ -1094,7 +1143,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             blocked = unreadable_sources(spec, visibility)
             too_low = (app_reasons.edition_at_least(edition["edition"], "ENTERPRISE") is False
                        and app_reasons.needs_enterprise(spec.requires, spec.empty_if))
-            if skip_deep and spec.tier == "deep":
+            if qid in kept:
+                entry = kept[qid]  # done before the run was cut short: kept as it was
+            elif skip_deep and spec.tier == "deep":
                 # Not run: a deep check, left out of a standard export on purpose.
                 entry = {"status": "not_assessed", "exported_rows": None, "truncated": False,
                          "truncated_windows": [], "columns": None, "not_assessed_rows": None,
@@ -1183,6 +1234,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 entry["domain"] = _domain(qid, text)
             with lock:
                 findings[qid] = entry
+                if qid not in kept:
+                    with open(work / PROGRESS_FILE, "a", encoding="utf-8") as fh:
+                        fh.write(json.dumps({"qid": qid, "entry": entry}, default=str) + "\n")
                 done[0] += 1
                 if progress:
                     progress(done[0], total_checks, qid, entry)
@@ -1426,6 +1480,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--statement-timeout", type=int, default=DEFAULT_STATEMENT_TIMEOUT_S, metavar="SECONDS",
                    help="cancel any one statement after this long (default %(default)s)")
     p.add_argument("--only", nargs="+", help="run just these check ids")
+    p.add_argument("--resume", action="store_true",
+                   help="carry on a run that was cut short: keeps the checks <out>.tmp already holds and runs the rest, "
+                        "with that run's window, deep setting and cut-off")
     p.add_argument("--workers", type=int, default=None,
                    help=f"checks run at once, each on its own session (default {DEFAULT_WORKERS}, or 1 with browser sign-in; 1 runs them one by one)")
     p.add_argument("--mask", metavar="KINDS", default=None,
@@ -1490,13 +1547,21 @@ def main(argv: list[str] | None = None) -> int:
         # A source the role cannot read is normal; only a fault in a statement fails the run.
         return 1 if groups["failed"] else 0
     threading.Thread(target=_heartbeat, daemon=True).start()
+    resume_now = None
+    if args.resume:
+        info = read_run_info(args.out.with_name(args.out.name + ".tmp"))
+        if not info:
+            print(f"error: nothing to resume at {args.out}.tmp (no {RUN_INFO_FILE})", file=sys.stderr)
+            return 2
+        args.windows, args.deep, args.all_windows = info["windows"], info["deep"], info["all_windows"]
+        resume_now = dt.datetime.fromisoformat(info["now"])
     try:
         manifest = run_export(args.out, windows=args.windows, max_rows=args.max_rows,
                               credit_price=args.credit_price, storage_price=args.storage_price,
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, mask=mask_kinds(args.mask), mask_salt=args.mask_salt,
                               workers=max(int(args.workers or default_workers()), 1), include_today=include_today_setting(), progress=_print_progress,
-                              all_windows=args.all_windows, deep=args.deep)
+                              all_windows=args.all_windows, deep=args.deep, resume=bool(args.resume), now=resume_now)
     except ExportConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

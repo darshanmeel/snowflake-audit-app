@@ -56,6 +56,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                     help="checks run at once (default 4, or 1 with browser sign-in; each session signs in once)")
     ap.add_argument("--timeout-minutes", type=int, default=None, metavar="N",
                     help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)")
+    ap.add_argument("--resume", nargs="?", const="", default=None, metavar="STAMP",
+                    help="carry on an export that was cut short; alone it lists them to pick from")
     ap.add_argument("--deep", action="store_true",
                     help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
     ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
@@ -173,7 +175,7 @@ def key_passphrase(env: dict[str, str]) -> None:
 
 def check_sign_in(env: dict[str, str]) -> str | None:
     """None when the sign-in works and a warehouse is in use, else what went wrong and how to fix it."""
-    from tools import export_results as ex
+    from tools import export_results as ex  # noqa: E402 - tools/ is not a package
     try:
         conn = ex.connect({**env, **{k: v for k, v in os.environ.items() if k.startswith("SNOWFLAKE_") and v}})
     except Exception as exc:  # noqa: BLE001 - any sign-in failure is reported the same way
@@ -247,6 +249,39 @@ def remove_old_results() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def unfinished_runs() -> list[tuple[str, dict, int]]:
+    """(stamp, run info, checks done) per cut-short export, newest first."""
+    from app.core import datasource
+    sys.path.insert(0, str(ROOT / "tools"))
+    import export_results as ex  # noqa: E402 - tools/ is not a package
+    out = []
+    for work in sorted((datasource.data_dir() / "results").glob("*.tmp"), reverse=True):
+        info = ex.read_run_info(work)
+        if info:
+            out.append((work.name.removesuffix(".tmp"), info, len(ex.resumed_entries(work))))
+    return out
+
+
+def pick_resume(wanted: str) -> str:
+    """The stamp to resume: the one named, else the user's pick from the list."""
+    runs = unfinished_runs()
+    if not runs:
+        raise Stop("No cut-short export to resume. Run python start.py --refresh for a new one.")
+    if wanted:
+        stamp = wanted.removesuffix(".tmp")
+        if stamp not in [r[0] for r in runs]:
+            raise Stop(f"No cut-short export {stamp}. These can be resumed: {', '.join(r[0] for r in runs)}")
+        return stamp
+    print("\nExports cut short:")
+    for i, (stamp, info, done) in enumerate(runs, 1):
+        print(f"  {i}. {stamp}: {info['windows']} days{', deep' if info.get('deep') else ''}, "
+              f"{done} of {info.get('total', '?')} checks done")
+    choice = input(f"Which one to resume? [1-{len(runs)}, Enter = 1]: ").strip() or "1"
+    if not choice.isdigit() or not 1 <= int(choice) <= len(runs):
+        raise Stop("No export picked.")
+    return runs[int(choice) - 1][0]
+
+
 def export(args: argparse.Namespace) -> int:
     if db_in_use():
         raise Stop("The app is still open on the loaded data. Stop it first (Ctrl+C in its terminal), "
@@ -267,6 +302,8 @@ def export(args: argparse.Namespace) -> int:
             raise Stop(f"Edit {DOTENV}, or delete it to be asked again, then run python start.py.")
         env = ask_env(force=True)
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
+    if args.resume is not None:
+        cmd += ["--resume", pick_resume(args.resume)]  # its window and deep setting come from the run itself
     if args.workers:
         cmd += ["--workers", str(args.workers)]
     if args.deep:
@@ -285,7 +322,7 @@ def export(args: argparse.Namespace) -> int:
 
 def run_inside(args: argparse.Namespace) -> int:
     sys.path.insert(0, str(ROOT))
-    if args.refresh or not has_data():
+    if args.refresh or args.resume is not None or not has_data():
         rc = export(args)
         if rc:
             return rc

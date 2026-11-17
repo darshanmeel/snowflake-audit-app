@@ -559,3 +559,32 @@ def test_the_admin_walk_returns_the_same_admin_rows_as_the_full_walk():
     got = [sorted(con.execute(sql_smoke.to_duckdb(q, [])).fetchall()) for q in (full, walk)]
     assert got[0] == got[1]
     assert ("U1", "TEAM", "ACCOUNTADMIN", 2, "TEAM > PLATFORM > ACCOUNTADMIN") in got[1]
+
+
+# ---- resume: a cut-short export carries on where it stopped ------------------------------------------
+
+
+def test_resume_keeps_the_checks_already_done_and_runs_the_rest(tmp_path, monkeypatch):
+    two = [CHECK, "sf_wh_oversized"]
+    calls: list[str] = []
+    real = ex._run_check
+
+    def stop_on_second(cur, qid, *a, **k):
+        calls.append(qid)
+        if qid == two[1]:
+            raise KeyboardInterrupt  # the user's Ctrl+C after the first check
+        return real(cur, qid, *a, **k)
+
+    monkeypatch.setattr(ex, "_run_check", stop_on_second)
+    with pytest.raises(KeyboardInterrupt):
+        ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW)
+    work = tmp_path / "out.tmp"
+    assert ex.read_run_info(work)["windows"] == 30 and set(ex.resumed_entries(work)) == {CHECK}
+
+    calls.clear()
+    monkeypatch.setattr(ex, "_run_check", real)
+    seen: list[str] = []
+    monkeypatch.setattr(ex, "_run_check", lambda cur, qid, *a, **k: (seen.append(qid), real(cur, qid, *a, **k))[1])
+    manifest = ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW, resume=True)
+    assert seen == [two[1]], "only the check the stop cut off runs again"
+    assert set(manifest["findings"]) == set(two) and (tmp_path / "out").is_dir() and not work.exists()

@@ -98,6 +98,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="also run the shorter windows (7 and 30 days), passed to tools/export_results.py; slower",
     )
     ap.add_argument(
+        "--resume", type=Path, default=None, metavar="FOLDER",
+        help="carry on a cut-short export: its results/<stamp>.tmp folder (or <stamp>); the checks it holds are kept",
+    )
+    ap.add_argument(
         "--storage-price", type=float, default=None, metavar="USD",
         help="USD per TB-month of storage (or set storage_price_usd_tb_month in config/settings.yml)",
     )
@@ -146,6 +150,8 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
         cmd.append("--deep")
     if args.timeout_minutes:
         cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
+    if getattr(args, "resume", None):
+        cmd.append("--resume")
     return cmd
 
 
@@ -203,6 +209,13 @@ def main(
 ) -> int:
     args = parse_args(argv)
     out_dir = export_out_dir(now if now is not None else dt.datetime.now(dt.timezone.utc))
+    if args.resume:
+        # results/<stamp>.tmp, or just <stamp>: the export finishes into results/<stamp>
+        stamp = args.resume.name.removesuffix(".tmp")
+        out_dir = datasource.data_dir() / "results" / stamp
+        if not out_dir.with_name(stamp + ".tmp").is_dir():
+            print(f"first_run.py: no unfinished export {stamp} in {out_dir.parent}", file=sys.stderr)
+            return 2
 
     print(
         "== step 1/2: tools/export_results.py (runs the checks on the account's SNOWFLAKE "
