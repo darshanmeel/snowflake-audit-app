@@ -115,6 +115,9 @@
 .c-main > .topbar .topbar-brand { display: none; }
 .topbar .brand-mark { background: var(--text); color: var(--bg); }
 
+/* Sub-tabs the rail lists are not repeated above the page; print keeps the open one as a label. */
+@media screen and (min-width: 901px) { .area-subtabs.in-nav { display: none; } }
+@media print { .area-subtabs .area-subtab:not(.active) { display: none; } }
 @media (max-width: 900px) {
   .c-app { grid-template-columns: minmax(0, 1fr); }
   .c-rail { display: none; }

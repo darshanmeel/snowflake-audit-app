@@ -20,7 +20,7 @@ import "./wh_idle_detail"; // registers the Idle drawer block
 import { windowRangeLabel } from "./overview_tile";
 import { navHref } from "./nav_hash";
 import { GuideConceptLinks, TAB_CONCEPTS, tabGuideHref } from "./guide_links";
-import { LENS_LABEL, pageLabel } from "./lens_nav";
+import { LENS_LABEL, navSubtabKeys, pageLabel } from "./lens_nav";
 import { RunInSnowflakeButton } from "./run_in_snowflake";
 import type { Dims, Filters, Finding, GoTo, GoToFn, Meta, Row } from "../types";
 
@@ -397,14 +397,34 @@ export interface SubTabRow {
   notRun?: boolean;
 }
 
-export function SubTabs({ tabs, active, onChange }: { tabs?: SubTabRow[] | null; active?: string | null; onChange: (key: string) => void }) {
+// Just the critical count; its unit is in the title. A tab where no check ran reads "–".
+export function subtabBadge(t: SubTabRow) {
+  return t.critical > 0
+    ? { text: fmtInt(t.critical), cls: "critical", title: `${fmtInt(t.critical)} critical check${t.critical === 1 ? "" : "s"} on this tab` }
+    : t.noData && t.notRun ? { text: "–", cls: "", title: "No check on this tab ran" } : null;
+}
+
+// One row per visible sub-tab with its counts; the left nav and the page's sub-tab bar both read it.
+// A sub-tab that owns no checks (ids: []) -- Coverage & Gaps' three, or a page's "method" tab --
+// is content, not a checks table, so it never reads "no data".
+export function subtabRowsFor(areaKey: string, findings: Finding[] | null | undefined): (SubTabRow & { label: string })[] {
+  return visibleSubtabs(areaKey, findings).map((s) => {
+    const counts = countsForIds(findings, s.ids, s.refIds);
+    // A reference list with rows is content too: the page is not empty.
+    const refHasRows = (s.refIds || []).some((id) => (findings || []).some((f) => f.query_id === id && (f.row_count ?? 0) > 0));
+    // Coverage pages read the export's own record, not their checks, so they are never empty.
+    const badgeable = s.ids && s.ids.length > 0 && areaKey !== "coverage";
+    return { key: s.key, label: s.label, ...counts, noData: badgeable ? counts.noData && !refHasRows : false };
+  });
+}
+
+// inNav: the left nav lists these sub-tabs, so the bar shows only where the nav is hidden (phone,
+// print).
+export function SubTabs({ tabs, active, onChange, inNav }: { tabs?: SubTabRow[] | null; active?: string | null; onChange: (key: string) => void; inNav?: boolean }) {
   return (
-    <div className="area-subtabs" role="tablist">
+    <div className={`area-subtabs${inNav ? " in-nav" : ""}`} role="tablist">
       {(tabs || []).map((t) => {
-        // Just the critical count; its unit is in the title. A tab where no check ran reads "–".
-        const badge = t.critical > 0
-          ? { text: fmtInt(t.critical), cls: "critical", title: `${fmtInt(t.critical)} critical check${t.critical === 1 ? "" : "s"} on this tab` }
-          : t.noData && t.notRun ? { text: "–", cls: "", title: "No check on this tab ran" } : null;
+        const badge = subtabBadge(t);
         return (
           <button
             key={t.key}
@@ -695,18 +715,7 @@ export function AreaPage({
   }, [initialFocusId, goTo, areaKey, activeKey]);
   const drawerFinding = !summaryOnly && drawer && allFindingsIndex ? allFindingsIndex[drawer.id] || null : null;
 
-  // A sub-tab that owns no checks of its own (ids: []) -- Coverage & Gaps' three, or a page's own
-  // "method" tab -- reads its content directly, never a checks table, so countsForIds' "no data"
-  // (built for a checks-table sub-tab with real ids that simply flagged nothing) does not apply;
-  // it would otherwise show "no data" on a sub-tab that is not a checks table at all.
-  const subtabRows = subtabs.map((s) => {
-    const counts = countsForIds(findings, s.ids, s.refIds);
-    // A reference list with rows is content too: the page is not empty.
-    const refHasRows = (s.refIds || []).some((id) => (findings || []).some((f) => f.query_id === id && (f.row_count ?? 0) > 0));
-    // Coverage pages read the export's own record, not their checks, so they are never empty.
-    const badgeable = s.ids && s.ids.length > 0 && areaKey !== "coverage";
-    return { key: s.key, label: s.label, ...counts, noData: badgeable ? counts.noData && !refHasRows : false };
-  });
+  const subtabRows = subtabRowsFor(areaKey, findings);
 
   const Content = AreaContent.get(areaKey, active ? active.key : null);
 
@@ -753,7 +762,12 @@ export function AreaPage({
         // shows "Nothing is placed on this screen yet." above content that is very much there.
         verdict={contentVerdict != null ? contentVerdict : (Content ? null : genericVerdict(ownedFindings))}
       />
-      {!summaryOnly && subtabs.length > 1 && <SubTabs tabs={subtabRows} active={active ? active.key : null} onChange={onSelect} />}
+      {!summaryOnly && subtabs.length > 1 && (
+        <SubTabs
+          tabs={subtabRows} active={active ? active.key : null} onChange={onSelect}
+          inNav={navSubtabKeys(role || "", areaKey, active ? active.key : null, subtabs.map((s) => s.key)).length > 0}
+        />
+      )}
       {!summaryOnly && allIds.length > 0 && (
         <div className="ris-bar"><RunInSnowflakeButton ids={allIds} pageDays={filters.window} title={active && subtabs.length > 1 ? `${title} › ${active.label}` : title} /></div>
       )}

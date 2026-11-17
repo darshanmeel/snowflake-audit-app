@@ -81,6 +81,17 @@ export function navItemLabel(it: NavItem, role?: string | null): string {
   return it.label || pageLabel(it.tab, role);
 }
 
+// The sub-tabs the left nav nests under the open page: none when the lit entry is itself a
+// sub-tab or the lens doesn't list the page, and never one the lens lists as its own entry.
+// The page hides its own sub-tab bar exactly when this is non-empty.
+export function navSubtabKeys(role: string, tab: string, subtab: string | null, keys: string[]): string[] {
+  const lit = activeNavItem(role, tab, subtab);
+  if (!lit || lit.subtab) return [];
+  const listed = lensNav(role).flatMap((g) => g.items).filter((x) => x.tab === tab && x.subtab).map((x) => x.subtab);
+  const rest = keys.filter((k) => !listed.includes(k));
+  return rest.length > 1 ? rest : [];
+}
+
 // The entry that is lit: the one naming the open sub-tab, else the area's own entry, else the
 // area's first entry.
 export function activeNavItem(role: string, tab: string, subtab: string | null): NavItem | null {

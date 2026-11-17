@@ -19,8 +19,8 @@ import { AttributeFilters, DimFilters, OwnerFilter, useDimFilterKey } from "./co
 import { SettingsGearButton } from "./components/settings_panel";
 import { TagPicker, TagScopeBanner, narrowingTag } from "./components/tag_picker";
 import { AREA_ORDER, AREA_REGISTRY, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS, countsForIds, homeForQuery, visibleSubtabs } from "./components/tab_registry";
-import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, printWholePage, priceLabelOf, ranCountsOf, ranCountsText } from "./components/primitives";
-import { LENS_LABEL, activeNavItem, lensNav, lensTabs, navItemLabel, pageLabel } from "./components/lens_nav";
+import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, printWholePage, priceLabelOf, ranCountsOf, ranCountsText, subtabBadge, subtabRowsFor } from "./components/primitives";
+import { LENS_LABEL, activeNavItem, lensNav, lensTabs, navItemLabel, navSubtabKeys, pageLabel } from "./components/lens_nav";
 import type { NavItem } from "./components/lens_nav";
 import { buildWasteWorklist, wasteTotal } from "./components/waste_total";
 import { registerCheckTitles } from "./components/labels";
@@ -523,7 +523,7 @@ export function TopBar(props: FilterControlProps & { onOpenNavDrawer: () => void
 }
 
 // ─────────── Left sidebar: the lens's pages in its groups (lens_nav.ts), each with one count. Sub-tabs
-// live in the page head, not here. Hidden below ~900px -- SideNavDrawer takes over. ───────────
+// nest under the open page (NavSubtabs). Hidden below ~900px -- SideNavDrawer takes over. ───────────
 interface NavCount { text: string; crit?: boolean; title: string }
 
 // The count beside an entry: critical checks in that area or sub-tab (crit colour); Waste & savings
@@ -556,6 +556,38 @@ export function useActiveNavItem(role: string, activeArea: string, activeSubtab:
   return activeNavItem(role, activeArea, currentSub);
 }
 
+// The open page's sub-tabs, nested under its entry (navSubtabKeys picks which).
+function NavSubtabs({ role, item, activeSubtab, findings, onSelectItem, drawer }: {
+  role: string; item: NavItem; activeSubtab: string | null; findings: Finding[] | null; onSelectItem: (it: NavItem) => void; drawer: boolean;
+}) {
+  const all = subtabRowsFor(item.tab, findings);
+  const current = all.some((r) => r.key === activeSubtab) ? activeSubtab : (all[0] ? all[0].key : null);
+  const keys = navSubtabKeys(role, item.tab, current, all.map((r) => r.key));
+  const rows = all.filter((r) => keys.includes(r.key));
+  if (!rows.length) return null;
+  return (
+    <div className="side-nav-subtabs" role="tablist" aria-label={`${navItemLabel(item, role)} sections`}>
+      {rows.map((r) => {
+        const on = r.key === current;
+        const b = subtabBadge(r);
+        return (
+          <button
+            key={r.key}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            className={`${drawer ? "mobile-nav-link mobile-nav-sub" : "side-nav-link side-nav-sub"} ${on ? "active" : ""}`}
+            onClick={() => onSelectItem({ tab: item.tab, subtab: r.key })}
+          >
+            <span className="side-nav-text">{r.label}</span>
+            {b && <span className={`side-nav-count${b.cls === "critical" ? " crit" : ""}`} title={b.title}>{b.text}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SideNav({ role, activeArea, activeSubtab, onSelectItem, findings, meta, wasteUsd, variant = "rail" }: NavProps & { variant?: "rail" | "drawer" }) {
   const active = useActiveNavItem(role, activeArea, activeSubtab, findings);
   const drawer = variant === "drawer";
@@ -568,16 +600,20 @@ export function SideNav({ role, activeArea, activeSubtab, onSelectItem, findings
             const isActive = active === it;
             const c = navCountFor(it, findings, meta, wasteUsd);
             return (
-              <button
-                key={`${it.tab}:${it.subtab || ""}`}
-                type="button"
-                className={`${drawer ? "mobile-nav-link" : "side-nav-link"} ${isActive ? "active" : ""}`}
-                aria-current={isActive ? "page" : undefined}
-                onClick={() => onSelectItem(it)}
-              >
-                <span className="side-nav-text">{navItemLabel(it, role)}</span>
-                {c && <span className={`side-nav-count${c.crit ? " crit" : ""}`} title={c.title}>{c.text}</span>}
-              </button>
+              <React.Fragment key={`${it.tab}:${it.subtab || ""}`}>
+                <button
+                  type="button"
+                  className={`${drawer ? "mobile-nav-link" : "side-nav-link"} ${isActive ? "active" : ""}`}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => onSelectItem(it)}
+                >
+                  <span className="side-nav-text">{navItemLabel(it, role)}</span>
+                  {c && <span className={`side-nav-count${c.crit ? " crit" : ""}`} title={c.title}>{c.text}</span>}
+                </button>
+                {isActive && !it.subtab && AREA_REGISTRY[it.tab] && (
+                  <NavSubtabs role={role} item={it} activeSubtab={activeSubtab} findings={findings} onSelectItem={onSelectItem} drawer={drawer} />
+                )}
+              </React.Fragment>
             );
           })}
         </div>
