@@ -528,7 +528,7 @@ interface NavCount { text: string; crit?: boolean; title: string }
 
 // The count beside an entry: critical checks in that area or sub-tab (crit colour); Waste & savings
 // its possible-waste $; Coverage the checks that did not run; All findings the checks that ran.
-export function navCountFor(item: NavItem, findings: Finding[] | null, meta: Meta | null, wasteUsd: number | null | undefined): NavCount | null {
+export function navCountFor(item: NavItem, findings: Finding[] | null, meta: Meta | null, wasteUsd: number | null | undefined, role?: string): NavCount | null {
   const ran = ranCountsOf(meta);
   if (item.tab === "findings") return ran ? { text: fmtInt(ran.assessed), title: ranCountsText(meta) } : null;
   if (item.tab === "coverage") {
@@ -544,7 +544,9 @@ export function navCountFor(item: NavItem, findings: Finding[] | null, meta: Met
   }
   const area = AREA_REGISTRY[item.tab];
   if (!area || !area.subtabs.length) return null;
-  const subs = item.subtab ? area.subtabs.filter((s) => s.key === item.subtab) : visibleSubtabs(item.tab, findings);
+  // An area entry leaves out the sub-tabs the lens lists as their own entries: they carry their own count.
+  const listed = role ? lensNav(role).flatMap((g) => g.items).filter((x) => x.tab === item.tab && x.subtab).map((x) => x.subtab) : [];
+  const subs = item.subtab ? area.subtabs.filter((s) => s.key === item.subtab) : visibleSubtabs(item.tab, findings).filter((s) => !listed.includes(s.key));
   const crit = subs.reduce((n, s) => n + countsForIds(findings, s.ids, s.refIds).critical, 0);
   return crit > 0 ? { text: fmtInt(crit), crit: true, title: `${fmtInt(crit)} critical check${crit === 1 ? "" : "s"}` } : null;
 }
@@ -598,7 +600,7 @@ export function SideNav({ role, activeArea, activeSubtab, onSelectItem, findings
           {g.label && <div className={drawer ? "mobile-nav-group" : "c-rail-label side-nav-label"}>{g.label}</div>}
           {g.items.map((it) => {
             const isActive = active === it;
-            const c = navCountFor(it, findings, meta, wasteUsd);
+            const c = navCountFor(it, findings, meta, wasteUsd, role);
             return (
               <React.Fragment key={`${it.tab}:${it.subtab || ""}`}>
                 <button

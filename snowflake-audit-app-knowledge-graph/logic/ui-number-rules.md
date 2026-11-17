@@ -54,7 +54,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 ### Rule 3: counts name their unit
 
 - Checks ran: `"12 of 48 checks ran"`, with the unit from `meta.checks_ran.unit` (default "checks") (`primitives.tsx:240-249`).
-- Rail: Coverage shows `"N not run"`, with title `"N of M checks did not run"`. A critical count's title says "N critical checks" (`App.tsx:534-549`).
+- Rail: Coverage shows `"N not run"`, with title `"N of M checks did not run"`. A critical count's title says "N critical checks" (`App.tsx:534-552`). An area entry counts only the sub-tabs nested under it; a sub-tab the lens lists as its own entry carries its own count (`App.tsx:546-549`).
 - Tile: `value=flagged`, reading `"of <total> <noun> flagged"`, plus `" · N not judged"`. Rows that name no object read `"rows flagged · no single <noun>"` (`overview_tile.tsx:247-260`).
   - Example: `affected={flagged:3,total:48,noun:"warehouses"}` → `3` / `of 48 warehouses flagged`.
 - The "Also flagged on this tab" tile reads `N` plus ` of M checks` (`tab_area.tsx:430-434`). The account picker footer reads `"X shown · N of M accounts selected"` (`App.tsx:400`).
