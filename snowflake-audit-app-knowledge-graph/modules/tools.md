@@ -92,7 +92,7 @@ flowchart LR
 ### Fake data follows Snowflake's rules — rules.py and derive.py
 - `tests/fake_snowflake/derive.py` `finalize` (22) runs last in the fake account's `build()` (tests/fake_snowflake/data.py:165). It builds the dependent views from the base rows: query time parts, metered hours that cover query time, serverless daily, storage views, credit totals, attribution held within metering (95%), invoice compute and storage (storage usage = TB ÷ 30.4).
 - `tests/fake_snowflake/rules.py` `RULES` (15): name → why, docs.snowflake.com link, and SQL returning the rows that break it (metering ties, the cloud-services 10% adjustment, attribution ≤ metered, invoice ties, error codes 630/604, `scheduled_from` values, search-optimization index types, and more). `violations` (222) skips views the database lacks.
-- Tests: tests/test_fake_rules.py — the base account (22), the demo and every scenario (27), and a wrong unit is caught (34).
+- Tests: tests/test_fake_rules.py — the base account, the demo and every scenario, and a wrong unit is caught. A scenario that empties views on purpose (Standard edition) skips the rules reading them; `worst_case` keeps its storage feed 5 days behind, so `tables_fit_in_their_database` is its one known exception.
 
 ### build_demo_db.py — demo DuckDB files from the larger fake account
 - tools/build_demo_db.py:1-14. Main: `build` (93), `build_all` (110), `coverage` (47), `report` (62).
