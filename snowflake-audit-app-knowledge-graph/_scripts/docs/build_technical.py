@@ -250,6 +250,7 @@ def sec_export():
         ("Shared fallback inputs (only if needed)", "unreadable sources + fallbacks", "28 six-hour <code>QUERY_HISTORY</code> slices, shim results"),
         ("Run each check <code>run_one</code>", "check + probe + edition", "<code>ok</code> / <code>empty</code> / <code>not_assessed</code> / <code>failed</code>"),
         ("Record progress, resume", "each finished check; <code>--resume</code> after a stop", "<code>progress.jsonl</code> + <code>run.json</code> in <code>OUT.tmp</code>; a resumed run keeps ok, empty and not-assessed checks, reruns the rest with the same cut-off"),
+        ("Rerun", "<code>start.py --rerun [CHECK ...]</code>", "copies the last finished export into a new <code>OUT.tmp</code>, keeps its finished checks, reruns the failed, timed-out or named ones with that export's window, deep setting and cut-off"),
         ("Per window <code>_run_check</code>", "render, <code>LIMIT 50001</code>", "rows cut to 50,000, window marked truncated"),
         ("Tag sources and dims", "main session, after all checks", "<code>tags_src/*.parquet</code>, <code>dims/*.parquet</code>"),
         ("Mask, manifest, report, rename", "<code>--mask</code> or <code>privacy.mask_fields</code>", "<code>manifest.json</code>, <code>report.md</code>, <code>OUT</code>"),
@@ -505,7 +506,7 @@ def sec_model():
     ])
     b += exset(
         card("ok", "Join id to name", [("finding", "<code>warehouse_id '1001'</code> CRITICAL, 30 d"), ("dim", "<code>('1001', 'WH_ETL')</code>")],
-             "cell <code>WH_ETL (1001)</code>; top row <code>est_wasted_usd_list 9046.8</code>", "run on tests/db_audit_test.duckdb (fake data, tests/fake_snowflake/data.py:168)"),
+             "cell <code>WH_ETL (1001)</code>; top row <code>est_wasted_usd_list 9046.8</code>", "run on tests/db_audit_test.duckdb (fake data, tests/fake_snowflake/data.py:171)"),
         card("edge", "Dim missing", [("finding", "<code>warehouse_id '1001'</code>"), ("dim", "not exported: empty stub")],
              "cell shows the id only", "tools/load_results.py:794-797"),
         card("bad", "Bad check id", [("file", "<code>x&quot;; DROP TABLE y; --.parquet</code>")], "recorded as missing file, never spliced into SQL", "tests/test_load_results.py:354-358"),
@@ -639,7 +640,7 @@ def sec_money():
     ])
     b += exset(
         card("ok", "Typical day", [("compute", "100 credits"), ("cloud services", "15"), ("adjustment", "-10")],
-             "billed <code>105</code> credits; ratio <code>(15-10)/15 = 0.333</code>; at $3.00 cloud part = $15", "rule as in tests/fake_snowflake/data.py:938-942"),
+             "billed <code>105</code> credits; ratio <code>(15-10)/15 = 0.333</code>; at $3.00 cloud part = $15", "rule as in tests/fake_snowflake/data.py:941-945"),
         card("edge", "Cloud services under 10%", [("compute", "100"), ("cloud services", "8"), ("adjustment", "-8")],
              "billed <code>100</code>; ratio <code>0</code>; derived from <code>-LEAST(day_cloud, 0.1 x day_compute)</code>", "app/queries/shims/METERING_DAILY_HISTORY.sql:6-10"),
         card("edge", "Day with no daily row", [("METERING_DAILY_HISTORY", "no row that day")], "ratio reads <code>1</code>: nothing taken off", "app/queries/common/sf_cs_billed_ratio.sql:3"),

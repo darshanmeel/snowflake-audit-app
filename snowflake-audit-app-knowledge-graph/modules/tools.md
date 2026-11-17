@@ -89,6 +89,11 @@ flowchart LR
 - Renders with export_results, answers `pre:` SHOWs from fake tables, transpiles with sqlglot (tools/sql_smoke.py:1-10). Main: `run_smoke` (414), `build_fake_db` (373), `to_duckdb` (274).
 - Flags (tools/sql_smoke.py:495-502): `--out` (`data/sql_smoke.md`), `--export DIR`, `--only`, `--lenient`, `--show ID`, `--windows` (90).
 
+### Fake data follows Snowflake's rules — rules.py and derive.py
+- `tests/fake_snowflake/derive.py` `finalize` (22) runs last in the fake account's `build()` (tests/fake_snowflake/data.py:165). It builds the dependent views from the base rows: query time parts, metered hours that cover query time, serverless daily, storage views, credit totals, attribution held within metering (95%), invoice compute and storage (storage usage = TB ÷ 30.4).
+- `tests/fake_snowflake/rules.py` `RULES` (15): name → why, docs.snowflake.com link, and SQL returning the rows that break it (metering ties, the cloud-services 10% adjustment, attribution ≤ metered, invoice ties, error codes 630/604, `scheduled_from` values, search-optimization index types, and more). `violations` (222) skips views the database lacks.
+- Tests: tests/test_fake_rules.py — the base account (22), the demo and every scenario (27), and a wrong unit is caught (34).
+
 ### build_demo_db.py — demo DuckDB files from the larger fake account
 - tools/build_demo_db.py:1-14. Main: `build` (93), `build_all` (110), `coverage` (47), `report` (62).
 - Flags (tools/build_demo_db.py:123-128): `--db`, `--scenario` (`full`, one scenario, or `all`), `--jobs` (1), `--list`, `--report`, `--windows` (90).
