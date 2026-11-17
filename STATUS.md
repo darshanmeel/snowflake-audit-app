@@ -1,11 +1,11 @@
 # Status
 
-Last updated 16 Nov 2026.
+Last updated 17 Nov 2026.
 
 ## Where it stands
 The POC is feature-complete and on `main`. It has run on one small live trial account (3 days of use) and on the fake and demo accounts.
 
-- **Checks:** 298 in `app/queries/checks`, run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
+- **Checks:** 307 in `app/queries/checks` (52 deep checks run only with `--deep`), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
 - **Heaviest tables:** Activity › Tables ranks tables by query time, partitions read, full scans or spill (`sf_use_table_heaviest`, from TABLE_QUERY_PRUNING_HISTORY plus QUERY_HISTORY spill by statement shape). Browser-checked on the test DB; not yet run live.
 - **Your own copies:** settings `sources:` (and the kit's `--source`) swaps `SNOWFLAKE.<schema>.<view>` for a customer copy in every statement the export runs, the probe included (`app/core/config.py` `apply_sources`). Not yet run live.
 - **One table, day by day:** Activity › Tables shows "How it ran" for a picked table: time per query, waiting per query, partitions skipped and clustering credits, from `sf_use_table_perf_daily`. It keeps the same busy tables as `sf_use_table_daily` plus the top clustering tables, which adds one more `ACCESS_HISTORY` scan. There is no query cost or storage per table per day, because Snowflake has no such figure. Checked on the demo account only, not yet live.
@@ -38,6 +38,7 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
 - **Access explorer:** Access › Explorer picks a user, role or object and shows every privilege with every path through the roles, and who else holds it A graph draws an arrow per grant: a few users on the left, the roles, then what they reach grouped by schema (counts, sensitive badge, arrows coloured by privilege class); a schema box opens to its objects, "Path to" shows the routes to a second name, a table row shows its own paths. Link params: `explore=`, `to=`, `open=`. (`app/api/explorer.py` walks `sf_acc_grant_links`; database roles are nodes; links can open it with `&explore=role:NAME`). Five rule checks sit on the pages that own them: `sf_acc_roles_used_both_ways`, `sf_acc_redundant_role_grants`, `sf_acc_readonly_roles_write` (Roles & grants), `sf_acc_disabled_users_roles` (Users), `sf_acc_sensitive_reach` (PII › Who reads it: who *can* read each sensitive table). Rules come from grant data, not role-name conventions.
 - **First live run (trial account, 3 days):** 152 ok, 122 empty, 4 not assessed, 1 failed (`sf_ai_model_serving_spend`, Snowflake error 100038). Prices came from `RATE_SHEET_DAILY` ($3.00 per credit, $2.00 per AI credit).
 - **Prices:** for credits, AI credits and storage the export takes the first of: the command-line price, the rate sheet, the 90-day invoice rate, then `config/settings.yml` (3.00 and 2.00).
+  - **Storage price (fixed 17 Nov 2026):** invoice storage $ over the TB actually stored on the same days (`ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY`), x 30.4. The old code read the invoice view's own storage unit as TB-days and multiplied by 30.4, so every storage $ read 30 times too high (about $709 instead of $23 per TB-month). Confirmed on the live account: $910 billed over 30 days for 38.9 TB = $22.96 per TB-month. A price outside $5-100 per TB-month prints a note. Exports made before this fix need a re-export (or `--storage-price`).
 - **INFORMATION_SCHEMA fallbacks:** 85 checks have a second version, run when the role cannot read `ACCOUNT_USAGE` (or with `--use-fallbacks`): the check's own SQL with each view swapped for a stand-in in `app/queries/shims/` (52 views, from table functions, per-database INFORMATION_SCHEMA views and SHOW). A stand-in with `each:` runs once per database, warehouse, role or policy, and the parts are joined. Gates: MONITOR USAGE (spend, storage), MANAGE GRANTS (SHOW-based: users, roles, grants, policies), the APPLY policy privileges (policy references); the manifest has `monitor_usage` and `manage_grants`. 22 coverable checks are left out on purpose (a needed column is NULL: spill, password age, IP lists, policy settings, revoked grants, Snowpipe loads). Tested live: all 85 ran (53 ok, 32 empty, none failed), and the kit.
 - **App:** FastAPI + DuckDB backend; React/TypeScript UI built by Vite from `web/` into `app/web/dist`.
 - **How it works (Guide):** same layout as the Databricks app (home, tab pages, check pages ending in "Run it yourself", troubleshooting, glossary), plus concept pages and "Traps to know".
@@ -113,11 +114,27 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
   - **Tests:** the access log, policies, masking, row cap, kit, load, guide and SQL smoke tests pass, plus API and waste contract (157 in the last run); vitest 38. The full suite was not run.
   - **Pending:** the Playwright check of the changed pages. About 90 graph cites start one line early (on a blank line, from before this change).
 - **Review fixes (10 Nov 2026):** the whole-repo review findings are fixed. Not done: MFA from `CREDENTIALS` (the fallback has no stand-in; noted in the check's caveat). Changed behaviour: the Overview total reads "–" when any line with usage has no rate (e.g. archive storage); the `APPLY AUTHENTICATION|PASSWORD POLICY` grants are optional. **Pending:** the full test suite (stopped for low memory), and a Playwright check of the changed pages.
+- **Numbers and pages review (17 Nov 2026):** a sweep of every page for wrong or misleading numbers, after the live account showed storage 30x too high.
+  - **Storage:** thresholds raised (most checks warn at $50 and are critical at $500 a month; retention critical at $1,000); a table several checks name is counted once.
+  - **Compute:** idle time leaves out short queries and the 60 s resume minimum; `sf_wh_resize_left_upsized` is a saving, each warehouse's saving counted once; thresholds on failed-statement waste, no-op tasks, AI credits on failed queries and daily idle credits.
+  - **Cost pages:** What moved spend has a Change | Amount switch on Cost and CFO; month bars hatch a part month; tie-out under 0.1% reads "within $X".
+  - **Queries:** lock waits name the top blocker per object (user, query type, shape); two new slowdown causes (more files, procedure work).
+  - **Sensitive columns:** name suggestions leave out view columns and warn only at high confidence; the drawer groups by table.
+  - **Fix SQL:** every DROP, ALTER and SUSPEND, and the `SYSTEM$CLASSIFY` call, is commented out by default; identifiers are quoted (`{col|ident}`).
+  - **Storage by month:** new check `sf_storage_monthly_by_type` (account and database per month by type; per schema today: active, Time Travel, Fail-safe, clones), shown on Storage › Growth & stages. Snowflake's history views keep Time Travel inside table bytes, so only today's snapshot splits it.
+  - **Rows view:** "Rows →" and "All rows" open a full-width sheet (summary, table, CSV); the side panel floats over the page instead of squeezing it.
+  - **Tests:** full suite 542 passed and 2 count tests fixed after (544 in all, about 31 minutes).
+  - Checked in a browser on the demo DB. Not yet re-exported on the live account.
+- **Next:**
+  - re-export the live account and check Storage against the invoice;
+  - a second review of every page for wrong or misleading numbers;
+  - compile-time drill-down (proposed: a likely cause per slow-compiling statement shape), waiting for a yes;
+  - re-render `docs/overview.html` and `docs/technical.html` for this batch.
 - **Fake data:** `tests/fake_snowflake/`.
   - Base account used by the tests: `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py`. Avoid changing these: tests depend on them. `new_checks_data.py` gained a full-scan statement and a redundant grant so two checks have something to find;
   - Demo layers: `demo_*.py`.
   - Build the demo DB with `python tools/build_demo_db.py` (about 4 min, about 2.3 GB of memory, one at a time) into `data/demo/` (git-ignored). `--list` shows the other kinds of account, `--scenario <name>` builds one, `--scenario all` builds all nine and `data/demo/coverage_report.md`. `worst_case` is the account in trouble: CRITICAL and WARN results no other account reaches. Run the app on it with `AUDIT_DB=data/demo/db_audit_demo.duckdb python -m app.api`.
-- **Docs and graph:** `docs/overview.html` (business) and `docs/technical.html` (engineers), built from the knowledge graph in `snowflake-audit-app-knowledge-graph/` (start at its `index.md`; built at commit 556a877). Both are kept in step with the code (CLAUDE.md, How we work).
+- **Docs and graph:** `docs/overview.html` (business) and `docs/technical.html` (engineers), built from the knowledge graph in `snowflake-audit-app-knowledge-graph/` (start at its `index.md`; built at commit 556a877, cites synced to commit 1dd9f05 on 17 Nov 2026). Both are kept in step with the code (CLAUDE.md, How we work).
 - **History:** squashed to one commit on 15 Oct 2026.
 
 ## Working preferences
