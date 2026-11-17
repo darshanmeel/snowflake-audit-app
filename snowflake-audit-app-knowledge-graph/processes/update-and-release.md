@@ -32,25 +32,25 @@ flowchart TD
 | Trigger | Command | Guard test | Source |
 |---|---|---|---|
 | any `web/` change | commit source → `cd web && npm run build` → commit `app/web/dist` | tests/test_build_web.py:33-38 | CLAUDE.md:74; web/vite.config.ts:11-38 |
-| any SQL in `app/queries`, a check, or README "Roles and privileges" | `python tools/make_export_kit.py` | tests/test_export_kit.py:38-42 | README.md:820-821; STATUS.md:46; tools/make_export_kit.py:1-8 |
+| any SQL in `app/queries`, a check, or README "Roles and privileges" | `python tools/make_export_kit.py` | tests/test_export_kit.py:38-42 | README.md:890-891; STATUS.md:46; tools/make_export_kit.py:1-8 |
 | the masking code | same command: the kit holds a copy of `app/core/masking.py` between markers | tests/test_export_kit.py:38-42 | tools/make_export_kit.py:134-167 |
 | check headers | `python tools/build_manifest.py --check` in the gate | tools/gate.py:55 | tools/gate.py:52-60 |
 
-- The kit: `run_export.py`, `queries/` (each statement with includes pasted in, plus `index.json`), `grants.sql` cut from README, `verify/`, `README.md` (README.md:801-813; tools/make_export_kit.py:169-245).
+- The kit: `run_export.py`, `queries/` (each statement with includes pasted in, plus `index.json`), `grants.sql` cut from README, `verify/`, `README.md` (README.md:871-883; tools/make_export_kit.py:169-245).
   - `grants.sql` example: the text between ` ```sql ` and ` ``` ` after "### The grant script" in README (tools/make_export_kit.py:128-132) → `tools/export_kit/grants.sql:1-57`.
-- `python tools/make_export_kit.py --zip <folder outside the repo>` writes `export_kit.zip` without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` (tools/make_export_kit.py:247-270; README.md:822-823).
+- `python tools/make_export_kit.py --zip <folder outside the repo>` writes `export_kit.zip` without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` (tools/make_export_kit.py:247-270; README.md:892-893).
 
 ## User side (update to a new version)
 
-1. Download the new zip, or `git pull` (README.md:586).
-2. Keep `.env` and `config/settings.local.yml` (not in the zip). `settings.yml`, `tag_aliases.yml`, `thresholds.yml`, `materiality.yml` are replaced, so keep a copy of any edit (README.md:587-590).
-3. `python -m pip install -r requirements.txt` again; in a new folder, make the venv first (README.md:591-592). `start.py` does this when `requirements.txt` changed (start.py:78-85).
-4. `python tools/first_run.py`: new or changed checks appear only after a new export (README.md:593).
+1. Download the new zip, or `git pull` (README.md:655).
+2. Keep `.env` and `config/settings.local.yml` (not in the zip). `settings.yml`, `tag_aliases.yml`, `thresholds.yml`, `materiality.yml` are replaced, so keep a copy of any edit (README.md:656-659).
+3. `python -m pip install -r requirements.txt` again; in a new folder, make the venv first (README.md:660-661). `start.py` does this when `requirements.txt` changed (start.py:85-92).
+4. `python tools/first_run.py`: new or changed checks appear only after a new export (README.md:662).
 
-- The data folder is outside the repo, so an update never touches it (README.md:595).
-- The UI ships built; Node is only needed to change it (README.md:595-596).
+- The data folder is outside the repo, so an update never touches it (README.md:664).
+- The UI ships built; Node is only needed to change it (README.md:664-665).
 - No version number, changelog, tag or release step exists (inferred: `web/package.json` version is `0.0.0`; no CHANGELOG in the repo).
 
 ## Licence
 
-- Dual MIT or Apache-2.0, at the user's option; contributions under the same terms (README.md:968-971; LICENSE-MIT; LICENSE-APACHE).
+- Dual MIT or Apache-2.0, at the user's option; contributions under the same terms (README.md:1042-1043; LICENSE-MIT; LICENSE-APACHE).

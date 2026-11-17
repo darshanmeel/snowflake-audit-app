@@ -1,6 +1,6 @@
 # Check header schema (`-- field:` lines at the top of each check .sql)
 
-One-line summary: each `app/queries/checks/<qid>.sql` opens with `--` comment fields — 14 required, 7 optional — parsed by `tools/header_schema.py`, validated by `tools/lint_headers.py`, and turned into `app/queries/manifest.json`; the header is the single source of truth (tools/header_schema.py:1-46; tools/lint_headers.py:1-18; tools/build_manifest.py:2-5).
+One-line summary: each `app/queries/checks/<qid>.sql` opens with `--` comment fields — 14 required, 8 optional — parsed by `tools/header_schema.py`, validated by `tools/lint_headers.py`, and turned into `app/queries/manifest.json`; the header is the single source of truth (tools/header_schema.py:1-48; tools/lint_headers.py:1-18; tools/build_manifest.py:2-5).
 
 ```mermaid
 flowchart LR
@@ -16,24 +16,25 @@ flowchart LR
 | Field | Required | Shape | Evidence |
 |---|---|---|---|
 | query_id, title, reads, requires, confidence, confidence_note, read_this, healthy, investigate_if, actions, next, caveats, params | yes | text | tools/header_schema.py:15-30 |
-| domain | yes | `<domain>   tier: <tier>` | tools/header_schema.py:74, 214-219 |
-| runnable | no | `false` keeps it out of the runner (default true) | tools/header_schema.py:33, 230 |
-| empty_if | no | tokens from EMPTY_IF_VOCAB | tools/header_schema.py:51-59, 232 |
-| not_assessed_reasons | no | `code: words; code2: words2` | tools/header_schema.py:35-36, 184-200 |
-| windowed | no | yes/no (default no) | tools/header_schema.py:37, 227 |
-| pre | no, repeatable | SHOW statement run first | tools/header_schema.py:38-39, 47, 228 |
-| money | no | one output column | tools/header_schema.py:40-42, 244 |
-| entity | no | `<noun> = <col>[, <col>]` | tools/header_schema.py:43-45, 167-177 |
+| domain | yes | `<domain>   tier: <tier>` | tools/header_schema.py:76, 216-221 |
+| runnable | no | `false` keeps it out of the runner (default true) | tools/header_schema.py:33, 232 |
+| empty_if | no | tokens from EMPTY_IF_VOCAB | tools/header_schema.py:53-61, 234 |
+| not_assessed_reasons | no | `code: words; code2: words2` | tools/header_schema.py:35-36, 186-202 |
+| windowed | no | yes/no (default no) | tools/header_schema.py:37, 229 |
+| pre | no, repeatable | SHOW statement run first | tools/header_schema.py:38-39, 49, 230 |
+| money | no | one output column | tools/header_schema.py:40-42, 246 |
+| entity | no | `<noun> = <col>[, <col>]` | tools/header_schema.py:43-45, 169-179 |
+| fix_sql | no | fix SQL text with `{column}` placeholders; never run | tools/header_schema.py:46-48, 247 |
 
-- Enums: tier `lite|standard|deep`, confidence `confirmed|needs_confirmation`, 7 domains (tools/header_schema.py:61-71).
-- A `--` line that is not a field start continues the previous field (tools/header_schema.py:105-112).
+- Enums: tier `standard|deep`, confidence `confirmed|needs_confirmation`, 7 domains (tools/header_schema.py:63-73).
+- A `--` line that is not a field start continues the previous field (tools/header_schema.py:107-114).
 
 ## Parse examples
 
-- `params: :period_days (default 30) days...; :min_idle_minutes (default 30) ...` -> `[{name: period_days, default: 30, ...}, {name: min_idle_minutes, default: 30, ...}]`; numbers become int/float (tools/header_schema.py:116-137; app/queries/checks/sf_wh_idle_minutes.sql:9-14).
-- `next: a, b (if x, y)` splits only on top-level commas -> `[{a, ""}, {b, "x, y"}]` (tools/header_schema.py:79-82, 140-157).
-- `actions: 1) do X; 2) do Y` -> `["do X", "do Y"]` (tools/header_schema.py:83, 160-164).
-- `entity: dynamic tables = database_name, schema_name, dt_name` -> `{noun: "dynamic tables", columns: [...]}`; missing `=` raises (tools/header_schema.py:167-177).
+- `params: :period_days (default 30) days...; :min_idle_minutes (default 30) ...` -> `[{name: period_days, default: 30, ...}, {name: min_idle_minutes, default: 30, ...}]`; numbers become int/float (tools/header_schema.py:118-139; app/queries/checks/sf_wh_idle_minutes.sql:10-15).
+- `next: a, b (if x, y)` splits only on top-level commas -> `[{a, ""}, {b, "x, y"}]` (tools/header_schema.py:81-84, 142-159).
+- `actions: 1) do X; 2) do Y` -> `["do X", "do Y"]` (tools/header_schema.py:85, 162-166).
+- `entity: dynamic tables = database_name, schema_name, dt_name` -> `{noun: "dynamic tables", columns: [...]}`; missing `=` raises (tools/header_schema.py:169-179).
 
 ## Lint rules (tools/lint_headers.py)
 

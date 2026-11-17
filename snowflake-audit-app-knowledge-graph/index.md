@@ -1,8 +1,8 @@
 # snowflake-audit-app knowledge graph: index
 
-A read-only Snowflake account audit: 306 SQL checks read `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, the export writes the results to a local folder, a loader turns that folder into a DuckDB file, and a FastAPI + React app on the user's machine (or in Streamlit in Snowflake) shows them.
+A read-only Snowflake account audit: 307 SQL checks read `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, the export writes the results to a local folder, a loader turns that folder into a DuckDB file, and a FastAPI + React app on the user's machine (or in Streamlit in Snowflake) shows them.
 
-Built at commit `556a877`, cites last updated at commit `8cf5924` (see [README.md](README.md) for counts and how to rebuild).
+Built at commit `556a877`, cites last updated at commit `1dd9f05` (see [README.md](README.md) for counts and how to rebuild).
 
 ## Big picture
 
@@ -19,7 +19,7 @@ flowchart LR
   API -. "same API + build + DB file" .-> ST["Streamlit in Snowflake<br/>tools/streamlit_deploy"]
 ```
 
-- Read-only guard on every statement: tools/export_results.py:268-273, applied in run_sql at 724-732.
+- Read-only guard on every statement: tools/export_results.py:277-282, applied in run_sql at 429-442.
 - Load is atomic (`<db>.tmp` then `os.replace`): tools/load_results.py:502-507, 680-689.
 - The app opens `AUDIT_DB`, else the `current_db.txt` pointer, else `audit.duckdb`: app/core/data.py:103-112.
 
@@ -27,17 +27,17 @@ flowchart LR
 
 | What | Where |
 |---|---|
-| One command: venv, sign-in, 7-day export, load, open app | start.py:279 (`main`), args start.py:50-56 |
-| First run (export + load, 30 days) | tools/first_run.py:183 |
-| Export CLI | tools/export_results.py:1103 (`build_parser`), 1547 (`main`) |
+| One command: venv, sign-in, 7-day export, load, open app | start.py:295 (`main`), args start.py:51-63 |
+| First run (export + load, 30 days) | tools/first_run.py:201 |
+| Export CLI | tools/export_results.py:1411 (`build_parser`), 1463 (`main`) |
 | Load CLI | tools/load_results.py:716 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:35 (`uvicorn.run`) |
-| FastAPI app object and routers | app/api/app.py:129, 737-739 |
-| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1472-1478 |
+| FastAPI app object and routers | app/api/app.py:134, 742-744 |
+| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1477-1484 |
 | React root | web/src/main.tsx:30 |
 | Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:472-503 |
-| Check catalog generator | tools/build_manifest.py:105 |
-| Export kit generator / kit runner | tools/make_export_kit.py:262 / tools/export_kit/run_export.py:1515 |
+| Check catalog generator | tools/build_manifest.py:107 |
+| Export kit generator / kit runner | tools/make_export_kit.py:261 / tools/export_kit/run_export.py:1587 |
 | Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:171 / tools/streamlit_deploy/streamlit_app.py:1-221 |
 | Pre-commit check runner | tools/gate.py:52 |
 | Demo database builder | tools/build_demo_db.py:121 |
@@ -65,7 +65,7 @@ flowchart LR
 | "–", "…", units, today partial, empty text | [logic/ui-number-rules.md](logic/ui-number-rules.md) |
 | Every HTTP route | [modules/api.md](modules/api.md) |
 | app/core modules | [modules/core.md](modules/core.md) |
-| The 306 checks, header format, includes | [modules/queries.md](modules/queries.md) |
+| The 307 checks, header format, includes | [modules/queries.md](modules/queries.md) |
 | Every tools/ script | [modules/tools.md](modules/tools.md) |
 | The React app (`web/src`) | [modules/web.md](modules/web.md) |
 | DuckDB data model (diagram) | [data/model.md](data/model.md) (machine-readable: [data/model.json](data/model.json)) |
@@ -88,13 +88,13 @@ flowchart LR
 
 | What | Count | Source |
 |---|---|---|
-| Checks | 306 | app/queries/manifest.json; 306 files in app/queries/checks/ |
-| By domain | compute 22 · cost 62 · governance_access 102 · jobs_pipelines 35 · performance 35 · serving_ai 19 · storage 31 | app/queries/manifest.json |
+| Checks | 307 | app/queries/manifest.json; 307 files in app/queries/checks/ |
+| By domain | compute 22 · cost 62 · governance_access 102 · jobs_pipelines 35 · performance 35 · serving_ai 19 · storage 32 | app/queries/manifest.json |
 | Fallbacks | 85 (80 `-- shim: yes` stubs, 5 hand-written) | app/queries/fallback/ |
-| Shims (ACCOUNT_USAGE views rebuilt) | 52 (15 with `each:`) | app/queries/shims/ |
-| Shared SQL includes | 21 | app/queries/common/ |
+| Shims (ACCOUNT_USAGE views rebuilt) | 53 (15 with `each:`) | app/queries/shims/ |
+| Shared SQL includes | 23 | app/queries/common/ |
 | Dims | 5 | app/queries/dims/ |
-| HTTP routes | 46: 29 in app.py, 2 in explorer.py, 10 in access_log.py, 4 in policies.py, 1 in guide.py (45 `/api/*` + the `GET /` no-build fallback) | `@app.get`/`@router.*` in app/api/*.py |
-| UI top-level tabs | 20 | web/src/components/tab_registry.tsx:501-504 (`AREA_ORDER`) |
+| HTTP routes | 43: 25 in app.py, 2 in explorer.py, 11 in access_log.py, 4 in policies.py, 1 in guide.py (42 `/api/*` + the `GET /` no-build fallback) | `@app.get`/`@router.*` in app/api/*.py |
+| UI top-level tabs | 20 | web/src/components/tab_registry.tsx:508-511 (`AREA_ORDER`) |
 | UI sub-tabs | 68 | [flows/ui-navigation.md](flows/ui-navigation.md) |
 | Lenses ("View as") | 5 | [flows/roles.md](flows/roles.md) |

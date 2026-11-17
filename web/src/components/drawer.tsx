@@ -3,6 +3,7 @@
 // per money kind (never summed), the check's own fix text, the worst rows and links. The open check
 // lives in the URL hash (open=<id>), so a view with its drawer open can be shared.
 import React from "react";
+import { createPortal } from "react-dom";
 import { fmtInt, fmtMoneyOf, isNumericValue } from "../format";
 import { HashState } from "./hash_state";
 import { useNames } from "./names";
@@ -24,7 +25,8 @@ import { RunInSnowflakeButton } from "./run_in_snowflake";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 
 /** What the drawer shows: a check, optionally narrowed to the rows where `col` equals `val`. */
-export interface DrawerTarget { id: string; col?: string | null; val?: string | null; label?: string | null }
+/** `rows`: open straight on the full-width rows sheet. */
+export interface DrawerTarget { id: string; col?: string | null; val?: string | null; label?: string | null; rows?: boolean }
 
 // One open drawer for the whole app, mirrored to the hash so a pasted link reopens it.
 export const DrawerBus = (function () {
@@ -91,12 +93,13 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
   const [allRows, setAllRows] = React.useState(false);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
   const key = `${target.id}|${target.col || ""}|${target.val || ""}`;
-  React.useEffect(() => { setAllRows(false); if (closeRef.current) closeRef.current.focus(); }, [key]);
+  React.useEffect(() => { setAllRows(!!target.rows); if (closeRef.current) closeRef.current.focus(); }, [key, target.rows]);
   React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    // Escape closes the rows sheet first, then the drawer.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (allRows) setAllRows(false); else onClose(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, allRows]);
 
   const data = state.phase === "ready" ? state.data : null;
   const okRows = !!data && data.outcome === "ok_rows";
@@ -204,15 +207,23 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
         </div>
       )}
       <div className="dr-links">
-        {okRows && <button type="button" className="dr-link" onClick={() => setAllRows((x) => !x)}>{allRows ? "Hide rows" : `All ${fmtInt(data!.rows_total)} rows →`}</button>}
+        {okRows && <button type="button" className="dr-link" onClick={() => setAllRows(true)}>{`All ${fmtInt(data!.rows_total)} rows →`}</button>}
         {okRows && <RowsCsvButton queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds} className="dr-link" label="CSV" />}
         {goTo && <button type="button" className="dr-link" onClick={() => goTo({ tab: "guide", focusQueryId: target.id })}>{"How it's worked out →"}</button>}
       </div>
-      {allRows && (
-        <div className="dr-rows">
-          <FindingDetail queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds}
-            onJumpTo={(id) => DrawerBus.open({ id })} findingsIndex={findingsIndex} />
-        </div>
+      {allRows && createPortal(
+        // The rows get the page's width: summary on top, the table under it, CSV in its header.
+        <div className="dr-sheet-back" onClick={() => setAllRows(false)}>
+          <div className="dr-sheet" role="dialog" aria-modal="true" aria-label={`${label.title}: rows`} onClick={(e) => e.stopPropagation()}>
+            <div className="dr-sheet-head">
+              <button type="button" className="dr-link" onClick={() => setAllRows(false)}>← Back</button>
+              <button type="button" className="dr-close" aria-label="Close rows" onClick={() => setAllRows(false)}>×</button>
+            </div>
+            <FindingDetail queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds}
+              onJumpTo={(id) => DrawerBus.open({ id, rows: true })} findingsIndex={findingsIndex} />
+          </div>
+        </div>,
+        document.body,
       )}
     </aside>
   );

@@ -82,7 +82,7 @@ export function PiiSuggestions({ p }: { p: ApPageProps }) {
   const all = numOrZero(st.data?.rows_total);
   const warn = numOrZero((st.data?.groups || []).find((g: Row) => g.key?.[0] === "WARN")?.value);
   return (
-    <Slot c={c} title="Columns that look sensitive but carry no tag" subtitle="From column names only · confirm with Snowflake classification, which reads the data · select a row">
+    <Slot c={c} title="Columns that look sensitive but carry no tag" subtitle="From column names only · confirm with Snowflake classification, which reads the data and sets tags: remove the leading -- to run · select a row">
       {(rows) => {
         const byTable = new Map<string, Row[]>();
         rows.forEach((r) => { const k = `${r.database_name}.${r.schema_name}.${r.table_name}`; byTable.set(k, [...(byTable.get(k) || []), r]); });
@@ -98,7 +98,7 @@ export function PiiSuggestions({ p }: { p: ApPageProps }) {
                 key: g.k, status: g.flagged ? "WARN" : "OK",
                 cells: [<CxObjName full={g.k} />,
                   <span className="cx-code">{g.rs.slice(0, 6).map((r) => `${r.column_name} → ${r.suggested_category} (${r.confidence})`).join(", ")}{g.rs.length > 6 ? ` +${g.rs.length - 6}` : ""}</span>,
-                  <span className="cx-code">{`CALL SYSTEM$CLASSIFY('${g.k}', {'auto_tag': true});`}</span>],
+                  <span className="cx-code">{`-- CALL SYSTEM$CLASSIFY('${g.k}', {'auto_tag': true});`}</span>],
               }))} />
           </div>
         );

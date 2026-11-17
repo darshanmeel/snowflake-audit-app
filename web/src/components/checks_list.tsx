@@ -174,7 +174,7 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
                 return (
                   // A div, not a button, so the row can hold the Guide link beside the name.
                   <div role="row" tabIndex={0} key={f.query_id} className={`cx-ck-tr${openId === f.query_id ? " selected" : ""}`}
-                    onClick={() => DrawerBus.open({ id: f.query_id })} aria-label={`${title}: open its rows`}
+                    onClick={() => DrawerBus.open({ id: f.query_id, rows: true })} aria-label={`${title}: open its rows`}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); DrawerBus.open({ id: f.query_id }); } }}>
                     <span role="cell" className="cx-ck-sev"><SevCell sev={r.sev} /></span>
                     <span role="cell" className="cx-ck-name">{title} <GuideHelp id={f.query_id} label={title} /></span>

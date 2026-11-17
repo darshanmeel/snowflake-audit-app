@@ -103,11 +103,11 @@ erDiagram
 | `tags_src.*` (temporary) | export `tags_src/*.parquet` (tools/load_results.py:396-417) | dropped at load end (422) | data/tags.md |
 | `tags.*` (8 tables) | tools/build_tags.build (tools/build_tags.py:96-362) | see tag slice | data/tags.md |
 | `<stem>.run_results.json` | loader (tools/load_results.py:283-307) | per check | data/export_meta.md |
-| `app/queries/manifest.json` | check headers (tools/build_manifest.py:82-98) | 298 checks, 7 domains | data/manifest.md |
-| check header | `-- field:` lines (tools/header_schema.py:14-46) | per .sql | data/check-header.md |
+| `app/queries/manifest.json` | check headers (tools/build_manifest.py:84-100) | 307 checks, 7 domains | data/manifest.md |
+| check header | `-- field:` lines (tools/header_schema.py:14-48) | per .sql | data/check-header.md |
 
 ## Join rule in one line
 
-- Findings carry ids; names come from the dims at read time: `warehouse_id` -> `dims.dim_warehouse.warehouse_name`, shown `name (id)` (web/src/components/names.tsx:1-3, 45-48; app/api/app.py:1351).
+- Findings carry ids; names come from the dims at read time: `warehouse_id` -> `dims.dim_warehouse.warehouse_name`, shown `name (id)` (web/src/components/names.tsx:1-3, 45-48; app/api/app.py:1357).
 - Example: finding row `(FAKE01, warehouse_id '1001', CRITICAL, window 30)` + dim row `('1001', 'WH_ETL')` -> cell `WH_ETL (1001)` (test DB `tests/db_audit_test.duckdb`; fake source tests/fake_snowflake/data.py:168).
 - A missing dim -> empty stub, the id shows instead of the name (tools/load_results.py:795-798).

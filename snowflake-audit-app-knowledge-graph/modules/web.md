@@ -35,15 +35,15 @@ flowchart TD
   App --> Drw[SideNavDrawer below ~900px<br/>App.tsx:611-649]
   App --> Body{nav.tab}
   Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:622-788]
-  Body -->|money| Money[MoneyTab<br/>tab_money.tsx:327]
+  Body -->|money| Money[MoneyTab<br/>tab_money.tsx:333]
   Body -->|overview + cto| Cto[CtoOverview<br/>tab_overview.tsx:226]
   Body -->|overview + data_engineer| De[DeOverview<br/>tab_overview_de.tsx:33]
   Body -->|tags| Tags[TagsRoute -> TagsPage<br/>App.tsx:735-751]
-  Body -->|guide| GT[GuideTab<br/>guide.tsx:2743-2789]
+  Body -->|guide| GT[GuideTab<br/>guide.tsx:2797-2843]
   AP --> PI[PageIntro + SubTabs + notes]
   AP --> CT[AreaContent.get area,subtab -> Content]
   AP --> CL[ChecksList<br/>checks_list.tsx:125]
-  AP --> CD[CheckDrawer<br/>drawer.tsx:87]
+  AP --> CD[CheckDrawer<br/>drawer.tsx:88]
   CD --> FD[FindingDetail<br/>finding_detail.tsx]
   App --> TP[TaskPanelOverlay<br/>task_panel.tsx:399]
 ```
@@ -56,20 +56,20 @@ flowchart TD
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:389-491` |
 | `area_pages.tsx` | `AREA_CHART_PAGES` map plus `ApPanel` (one check → one chart, or the reason there is none) | `web/src/components/area_pages.tsx:58-91`, `181-190` |
-| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:1945-1948` |
-| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:1960-1967` |
-| `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:50-80`, `327-330`, `1301-1305` |
+| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2076-2079` |
+| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:1974-1981` |
+| `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:51-81`, `327-330`, `1301-1305` |
 | `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1024-1027` |
 | `access_log_page.tsx` | Activity › Access log: left panel (Overview, One object, One person), UTC-offset slider, shared `ByCard` and `StatementsCard` | `web/src/components/access_log_page.tsx` |
 | `area_access_log.tsx` | PII › Tags, and the suggested-tags and downloads blocks of PII | `web/src/components/area_access_log.tsx` |
 | `area_policies.tsx` | PII › Masking & row policies blocks (who saw clear text, who can bypass, policy use) and Audit › Changes policy changes | `web/src/components/area_policies.tsx` |
 | `use_json.ts` | GET hook for the routes that are not check findings (/api/access/*, /api/policies/*) | `web/src/components/use_json.ts` |
 | `area_pipelines.tsx` | Tasks, Loading and Serverless pages | `web/src/components/area_pages.tsx:21`, `184-186` |
-| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:25-53`, `87` |
+| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:26-54`, `87` |
 | `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (the two ALTER SESSION statements, then SHOW steps, then the query) | `web/src/components/run_in_snowflake.tsx:30-150` |
 | `waste_total.tsx` | The one waste, saving and storage-per-month calculation | `web/src/components/waste_total.tsx:1-12`, `143-193` |
 | `overview_tile.tsx` | `SummaryTile`, `tileFromFinding`, the money cut-off, window labels | `web/src/components/overview_tile.tsx:135-168`, `237-274`, `283-348` |
-| `scope.tsx` | Wording for why a check did not run, and for filter reach | `web/src/components/scope.tsx:1-53` |
+| `scope.tsx` | Wording for why a check did not run, and for filter reach | `web/src/components/scope.tsx:1-61` |
 | `names.tsx` | "name (id)" lookup cache, `TaskFocus` store (`task=` hash key) | `web/src/components/names.tsx:1-14`, `118-136` |
 | `guide.tsx` | The How it works page from `GET /api/guide` | `web/src/components/guide.tsx:1-6`, `2736-2782` |
 | `first_run.tsx` | The four `/api/status` states, each with the next command to run | `web/src/components/first_run.tsx:1-8`, `132-146` |
@@ -119,14 +119,14 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 | `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:926-930` | `App.tsx:668-672` |
 | `owner` | owner filter text | `App.tsx:835` | `App.tsx:770`, `821-822` |
 | `wh`, `db`, `sch` | warehouse/database/schema filter, `|`-separated | `setDimFilter` `api.ts:136-146` | `api.ts:124-130` |
-| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:28-49` | `drawer.tsx:30-36` |
+| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:29-50` | `drawer.tsx:31-37` |
 | `task` | open task panel | `names.tsx:132` | `names.tsx:136` |
 | `explore`, `to`, `open` | Access explorer start (read once at module load) | links | `area_access_explorer.tsx:27-33` |
 
 - Tokens are checked against `^[A-Za-z0-9_.:-]{1,200}$`. A `tab` outside the accepted list makes the whole nav read null (`web/src/components/nav_hash.tsx:5-21`).
   - Example: `#tab=cost&subtab=trend&focus=sf_cost_x&view=critical` with valid tabs `[cost, overview]` → `{tab:cost, subtab:trend, view:critical, focusQueryId:sf_cost_x, domain:null}`. With only `[overview]` → `null`. `subtab=<script>` → `null` (`web/src/test/hash_state.test.ts:34-47`).
 - `HashState.set({w:7, tab:null, subtab:""})` on `#role=cto&w=30&tab=cost` leaves `role=cto&w=7` (`web/src/test/hash_state.test.ts:10-18`).
-- Old keys are redirected: tabs such as `query→queries`, `mlai→ai`, `governance→access`; `access/admins` → `audit`; `lineage/usage` → `activity/databases`; old sub-tab keys such as `config→idle` (`web/src/components/tab_registry.tsx:534-541`, `web/src/App.tsx:692-707`).
+- Old keys are redirected: tabs such as `query→queries`, `mlai→ai`, `governance→access`; `access/admins` → `audit`; `lineage/usage` → `activity/databases`; old sub-tab keys such as `config→idle` (`web/src/components/tab_registry.tsx:540-547`, `web/src/App.tsx:692-707`).
 - Accepted tabs: `AREA_ORDER` plus `guide`, `money`, `tags` and the old keys (`web/src/App.tsx:97-105`).
 - Kept in localStorage only: `role` and `theme` (`web/src/App.tsx:117-124`, `157-199`).
 
@@ -151,7 +151,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 ## Issues found
 
 - **Dead code:** `StateNote` and `NoDataBlock` were removed, but their CSS rules remain in `web/src/styles/styles.css` (not verified line by line).
-- **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1123`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:647-649`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:837`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
-- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:55`), yet the UI keeps old-hash redirects (`tab_registry.tsx:533-541`, `App.tsx:691-707`) and the Databricks-era names (`api.ts:67-67`).
-- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:33-34`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:694`).
-- **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:400`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:565`).
+- **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1125`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:717-719`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:837`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
+- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:55`), yet the UI keeps old-hash redirects (`tab_registry.tsx:539-547`, `App.tsx:691-707`) and the Databricks-era names (`api.ts:67-67`).
+- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:34-35`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:694`).
+- **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:400`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:571`).

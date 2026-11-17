@@ -103,6 +103,13 @@
 .dr-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--link); cursor: pointer; min-height: 32px; }
 .dr-link:hover { text-decoration: underline; }
 .dr-rows { margin-top: 12px; min-width: 0; overflow-x: auto; }
+/* The rows sheet: full width over the page, so the table has room. */
+.dr-sheet-back { position: fixed; inset: 0; z-index: 80; background: rgba(27, 26, 23, .32); display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px; overflow-y: auto; }
+.dr-sheet {
+  width: min(1320px, 100%); background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(27, 26, 23, .18); padding: 12px 24px 24px; box-sizing: border-box; min-width: 0;
+}
+.dr-sheet-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -24px; background: var(--bg); z-index: 1; padding-top: 8px; }
 @media print {
   .dr { position: static; max-height: none; box-shadow: none; break-inside: avoid; }
   .dr-close, .dr-links { display: none; }

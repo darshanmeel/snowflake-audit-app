@@ -8,7 +8,7 @@ flowchart TD
     A -->|not given| B{RATE_SHEET_DAILY row?<br/>credit and AI only}
     B -->|yes| P2[source = rate_sheet_daily]
     B -->|no| C{USAGE_IN_CURRENCY_DAILY<br/>90-day effective rate?}
-    C -->|yes| P3[source = usage_in_currency_daily<br/>storage: per TB-day x 30.4]
+    C -->|yes| P3[source = usage_in_currency_daily<br/>storage: invoice $ / TB stored x 30.4]
     C -->|no| D{settings.yml / settings.local.yml value?}
     D -->|yes| P4[source = settings]
     D -->|no| U[NULL: unpriced, never $0]
@@ -16,34 +16,35 @@ flowchart TD
 
 ## 1. Price source order
 
-Code: `account_context` (tools/export_results.py:437-489); the kit has the same with `index.json` defaults in place of settings (tools/export_kit/run_export.py:1096-1140).
+Code: `account_context` (tools/export_results.py:519-581); the kit has the same with `index.json` defaults in place of settings (tools/export_kit/run_export.py:1140-1194).
 
-- Each price is filled independently; a CLI price for one never blocks the invoice for another (tools/export_results.py:451-453, 470-480).
-- The org views are read only when some price is still missing (tools/export_results.py:456). No access is normal and prints a note (tools/export_results.py:459-460).
-- Rate sheet wins over the invoice for credit and AI, never for storage (`key != "storage"`, tools/export_results.py:474-475).
-- Invoice storage rate is per TB-day, so it is multiplied by `DAYS_PER_MONTH = 30.4` (tools/export_results.py:57, 477-478).
-- Settings defaults: `credit_price_usd: 3.0`, `ai_credit_price_usd: 2.0`, `storage_price_usd_tb_month:` empty (config/settings.yml:20-22). Code defaults are all `None` (app/core/config.py:162-164). So storage is unpriced unless the CLI or invoice gives it.
-- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1196-1198).
+- Each price is filled independently; a CLI price for one never blocks the invoice for another (tools/export_results.py:533-535, 558-568).
+- The org views are read only when some price is still missing (tools/export_results.py:539). No access is normal and prints a note (tools/export_results.py:542-543).
+- Rate sheet wins over the invoice for credit and AI, never for storage (`key != "storage"`, tools/export_results.py:562-563).
+- Storage price = invoice storage $ over the TB actually stored on the same days (`ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY`, `average_bytes / 1024^4`, service types STORAGE and STORAGE_READER), x `DAYS_PER_MONTH = 30.4` (`storage_rate_sql`, tools/export_results.py:58, 584-609). The invoice view's own storage `usage` unit is never used: read as TB-days and x 30, it priced storage 30 times too high.
+- A storage price outside 5-100 USD per TB-month prints a note to check it or pass `--storage-price` (tools/export_results.py:569-573).
+- Settings defaults: `credit_price_usd: 3.0`, `ai_credit_price_usd: 2.0`, `storage_price_usd_tb_month:` empty (config/settings.yml:20-22). Code defaults are all `None` (app/core/config.py:166-168). So storage is unpriced unless the CLI or invoice gives it.
+- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1510-1512).
 
-Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0, storage 0.75/TB-day, tests/test_export_more.py:60-62):
+Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a storage rate of 23.3 per TB-month, tests/test_export_more.py:60-65):
 
 | Input | Output | Test |
 |---|---|---|
-| no CLI, invoice readable | credit 3.0 `usage_in_currency_daily`; storage 0.75 x 30.4 = 22.8 `usage_in_currency_daily`; `rate_basis.compute = {days: 90, usage: 1000}` | tests/test_export_more.py:104-110 |
-| `credit_price=4.0` | credit 4.0 `cli`; storage still from invoice | tests/test_export_more.py:113-118 |
-| settings credit 2.5, invoice readable | invoice 3.0 wins | tests/test_export_more.py:121-127 |
-| settings 2.5 / 21.0, invoice denied (error 2003) | 2.5 `settings`, 21.0 `settings` | tests/test_export_more.py:128-130 |
-| nothing anywhere | `credit_price_usd = None`, `source = None` | tests/test_export_more.py:133-139 |
+| no CLI, invoice readable | credit 3.0 `usage_in_currency_daily`; storage 23.3 `usage_in_currency_daily`; `rate_basis.compute = {days: 90, usage: 1000}` | tests/test_export_more.py:107-114 |
+| `credit_price=4.0` | credit 4.0 `cli`; storage still from invoice | tests/test_export_more.py:117-122 |
+| settings credit 2.5, invoice readable | invoice 3.0 wins | tests/test_export_more.py:125-131 |
+| settings 2.5 / 21.0, invoice denied (error 2003) | 2.5 `settings`, 21.0 `settings` | tests/test_export_more.py:132-134 |
+| nothing anywhere | `credit_price_usd = None`, `source = None` | tests/test_export_more.py:137-143 |
 
 ## 2. The rate SQL
 
-- **Rate sheet** (`rate_sheet_sql`, tools/export_shared.py:280-296): latest `effective_rate` before as-of, USD, `billing_type = consumption`, not an adjustment; `rating_type = ai_compute` -> AI, `compute` with `service_type = WAREHOUSE_METERING` -> credit.
-- **Invoice** (`org_rate_sql`, tools/export_results.py:492-515): `SUM(usage_in_currency) / SUM(usage)` over the 90 days before as-of, per `rating_type` in compute/storage/ai_compute; consumption only, no adjustments, no `overage` balance; service types matching `(AI|CORTEX|COCO|COWORK)` (the same regex as app/queries/common/cost_lines.sql:17) are left out of the compute rate.
-  - Example (tests/test_export_more.py:93-101): `CORTEX_FUNCTIONS` and `AI_SERVICES` match, `CLOUD_SERVICES`, `WAREHOUSE_METERING`, `SNOWPIPE_STREAMING` don't.
+- **Rate sheet** (`rate_sheet_sql`, tools/export_shared.py:280-297): latest `effective_rate` before as-of, USD, `billing_type = consumption`, not an adjustment; `rating_type = ai_compute` -> AI, `compute` with `service_type = WAREHOUSE_METERING` -> credit.
+- **Invoice** (`org_rate_sql`, tools/export_results.py:612-637): `SUM(usage_in_currency) / SUM(usage)` over the 90 days before as-of, per `rating_type` in compute/storage/ai_compute; consumption only, no adjustments, no `overage` balance; service types matching `(AI|CORTEX|COCO|COWORK)` (the same regex as app/queries/common/cost_lines.sql:17) are left out of the compute rate.
+  - Example (tests/test_export_more.py:96-104): `CORTEX_FUNCTIONS` and `AI_SERVICES` match, `CLOUD_SERVICES`, `WAREHOUSE_METERING`, `SNOWPIPE_STREAMING` don't.
 
 ## 3. Invoice-derived prices and the discount what-if
 
-- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2197-2217; README.md:442-443).
+- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2215-2230, 2238-2243; README.md:511-512).
 - `pricing.apply(df, discount_pct)` adds `<col>_disc = col x (1 - discount_pct)` only for list-price $ columns matched by `_LIST_COL_RE`; `*_share`/`*_pct`, `app_credit_price_usd`, `monthly_budget_usd` and invoice-currency amounts are never scaled (app/core/pricing.py:24-33, 75-84).
   - Example: `est_usd_list = 100`, `discount_pct = 0.15` -> `est_usd_list_disc = 85`; `est_usd_list_share` unchanged (app/core/pricing.py:24-33, 75-84; inferred from the regex, no direct test opened).
 - Org-check amounts in invoice currency (`amount`, `est_cost`, `prepaid_balance`, ...) are money but labelled "invoice currency (not discounted)" (app/core/pricing.py:35-49, 66-72).
@@ -61,7 +62,7 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 ## 5. AI credits
 
 - In `cost_lines`, a service type matching `(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)` is priced at `__AI_CREDIT_PRICE__`, every other at `__CREDIT_PRICE__` (app/queries/common/cost_lines.sql:16-18).
-- The price comes from rate sheet `ai_compute`, else invoice `ai_compute`, else `ai_credit_price_usd` (tools/export_shared.py:280-296; tools/export_results.py:470-480).
+- The price comes from rate sheet `ai_compute`, else invoice `ai_compute`, else `ai_credit_price_usd` (tools/export_shared.py:280-297; tools/export_results.py:558-568).
 - First live run read $3.00/credit and $2.00/AI credit from `RATE_SHEET_DAILY` (STATUS.md, "First live run").
 
 ## 6. Storage and data transfer $
@@ -69,13 +70,13 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 - Storage TB-days = `(storage + stage + failsafe + hybrid) bytes / 1024^4` per day, rate = `__STORAGE_PRICE_TB_MONTH__ / 30.4` (app/queries/common/cost_lines.sql:25-30).
   - Example: 10 TB on one day at $23/TB-month -> 10 x 23 / 30.4 = $7.57 for that day.
 - Archive (cool/cold) tiers have rate NULL: unpriced, never $0 (app/queries/common/cost_lines.sql:32-38).
-- Data transfer is an estimate per TB: same cloud, other region, or other cloud (app/queries/common/cost_lines.sql:42-46). The two $/TB rates come from the `sf_cost_data_transfer_egress` check's params (`EGRESS_CHECK`, `transfer_rates` tools/export_results.py:213-216), default 20 and 90 (tools/export_results.py:239-240); the Guide SQL fills the same values (app/api/guide.py).
+- Data transfer is an estimate per TB: same cloud, other region, or other cloud (app/queries/common/cost_lines.sql:42-46). The two $/TB rates come from the `sf_cost_data_transfer_egress` check's params (`EGRESS_CHECK`, `transfer_rates` tools/export_results.py:214-217), default 20 and 90 (tools/export_results.py:248-249); the Guide SQL fills the same values (app/api/guide.py).
 
 ## 7. Waste $ only on flagged rows
 
-`blank_unflagged_waste` NULLs `wasted`/`saving`/`est_idle_usd` columns on rows whose status is not WARN or CRITICAL, so a sum never counts an OK row (tools/common.py:66-83).
+`blank_unflagged_waste` NULLs `wasted`/`saving`/`est_idle_usd` columns on rows whose status is not WARN or CRITICAL, so a sum never counts an OK row (tools/common.py:72-89).
 - Example (tests/test_export_show.py:152-157): status `[OK, WARN, NOT_ASSESSED, CRITICAL]`, `est_saving_usd_list [5,6,7,8]` -> `[None, 6, None, 8]`; `est_compute_usd_list` untouched.
 
 ## Open points
 
-- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:439-441; tools/export_kit/run_export.py:1098-1099). Code and README.md:426-436 include it.
+- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:521-523; tools/export_kit/run_export.py:1142-1143). Code and README.md:497-505 include it.

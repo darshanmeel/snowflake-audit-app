@@ -1,6 +1,6 @@
 # summary.* schema, meta tables and the run_results sidecar
 
-One-line summary: the loader writes row counts per check (`summary.*`), what the export was (`main.direct_export_meta`), per-check truncation and source (`main.direct_export_findings_meta`), and per-check ok/failed in `<db stem>.run_results.json`; the app reads all four to label numbers and to say why a check did not run (tools/load_results.py:430-457, 635-691; app/core/data.py:1625-1671, 1817-1834).
+One-line summary: the loader writes row counts per check (`summary.*`), what the export was (`main.direct_export_meta`), per-check truncation and source (`main.direct_export_findings_meta`), and per-check ok/failed in `<db stem>.run_results.json`; the app reads all four to label numbers and to say why a check did not run (tools/load_results.py:430-457, 635-691; app/core/data.py:1637-1683, 1829-1846).
 
 ```mermaid
 flowchart LR
@@ -20,16 +20,16 @@ flowchart LR
 - `finding_counts(query_id, window_days, status, n)`; `finding_tables(query_id, n_rows)` (tools/load_results.py:434-436).
 - Only tables with `window_days` are counted (tools/load_results.py:442-443).
 - **Self-check:** for each table `n_rows` must equal `sum(n)`, else the load fails (tools/load_results.py:451-457).
-- **App reuse:** used only while the table's `estimated_size` still equals `n_rows`; a changed table is counted live (app/core/data.py:919-935).
+- **App reuse:** used only while the table's `estimated_size` still equals `n_rows`; a changed table is counted live (app/core/data.py:929-945).
 - Example (test DB): `sf_wh_idle_minutes` `n_rows = 36` = 3 windows x (4 CRITICAL + 1 WARN + 7 NOT_ASSESSED).
 
 ## main.direct_export_meta (one row)
 
 - 17 columns; JSON-encoded where nested (tools/load_results.py:642-666).
 - `as_of` = manifest, else zip entry date, else newest file mtime (tools/load_results.py:639).
-- Read by `direct_export_info()`, cached on file mtime (app/core/data.py:1625-1671).
+- Read by `direct_export_info()`, cached on file mtime (app/core/data.py:1637-1683).
 - Example (test DB): `as_of 2026-09-21T12:00:00Z`, `as_of_date 2026-09-21`, `includes_today false`, `windows [7,30,90]`, `window_coverage {"7":7,"30":30,"90":30}`, `window_aliases {"90":"30"}`, `last_complete_day 2026-09-20`, `lag_hours 8`.
-- `last_complete_day` = (now - lag) date - 1 day (tools/export_results.py:938).
+- `last_complete_day` = (now - lag) date - 1 day (tools/export_results.py:1238).
 
 ## main.direct_export_findings_meta
 
@@ -44,5 +44,5 @@ flowchart LR
 - `failed` covers export status `failed`/`not_assessed` and rejected files; `reason` = export `cause`, else `classify_error(error, error_code)` (tools/load_results.py:543-549, 565-568).
 - `all_rows_not_assessed` when `not_assessed_rows == exported_rows` (tools/load_results.py:590-591).
 - Truncated ok check message: "kept the first N rows per window" (tools/load_results.py:299).
-- App: absent check -> `not_built`; missing file -> `available: false`, never an exception (app/core/data.py:1809-1826, 1986-2006).
+- App: absent check -> `not_built`; missing file -> `available: false`, never an exception (app/core/data.py:1821-1838, 2002-2022).
 - `AUDIT_RUN_RESULTS` overrides the path (app/core/data.py:115-117).
