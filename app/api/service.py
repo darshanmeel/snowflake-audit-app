@@ -820,7 +820,7 @@ _STORAGE_TABLE_CHECKS = (
 _WAREHOUSE_SAVING_CHECKS = ("sf_wh_oversized", "sf_wh_consolidation_candidates", "sf_wh_snowpark_optimized_fit",
                             "sf_wh_resize_left_upsized")
 # A database-grain row that prices its tables in one "table_id:usd,..." column instead of a table_id.
-_TABLE_USD_LIST_COLUMN = "over_policy_table_usd"
+_TABLE_USD_LIST_COLUMN = "over_policy_usd_by_table"
 _TABLE_USD_LIST_CLIP = 8000  # the LEFT(..., 8000) in sf_storage_retention_policy
 
 

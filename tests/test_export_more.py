@@ -57,7 +57,7 @@ class Cursor:
             if self.edition is None:
                 raise SnowflakeError("ORGANIZATION_USAGE.ACCOUNTS does not exist or not authorized.", 2003)
             return pa.table({"EDITION": [self.edition]})
-        if "ACCOUNT_USAGE.STORAGE_USAGE" in last and "AS rate" in last:
+        if "STORAGE_DAILY_HISTORY" in last and "AS rate" in last:
             # storage: invoice dollars over the TB actually stored, already per TB-month
             return pa.table({"RATE": [23.3], "DAYS": [90]})
         if "USAGE_IN_CURRENCY_DAILY" in last:

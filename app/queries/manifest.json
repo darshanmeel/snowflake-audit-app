@@ -13907,7 +13907,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one exact query text (query_hash) that ran again within reuse_window_hours of an earlier successful run, including shapes whose repeats never missed (OK), so missed_runs / repeats summed over rows is the miss share of every repeat. missed_runs = repeats that scanned table data on a warehouse; no_scan_repeats = repeats that read nothing (result cache or metadata answers). credits = attributed credits of the missed runs.",
+      "read_this": "one row = one exact query text (query_hash) that ran again within reuse_window_hours. Shapes whose repeats never missed are kept (OK), so missed_runs / repeats summed over rows is the miss share of every repeat. missed_runs = repeats that scanned table data on a warehouse; no_scan_repeats = repeats that read nothing (result cache or metadata answers). credits = attributed credits of the missed runs.",
       "healthy": "status = OK when repeated identical SELECTs are mostly answered without a scan or cost little",
       "investigate_if": "WARN when missed_runs >= min_misses and credits >= warn_credits; CRITICAL when missed_runs >= min_misses and credits >= crit_credits",
       "actions": [
@@ -16492,6 +16492,45 @@
       "sql_url": "app/queries/checks/sf_storage_lifecycle_policy_failures.sql"
     },
     {
+      "query_id": "sf_storage_monthly_by_type",
+      "title": "Storage per month by type, for the account and each database; today's split per schema",
+      "domain": "storage",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": false,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "databases",
+        "columns": [
+          "database_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
+        "SNOWFLAKE.ACCOUNT_USAGE.DATABASE_STORAGE_USAGE_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = the account or a database in one month, or a schema today (row_kind says which). Month rows are the month's average bytes: table_bytes (live data plus Time Travel; the history views do not split them), failsafe_bytes, stage_bytes (account only), hybrid_bytes and archive_bytes. A database's average is over the account's days in that month, so a database created or dropped mid-month counts only the days it held data. Schema rows split live tables today into active, Time Travel, Fail-safe and retained_for_clone bytes. est_storage_usd_month prices total_bytes (archive left out: it has its own rate); a partial month's figure is its average so far, never scaled up. Only the latest full month of the account carries the headline $; the other rows are is_alt_basis so they are never summed.",
+      "healthy": "n/a - inventory (a trend, not a verdict)",
+      "investigate_if": "n/a - inventory; sf_storage_growth_by_database judges growth",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_storage_growth_by_database",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_storage_monthly_by_type.sql"
+    },
+    {
       "query_id": "sf_storage_mv_value",
       "title": "Materialized views refreshed more than they are read",
       "domain": "storage",
@@ -16643,7 +16682,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = a live database. database_retention_days is its default; the tables_* columns bucket its tables by effective DATA_RETENTION_TIME_IN_DAYS (0, 1, 2-7, 8-30, 31-90). over_policy_tables keep more than max_retention_days; est_storage_usd_month is their Time Travel bytes today and est_saving_usd_month the part above the policy, assuming bytes scale with days. over_policy_table_usd = that part per table (table_id:usd, largest first, clipped), so a total counts a table another storage check also prices once.",
+      "read_this": "one row = a live database. database_retention_days is its default; the tables_* columns bucket its tables by effective DATA_RETENTION_TIME_IN_DAYS (0, 1, 2-7, 8-30, 31-90). over_policy_tables keep more than max_retention_days; est_storage_usd_month is their Time Travel bytes today and est_saving_usd_month the part above the policy, assuming bytes scale with days. over_policy_usd_by_table = that part per table (table_id:usd, largest first, clipped), so a total counts a table another storage check also prices once.",
       "healthy": "status = OK when no table keeps more than max_retention_days, or the part above it costs under warn_usd a month: then the longer Time Travel is cheap insurance against a bad delete.",
       "investigate_if": "WARN when the part above the policy costs warn_usd a month or more; CRITICAL when the part above the policy (est_saving_usd_month) is crit_usd or more.",
       "actions": [

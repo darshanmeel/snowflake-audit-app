@@ -16,6 +16,7 @@ import { windowDayList } from "./run_blocks";
 import { DAY_ROWS_MAX, GrainSwitch, fmtMonth, partialMonths, rollUpMonths } from "./grain";
 import type { Grain } from "./grain";
 import { CsvButton } from "./csv";
+import { usePopoverClose } from "./tag_picker";
 import {
   IssueTile, StackedShareBar, fmtShare, pctOf,
 } from "./blocks";
@@ -823,6 +824,87 @@ const perMonthAdd = (v: number) => (v < 1 ? "< $1 / month" : `+${fmtMoney(v, 0)}
 // "BASE TABLE" reads "Base table".
 const sentenceCase = (v: any) => { const s = String(v ?? "").replace(/_/g, " ").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
 
+// Storage by month: the account or one database, stacked by type; today's split per schema below.
+const STORAGE_TYPES: [string, string][] = [["table_bytes", "Tables + Time Travel"], ["failsafe_bytes", "Fail-safe"], ["stage_bytes", "Stages"], ["hybrid_bytes", "Hybrid"], ["archive_bytes", "Archive"]];
+const ACCOUNT_SCOPE = "__account__";
+
+function ScopePicker({ options, value, onChange }: { options: { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  usePopoverClose(open, setOpen, ref);
+  const cur = options.find((o) => o.key === value);
+  return (
+    <div className="cx-pick" ref={ref}>
+      <button type="button" className="cx-pick-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="cx-pick-label">Scope</span><code>{cur ? cur.label : "…"}</code><span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="cx-pick-list" role="listbox" aria-label="Storage scope">
+          {options.map((o) => (
+            <button type="button" role="option" aria-selected={o.key === value} key={o.key} className={o.key === value ? "on" : ""}
+              onClick={() => { onChange(o.key); setOpen(false); }}>{o.label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StorageByMonth({ p }: { p: ApPageProps }) {
+  const mo = useCheck(p, "sf_storage_monthly_by_type");
+  const [scope, setScope] = React.useState(ACCOUNT_SCOPE);
+  const rows = mo.rows || [];
+  const dbKey = (r: Row) => String(r.database_id ?? r.database_name);
+  const dbs = new Map<string, { label: string; latest: number; month: string }>();
+  rows.filter((r) => r.row_kind === "database").forEach((r) => {
+    const k = dbKey(r), m = String(r.month_start).slice(0, 10), cur = dbs.get(k);
+    if (!cur || m > cur.month) dbs.set(k, { label: `${nameId(r.database_name, r.database_id, "(unnamed database)")}${r.dropped_at ? " - dropped" : ""}`, latest: numOrZero(r.total_bytes), month: m });
+  });
+  const options = [{ key: ACCOUNT_SCOPE, label: "Whole account" },
+    ...[...dbs.entries()].sort((a, b) => b[1].latest - a[1].latest).map(([key, v]) => ({ key, label: v.label }))];
+  const months = rows.filter((r) => (scope === ACCOUNT_SCOPE ? r.row_kind === "account" : r.row_kind === "database" && dbKey(r) === scope))
+    .sort((a, b) => String(a.month_start).localeCompare(String(b.month_start)));
+  const schemas = rows.filter((r) => r.row_kind === "schema" && (scope === ACCOUNT_SCOPE || dbKey(r) === scope))
+    .sort((a, b) => numOrZero(b.total_bytes) - numOrZero(a.total_bytes));
+  const keys = months.map((r) => String(r.month_start).slice(0, 10));
+  const stack = months.flatMap((r) => STORAGE_TYPES.map(([col, kind]) => ({ day: String(r.month_start).slice(0, 10), kind, value: gbOf(r[col]) / 1024 })).filter((x) => x.value > 0));
+  const last = months[months.length - 1];
+  const full = [...months].reverse().find((r) => !r.is_partial_month);
+  const priced = isPriced(rows);
+  const usd = (r: Row | undefined) => (r && priced && r.est_storage_usd_month != null ? fmtMoney(numOrZero(r.est_storage_usd_month) * (1 - mo.disc), 0) : null);
+  const first = months.find((r) => !r.is_partial_month) || months[0];
+  const sub = full ? `${fmtMonth(String(full.month_start).slice(0, 10))}: ${fmtSize(gbOf(full.total_bytes))}${usd(full) ? `, ${usd(full)}` : ""}` : null;
+  return (
+    <>
+      <CxSlot c={mo} title="Storage by month" subtitle={<>Average TB each month, by type{sub ? ` · ${sub}` : ""} · the current month is so far</>}>
+        {() => {
+          if (!keys.length) return null;
+          return (
+            <>
+              <ScopePicker options={options} value={scope} onChange={setScope} />
+              <CxDayStack rows={stack} days={keys} unit="TB, monthly average" word="TB" valueFmt={(v) => (v >= 10 ? fmtInt(Math.round(v)) : v.toFixed(1))} xFmt={fmtMonth} aria="Storage by month and type" onOpen={mo.open} />
+              {first && last && first !== last && (
+                <div className="metric-note">{`${fmtSize(gbOf(first.total_bytes))} in ${fmtMonth(String(first.month_start).slice(0, 10))} → ${fmtSize(gbOf(last.total_bytes))} in ${fmtMonth(String(last.month_start).slice(0, 10))}${last.is_partial_month ? " (so far)" : ""}. Time Travel sits inside Tables: the history views do not split it.`}</div>
+              )}
+            </>
+          );
+        }}
+      </CxSlot>
+      <CxSlot c={mo} title={scope === ACCOUNT_SCOPE ? "Storage by schema today" : `Storage by schema today · ${(dbs.get(scope) || { label: "" }).label}`} subtitle="Live tables · active, Time Travel, Fail-safe and bytes kept for clones · snapshot at export">
+        {() => {
+          if (!schemas.length) return null;
+          return <CxGridBars aria="Storage by schema today" n={10} legend={false} nameWidth="minmax(220px, 1.4fr)"
+            cols={[{ label: "Active" }, { label: "Time Travel" }, { label: "Fail-safe" }, { label: "Clones" }, ...(priced ? [{ label: "Per month" }] : [])]}
+            rows={schemas.map((r) => ({
+              key: `${dbKey(r)}.${r.schema_id ?? r.schema_name}`, name: `${r.database_name}.${r.schema_name}`, value: gbOf(r.total_bytes), onOpen: mo.open,
+              cells: [fmtSize(gbOf(r.active_bytes)), fmtSize(gbOf(r.time_travel_bytes)), fmtSize(gbOf(r.failsafe_bytes)), fmtSize(gbOf(r.retained_for_clone_bytes)), ...(priced ? [usd(r) || "–"] : [])],
+            }))} />;
+        }}
+      </CxSlot>
+    </>
+  );
+}
+
 export function ApStorageGrowth(p: ApPageProps) {
   const gr = useCheck(p, "sf_storage_growth_by_database");
   const stage = useCheck(p, "sf_storage_stage_bytes");
@@ -870,6 +952,7 @@ export function ApStorageGrowth(p: ApPageProps) {
           };
         }} />
       </SummaryTileRow>
+      <StorageByMonth p={p} />
       <CxRow2>
         <CxSlot c={gr} title="Growth by database" subtitle="% added in the window · projected $ a month it adds">
           {(rows, c) => {

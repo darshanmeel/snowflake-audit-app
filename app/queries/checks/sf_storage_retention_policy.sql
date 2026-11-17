@@ -14,7 +14,7 @@
 --   bucket its tables by effective DATA_RETENTION_TIME_IN_DAYS (0, 1, 2-7, 8-30, 31-90).
 --   over_policy_tables keep more than max_retention_days; est_storage_usd_month is their Time Travel
 --   bytes today and est_saving_usd_month the part above the policy, assuming bytes scale with days.
---   over_policy_table_usd = that part per table (table_id:usd, largest first, clipped), so a total
+--   over_policy_usd_by_table = that part per table (table_id:usd, largest first, clipped), so a total
 --   counts a table another storage check also prices once.
 -- healthy: status = OK when no table keeps more than max_retention_days, or the part above it costs
 --   under warn_usd a month: then the longer Time Travel is cheap insurance against a bad delete.
@@ -50,7 +50,7 @@ g AS (
                           table_id || ':' || ROUND(time_travel_bytes * (1 - :max_retention_days / retention_time)
                             / POWER(1024, 4) * __STORAGE_PRICE_TB_MONTH__, 4), NULL), ',')
                 WITHIN GROUP (ORDER BY time_travel_bytes * (1 - :max_retention_days / retention_time) DESC), 8000)
-           AS over_policy_table_usd
+           AS over_policy_usd_by_table
   FROM sf_storage_live_tables
   WHERE table_type = 'BASE TABLE'
   GROUP BY database_id
@@ -67,7 +67,7 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id,
        database_name, database_id, database_owner, database_is_transient, database_retention_days,
        :max_retention_days AS max_retention_days,
        tables_total, tables_0d, tables_1d, tables_2_7d, tables_8_30d, tables_31_90d,
-       max_table_retention_days, over_policy_tables, over_policy_examples, over_policy_table_usd,
+       max_table_retention_days, over_policy_tables, over_policy_examples, over_policy_usd_by_table,
        time_travel_bytes, over_policy_tt_bytes,
        usd AS est_storage_usd_month, saving_usd AS est_saving_usd_month,
        IFF(__STORAGE_PRICE_TB_MONTH__ IS NULL, 'unpriced', 'priced') AS price_basis,

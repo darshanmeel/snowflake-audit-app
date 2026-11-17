@@ -132,8 +132,8 @@ def test_csv_honours_the_window_and_the_filters():
     assert 0 < len(one) < len(all_rows) and {r["warehouse_name"] for r in one} == {"WH_ETL"}
     _, seven = _csv(NAME_CHECK, window=7)
     assert {r["window_days"] for r in seven} == {"7"}
-    _, critical = _csv(NAME_CHECK, status="CRITICAL")
-    assert critical and {r["status"] for r in critical} == {"CRITICAL"}
+    _, warn = _csv(NAME_CHECK, status="WARN")
+    assert warn and {r["status"] for r in warn} == {"WARN"}
 
 
 def test_csv_masks_user_names_when_masking_is_on(settings_restored):

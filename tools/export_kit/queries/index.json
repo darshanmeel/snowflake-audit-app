@@ -4711,6 +4711,20 @@
    },
    "needs_enterprise": false
   },
+  "sf_storage_monthly_by_type": {
+   "domain": "storage",
+   "tier": "standard",
+   "windowed": false,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.STORAGE_USAGE",
+    "ACCOUNT_USAGE.DATABASE_STORAGE_USAGE_HISTORY",
+    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
   "sf_storage_mv_value": {
    "domain": "storage",
    "tier": "standard",
@@ -6162,5 +6176,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "ef32669f8fd1d693d642f14524591063c8df84332473de29afeba5440cd822d1"
+ "queries_sha256": "4ac4448e34ce835fcf20b229c3d826f81d8f454deec911ff244edbf8613efc19"
 }

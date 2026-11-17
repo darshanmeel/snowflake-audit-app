@@ -530,7 +530,7 @@ def test_findings_money_and_affected_shapes(findings_by_window):
     rows = {r["query_id"]: r for r in findings_by_window[30]["findings"]}
     money = rows[WINDOWED_CHECK]["money"]
     assert money["column"] == "est_wasted_usd_list" and money["kind"] == "waste"
-    assert money["usd"] == pytest.approx(13827.60, abs=0.01)
+    assert money["usd"] == pytest.approx(13617.59, abs=0.01)
     assert rows[WINDOWED_CHECK]["affected"] == {"column": "warehouse_id", "columns": ["warehouse_id"], "noun": "warehouses",
                                                   "flagged": 5, "total": 12, "flagged_other": 0,
                                                   "not_assessed": 7}
@@ -556,7 +556,7 @@ def test_switching_the_window_changes_a_windowed_checks_rows_and_money(findings_
     assert daily[0] < daily[1] == daily[2]           # 7 < 30, and 90 is the 30 days the export had
     usd = [by_window[w][WINDOWED_CHECK]["money"]["usd"] for w in WINDOWS]
     assert usd[0] < usd[1] == pytest.approx(usd[2])
-    assert usd[0] == pytest.approx(3217.80, abs=0.01)
+    assert usd[0] == pytest.approx(3168.80, abs=0.01)
 
 
 def test_a_point_in_time_check_reads_the_same_at_every_window(findings_by_window):

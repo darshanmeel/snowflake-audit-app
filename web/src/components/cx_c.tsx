@@ -270,9 +270,11 @@ function niceStep(max: number): number {
 
 /** Stacked columns per day for up to three kinds (the rest is "Other"). A day more than three times the
  * next one is cut to fit, marked, and labelled with its real value, so the smaller days stay readable. */
-export function CxDayStack({ rows, days, valueFmt, unit, word = "", aria, onOpen }: {
+export function CxDayStack({ rows, days, valueFmt, unit, word = "", aria, onOpen, xFmt = fmtDayShort }: {
   rows: { day: string; kind: string; value: number }[]; days: string[];
   valueFmt: (v: number) => string; unit: string; aria: string; onOpen?: (() => void) | null;
+  /** The x label of one column (a day by default; a month for monthly stacks). */
+  xFmt?: (key: string) => string;
   /** The unit after a figure in the outlier's label and note ("GB"). */
   word?: string;
 }) {
@@ -321,17 +323,17 @@ export function CxDayStack({ rows, days, valueFmt, unit, word = "", aria, onOpen
                   {over && <span className="cx-days-break" aria-hidden="true" />}
                 </span>
                 {over && <span className="cx-days-flag">{`≈ ${withWord(x.total)}`}<br />cut to fit</span>}
-                <span className={`cx-days-x${(i / every) % 2 === 1 && i !== perDay.length - 1 ? " cx-minor" : ""}`}>{i % every === 0 || i === perDay.length - 1 ? fmtDayShort(x.day) : ""}</span>
+                <span className={`cx-days-x${(i / every) % 2 === 1 && i !== perDay.length - 1 ? " cx-minor" : ""}`}>{i % every === 0 || i === perDay.length - 1 ? xFmt(x.day) : ""}</span>
               </span>
             );
             return onOpen
-              ? <button type="button" key={x.day} className="cx-days-btn" title={`${fmtDayShort(x.day)}: ${withWord(x.total)}`} onClick={onOpen}>{col}</button>
-              : <span key={x.day} className="cx-days-btn" title={`${fmtDayShort(x.day)}: ${withWord(x.total)}`}>{col}</span>;
+              ? <button type="button" key={x.day} className="cx-days-btn" title={`${xFmt(x.day)}: ${withWord(x.total)}`} onClick={onOpen}>{col}</button>
+              : <span key={x.day} className="cx-days-btn" title={`${xFmt(x.day)}: ${withWord(x.total)}`}>{col}</span>;
           })}
         </div>
       </div>
       {big && (
-        <div className="metric-note">{`${fmtDayShort(big.day)} holds ${withWord(big.total)}${big.parts.length === 1 ? `, all of it ${big.parts[0].k}` : ""}; its bar is cut so the smaller days stay readable.`}</div>
+        <div className="metric-note">{`${xFmt(big.day)} holds ${withWord(big.total)}${big.parts.length === 1 ? `, all of it ${big.parts[0].k}` : ""}; its bar is cut so the smaller days stay readable.`}</div>
       )}
     </div>
   );

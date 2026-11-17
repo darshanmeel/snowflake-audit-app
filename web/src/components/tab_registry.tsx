@@ -443,7 +443,7 @@ export const SHARING_SUBTABS: SubtabDef[] = [
 export const STORAGE_SUBTABS: SubtabDef[] = [
   {
     key: "growth", label: "Growth & stages",
-    ids: ["sf_storage_growth_by_database", "sf_storage_stage_bytes", "sf_storage_stale_stage_files", "sf_storage_archive_retrieval"],
+    ids: ["sf_storage_growth_by_database", "sf_storage_monthly_by_type", "sf_storage_stage_bytes", "sf_storage_stale_stage_files", "sf_storage_archive_retrieval"],
     refIds: ["table_inventory_type"],
   },
   {

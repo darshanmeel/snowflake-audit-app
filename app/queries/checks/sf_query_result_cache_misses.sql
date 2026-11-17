@@ -11,9 +11,9 @@
 --   CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one exact query text (query_hash) that ran again within reuse_window_hours of an
---   earlier successful run, including shapes whose repeats never missed (OK), so missed_runs / repeats
---   summed over rows is the miss share of every repeat. missed_runs = repeats that scanned table data on a warehouse;
+-- read_this: one row = one exact query text (query_hash) that ran again within reuse_window_hours.
+--   Shapes whose repeats never missed are kept (OK), so missed_runs / repeats summed over rows is the
+--   miss share of every repeat. missed_runs = repeats that scanned table data on a warehouse;
 --   no_scan_repeats = repeats that read nothing (result cache or metadata answers). credits =
 --   attributed credits of the missed runs.
 -- healthy: status = OK when repeated identical SELECTs are mostly answered without a scan or cost
