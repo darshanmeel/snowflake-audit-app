@@ -338,17 +338,80 @@ def run_show(cur, sql: str) -> str | None:
     return getattr(cur, "sfqid", None)
 
 
+# Each SHOW runs once per export: RESULT_SCAN reads a result from any of the user's sessions for 24 h,
+# and SHOW ... IN ACCOUNT can take minutes on a large account.
+_SHOW_IDS: dict[str, str | list[str]] = {}
+
+
+# SHOW ... IN ACCOUNT walks every schema (12 minutes for external tables on one large account). These run
+# per schema instead, only in the schemas ACCOUNT_USAGE.TABLES says hold that kind of table, and the
+# check reads the results as one UNION ALL. No such table: one schema that holds none, for the columns.
+_SPLIT_SHOWS = {
+    "SHOW EXTERNAL TABLES IN ACCOUNT": "table_type = 'EXTERNAL TABLE'",
+    "SHOW DYNAMIC TABLES IN ACCOUNT": "UPPER(TO_VARCHAR(is_dynamic)) IN ('YES', 'TRUE')",
+    "SHOW ICEBERG TABLES IN ACCOUNT": "UPPER(TO_VARCHAR(is_iceberg)) IN ('YES', 'TRUE')",
+}
+_MAX_SPLIT = 500  # more schemas than this: one SHOW ... IN ACCOUNT is cheaper
+_SHOW_SPLIT: dict[str, list[str]] = {}
+
+
+def _ident(name: str) -> str:
+    return '"' + str(name).replace('"', '""') + '"'
+
+
+def split_shows(cur, shows) -> None:
+    """Finds, per split SHOW, the schemas that hold its kind of table. TABLES lags up to 90 minutes,
+    so a table made since then waits for the next export."""
+    _SHOW_SPLIT.clear()
+    if not hasattr(cur, "execute_async"):  # the test fake knows only SHOW ... IN ACCOUNT
+        return
+    for stmt in [s for s in _SPLIT_SHOWS if s in shows]:
+        try:
+            rows = run_sql(cur, "SELECT DISTINCT table_catalog AS db, table_schema AS sch FROM SNOWFLAKE.ACCOUNT_USAGE.TABLES "
+                                f"WHERE deleted IS NULL AND {_SPLIT_SHOWS[stmt]}").to_pylist()
+        except Exception as exc:  # noqa: BLE001 -- no list: the one SHOW ... IN ACCOUNT runs as before
+            step(f"  could not list schemas for {stmt} ({short(exc, 80)}); it runs account-wide")
+            continue
+        if len(rows) > _MAX_SPLIT:
+            continue
+        where = [f"{_ident(r['db'])}.{_ident(r['sch'])}" for r in rows] or ["SNOWFLAKE.ACCOUNT_USAGE"]
+        _SHOW_SPLIT[stmt] = [stmt.replace("IN ACCOUNT", f"IN SCHEMA {w}") for w in where]
+        step(f"  {stmt}: {len(rows)} schemas hold one" + ("" if rows else "; none, so nothing to list"))
+
+
+def show_id(cur, stmt: str) -> str | list[str] | None:
+    """The query id of this SHOW's result (a list for a split SHOW), run now only when this export
+    has not run it yet."""
+    if stmt not in _SHOW_IDS:
+        qid = [run_show(cur, s) for s in _SHOW_SPLIT[stmt]] if stmt in _SHOW_SPLIT else run_show(cur, stmt)
+        if qid:
+            _SHOW_IDS[stmt] = qid
+        return qid
+    return _SHOW_IDS[stmt]
+
+
 _LAST_QUERY_ID = re.compile(r"LAST_QUERY_ID\(\s*(-\d+)?\s*\)", re.IGNORECASE)
+_SCAN_OF_LAST = re.compile(r"TABLE\(\s*RESULT_SCAN\(\s*LAST_QUERY_ID\(\s*(-\d+)?\s*\)\s*\)\s*\)", re.IGNORECASE)
 
 
 def pin_result_scans(sql: str, show_ids: list[str | None]) -> str:
     """Swap LAST_QUERY_ID() / LAST_QUERY_ID(-n) for the SHOW's own query id, so RESULT_SCAN reads
     exactly that SHOW and nothing run in between. Left as is when an id is unknown."""
-    def swap(m: re.Match) -> str:
+    def target(m: re.Match):
         n = int(m.group(1) or -1)
-        if -n > len(show_ids) or not show_ids[n]:
+        return None if -n > len(show_ids) else show_ids[n]
+
+    def union(m: re.Match) -> str:
+        ids = target(m)
+        if not isinstance(ids, list) or not any(ids):
             return m.group(0)
-        return f"'{show_ids[n]}'"
+        return "(" + " UNION ALL ".join(f"SELECT * FROM TABLE(RESULT_SCAN('{q}'))" for q in ids if q) + ")"
+
+    def swap(m: re.Match) -> str:
+        qid = target(m)
+        return f"'{qid}'" if qid and not isinstance(qid, list) else m.group(0)
+    # a split SHOW: its per-schema results read as one
+    sql = _SCAN_OF_LAST.sub(union, sql)
     return _LAST_QUERY_ID.sub(swap, sql)
 
 
@@ -552,15 +615,13 @@ def step(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-def _probe_views(cur, views: list, unreadable: dict) -> None:
-    """Opens every view with LIMIT 0. Sent all at once where the connector allows it: one by one over
-    PrivateLink they took minutes. A fake cursor without execute_async runs them one by one."""
-    sqls = {f"{sch}.{name}": app_config.apply_sources(f"SELECT 1 FROM SNOWFLAKE.{sch}.{name} LIMIT 0", _SOURCES)
-            for sch, name in views}
-
+def _probe_all(cur, sqls: dict, failed: dict, with_code: bool = True, ids: dict | None = None) -> None:
+    """Runs each probe statement and records the ones that fail. Sent all at once where the connector
+    allows it: one by one over PrivateLink they took minutes. A cursor without execute_async (the
+    test fake) runs them one by one."""
     def note(src: str, exc: Exception) -> None:
         code = error_code(exc)
-        unreadable[src] = f"{short(exc)} (error {code})" if code else short(exc)
+        failed[src] = f"{short(exc)} (error {code})" if code and with_code else short(exc)
 
     conn = getattr(cur, "connection", None)
     if not (hasattr(cur, "execute_async") and hasattr(conn, "get_query_status_throw_if_error")):
@@ -568,6 +629,8 @@ def _probe_views(cur, views: list, unreadable: dict) -> None:
             busy(sql)
             try:
                 cur.execute(sql)
+                if ids is not None and getattr(cur, "sfqid", None):
+                    ids[src] = cur.sfqid
             except Exception as exc:  # noqa: BLE001 -- any error means the check cannot read it
                 note(src, exc)
         busy(None)
@@ -579,12 +642,14 @@ def _probe_views(cur, views: list, unreadable: dict) -> None:
             pending[src] = cur.sfqid
         except Exception as exc:  # noqa: BLE001
             note(src, exc)
-    busy(f"{len(pending)} view probes")
+    busy(f"{len(pending)} probes")
     for src, qid in pending.items():
         try:
             while conn.is_still_running(conn.get_query_status(qid)):
                 time.sleep(0.2)
             conn.get_query_status_throw_if_error(qid)
+            if ids is not None:
+                ids[src] = qid
         except Exception as exc:  # noqa: BLE001
             note(src, exc)
     busy(None)
@@ -604,15 +669,22 @@ def probe_visibility(cur, specs, *, as_of: dt.date) -> dict:
     out: dict = {"probed": len(views) + len(shows), "unreadable": {}, "failed_pre": {}, "warehouses": None}
     step(f"checking which of {len(views)} views and {len(shows)} SHOW commands the role can read")
     started = time.monotonic()
-    _probe_views(cur, views, out["unreadable"])
+    _probe_all(cur, {f"{sch}.{name}": app_config.apply_sources(f"SELECT 1 FROM SNOWFLAKE.{sch}.{name} LIMIT 0", _SOURCES)
+                     for sch, name in views}, out["unreadable"])
     step(f"  views done in {int(time.monotonic() - started)} s, {len(out['unreadable'])} not readable")
-    busy(None)
+    started = time.monotonic()
     for stmt in shows:
-        step(f"  {stmt}")
-        try:
-            run_show(cur, stmt)
-        except Exception as exc:  # noqa: BLE001
-            out["failed_pre"][stmt] = short(exc)
+        assert_read_only(stmt)
+    split_shows(cur, shows)
+    _probe_all(cur, {stmt: stmt for stmt in shows if stmt not in _SHOW_SPLIT}, out["failed_pre"], with_code=False, ids=_SHOW_IDS)
+    for stmt, parts in _SHOW_SPLIT.items():
+        part_ids, part_failed = {}, {}
+        _probe_all(cur, {s: s for s in parts}, part_failed, with_code=False, ids=part_ids)
+        if part_ids:  # a schema dropped since TABLES saw it fails alone; the rest still count
+            _SHOW_IDS[stmt] = [part_ids[s] for s in parts if s in part_ids]
+        else:
+            out["failed_pre"][stmt] = next(iter(part_failed.values()), "failed")
+    step(f"  SHOW commands done in {int(time.monotonic() - started)} s, {len(out['failed_pre'])} failed")
     if not any("SHOW WAREHOUSES" in st.upper() for st in out["failed_pre"]) and             "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY" not in out["unreadable"]:
         try:
             step("comparing billed warehouses with SHOW WAREHOUSES")
@@ -648,7 +720,7 @@ def _run_check(cur, qid: str, text: str, *, labels_days: list[tuple[int, int]], 
     pre = app_registry.by_id(qid).pre if pre is None else pre
     tables, truncated = [], []
     for label, days in labels_days:
-        show_ids = [run_show(cur, stmt) for stmt in pre]
+        show_ids = [show_id(cur, stmt) for stmt in pre]
         sql = pin_result_scans(render(text, days=days, params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
         table = run_sql(cur, f"{sql}\nLIMIT {int(max_rows) + 1}", qid)
         if table.num_rows > max_rows:
@@ -813,6 +885,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     (work / "dims").mkdir()
 
     try:
+        _SHOW_IDS.clear()
         step("signing in (a browser tab opens for SSO)")
         busy("the sign-in (finish it in the browser tab)")
         conn = (connect_fn or connect)()
@@ -1082,6 +1155,7 @@ def run_validate(out_dir: Path, *, windows: int = 7, only: list[str] | None = No
         checks = {q: checks[q] for q in only}
     thresholds = app_config.load_thresholds()
     try:
+        _SHOW_IDS.clear()
         step("signing in (a browser tab opens for SSO)")
         busy("the sign-in (finish it in the browser tab)")
         conn = (connect_fn or connect)()
@@ -1109,7 +1183,7 @@ def run_validate(out_dir: Path, *, windows: int = 7, only: list[str] | None = No
         for qid, text, pre, params in jobs:
             spec = app_registry.by_id(qid) if not qid.startswith("dim:") else None
             try:
-                show_ids = [run_show(cur, stmt) for stmt in pre]
+                show_ids = [show_id(cur, stmt) for stmt in pre]
                 sql = pin_result_scans(render(text, days=int(windows), params=params, ctx=ctx, sql_dir=sql_dir), show_ids)
                 assert_read_only(sql)
                 cur.execute(f"{sql}\nLIMIT 0")
