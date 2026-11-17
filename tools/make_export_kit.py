@@ -48,7 +48,7 @@ What is in this folder:
 1. **Install** (Python 3.9 or newer):
 
    ```
-   python -m pip install "snowflake-connector-python[pandas]" "pyarrow>=14"
+   python -m pip install "snowflake-connector-python[pandas,secure-local-storage]" "pyarrow>=14"
    ```
 
 2. **Grants:** edit the names in `grants.sql` and run it once as `ACCOUNTADMIN`, or use any role
