@@ -50,8 +50,10 @@ yourself") let you check the figures on your own account.
 It runs only `SELECT`, `WITH` and `SHOW`, so nothing in Snowflake changes, and the results stay on
 your machine. Any role works: whatever it can't read shows as "the role can't see it", never as
 zero. To get fresh data later, run `python start.py --refresh`; add `--windows 30` or
-`--windows 90` for more days (the 30- and 90-day views show only what was exported). The answers
-are saved in `.env` in the folder; edit or delete it to change them.
+`--windows 90` for more days (the 30- and 90-day views show only what was exported). Add `--deep`
+for the access and data-governance checks (role hierarchy, tags, lineage, who reads what), and
+`--timeout-minutes 15` on a busy account where some checks time out. The answers are saved in
+`.env` in the folder; edit or delete it to change them.
 
 Start on Overview, then Fix these first; How it works (left rail) explains any number. The sections
 below are the same steps by hand, and what each grant opens.
