@@ -26,19 +26,19 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  App[App<br/>App.tsx:753-1163]
+  App[App<br/>App.tsx:789-1199]
   App -->|status != ready| FR[FirstRunScreen<br/>first_run.tsx:132-146]
   App -->|status != ready and tab=guide| GT0[GuideTab]
-  App --> Rail[Rail: brand, LensSelect, SideNav, ThemeToggle<br/>App.tsx:590-607]
+  App --> Rail[Rail: brand, LensSelect, SideNav, ThemeToggle<br/>App.tsx:626-643]
   App --> Top[TopBar: WindowControl, SnapshotStatus, FiltersControl, PageCopyLink, Save as PDF<br/>App.tsx:494-523]
   Top --> Fil[FiltersControl popover: AttributeFilters, TagPicker, OwnerFilter, DimFilters, AccountsControl, Refresh, Settings<br/>App.tsx:441-491]
-  App --> Drw[SideNavDrawer below ~900px<br/>App.tsx:611-649]
+  App --> Drw[SideNavDrawer below ~900px<br/>App.tsx:647-685]
   App --> Body{nav.tab}
-  Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:622-788]
+  Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:642-802]
   Body -->|money| Money[MoneyTab<br/>tab_money.tsx:333]
   Body -->|overview + cto| Cto[CtoOverview<br/>tab_overview.tsx:226]
   Body -->|overview + data_engineer| De[DeOverview<br/>tab_overview_de.tsx:33]
-  Body -->|tags| Tags[TagsRoute -> TagsPage<br/>App.tsx:735-751]
+  Body -->|tags| Tags[TagsRoute -> TagsPage<br/>App.tsx:771-787]
   Body -->|guide| GT[GuideTab<br/>guide.tsx:2797-2843]
   AP --> PI[PageIntro + SubTabs + notes]
   AP --> CT[AreaContent.get area,subtab -> Content]
@@ -51,7 +51,7 @@ flowchart TD
 | Part | Responsibility | Evidence |
 |---|---|---|
 | `App` | Shell only: filters, role, nav state, hash sync, loads status/meta/accounts/findings. It never draws an area's content. | `web/src/App.tsx:1-6`, `758-1168` |
-| `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:622-788` |
+| `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:642-802` |
 | `AreaContent` | Registry of `(area, subtab) -> Component`. Each tab module registers itself when it loads | `web/src/area_content.ts:1-16` |
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:389-491` |
@@ -93,10 +93,10 @@ sequenceDiagram
   end
 ```
 
-- `App` calls `Api.status()` first and loads the rest only when `state === "ready"` (`web/src/App.tsx:839-860`). On `meta` it sets the cost cut-off and opens on `meta.open_window` unless the hash named a window (`web/src/App.tsx:847-853`).
-- Findings are re-fetched when the window, the accounts or any filter key changes. Each finding gets `export_price` (`web/src/App.tsx:892-903`).
+- `App` calls `Api.status()` first and loads the rest only when `state === "ready"` (`web/src/App.tsx:875-896`). On `meta` it sets the cost cut-off and opens on `meta.open_window` unless the hash named a window (`web/src/App.tsx:883-889`).
+- Findings are re-fetched when the window, the accounts or any filter key changes. Each finding gets `export_price` (`web/src/App.tsx:928-939`).
 - `Api` is a thin `fetch` wrapper. Only Settings and Tags write, with `PUT`, and only to local config (`web/src/api.ts:32-65`, `197-287`).
-- The tag, owner and warehouse/database/schema filters live in module-level state. `App` sets them during its own render, before any child fetches (`web/src/api.ts:81-158`, `web/src/App.tsx:831-834`). They ride along on `findings`, `finding`, `aggregate` and the CSV download (`web/src/api.ts:162-166`, `245-286`). A task-scoped `finding` drops the tag and owner filters (`web/src/api.ts:241-255`). Test: `web/src/test/filters.test.ts:17-45`.
+- The tag, owner and warehouse/database/schema filters live in module-level state. `App` sets them during its own render, before any child fetches (`web/src/api.ts:81-158`, `web/src/App.tsx:867-870`). They ride along on `findings`, `finding`, `aggregate` and the CSV download (`web/src/api.ts:162-166`, `245-286`). A task-scoped `finding` drops the tag and owner filters (`web/src/api.ts:241-255`). Test: `web/src/test/filters.test.ts:17-45`.
   - Example: tag `{cost:center:[fin,ops], team:[]}`, owner `"  alice "`, warehouse `WH_A`, schema `DB.S` → `/api/finding/q1?window=30&account_ids=acct1&tag=cost%3Acenter:fin&tag=cost%3Acenter:ops&tag=team&owner=alice&warehouse=WH_A&schema=DB.S` (`web/src/test/filters.test.ts:20-32`).
 - The data hooks return `{phase, outcome, data, error}`. The memo key includes every filter key, so a filter change refetches (`web/src/components/hooks.tsx:89-158`, `web/src/types.ts:59-64`).
 - An API error becomes `"<status> <detail>"`. Example: 404 with `{detail:"unknown check"}` → `"404 unknown check"` (`web/src/api.ts:32-45`, `web/src/test/filters.test.ts:52-55`).
@@ -106,18 +106,18 @@ Endpoints the live UI calls (see `flows/ui-navigation.md` for each screen): `/ap
 
 ## State and the URL hash
 
-One place reads and writes `location.hash`: `HashState`. It holds plain `key=value` pairs, uses `replaceState` (no history entries), and each writer touches only its own keys (`web/src/components/hash_state.tsx:1-45`). Links that set `window.location.hash` directly (Guide links, the first-run link) do fire `hashchange`, which `App` listens to (`web/src/components/guide_links.tsx:40-45`, `web/src/components/first_run.tsx:18-24`, `web/src/App.tsx:807-828`).
+One place reads and writes `location.hash`: `HashState`. It holds plain `key=value` pairs, uses `replaceState` (no history entries), and each writer touches only its own keys (`web/src/components/hash_state.tsx:1-45`). Links that set `window.location.hash` directly (Guide links, the first-run link) do fire `hashchange`, which `App` listens to (`web/src/components/guide_links.tsx:40-45`, `web/src/components/first_run.tsx:18-24`, `web/src/App.tsx:843-864`).
 
 | Key | Meaning | Writer | Reader |
 |---|---|---|---|
-| `tab`, `subtab`, `domain`, `focus` | page, sub-tab, domain, focused check | `App.tsx:905-910` | `readNavHash` `nav_hash.tsx:7-21`, `App.tsx:777-782` |
+| `tab`, `subtab`, `domain`, `focus` | page, sub-tab, domain, focused check | `App.tsx:941-946` | `readNavHash` `nav_hash.tsx:7-21`, `App.tsx:813-818` |
 | `view` | status view (`overview`, `critical`...) | (none in live code) | `nav_hash.tsx:4`, `13-17` |
-| `w` | window days | `App.tsx:908` | `filtersFromHash` `App.tsx:660-679` |
-| `role` | lens; absent = finops | `App.tsx:801` | `App.tsx:771-775`, `823-824` |
-| `ws` | account ids; absent = all | `App.tsx:912-916` | `accountSetFromHash` `App.tsx:681-684` |
-| `attr_<key>` | account attribute filters | `HashState.setGroup` `App.tsx:918-924` | `App.tsx:664-667` |
-| `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:926-930` | `App.tsx:668-672` |
-| `owner` | owner filter text | `App.tsx:835` | `App.tsx:770`, `821-822` |
+| `w` | window days | `App.tsx:944` | `filtersFromHash` `App.tsx:696-715` |
+| `role` | lens; absent = finops | `App.tsx:837` | `App.tsx:807-811`, `823-824` |
+| `ws` | account ids; absent = all | `App.tsx:948-952` | `accountSetFromHash` `App.tsx:717-720` |
+| `attr_<key>` | account attribute filters | `HashState.setGroup` `App.tsx:954-960` | `App.tsx:700-703` |
+| `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:962-966` | `App.tsx:704-708` |
+| `owner` | owner filter text | `App.tsx:871` | `App.tsx:806`, `821-822` |
 | `wh`, `db`, `sch` | warehouse/database/schema filter, `|`-separated | `setDimFilter` `api.ts:136-146` | `api.ts:124-130` |
 | `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:31-52` | `drawer.tsx:33-39` |
 | `task` | open task panel | `names.tsx:132` | `names.tsx:136` |
@@ -126,16 +126,16 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 - Tokens are checked against `^[A-Za-z0-9_.:-]{1,200}$`. A `tab` outside the accepted list makes the whole nav read null (`web/src/components/nav_hash.tsx:5-21`).
   - Example: `#tab=cost&subtab=trend&focus=sf_cost_x&view=critical` with valid tabs `[cost, overview]` → `{tab:cost, subtab:trend, view:critical, focusQueryId:sf_cost_x, domain:null}`. With only `[overview]` → `null`. `subtab=<script>` → `null` (`web/src/test/hash_state.test.ts:34-47`).
 - `HashState.set({w:7, tab:null, subtab:""})` on `#role=cto&w=30&tab=cost` leaves `role=cto&w=7` (`web/src/test/hash_state.test.ts:10-18`).
-- Old keys are redirected: tabs such as `query→queries`, `mlai→ai`, `governance→access`; `access/admins` → `audit`; `lineage/usage` → `activity/databases`; old sub-tab keys such as `config→idle` (`web/src/components/tab_registry.tsx:540-547`, `web/src/App.tsx:692-707`).
+- Old keys are redirected: tabs such as `query→queries`, `mlai→ai`, `governance→access`; `access/admins` → `audit`; `lineage/usage` → `activity/databases`; old sub-tab keys such as `config→idle` (`web/src/components/tab_registry.tsx:540-547`, `web/src/App.tsx:728-743`).
 - Accepted tabs: `AREA_ORDER` plus `guide`, `money`, `tags` and the old keys (`web/src/App.tsx:97-105`).
 - Kept in localStorage only: `role` and `theme` (`web/src/App.tsx:117-124`, `157-199`).
 
 ## Filters: accounts
 
 - With all accounts ticked, the API gets `account_ids=[]`, which means "every account". Account > None, or an attribute filter that matches no account, sends the sentinel `__no_account_matches_filters__` instead (`web/src/App.tsx:95`, `877-889`).
-  - Example: 3 accounts, all ticked → `[]`. None ticked → `["__no_account_matches_filters__"]`. With all ticked, clicking one account means "just this one" (`web/src/App.tsx:932-940`).
+  - Example: 3 accounts, all ticked → `[]`. None ticked → `["__no_account_matches_filters__"]`. With all ticked, clicking one account means "just this one" (`web/src/App.tsx:968-976`).
 - The Account picker is hidden below 2 accounts (`web/src/App.tsx:419`).
-- The Filters button counts active filters: attribute keys + tag groups + owner + dim filters + a narrowed account set (`web/src/App.tsx:992-996`).
+- The Filters button counts active filters: attribute keys + tag groups + owner + dim filters + a narrowed account set (`web/src/App.tsx:1028-1032`).
 
 ## Tests (vitest, jsdom)
 
@@ -151,7 +151,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 ## Issues found
 
 - **Dead code:** `StateNote` and `NoDataBlock` were removed, but their CSS rules remain in `web/src/styles/styles.css` (not verified line by line).
-- **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1125`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:717-719`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:837`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
-- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:56`), yet the UI keeps old-hash redirects (`tab_registry.tsx:539-547`, `App.tsx:691-707`) and the Databricks-era names (`api.ts:67-67`).
-- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:36-37`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:694`).
+- **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1161`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:726-728`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:873`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
+- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:56`), yet the UI keeps old-hash redirects (`tab_registry.tsx:539-547`, `App.tsx:727-743`) and the Databricks-era names (`api.ts:67-67`).
+- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:36-37`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:714`).
 - **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:400`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:571`).

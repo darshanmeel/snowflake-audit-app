@@ -38,7 +38,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
   In every case the chart's `build` is never called (`honesty.test.tsx:34-35`).
 - Bands: `bandOf` maps the outcome and `status_counts` to a band. Rows that are all unjudged (`NOT_ASSESSED > 0` and `OK = 0`) are NOT_ASSESSED, never OK (`web/src/components/primitives.tsx:205-226`).
   - Example: `{outcome:"ok_rows", status_counts:{NOT_ASSESSED:3}}` → `NOT_ASSESSED`. `{outcome:"ok_rows", status_counts:{OK:5}}` → `OK`. `{outcome:"ok_rows"}` with no `status_counts` → `INVENTORY`.
-- Sub-tab badge: "–" when no check on the tab ran (`primitives.tsx:402-405`). A rail entry for Waste reads "–" when there is no waste figure (`web/src/App.tsx:540-543`).
+- Sub-tab badge: "–" when no check on the tab ran (`primitives.tsx:401-405`). A rail entry for Waste reads "–" when there is no waste figure (`web/src/App.tsx:540-543`).
 - Waste totals are `null`, never 0, when none of their checks ran, or when the checks that ran have no price (`web/src/components/waste_total.tsx:147-152`).
   - Example: every waste-kind check is NOT_ASSESSED → `waste.usd = null` → the UI shows "–".
 
@@ -47,7 +47,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 - `ApPanel` shows `…` while `state.phase === "loading"` (`area_pages.tsx:71`). Test: a fetch that never resolves shows `…` (`honesty.test.tsx:51-55`).
 - Tiles show `…` while loading or while the finding is missing (`overview_tile.tsx:233`). Page ledes show `…` while their checks load (`area_ai_storage.tsx:327-331`).
 - The checks-ran count shows `…` until `/api/meta` answers. It is never worked out from findings (`primitives.tsx:237-249`, `App.tsx:239-247`).
-- Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1018-1027`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2820-2822`).
+- Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1054-1063`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2820-2822`).
 - Partial totals are held back until they are complete. The below-floor waste note stays `null` until every item has settled (`waste_total.tsx:170-185`).
 - Exceptions: the Settings popover (`settings_panel.tsx:81`, `189`) and "Load more" (`finding_detail.tsx:1043`) say `Loading...`.
 
@@ -62,22 +62,22 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 
 ### Rule 4: today is partial, with one money cut-off
 
-- `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:849`, `overview_tile.tsx:277-281`). Every range label and partial bar reads it, so a page never has two "todays".
+- `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:885`, `overview_tile.tsx:277-281`). Every range label and partial bar reads it, so a page never has two "todays".
 - `windowSpan`: the last day is `cost_cutoff.data_through`, else the day before the export date. The window is capped at `snapshot_days` (`overview_tile.tsx:310-320`).
 - `windowRangeLabel` → `"16 Sep - 22 Sep 2026"`, plus `" and today (23 Sep, partial)"` when today was taken in, plus `" -- partial, export covers 10d of 30d"` (`overview_tile.tsx:332-342`).
   - Example: `data_through=2026-09-22`, `partial_day=2026-09-23`, window 7 → `16 Sep - 22 Sep 2026 and today (23 Sep, partial)`.
 - `partialBarKeys` fades today's bar, and in monthly charts the current month (`overview_tile.tsx:283-296`). A daily chart's note then reads "The faded bar is today (<day>): partial." (`tab_area.tsx:201`).
 - The top bar's `SnapshotStatus` shows `Export <when> UTC · today partial · N of M checks ran`. Its tooltip says billing can lag a few hours (`App.tsx:239-263`).
-- A partial window shows `30d partial` on the window button (`App.tsx:343-361`) and `"30d: partial, 10 of 30 days"` under the page title (`primitives.tsx:544-554`).
-- Snapshot sub-tabs, where every check has `windowed === false`, say "snapshot at export, <day> — the N-day window does not apply" (`primitives.tsx:737-739`).
+- A partial window shows `30d partial` on the window button (`App.tsx:343-361`) and `"30d: partial, 10 of 30 days"` under the page title (`primitives.tsx:564-574`).
+- Snapshot sub-tabs, where every check has `windowed === false`, say "snapshot at export, <day> — the N-day window does not apply" (`primitives.tsx:746-748`).
 
 ### Rule 5: empty-state text
 
-- `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:461-467`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1032-1033`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
+- `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:481-487`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1068-1069`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
 - `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:76-79`, `overview_tile.tsx:322-330`, `area_ai_storage.tsx:74-77`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
 - An empty window is "Not a verified zero", with "A longer window may have rows" on windowed checks (`finding_detail.tsx:747-785`).
-- A fallback source says so in one line: checks read from INFORMATION_SCHEMA (`primitives.tsx:558-567`).
-- Filters that don't apply are named: "Not narrowed by your Account filter…" (`primitives.tsx:585-593`) and "The Account filter doesn't apply to N of these M checks" (`scope.tsx:69-87`).
+- A fallback source says so in one line: checks read from INFORMATION_SCHEMA (`primitives.tsx:578-587`).
+- Filters that don't apply are named: "Not narrowed by your Account filter…" (`primitives.tsx:605-613`) and "The Account filter doesn't apply to N of these M checks" (`scope.tsx:69-87`).
 
 ### Rule 6: kinds are never added
 
