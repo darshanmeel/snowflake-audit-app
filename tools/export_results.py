@@ -1258,7 +1258,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         tag_sources_ok: list[str] = []
         tag_sources_failed: dict[str, str] = {}
         tag_sources_cut: list[str] = []
-        (work / "tags_src").mkdir()
+        (work / "tags_src").mkdir(exist_ok=True)  # a resumed run may have it already
         for name, text in load_tag_sources(sql_dir).items():
             try:
                 table, cut = _run_source(cur, name, text, windows=int(windows), ctx=ctx, max_rows=max_rows or DEFAULT_MAX_ROWS, sql_dir=sql_dir,

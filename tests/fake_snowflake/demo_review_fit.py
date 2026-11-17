@@ -615,7 +615,7 @@ class _S:
         for k in range(demo_storage.DROP_K + 15, demo_storage.DROP_K, -1):
             c = round(3.0 * self.rng.uniform(0.8, 1.2), 4)
             self.st.au("SEARCH_OPTIMIZATION_HISTORY", start_time=b.ts(k, 4), end_time=b.ts(k, 5), credits_used=c,
-                       index_id=46411, index_name="SO_OLD_LOOKUP", index_type="SEARCH_OPTIMIZATION",
+                       index_id=46411, index_name="SO_OLD_LOOKUP", index_type="Search Optimization Index",
                        base_table_id=46411, base_table_name="OLD_LOOKUP", schema_id=4309, schema_name="MARTS",
                        database_id=434, database_name="LEGACY_DW_DB")
             self.st.meter("SEARCH_OPTIMIZATION", b.ts(k, 4), c, 46411, "OLD_LOOKUP", "TABLE", "LEGACY_DW_DB", "MARTS")
@@ -639,7 +639,7 @@ class _S:
                  rating_type="storage", service_type="STORAGE")
 
     def org_hybrid(self) -> None:
-        """FAKE_EU also keeps hybrid tables: a second storage service type on the same account and bill."""
+        """FAKE_EU also keeps hybrid tables: a second storage line on the same account's bill."""
         b = self.b
         sdh = self.w.rows.get(("organization_usage", "STORAGE_DAILY_HISTORY"), [])
         cur = self.w.rows.get(("organization_usage", "USAGE_IN_CURRENCY_DAILY"), [])
@@ -652,8 +652,7 @@ class _S:
             if b.back(k) not in days:
                 continue
             tb = 0.3 * (1 + 0.0005 * (365 - k))
-            b.ou("STORAGE_DAILY_HISTORY", **dict(tpl, service_type="HYBRID_TABLE_STORAGE", usage_date=b.back(k),
-                                                  average_bytes=tb * TB))
+            # STORAGE_DAILY_HISTORY lists only STORAGE and STORAGE_READER; hybrid storage shows on the invoice
             b.ou("USAGE_IN_CURRENCY_DAILY", **dict(ctpl, usage_date=b.back(k), usage=tb,
                                                    usage_in_currency=tb * data.STORAGE_PRICE_TB_DAY,
                                                    service_type="HYBRID_TABLE_STORAGE"))

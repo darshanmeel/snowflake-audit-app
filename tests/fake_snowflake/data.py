@@ -160,6 +160,9 @@ class World:
         if self.demo:
             from tests.fake_snowflake import demo_data
             demo_data.add(self)
+        # Totals, invoice lines and attribution follow from the primary figures, as in Snowflake.
+        from tests.fake_snowflake import derive
+        derive.finalize(self, STORAGE_PRICE_TB_DAY * derive.DAYS_PER_MONTH, ACCOUNT_LOCATOR)
 
     # ---- warehouses --------------------------------------------------------------------------
     def warehouses(self) -> None:
@@ -259,7 +262,7 @@ class World:
         for p in ["ALL", "SELECT", "INSERT", "UPDATE", "DELETE"]:
             self.grant(p, "TABLE", "RAW_DB.LANDING.ORDERS_RAW", "DEV_ROLE", schema_="LANDING", catalog="RAW_DB",
                        option=(p == "ALL"))
-        self.grant("SELECT", "SCHEMA", "ANALYTICS_DB.MARTS", "BI_ROLE", schema_="MARTS", catalog="ANALYTICS_DB")
+        self.grant("USAGE", "SCHEMA", "ANALYTICS_DB.MARTS", "BI_ROLE", schema_="MARTS", catalog="ANALYTICS_DB")
         for p in ["MANAGE GRANTS", "CREATE ROLE", "CREATE USER", "CREATE WAREHOUSE", "MONITOR USAGE",
                   "EXECUTE TASK", "IMPORT SHARE", "CREATE INTEGRATION"]:
             self.grant(p, "ACCOUNT", ACCOUNT_NAME, "SECURITYADMIN" if p.startswith("CREATE ROLE") or p == "MANAGE GRANTS"
@@ -622,7 +625,7 @@ class World:
             err, msg = rng.choice([(1003, "SQL compilation error: syntax error"),
                                    (2003, "Object does not exist or not authorized"),
                                    (100051, "Division by zero"),
-                                   (604, "Statement reached its statement or warehouse timeout")])
+                                   (630, "Statement reached its statement or warehouse timeout")])
         big = like in ("WH_ETL", "WH_ML") or rng.random() < 0.05
         scanned = int(rng.uniform(1e6, 5e9) * (20 if big else 1)) if qtype not in ("SHOW", "DESCRIBE", "USE") else 0
         spill_local = int(scanned * rng.uniform(0.05, 0.6)) if (big and rng.random() < w.get("spill", 0.15)) else 0
@@ -668,7 +671,7 @@ class World:
             queued_provisioning_time=queued_prov, queued_repair_time=0, queued_overload_time=queued_over,
             transaction_blocked_time=int(rng.uniform(1000, 60000)) if rng.random() < 0.01 else 0,
             child_queries_wait_time=0, query_retry_time=0, fault_handling_time=0,
-            bytes_scanned=scanned, percentage_scanned_from_cache=round(rng.uniform(0, 100) if rng.random() < 0.7 else 0, 2),
+            bytes_scanned=scanned, percentage_scanned_from_cache=round(rng.uniform(0, 1) if rng.random() < 0.7 else 0, 3),
             bytes_written=int(scanned * 0.05) if qtype in ("INSERT", "MERGE", "COPY", "CREATE_TABLE_AS_SELECT", "UPDATE") else 0,
             bytes_written_to_result=int(rng.uniform(1e3, 1e7)) if qtype == "SELECT" else 0,
             bytes_read_from_result=0, rows_produced=int(rng.uniform(1, 1e6)) if scanned else 0,
@@ -1014,7 +1017,7 @@ class World:
                         completed_time=when + dt.timedelta(seconds=dur) if st != "SKIPPED" else when,
                         query_start_time=when + dt.timedelta(seconds=1) if st != "SKIPPED" else None, state=st,
                         query_id=f"01t-{run_id}" if st != "SKIPPED" else None, error_code=err_code, error_message=err_msg,
-                        graph_version=gv + 1, run_id=run_id, root_task_id=root_id, scheduled_from="SCHEDULE" if pred is None else "TASK",
+                        graph_version=gv + 1, run_id=run_id, root_task_id=root_id, scheduled_from="SCHEDULE",  # a child task shows its root run's value
                         attempt_number=1, instance_id=1, graph_run_group_id=f"g{run_id}"))
             if pred is None and state != "suspended":
                 for d in self.days(min(runs_from, 100)):
@@ -1748,7 +1751,7 @@ class World:
                 continue                                     # demo warehouses: demo_show
             self.show("warehouses", _wh_show(dict(
                 name=w["name"], state="STARTED" if w["name"] in ("WH_ADHOC", "WH_IDLE") else "SUSPENDED", type=w["type"],
-                size=w["size"], min_cluster_count=w["min"], max_cluster_count=w["max"], started_clusters=1 if w["name"] == "WH_ADHOC" else 0,
+                size=w["size"], min_cluster_count=w["min"], max_cluster_count=w["max"], started_clusters=1 if w["name"] in ("WH_ADHOC", "WH_IDLE") else 0,
                 running=0, queued=0, is_default="N", is_current="N",
                 auto_suspend=w["suspend"] if w["suspend"] else None, auto_resume="true", available="", provisioning="",
                 quiescing="", other="", created_on=_t(self.day(600), 9), resumed_on=_t(self.day(1), 9),

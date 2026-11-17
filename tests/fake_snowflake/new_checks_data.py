@@ -503,7 +503,7 @@ def security(b: _B) -> None:
 
     # lineage of sensitive columns: tagged source to untagged target (WARN), masked source (CRITICAL), tagged target (OK)
     def tag(table, col, category):
-        b.au("TAG_REFERENCES", tag_database="SNOWFLAKE", tag_schema="CORE", tag_id=1, tag_name="SEMANTIC_CATEGORY",
+        b.au("TAG_REFERENCES", tag_database="SNOWFLAKE", tag_schema="CORE", tag_id=None, tag_name="SEMANTIC_CATEGORY",
              tag_value=category, object_database="ANALYTICS_DB", object_schema="LINEAGE", object_id=1,
              object_name=table, object_deleted=None, domain="COLUMN", column_id=1, column_name=col,
              apply_method="MANUAL")

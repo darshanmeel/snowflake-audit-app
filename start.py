@@ -57,7 +57,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--timeout-minutes", type=int, default=None, metavar="N",
                     help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)")
     ap.add_argument("--resume", nargs="?", const="", default=None, metavar="STAMP",
-                    help="carry on an export that was cut short; alone it lists them to pick from")
+                    help="carry on a stopped export: the latest, or the one named")
+    ap.add_argument("--rerun", nargs="*", default=None, metavar="CHECK",
+                    help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest")
     ap.add_argument("--deep", action="store_true",
                     help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
     ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
@@ -263,23 +265,66 @@ def unfinished_runs() -> list[tuple[str, dict, int]]:
 
 
 def pick_resume(wanted: str) -> str:
-    """The stamp to resume: the one named, else the user's pick from the list."""
+    """The stamp to resume: the one named, else the latest stopped export."""
     runs = unfinished_runs()
     if not runs:
-        raise Stop("No cut-short export to resume. Run python start.py --refresh for a new one.")
-    if wanted:
-        stamp = wanted.removesuffix(".tmp")
-        if stamp not in [r[0] for r in runs]:
-            raise Stop(f"No cut-short export {stamp}. These can be resumed: {', '.join(r[0] for r in runs)}")
-        return stamp
-    print("\nExports cut short:")
-    for i, (stamp, info, done) in enumerate(runs, 1):
-        print(f"  {i}. {stamp}: {info['windows']} days{', deep' if info.get('deep') else ''}, "
-              f"{done} of {info.get('total', '?')} checks done")
-    choice = input(f"Which one to resume? [1-{len(runs)}, Enter = 1]: ").strip() or "1"
-    if not choice.isdigit() or not 1 <= int(choice) <= len(runs):
-        raise Stop("No export picked.")
-    return runs[int(choice) - 1][0]
+        raise Stop("No stopped export to resume. Run python start.py --refresh for a new one, or --rerun to "
+                   "run the failed checks of the last one again.")
+    stamp = wanted.removesuffix(".tmp") if wanted else runs[0][0]
+    match = [r for r in runs if r[0] == stamp]
+    if not match:
+        raise Stop(f"No stopped export {stamp}. These can be resumed: {', '.join(r[0] for r in runs)}")
+    _, info, done = match[0]
+    print(f"\nResuming {stamp}: {info['windows']} days{', deep' if info.get('deep') else ''}, "
+          f"{done} of {info.get('total', '?')} checks done." + (f" Others: {', '.join(r[0] for r in runs[1:])}" if len(runs) > 1 else ""),
+          flush=True)
+    return stamp
+
+
+def prepare_rerun(ids: list[str]) -> str:
+    """A new stopped export made from the latest finished one: every check is kept except the ones to
+    run again (the named ones, else those that failed or timed out, plus checks it never had), so
+    --resume runs just those, with that export's window, deep setting and cut-off."""
+    import datetime as dt
+    import json
+    import shutil
+    from app.core import datasource, registry
+    sys.path.insert(0, str(ROOT / "tools"))
+    import export_results as ex  # noqa: E402 - tools/ is not a package
+    base = datasource.data_dir() / "results"
+    done = sorted((d for d in base.glob("*") if d.is_dir() and not d.name.endswith(".tmp") and (d / "manifest.json").exists()),
+                  reverse=True)
+    if not done:
+        raise Stop("No finished export to rerun checks from. Run python start.py --refresh first.")
+    src = done[0]
+    manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
+    findings = manifest.get("findings") or {}
+    known = {s.query_id for s in registry.load_registry()}
+    unknown = sorted(set(ids) - known)
+    if unknown:
+        raise Stop(f"No check called {', '.join(unknown)}.")
+    again = set(ids) if ids else {q for q, e in findings.items() if e.get("status") == "failed"} | (known - set(findings))
+    if not again:
+        raise Stop(f"Nothing to rerun: no check failed or timed out in {src.name}. Name checks to rerun: --rerun ID ...")
+    stamp = datasource.results_stamp(dt.datetime.now(dt.timezone.utc))
+    work = base / f"{stamp}.tmp"
+    shutil.rmtree(work, ignore_errors=True)  # one prepared this same second and never run
+    shutil.copytree(src, work)
+    for name in ("manifest.json", "report.md"):
+        (work / name).unlink(missing_ok=True)
+    for q in again:
+        (work / "findings" / f"{q}.parquet").unlink(missing_ok=True)
+    days = int(manifest.get("days") or 30)
+    labels = manifest.get("window_coverage") or {}
+    ex.write_run_info(work, now=dt.datetime.fromisoformat(str(manifest["as_of"]).replace("Z", "+00:00")), windows=days,
+                      deep=bool(manifest.get("deep")), all_windows=days > 7 and "7" in labels, total=len(known))
+    with open(work / ex.PROGRESS_FILE, "w", encoding="utf-8") as fh:
+        for q, e in findings.items():
+            if q not in again:
+                fh.write(json.dumps({"qid": q, "entry": e}, default=str) + "\n")
+    print(f"\nRerunning {len(again)} check{'s' if len(again) != 1 else ''} of {src.name} "
+          f"({', '.join(sorted(again)[:8])}{' ...' if len(again) > 8 else ''}); the other results are kept.", flush=True)
+    return stamp
 
 
 def export(args: argparse.Namespace) -> int:
@@ -302,8 +347,10 @@ def export(args: argparse.Namespace) -> int:
             raise Stop(f"Edit {DOTENV}, or delete it to be asked again, then run python start.py.")
         env = ask_env(force=True)
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
-    if args.resume is not None:
-        cmd += ["--resume", pick_resume(args.resume)]  # its window and deep setting come from the run itself
+    if args.rerun is not None:
+        cmd += ["--resume", prepare_rerun(args.rerun)]  # its window and deep setting come from that export
+    elif args.resume is not None:
+        cmd += ["--resume", pick_resume(args.resume)]
     if args.workers:
         cmd += ["--workers", str(args.workers)]
     if args.deep:
@@ -322,7 +369,7 @@ def export(args: argparse.Namespace) -> int:
 
 def run_inside(args: argparse.Namespace) -> int:
     sys.path.insert(0, str(ROOT))
-    if args.refresh or args.resume is not None or not has_data():
+    if args.refresh or args.resume is not None or args.rerun is not None or not has_data():
         rc = export(args)
         if rc:
             return rc
