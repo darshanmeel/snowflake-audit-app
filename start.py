@@ -4,6 +4,7 @@
     python start.py                 set up, sign in, export 7 days, load, open the app
     python start.py --windows 90    the same with 90 days
     python start.py --refresh       export again even when data is already loaded
+    python start.py --workers 4     4 checks at once (browser sign-in: one tab per session, one after another)
 
 First run: makes .venv, installs requirements.txt, and asks for the account, user, role, warehouse
 and private key file (blank key = sign in through the browser), saved in the git-ignored .env.
@@ -51,6 +52,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="start.py", description=__doc__.splitlines()[0])
     ap.add_argument("--windows", type=int, default=7, metavar="DAYS", help="days of history to export (7, the fastest)")
     ap.add_argument("--refresh", action="store_true", help="export again even when data is already loaded")
+    ap.add_argument("--workers", type=int, default=None, metavar="N",
+                    help="checks run at once (default 4, or 1 with browser sign-in; each session signs in once)")
     ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser")
     ap.add_argument(INNER, action="store_true", help=argparse.SUPPRESS)
@@ -241,7 +244,10 @@ def export(args: argparse.Namespace) -> int:
     while True:
         key_passphrase(env)
         if not env.get("SNOWFLAKE_PRIVATE_KEY_FILE") and not env.get("SNOWFLAKE_PASSWORD"):
-            print("\nBrowser sign-in: a browser tab opens to sign in. The checks then run one at a time.", flush=True)
+            many = args.workers and args.workers > 1
+            print("\nBrowser sign-in: a browser tab opens to sign in. "
+                  + (f"The export then opens {args.workers + 1} more, one after another: setup and each of the {args.workers} sessions."
+                     if many else "The checks then run one at a time."), flush=True)
         problem = check_sign_in(env)
         if not problem:
             break
@@ -250,6 +256,8 @@ def export(args: argparse.Namespace) -> int:
             raise Stop(f"Edit {DOTENV}, or delete it to be asked again, then run python start.py.")
         env = ask_env(force=True)
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
+    if args.workers:
+        cmd += ["--workers", str(args.workers)]
     rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "AUDIT_FROM_START": "1"}).returncode
     if not rc:
         remove_old_results()
