@@ -3,6 +3,7 @@
 -- domain: compute   tier: standard
 -- windowed: yes
 -- pre: SHOW WAREHOUSES
+-- fix_sql: ALTER WAREHOUSE {warehouse_name|ident} SET WAREHOUSE_SIZE = '{suggested_size|upper}';
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY,
 --   SHOW WAREHOUSES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES

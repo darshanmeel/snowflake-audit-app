@@ -220,6 +220,14 @@ def transfer_rates(params: dict) -> dict:
             "transfer_other_cloud_usd_tb": params.get("other_cloud_usd_per_tb")}
 
 
+# The access log reads as far back as the rest of the export: its look-back is the export window.
+LOOKBACK_FOLLOWS_WINDOW = {"sf_use_access_log", "sf_use_access_hours"}
+
+
+def with_window(qid: str, params: dict, windows: int) -> dict:
+    return {**params, "lookback_days": int(windows)} if qid in LOOKBACK_FOLLOWS_WINDOW else params
+
+
 def render(text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path = SQL_DIR) -> str:
     """Resolve includes, context placeholders and :params into one runnable statement."""
     def include(m):
@@ -527,6 +535,7 @@ def account_context(cur, *, as_of: dt.date, credit_price: float | None,
               "ai": [ai_credit_price, "cli" if ai_credit_price is not None else None]}
     by_type: dict = {}
     sheet: dict = {}
+    storage_rate = None
     if any(v[0] is None for v in prices.values()):
         try:
             rates = run_sql(cur, org_rate_sql(row["a"], as_of)).to_pylist()
@@ -539,19 +548,28 @@ def account_context(cur, *, as_of: dt.date, credit_price: float | None,
                      if r.get("rate") is not None}
         except Exception:  # noqa: BLE001 -- the rate sheet is optional; the invoice average stands
             sheet = {}
+        try:
+            found_rate = run_sql(cur, storage_rate_sql(row["a"], as_of)).to_pylist()[0]
+            storage_rate = found_rate if found_rate.get("rate") is not None else None
+        except Exception:  # noqa: BLE001 -- no stored-bytes view: storage falls back to the settings price
+            storage_rate = None
     invoice = {"credit": "compute", "storage": "storage", "ai": "ai"}
     setting = {"credit": "credit_price_usd", "storage": "storage_price_usd_tb_month", "ai": "ai_credit_price_usd"}
     for key, slot in prices.items():
         if slot[0] is not None:
             continue
-        found = by_type.get(invoice[key])
+        found = by_type.get(invoice[key]) if key != "storage" else storage_rate
         if key != "storage" and sheet.get(invoice[key]) is not None:
             slot[:] = [float(sheet[invoice[key]]["rate"]), "rate_sheet_daily"]
         elif found is not None:
             rate = float(found["rate"])
-            slot[:] = [rate * DAYS_PER_MONTH if key == "storage" else rate, "usage_in_currency_daily"]
+            slot[:] = [rate, "usage_in_currency_daily"]
         elif settings.get(setting[key]):
             slot[:] = [float(settings[setting[key]]), "settings"]
+    # list storage is about $20-40 per TB-month; far outside that, a unit was misread somewhere
+    if prices["storage"][0] is not None and not 5 <= prices["storage"][0] <= 100:
+        print(f"note: storage price {prices['storage'][0]:.2f} USD per TB-month ({prices['storage'][1]}) is far from "
+              "the usual 20-40; check it, or pass --storage-price", file=sys.stderr)
     return {"account_id": row["a"], "account_name": row.get("n") or row["a"], "true_account_name": row.get("n"),
             "organization_name": row.get("o"),
             "region": region,
@@ -563,15 +581,46 @@ def account_context(cur, *, as_of: dt.date, credit_price: float | None,
             "include_snowflake_tasks": bool(settings.get("include_snowflake_tasks", False))}
 
 
+def storage_rate_sql(account_locator: str, as_of: dt.date) -> str:
+    """USD per TB-month of storage: the invoice's storage dollars over the TB actually stored on the same
+    days (ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY, in bytes). The invoice view's own storage USAGE unit is not documented (TB per
+    day or a share of a TB-month), so it is never used; times 30 on it read 30 times too high."""
+    end, start = f"CAST('{as_of.isoformat()}' AS DATE)", f"DATEADD(day, -90, CAST('{as_of.isoformat()}' AS DATE))"
+    return f"""
+WITH c AS (
+  SELECT usage_date, SUM(usage_in_currency) AS usd
+  FROM SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY
+  WHERE account_locator = {_literal(account_locator)} AND currency = 'USD'
+    AND LOWER(rating_type) = 'storage' AND LOWER(billing_type) = 'consumption'
+    AND COALESCE(is_adjustment, FALSE) = FALSE AND COALESCE(LOWER(balance_source), '') <> 'overage'
+    AND usage_date >= {start} AND usage_date < {end}
+  GROUP BY 1
+),
+s AS (
+  -- the org view the bill is made from: the same account and bytes (reader accounts too) as the $ above
+  SELECT usage_date, SUM(average_bytes) / POWER(1024, 4) AS tb
+  FROM SNOWFLAKE.ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY
+  WHERE account_locator = {_literal(account_locator)} AND service_type IN ('STORAGE', 'STORAGE_READER')
+    AND usage_date >= {start} AND usage_date < {end}
+  GROUP BY 1
+)
+SELECT SUM(c.usd) / NULLIF(SUM(s.tb), 0) * {DAYS_PER_MONTH} AS rate, COUNT(*) AS days
+FROM c JOIN s ON s.usage_date = c.usage_date
+"""
+
+
 def org_rate_sql(account_locator: str, as_of: dt.date) -> str:
     """Effective USD per credit (and per TB-day of storage) over the last 90 days of the invoice view.
 
     Only priced consumption counts: rating_type compute or storage, billing_type consumption (rebates,
     support and deployment fees are not the price of a credit), not an adjustment, and not overage
-    (on-demand overage is billed at another rate). AI service types are left out of the compute rate;
-    rating_type AI_COMPUTE (AI credits) gives the AI rate."""
+    (on-demand overage is billed at another rate). AI service types are left out of the compute rate:
+    they and rating_type AI_COMPUTE give the AI rate."""
     return f"""
-SELECT CASE LOWER(rating_type) WHEN 'ai_compute' THEN 'ai' ELSE LOWER(rating_type) END AS usage_kind,
+-- AI service types billed as rating_type compute are AI credits too, at the contract's credit rate
+SELECT CASE LOWER(rating_type) WHEN 'ai_compute' THEN 'ai'
+         WHEN 'compute' THEN IFF(REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'), 'ai', 'compute')
+         ELSE LOWER(rating_type) END AS usage_kind,
        SUM(usage_in_currency) / NULLIF(SUM(usage), 0) AS rate,
        SUM(usage) AS usage,
        COUNT(DISTINCT usage_date) AS days
@@ -584,7 +633,6 @@ WHERE account_locator = {_literal(account_locator)} AND currency = 'USD'
   AND LOWER(billing_type) = 'consumption'
   AND COALESCE(is_adjustment, FALSE) = FALSE
   AND COALESCE(LOWER(balance_source), '') <> 'overage'
-  AND (LOWER(rating_type) = 'ai_compute' OR NOT REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'))
 GROUP BY 1
 """
 
@@ -920,6 +968,19 @@ def render_report(manifest: dict, started: str, finished: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def finish_folder(work: Path, out_dir: Path) -> None:
+    """Moves the finished export into place. On Windows an antivirus or indexer scan of the files just
+    written can refuse the rename for a few seconds: retry, then copy, so a finished export is never lost."""
+    for _ in range(10):
+        try:
+            os.rename(work, out_dir)
+            return
+        except PermissionError:
+            time.sleep(2)
+    shutil.copytree(work, out_dir)
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                credit_price: float | None = None, storage_price: float | None = None,
                ai_credit_price: float | None = None, use_fallbacks: bool = False,
@@ -1064,7 +1125,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     blocked_why = fallback_blocked(head, ctx)
                     if blocked_why:
                         raise ExportConfigError(blocked_why)
-                    params = params_for(qid, thresholds)
+                    params = with_window(qid, params_for(qid, thresholds), windows)
                     cap = row_cap(params, max_rows, DEFAULT_MAX_ROWS)
                     table, truncated = _run_check(
                         worker_cursor(), qid, fb, labels_days=labels_days, params=params,
@@ -1103,7 +1164,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                          "duration_s": 0.0, "domain": _domain(qid, text)}
             else:
                 try:
-                    params = params_for(qid, thresholds)
+                    params = with_window(qid, params_for(qid, thresholds), windows)
                     cap = row_cap(params, max_rows, DEFAULT_MAX_ROWS)
                     table, truncated = _run_check(
                         worker_cursor(), qid, text, labels_days=labels_days, params=params,
@@ -1202,7 +1263,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         render_report(manifest, now.strftime("%Y-%m-%dT%H:%M:%SZ"), finished), encoding="utf-8")
     if out_dir.exists():
         shutil.rmtree(out_dir)
-    os.rename(work, out_dir)
+    finish_folder(work, out_dir)
     return manifest
 
 

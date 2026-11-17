@@ -10,7 +10,8 @@
 --   (SHOW returns only those)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :warn_usd (default 50) usd: at or above this the row reads WARN; :crit_usd (default 500) usd:
---   at or above this the row reads CRITICAL
+--   at or above this the row reads CRITICAL; :min_unmonitored_usd (default 5) usd: least a reader with
+--   no resource monitor must spend before that alone flags it
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one reader (managed) account this provider account created. Reader accounts have
@@ -19,7 +20,7 @@
 --   the reader account; successful_logins / login_users show whether anyone still uses it.
 -- healthy: status = OK when the reader account is used, capped by a resource monitor and spends under
 --   warn_usd.
--- investigate_if: WARN when it spent >= warn_usd, spent anything with no resource monitor, or nobody
+-- investigate_if: WARN when it spent >= warn_usd, spent >= min_unmonitored_usd with no resource monitor, or nobody
 --   signed in during the window (older than the window); CRITICAL when it spent >= crit_usd, or spent
 --   >= warn_usd with no resource monitor.
 -- actions: 1) drop reader accounts nobody signs in to (DROP MANAGED ACCOUNT) (free); 2) create a
@@ -96,6 +97,9 @@ j AS (
 ),
 scored AS (
   SELECT j.*, credits * __CREDIT_PRICE__ AS usd,
+         -- a few cents with no monitor is not worth a flag; unpriced spend still counts
+         resource_monitors = 0 AND credits > 0
+           AND (credits * __CREDIT_PRICE__ >= :min_unmonitored_usd OR __CREDIT_PRICE__ IS NULL) AS unmonitored,
          (is_live AND successful_logins = 0
           AND COALESCE(created_on, '1970-01-01'::TIMESTAMP_LTZ) < DATEADD(day, -:period_days, __AS_OF_DATE__)) AS unused
   FROM j
@@ -108,12 +112,12 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
          IFF(unused, 'no sign-in in ' || :period_days || ' days', NULL),
-         IFF(credits > 0 AND resource_monitors = 0, 'spends with no resource monitor', NULL),
+         IFF(unmonitored, 'spends with no resource monitor', NULL),
          IFF(usd >= :warn_usd, ROUND(usd) || ' USD billed to this account', NULL)), '; ') AS reasons,
        CASE WHEN __CREDIT_PRICE__ IS NULL AND credits > 0 THEN 'unpriced' END AS not_assessed_reason,
        CASE
          WHEN usd >= :crit_usd OR (usd >= :warn_usd AND resource_monitors = 0) THEN 'CRITICAL'
-         WHEN usd >= :warn_usd OR (credits > 0 AND resource_monitors = 0) OR unused THEN 'WARN'
+         WHEN usd >= :warn_usd OR unmonitored OR unused THEN 'WARN'
          WHEN __CREDIT_PRICE__ IS NULL AND credits > 0 THEN 'NOT_ASSESSED'
          ELSE 'OK'
        END AS status

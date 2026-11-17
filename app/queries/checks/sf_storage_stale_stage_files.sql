@@ -8,8 +8,8 @@
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; an AWS or Azure account (the view is not supported
 --   on GCP)
 -- params: :stale_days (default 60) days: a stage whose newest file is older than this is stale;
---   :warn_usd_month (default 5) usd per month: a flagged stage at or above this reads WARN;
---   :crit_usd_month (default 100) usd per month: a flagged stage at or above this reads CRITICAL
+--   :warn_usd_month (default 50) usd per month: a flagged stage at or above this reads WARN;
+--   :crit_usd_month (default 500) usd per month: a flagged stage at or above this reads CRITICAL
 -- empty_if: role_cannot_see, view_missing, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. That a user stage lists the user id in ENTITY_ID is taken

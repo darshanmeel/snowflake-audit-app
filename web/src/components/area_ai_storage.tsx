@@ -278,7 +278,7 @@ function ServiceDaysChart({ s, what, w, grain, setGrain }: { s: ServiceDays; wha
   }
   return (
     <>
-      <div className="ais-grain-row"><GrainSwitch value={grain} onChange={setGrain} /></div>
+      <div className="ais-grain-row"><GrainSwitch value={grain} onChange={setGrain} days={s.days.length} /></div>
       {body}
     </>
   );
@@ -287,7 +287,7 @@ function ServiceDaysChart({ s, what, w, grain, setGrain }: { s: ServiceDays; wha
 /** "AI spend 5.9% of bill ▲ +221%" from one service row of sf_ai_services_spend_trend. */
 function serviceShare(rows: Row[], c: Chk, service: string, word: string, spark: number[] | null, w: string | null): Partial<IssueTileProps> {
   const mine = rows.filter((x) => String(x.service_type || "").toUpperCase() === service);
-  if (!mine.length) return { headline: "0%", unit: " of bill", cause: `No ${word} billed in ${w || "the window"}` };
+  if (!mine.length) return { headline: "0%", unit: " of credits billed", cause: `No ${word} billed in ${w || "the window"}` };
   const s = spendOf(mine, c.disc, "est_current_usd_list", "current_credits");
   const cur = mine.reduce((a, r) => a + s.val(r), 0);
   const prev = mine.reduce((a, r) => a + (s.priced ? numOrZero(r.est_previous_usd_list) * (1 - c.disc) : numOrZero(r.previous_credits)), 0);
@@ -296,7 +296,7 @@ function serviceShare(rows: Row[], c: Chk, service: string, word: string, spark:
   const credits = mine.reduce((a, r) => a + numOrZero(r.current_credits), 0);
   return {
     headline: mine.length === 1 ? fmtShare(numOrZero(mine[0].share_of_bill_pct)) : fmtShare(pctOf(credits, bill)),
-    unit: " of bill",
+    unit: " of credits billed",
     trend: changeChip(cur, prev, mine.some(isFlagged)),
     cause: (
       <span className="ais-spark-cause">
@@ -354,8 +354,9 @@ export function ApAiCortex(p: ApPageProps) {
   const spark = aiDays.spark;
   const [grain, setGrain] = React.useState<Grain>("day");
   const w = useWindowLabel(p);
-  // sf_ai_services_spend_trend reads up to the export date, today included: name the same days the chart draws.
-  const wAi = spanLabel(aiDays.days, aiDays.partial) || w;
+  // sf_ai_services_spend_trend stops 2 settle days before the export date: name the days it covers.
+  const AI_SETTLE_DAYS = 2;
+  const wAi = spanLabel(aiDays.days.slice(0, Math.max(0, aiDays.days.length - AI_SETTLE_DAYS)), []) || w;
   const aiRows = (trend.rows || []).filter((r) => String(r.service_type || "").toUpperCase() === "AI_SERVICES");
   const aiCur = sumCol(aiRows, "current_credits"), aiPrev = sumCol(aiRows, "previous_credits");
   const ptIdle = (pt.rows || []).filter((r) => isFlagged(r) && numOrZero(r.idle_days) > 0);
@@ -939,10 +940,18 @@ export function ApStorageUnused(p: ApPageProps) {
   const [writeView, setWriteView] = React.useState<"written" | "idle">("written");
   const w = useWindowLabel(p);
   const asOf = p.meta && p.meta.as_of_date ? String(p.meta.as_of_date).slice(0, 10) : null;
-  const monthOf = (c: Chk) => (c.rows ? tileMoney(c.f) : null);
-  const parts = [[unused, "in tables never read"], [churn, "in tables rewritten but never read"], [dropped, "in dropped tables still billed"]] as [Chk, string][];
+  // Each part less what another storage check already prices for the same tables, so the parts add up
+  // to the Waste & savings figure; a part left at about $0 is dropped.
+  const monthOf = (c: Chk) => {
+    const f = c.f, m = f && f.money;
+    if (!c.rows || !f || !m || f.money_reason === "unpriced" || m.usd == null) return null;
+    const net = Number(m.usd) - numOrZero(m.overlap_usd);
+    return net >= 0.5 ? `${upToWord(f)}${fmtMoneyOf(m, net, 0)}` : null;
+  };
+  const parts = [[unused, "in tables never read"], [churn, "in tables rewritten but never read"], [dropped, "in dropped tables that can be freed"]] as [Chk, string][];
   const said = parts.map(([c, x], i) => { const v = monthOf(c); return v ? `${v}${i === 0 ? " a month" : ""} ${x}` : null; }).filter(Boolean);
-  useLede(p, unused.loading || churn.loading || dropped.loading, said.length ? `Storage nobody reads costs ${said.join(", ")}.` : null);
+  const counted = parts.some(([c]) => numOrZero(c.f && c.f.money && c.f.money.overlap_usd) > 0);
+  useLede(p, unused.loading || churn.loading || dropped.loading, said.length ? `Storage nobody reads costs ${said.join(", ")}${counted ? ", each table counted once" : ""}.` : null);
   return (
     <div className="ais-page cx-c">
       <SummaryTileRow compact>
@@ -954,9 +963,10 @@ export function ApStorageUnused(p: ApPageProps) {
           const fl = rows.filter(isFlagged);
           return fl.length ? `${fmtSize(sumCol(fl, "time_travel_gb") + sumCol(fl, "failsafe_gb"))} of history kept for tables nobody reads.` : "None flagged.";
         }} />
-        <MoneyTile c={dropped} label="Dropped, still billed" cause={(rows) => {
+        <MoneyTile c={dropped} label="Dropped, can be freed" cause={(rows) => {
           const next = rows.map((r) => (r.purge_by ? String(r.purge_by).slice(0, 10) : null)).filter((d): d is string => !!d && (!asOf || d >= asOf)).sort()[0];
-          return next ? `Fail-safe cannot be freed early; the next one leaves the bill ${fmtDayShort(next)}.` : "Fail-safe end dates unknown.";
+          const billed = isPriced(rows) ? `${fmtMoney(sumCol(rows, "est_storage_usd_month") * (1 - dropped.disc), 0)} a month still billed. ` : "";
+          return `${billed}${next ? `Fail-safe cannot be freed early; the next one leaves the bill ${fmtDayShort(next)}.` : "Fail-safe end dates unknown."}`;
         }} />
         <MoneyTile c={clones} label="Clones nobody reads" cause={(rows) => {
           const gb = rows.filter(isFlagged).reduce((a, r) => a + numOrZero(r.own_gb) + numOrZero(r.retained_for_clone_gb), 0);
@@ -1080,8 +1090,9 @@ export function ApStorageRetention(p: ApPageProps) {
       <SummaryTileRow compact>
         <CheckTile c={tt} label="History share" build={(rows) => {
           const s = sums(rows);
+          // Only tables holding Time Travel are listed, so this is their share, not the account's.
           return {
-            headline: fmtShare(pctOf(s.t + s.f, s.a + s.t + s.f)), unit: "of bytes",
+            headline: fmtShare(pctOf(s.t + s.f, s.a + s.t + s.f)), unit: "of bytes on tables with Time Travel",
             base: `Time Travel ${fmtSize(gbOf(s.t))} · Fail-safe ${fmtSize(gbOf(s.f))}.`,
             cause: `${fmtInt(rows.filter(isFlagged).length)} of ${fmtInt(rows.length)} tables flagged.`,
           };
@@ -1220,7 +1231,7 @@ export function ApStorageBackups(p: ApPageProps) {
   const bkPriced = isPriced(bkRows);
   const neverUsd = sumCol(never, "est_storage_usd_month") * (1 - bk.disc);
   useLede(p, bk.loading, bk.rows && bkRows.length
-    ? `${fmtInt(never.length)} of ${fmtInt(bkRows.length)} backup sets have nothing that expires them${never.length ? `, so they can grow to ${fmtSize(gbOf(sumCol(never, "retained_bytes_upper")))}${bkPriced ? ` and up to ${fmtMoney(neverUsd, 0)} a month` : ""}` : ""}.`
+    ? `${fmtInt(never.length)} of ${fmtInt(bkRows.length)} backup sets have nothing that expires them${never.length ? `, so they can grow to ${fmtSize(gbOf(sumCol(never, "retained_bytes_upper")))}${bkPriced ? `, up to ${fmtMoney(neverUsd, 0)} a month beyond what their tables bill` : ""}` : ""}.`
     : null);
   return (
     <div className="ais-page cx-c">
@@ -1229,9 +1240,9 @@ export function ApStorageBackups(p: ApPageProps) {
           const usd = sumCol(rows, "est_storage_usd_month") * (1 - c.disc);
           const gb = gbOf(sumCol(rows, "retained_bytes_upper"));
           return {
-            headline: isPriced(rows) ? fmtMoney(usd, 0) : fmtSize(gb), unit: isPriced(rows) ? "/ month at most" : "at most",
-            base: `All ${plural(rows.length, "set")} · up to ${fmtSize(gb)}.`,
-            cause: "An upper bound: a backup shares bytes with its table until the table changes.",
+            headline: isPriced(rows) ? fmtMoney(usd, 0) : fmtSize(gb), unit: isPriced(rows) ? "/ month at most, beyond the tables" : "at most",
+            base: `All ${plural(rows.length, "set")} · up to ${fmtSize(gb)} in all.`,
+            cause: "Changes since the first backup only: until its table changes, a backup shares the table's bytes.",
           };
         }} />
         <CheckTile c={bk} label="Sets that never expire" badge build={(rows) => {

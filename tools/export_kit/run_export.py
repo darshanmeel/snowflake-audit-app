@@ -712,13 +712,14 @@ def rate_sheet_sql(account_locator: str, as_of: dt.date) -> str:
     return f"""
 SELECT kind AS usage_kind, MAX_BY(effective_rate, "DATE") AS rate
 FROM (
-  SELECT IFF(LOWER(rating_type) = 'ai_compute', 'ai', 'compute') AS kind, "DATE", effective_rate
+  SELECT IFF(LOWER(rating_type) = 'ai_compute' OR REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'), 'ai', 'compute') AS kind, "DATE", effective_rate
   FROM SNOWFLAKE.ORGANIZATION_USAGE.RATE_SHEET_DAILY
   WHERE account_locator = {_literal(account_locator)} AND currency = 'USD'
     AND "DATE" < CAST('{as_of.isoformat()}' AS DATE)
     AND LOWER(billing_type) = 'consumption' AND COALESCE(is_adjustment, FALSE) = FALSE
     AND (LOWER(rating_type) = 'ai_compute'
-         OR (LOWER(rating_type) = 'compute' AND service_type = 'WAREHOUSE_METERING'))
+         OR (LOWER(rating_type) = 'compute' AND (service_type = 'WAREHOUSE_METERING'
+                                                  OR REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'))))
 )
 GROUP BY kind
 """
@@ -916,6 +917,14 @@ def load_shims(queries: Path) -> dict[str, tuple[dict, str]]:
     return out
 
 
+# The access log reads as far back as the rest of the export: its look-back is the export window.
+LOOKBACK_FOLLOWS_WINDOW = {"sf_use_access_log", "sf_use_access_hours"}
+
+
+def with_window(qid: str, params: dict, windows: int) -> dict:
+    return {**params, "lookback_days": int(windows)} if qid in LOOKBACK_FOLLOWS_WINDOW else params
+
+
 def render(text: str, *, days: int, params: dict, ctx: dict) -> str:
     """Fill :params and the __PLACEHOLDERS__ into one runnable statement."""
     values = dict(params, period_days=days)
@@ -1079,12 +1088,43 @@ def detect_edition(cur) -> dict:
     return {"edition": None, "source": None, "evidence": []}
 
 
+def storage_rate_sql(account_locator: str, as_of: dt.date) -> str:
+    """USD per TB-month of storage: the invoice's storage dollars over the TB actually stored on the same
+    days (ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY, in bytes). The invoice view's own storage USAGE unit is not documented (TB per
+    day or a share of a TB-month), so it is never used; times 30 on it read 30 times too high."""
+    end, start = f"CAST('{as_of.isoformat()}' AS DATE)", f"DATEADD(day, -90, CAST('{as_of.isoformat()}' AS DATE))"
+    return f"""
+WITH c AS (
+  SELECT usage_date, SUM(usage_in_currency) AS usd
+  FROM SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY
+  WHERE account_locator = {_literal(account_locator)} AND currency = 'USD'
+    AND LOWER(rating_type) = 'storage' AND LOWER(billing_type) = 'consumption'
+    AND COALESCE(is_adjustment, FALSE) = FALSE AND COALESCE(LOWER(balance_source), '') <> 'overage'
+    AND usage_date >= {start} AND usage_date < {end}
+  GROUP BY 1
+),
+s AS (
+  -- the org view the bill is made from: the same account and bytes (reader accounts too) as the $ above
+  SELECT usage_date, SUM(average_bytes) / POWER(1024, 4) AS tb
+  FROM SNOWFLAKE.ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY
+  WHERE account_locator = {_literal(account_locator)} AND service_type IN ('STORAGE', 'STORAGE_READER')
+    AND usage_date >= {start} AND usage_date < {end}
+  GROUP BY 1
+)
+SELECT SUM(c.usd) / NULLIF(SUM(s.tb), 0) * {DAYS_PER_MONTH} AS rate, COUNT(*) AS days
+FROM c JOIN s ON s.usage_date = c.usage_date
+"""
+
+
 def org_rate_sql(account_locator: str, as_of: dt.date) -> str:
     """Effective USD per credit, per AI credit and per TB-day over 90 days of priced consumption
     (no overage or fees). The view stores rating and billing types in upper case."""
     day = as_of.isoformat()
     return f"""
-SELECT CASE LOWER(rating_type) WHEN 'ai_compute' THEN 'ai' ELSE LOWER(rating_type) END AS usage_kind,
+-- AI service types billed as rating_type compute are AI credits too, at the contract's credit rate
+SELECT CASE LOWER(rating_type) WHEN 'ai_compute' THEN 'ai'
+         WHEN 'compute' THEN IFF(REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'), 'ai', 'compute')
+         ELSE LOWER(rating_type) END AS usage_kind,
        SUM(usage_in_currency) / NULLIF(SUM(usage), 0) AS rate,
        SUM(usage) AS usage, COUNT(DISTINCT usage_date) AS days
 FROM SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY
@@ -1093,7 +1133,6 @@ WHERE account_locator = {_literal(account_locator)} AND currency = 'USD'
   AND LOWER(rating_type) IN ('compute', 'storage', 'ai_compute') AND LOWER(billing_type) = 'consumption'
   AND COALESCE(is_adjustment, FALSE) = FALSE
   AND COALESCE(LOWER(balance_source), '') <> 'overage'
-  AND (LOWER(rating_type) = 'ai_compute' OR NOT REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'))
 GROUP BY 1
 """
 
@@ -1112,6 +1151,7 @@ def account_context(cur, *, as_of: dt.date, credit_price, storage_price, ai_cred
               "ai": [ai_credit_price, "cli" if ai_credit_price is not None else None]}
     by_type: dict = {}
     sheet: dict = {}
+    storage_rate = None
     if any(v[0] is None for v in prices.values()):
         try:
             rates = run_sql(cur, org_rate_sql(row["a"], as_of)).to_pylist()
@@ -1124,19 +1164,28 @@ def account_context(cur, *, as_of: dt.date, credit_price, storage_price, ai_cred
                      if r.get("rate") is not None}
         except Exception:  # noqa: BLE001 -- the rate sheet is optional; the invoice average stands
             sheet = {}
+        try:
+            found_rate = run_sql(cur, storage_rate_sql(row["a"], as_of)).to_pylist()[0]
+            storage_rate = found_rate if found_rate.get("rate") is not None else None
+        except Exception:  # noqa: BLE001 -- no stored-bytes view: storage falls back to the settings price
+            storage_rate = None
     invoice = {"credit": "compute", "storage": "storage", "ai": "ai"}
     default = {"credit": "credit_price_usd", "storage": "storage_price_usd_tb_month", "ai": "ai_credit_price_usd"}
     for key, slot in prices.items():
         if slot[0] is not None:
             continue
-        found = by_type.get(invoice[key])
+        found = by_type.get(invoice[key]) if key != "storage" else storage_rate
         if key != "storage" and sheet.get(invoice[key]) is not None:
             slot[:] = [float(sheet[invoice[key]]["rate"]), "rate_sheet_daily"]
         elif found is not None:
             rate = float(found["rate"])
-            slot[:] = [rate * DAYS_PER_MONTH if key == "storage" else rate, "usage_in_currency_daily"]
+            slot[:] = [rate, "usage_in_currency_daily"]
         elif defaults.get(default[key]):
             slot[:] = [float(defaults[default[key]]), "settings"]
+    # list storage is about $20-40 per TB-month; far outside that, a unit was misread somewhere
+    if prices["storage"][0] is not None and not 5 <= prices["storage"][0] <= 100:
+        print(f"note: storage price {prices['storage'][0]:.2f} USD per TB-month ({prices['storage'][1]}) is far from "
+              "the usual 20-40; check it, or pass --storage-price", file=sys.stderr)
     return {"account_id": row["a"], "account_name": row.get("n") or row["a"], "true_account_name": row.get("n"),
             "organization_name": row.get("o"), "region": region, "cloud": cloud, "as_of_date": as_of.isoformat(),
             "credit_price_usd": prices["credit"][0], "price_source": prices["credit"][1],
@@ -1272,6 +1321,19 @@ def render_report(manifest: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def finish_folder(work: Path, out_dir: Path) -> None:
+    """Moves the finished export into place. On Windows an antivirus or indexer scan of the files just
+    written can refuse the rename for a few seconds: retry, then copy, so a finished export is never lost."""
+    for _ in range(10):
+        try:
+            os.rename(work, out_dir)
+            return
+        except PermissionError:
+            time.sleep(2)
+    shutil.copytree(work, out_dir)
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None, credit_price=None,
                storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 300,
                connect_fn=None, now: dt.datetime | None = None, queries: Path = QUERIES,
@@ -1389,7 +1451,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     cap = row_cap(meta["params"], max_rows, default_rows)
                     table, truncated = run_windows(
                         cur, qid, text, labels_days=sources if meta["windowed"] else [(0, int(windows))],
-                        params=meta["params"], pre=fb["pre"], ctx=ctx, max_rows=cap, check=True)
+                        params=with_window(qid, meta["params"], windows), pre=fb["pre"], ctx=ctx, max_rows=cap, check=True)
                     pq.write_table(table, work / "findings" / f"{qid}.parquet")
                     entry = {"status": "ok" if table.num_rows else "empty", "exported_rows": table.num_rows,
                              "truncated": bool(truncated), "truncated_windows": truncated, "max_rows": cap,
@@ -1426,7 +1488,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     cap = row_cap(meta["params"], max_rows, default_rows)
                     table, truncated = run_windows(
                         cur, qid, text, labels_days=sources if meta["windowed"] else [(0, int(windows))],
-                        params=meta["params"], pre=meta["pre"], ctx=ctx, max_rows=cap, check=True)
+                        params=with_window(qid, meta["params"], windows), pre=meta["pre"], ctx=ctx, max_rows=cap, check=True)
                     pq.write_table(table, work / "findings" / f"{qid}.parquet")
                     findings[qid] = {"status": "ok" if table.num_rows else "empty", "exported_rows": table.num_rows,
                                      "truncated": bool(truncated), "truncated_windows": truncated, "max_rows": cap,
@@ -1518,7 +1580,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     (work / "report.md").write_text(render_report(manifest), encoding="utf-8")
     if out_dir.exists():
         shutil.rmtree(out_dir)
-    os.rename(work, out_dir)
+    finish_folder(work, out_dir)
     return manifest
 
 

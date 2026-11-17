@@ -6,8 +6,8 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.SCHEMATA
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :min_gb (default 1) gb: least a row needs before it can flag; :churn_instances (default 5)
---   churn instances: value this check uses; :warn_usd (default 10) usd: at or above this the row reads
---   WARN; :crit_usd (default 100) usd: at or above this the row reads CRITICAL
+--   churn instances: value this check uses; :warn_usd (default 50) usd: at or above this the row reads
+--   WARN; :crit_usd (default 500) usd: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = a table name (database.schema.table) with dropped versions that still hold Time
@@ -15,19 +15,23 @@
 --   and recreated repeatedly (CREATE OR REPLACE loops): every replaced copy is kept for its retention
 --   plus 7 days of Fail-safe. purge_by is when the newest dropped copy leaves Fail-safe, unless a clone
 --   still holds its bytes.
---   est_saving_usd_month, on flagged rows, is what can be removed: the clone-retained bytes (drop the
---   clone), or the whole figure when the name churns (dropped churn_instances times or more), because
---   the loop keeps re-creating that bill. Time Travel and Fail-safe of a one-off drop age out by themselves.
--- healthy: status = OK when the dropped copies cost less than warn_usd a month.
--- investigate_if: WARN when they cost warn_usd a month or more, or when the name was dropped
---   churn_instances times or more; CRITICAL at crit_usd a month.
+--   est_storage_usd_month is what the dropped copies bill a month. est_saving_usd_month, on flagged
+--   rows, is what can be removed: the clone-retained bytes (drop the clone), or the whole figure when
+--   the name churns (dropped churn_instances times or more), because the loop keeps re-creating that
+--   bill. Time Travel and Fail-safe of a one-off drop age out by themselves, so they never flag.
+-- healthy: status = OK when what can be removed costs less than warn_usd a month and the name does not
+--   churn: a one-off drop leaves the bill by purge_by on its own.
+-- investigate_if: WARN when what can be removed costs warn_usd a month or more, or when the name was
+--   dropped churn_instances times or more; CRITICAL when what can be removed is crit_usd a month or more.
 -- actions: 1) nothing frees Fail-safe early, so treat existing bytes as sunk and fix the pattern
 --   (free); 2) make rebuilt tables TRANSIENT with DATA_RETENTION_TIME_IN_DAYS = 0 or 1, or put them in
 --   a transient schema (config); 3) replace CREATE OR REPLACE full rebuilds with incremental loads, and
 --   drop clones that pin dropped data (engineering).
 -- next: none
--- caveats: id shown is the newest dropped copy. A Fail-safe row with no name reads as 'Fail-safe table (id)',
---   with its database and schema looked up by id. Rows lag up to 90 minutes. A dropped schema or database
+-- caveats: id shown is the newest dropped copy. Dropped copies with no name kept are grouped per schema as
+--   'Fail-safe tables (no name kept)', with the database and schema looked up by id: churn_instances or
+--   more of them in one schema is read as a CREATE OR REPLACE loop, though they may be different tables
+--   dropped once each. Rows lag up to 90 minutes. A dropped schema or database
 --   also marks its tables dropped. purge_by is NULL while every copy is still in Time Travel (it is
 --   table_entered_failsafe + 7 days).
 WITH db AS (
@@ -39,14 +43,15 @@ sch AS (
   FROM SNOWFLAKE.ACCOUNT_USAGE.SCHEMATA GROUP BY schema_id
 ),
 n AS (
-  -- Fail-safe rows can have NULL names: look the database and schema up by id, name the table by its id.
+  -- Fail-safe rows can have NULL names: look the database and schema up by id. Unnamed copies share one
+  -- label per schema, so the replaced copies of a CREATE OR REPLACE loop count as its instances.
   -- No surrounding parentheses, so the entity count does not read the row as a remainder.
   SELECT tsm.*,
          COALESCE(tsm.table_catalog, db.database_name || ' (' || tsm.table_catalog_id || ')',
                   'database ' || tsm.table_catalog_id) AS db_label,
          COALESCE(tsm.table_schema, sch.schema_name || ' (' || tsm.table_schema_id || ')',
                   'schema ' || tsm.table_schema_id) AS schema_label,
-         COALESCE(tsm.table_name, 'Fail-safe table (' || tsm.id || ')') AS table_label
+         COALESCE(tsm.table_name, 'Fail-safe tables (no name kept)') AS table_label
   FROM SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS tsm
   LEFT JOIN db ON db.database_id = tsm.table_catalog_id
   LEFT JOIN sch ON sch.schema_id = tsm.table_schema_id
@@ -97,15 +102,16 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id,
        first_dropped_at, last_dropped_at, purge_by, any_transient,
        active_bytes, time_travel_bytes, failsafe_bytes, retained_for_clone_bytes, billed_bytes, billed_gb,
        usd AS est_storage_usd_month,
-       IFF(usd >= :warn_usd OR dropped_instances >= :churn_instances, removable_usd, NULL) AS est_saving_usd_month,
+       IFF(removable_usd >= :warn_usd OR dropped_instances >= :churn_instances, removable_usd, NULL) AS est_saving_usd_month,
        IFF(__STORAGE_PRICE_TB_MONTH__ IS NULL, 'unpriced', 'priced') AS price_basis,
        ROUND(billed_gb, 1) || ' GB still billed for ' || dropped_instances || ' dropped cop'
          || IFF(dropped_instances = 1, 'y', 'ies') AS waste_reason,
        CASE WHEN __STORAGE_PRICE_TB_MONTH__ IS NULL THEN 'unpriced' END AS not_assessed_reason,
        CASE
          WHEN __STORAGE_PRICE_TB_MONTH__ IS NULL THEN 'NOT_ASSESSED'
-         WHEN usd >= :crit_usd THEN 'CRITICAL'
-         WHEN usd >= :warn_usd OR dropped_instances >= :churn_instances THEN 'WARN'
+         -- what can be removed, not the whole bill: a one-off drop ages out by itself
+         WHEN removable_usd >= :crit_usd THEN 'CRITICAL'
+         WHEN removable_usd >= :warn_usd OR dropped_instances >= :churn_instances THEN 'WARN'
          ELSE 'OK'
        END AS status
 FROM t

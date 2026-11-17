@@ -26,15 +26,18 @@ def test_objects_are_busiest_first_and_flag_sensitive_tables():
 
 def test_one_object_stays_in_the_window_and_its_parts_add_up():
     name = client.get("/api/access/log/objects", params={"window": 7}).json()["objects"][0]["object_fqn"]
-    body = client.get("/api/access/log", params={"object": name, "window": 7, "split": "statement"}).json()
+    body = client.get("/api/access/log", params={"object": name, "window": 7, "split": "client"}).json()
     t = body["tiles"]
     total = t["reads"] + t["writes"] + t["ddl"]
     days = {d for s in body["per_day"]["series"] for d in s["values"]}
     assert days and all(body["start"] <= d < body["end"] for d in days)
     assert sum(v for s in body["per_day"]["series"] for v in s["values"].values()) == total
     assert sum(r["reads"] + r["writes"] + r["ddl"] for r in body["who"]) == total
-    # a MERGE on its own target is a write, never a read of it
-    assert all(s["reads"] == 0 for s in body["statements"] if s["k"] == "MERGE")
+    # three kinds of access, each counting only its own queries
+    kinds = {s["k"]: s for s in body["statements"]}
+    assert set(kinds) <= {"SELECT", "DML", "DDL"}
+    assert all(s["writes"] == 0 and s["ddl"] == 0 for k, s in kinds.items() if k == "SELECT")
+    assert all(s["reads"] == 0 and s["ddl"] == 0 for k, s in kinds.items() if k == "DML")
     # off hours are judged for people only
     assert all(w["off_hours"] is None for w in body["who"] if not w["is_person"])
 
@@ -181,7 +184,7 @@ def test_an_app_with_callers_rights_runs_as_each_viewer_and_a_view_read_by_an_in
     views = client.get("/api/access/log/objects", params={"window": 30, "kind": "view"}).json()["objects"]
     for v in views:
         kinds = [s["k"] for s in client.get("/api/access/log", params={"object": v["object_fqn"], "window": 30}).json()["statements"]]
-        assert not {"INSERT", "MERGE", "UPDATE", "DELETE"} & set(kinds), (v["object_fqn"], kinds)
+        assert "DML" not in kinds, (v["object_fqn"], kinds)
 
 
 def test_look_into_first_flags_admin_roles_app_risks_and_service_logins_high_first():

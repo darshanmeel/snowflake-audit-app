@@ -6,7 +6,9 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :min_spend_usd (default 50) spend usd: least a row needs before it can flag;
+--   date; :settle_days (default 2) settle days: last days left out, as in
+--   sf_ai_spend_by_feature_reconciled; :min_spend_usd (default 50) spend usd: least a row needs before
+--   it can flag;
 --   :warn_increase_pct (default 50) increase pct: at or above this the row reads WARN;
 --   :crit_increase_pct (default 150) increase pct: at or above this the row reads CRITICAL;
 --   :warn_share_pct (default 15) share pct: at or above this the row reads WARN
@@ -14,7 +16,8 @@
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one AI-related service type (AI_SERVICES covers Cortex functions, search,
 --   analyst and document AI; SNOWPARK_CONTAINER_SERVICES covers compute pools). current = the window,
---   previous = the window before; share_of_bill_pct is its part of all billed credits in the window.
+--   previous = the window before; the window ends settle_days before the export date; share_of_bill_pct is
+--   its part of all billed credits in the window (a credit share, not a $ share).
 -- healthy: status = OK when AI spend is small, flat, or a small part of the bill.
 -- investigate_if: WARN when a service spending >= min_spend_usd is new, grew >= warn_increase_pct, or
 --   is >= warn_share_pct of the bill; CRITICAL when it grew >= crit_increase_pct.
@@ -23,15 +26,17 @@
 --   use, choose smaller models, suspend idle services (config); 3) agree an AI budget line with finance
 --   before it grows further (spend).
 -- next: none
--- caveats: service type names follow METERING_DAILY_HISTORY, with AI_INFERENCE (the name live accounts
---   bill under) reported as AI_SERVICES; AI service types (AI, CORTEX, COCO, COWORK in the name) are
+-- caveats: days are UTC and the last settle_days are left out, since they are still filling in.
+--   Service type names follow METERING_DAILY_HISTORY, with AI_INFERENCE (the name live accounts bill
+--   under) reported as AI_SERVICES; AI service types (AI, CORTEX, COCO, COWORK in the name) are
 --   priced at the AI credit price, the rest at the credit price.
 WITH raw AS (
   SELECT usage_date, service_type,
          IFF(service_type IN ('AI_SERVICES', 'AI_INFERENCE'), 'AI_SERVICES', service_type) AS report_type,
          SUM(credits_billed) AS credits_billed
   FROM SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY
-  WHERE usage_date >= DATEADD(day, -2 * :period_days, __AS_OF_DATE__) AND usage_date < __AS_OF_DATE__
+  WHERE usage_date >= DATEADD(day, -(2 * :period_days + :settle_days), __AS_OF_DATE__)
+    AND usage_date < DATEADD(day, -:settle_days, __AS_OF_DATE__)
   GROUP BY usage_date, service_type
 ),
 -- live accounts bill AI as AI_INFERENCE, the docs say AI_SERVICES: one row, the larger per day so a day under both is not counted twice
@@ -43,8 +48,8 @@ d AS (
 ),
 m AS (
   SELECT service_type,
-         SUM(IFF(usage_date >= DATEADD(day, -:period_days, __AS_OF_DATE__), credits_billed, 0)) AS cur_credits,
-         SUM(IFF(usage_date < DATEADD(day, -:period_days, __AS_OF_DATE__), credits_billed, 0)) AS prev_credits
+         SUM(IFF(usage_date >= DATEADD(day, -(:period_days + :settle_days), __AS_OF_DATE__), credits_billed, 0)) AS cur_credits,
+         SUM(IFF(usage_date < DATEADD(day, -(:period_days + :settle_days), __AS_OF_DATE__), credits_billed, 0)) AS prev_credits
   FROM d
   GROUP BY service_type
 ),

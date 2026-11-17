@@ -16,7 +16,8 @@ sec AS (
          BOOLAND_AGG(IFF(LOWER(TO_VARCHAR(secure_objects_only)) IN ('true', 'yes'), TRUE,
                          IFF(LOWER(TO_VARCHAR(secure_objects_only)) IN ('false', 'no'), FALSE, NULL))) AS secure_objects_only,
          -- the full consumer list: SHOW SHARES "to" lists at most 3
-         MAX(IFF(NULLIF(TRIM(target_accounts), '') IS NULL, 0, ARRAY_SIZE(SPLIT(target_accounts, ',')))) AS target_count
+         MAX(IFF(NULLIF(TRIM(target_accounts), '') IS NULL, 0, ARRAY_SIZE(SPLIT(target_accounts, ',')))) AS target_count,
+         MAX(NULLIF(TRIM(target_accounts), '')) AS target_accounts
   FROM __SHIM_SHARES__
   WHERE deleted_on IS NULL
   GROUP BY 1
@@ -36,14 +37,15 @@ j AS (
   SELECT s.*,
          COALESCE(sec.target_count, IFF(NULLIF(TRIM(s.consumer_accounts), '') IS NULL, 0,
              ARRAY_SIZE(SPLIT(s.consumer_accounts, ',')))) AS consumer_count,
-         sec.secure_objects_only,
+         sec.secure_objects_only, sec.target_accounts,
          l.listing_queries, l.listing_consumer_accounts, l.last_listing_access
   FROM s
   LEFT JOIN sec ON sec.share_key = UPPER(SPLIT_PART(s.share_name, '.', -1))
   LEFT JOIN lah l ON l.share_name = UPPER(SPLIT_PART(s.share_name, '.', -1))
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, share_kind, share_name, database_name,
-       owner_role, owner_account, consumer_count, consumer_accounts, listing_global_name, secure_objects_only,
+       owner_role, owner_account, consumer_count,
+       COALESCE(target_accounts, consumer_accounts) AS consumer_accounts, listing_global_name, secure_objects_only,
        COALESCE(listing_queries, 0) AS listing_queries, COALESCE(listing_consumer_accounts, 0) AS listing_consumer_accounts,
        last_listing_access, created_on, share_comment,
        IFF(share_kind = 'OUTBOUND', ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(

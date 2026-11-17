@@ -16,8 +16,9 @@
 --   :crit_usd (default 200) usd: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one task that runs on a user warehouse. task_query_share_pct is the task's share
---   of all queries on that warehouse; when tasks are most of what a warehouse does, its idle time
+-- read_this: one row = one task that runs on a user warehouse. task_statements counts its runs plus the
+--   statements its procedures ran on that warehouse; task_query_share_pct is their share of all queries
+--   on that warehouse; when tasks are most of what a warehouse does, its idle time
 --   (billed with no query running: the 60 s minimum and the auto-suspend tail) is mostly caused by
 --   them. est_idle_context_usd_list charges the warehouse's idle credits to the task by that share.
 --   est_idle_context_usd_list is context, not waste: the warehouse's idle is counted once, as possible
@@ -32,7 +33,8 @@
 -- next: none
 -- caveats: an estimate: idle is split by query count, not by who woke the warehouse. Serverless tasks
 --   bill compute at their own multiplier, so the saving is below est_idle_context_usd_list; check it with
---   sf_task_cost after a switch. Task statements that run a procedure count as one query.
+--   sf_task_cost after a switch. Statements a task's procedure runs are found through
+--   QUERY_ATTRIBUTION_HISTORY, which leaves out those of 100 ms or less, so the share can read low.
 --   Snowflake's own tasks (SNOWFLAKE database, or none: Trust Center, cost anomalies, Cortex) are left out; set
 --   include_snowflake_tasks: true in config/settings.yml to show them. Their credits stay in sf_task_cost.
 WITH -- Latest known definition of every task, keyed by full name (database.schema.task), because
@@ -152,6 +154,14 @@ attr AS (
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < DATEADD(day, 1, __AS_OF_DATE__)
   GROUP BY 1
 ),
+-- a procedure's own statements are queries on the warehouse too: count them with the task
+kids AS (
+  SELECT root_query_id AS task_query_id, TO_VARCHAR(warehouse_id) AS warehouse_id, COUNT(*) AS child_statements
+  FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY
+  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < DATEADD(day, 1, __AS_OF_DATE__)
+    AND root_query_id IS NOT NULL AND root_query_id <> query_id
+  GROUP BY 1, 2
+),
 wm AS (
   SELECT TO_VARCHAR(warehouse_id) AS warehouse_id,
          SUM(credits_used_compute) AS warehouse_credits,
@@ -168,20 +178,22 @@ t AS (
   SELECT r.task_full_name, MAX(r.task_name) AS task_name, MAX(r.database_name) AS database_name,
          MAX(r.schema_name) AS schema_name, q.warehouse_id, MAX(q.warehouse_name) AS warehouse_name,
          COUNT(*) AS runs,
+         COUNT(*) + SUM(COALESCE(k.child_statements, 0)) AS task_statements,
          MEDIAN(r.duration_seconds) AS p50_duration_seconds,
          SUM(COALESCE(a.credits, 0)) AS task_credits
   FROM runs r
   JOIN qh q ON q.query_id = r.query_id
   LEFT JOIN attr a ON a.task_query_id = r.query_id
+  LEFT JOIN kids k ON k.task_query_id = r.query_id AND k.warehouse_id = q.warehouse_id
   GROUP BY r.task_full_name, q.warehouse_id
 ),
 scored AS (
   SELECT t.*, d.task_id, d.root_task_id, d.root_task_full_name, d.task_warehouse_name,
          w.warehouse_credits, w.warehouse_idle_credits, c.auto_stop_minutes,
          t.runs / :period_days AS runs_per_day,
-         100 * t.runs / NULLIF(wq.warehouse_queries, 0) AS task_query_share_pct,
+         100 * t.task_statements / NULLIF(wq.warehouse_queries, 0) AS task_query_share_pct,
          100 * w.warehouse_idle_credits / NULLIF(w.warehouse_credits, 0) AS warehouse_idle_pct,
-         w.warehouse_idle_credits * t.runs / NULLIF(wq.warehouse_queries, 0) AS idle_credits_share
+         w.warehouse_idle_credits * t.task_statements / NULLIF(wq.warehouse_queries, 0) AS idle_credits_share
   FROM t
   LEFT JOIN sf_task_dim d ON d.task_full_name = t.task_full_name
   LEFT JOIN wh_queries wq ON wq.warehouse_id = t.warehouse_id
@@ -202,7 +214,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        task_full_name, task_name, task_id, database_name, schema_name, root_task_id, root_task_full_name,
        SPLIT_PART(root_task_full_name, '.', 3) AS root_task_name,
        warehouse_name, warehouse_id, CAST(auto_stop_minutes AS INTEGER) AS auto_stop_minutes,
-       runs, runs_per_day, p50_duration_seconds, task_credits, task_query_share_pct,
+       runs, task_statements, runs_per_day, p50_duration_seconds, task_credits, task_query_share_pct,
        warehouse_credits, warehouse_idle_credits, warehouse_idle_pct, idle_credits_share,
        task_credits * __CREDIT_PRICE__ AS est_task_usd_list,
        idle_usd AS est_idle_context_usd_list,

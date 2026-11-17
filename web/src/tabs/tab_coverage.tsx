@@ -125,7 +125,7 @@ export function cvEffectiveState(info: CoverageSource | null | undefined) {
 export const CV_REASON: Record<string, string[]> = {
   no_access: ["the role can't see it", "Grant the audit role IMPORTED PRIVILEGES on the SNOWFLAKE database (ORGANIZATION_USAGE also needs an organization role)."],
   view_missing: ["not available in this account", "The view or feature is not in this account: it may need Enterprise edition or an organization account."],
-  timeout: ["timed out reading it", "Run the export again with a shorter window."],
+  timeout: ["timed out reading it", "Export again with --timeout-minutes 30."],
   not_exported: ["not run in this export", "Run the export again: this check produced no result last time."],
   unknown: ["failed in the export", "Run the export again and read its own error output for this source."],
   "no export yet": ["no export yet", "Run python tools/first_run.py to export and load."],

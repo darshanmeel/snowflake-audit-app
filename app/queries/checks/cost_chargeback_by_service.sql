@@ -11,8 +11,9 @@
 --   date; :warn_increase_pct (default 25) percent increase in list-priced spend, current period over
 --   previous, at/above which WARN; :crit_increase_pct (default 50) percent increase at/above which
 --   CRITICAL; :min_spend_usd (default 20) the current period's own list-priced spend must be at least
---   this before a percent change is judged - below it the row reads OK regardless of the swing. Needs
---   2x :period_days of billing history in the account for the previous-period comparison
+--   this before a percent change is judged - below it the row reads OK regardless of the swing;
+--   :min_change_share_pct (default 1) the $ rise must be at least this share of total priced spend in
+--   the window before it can flag. Needs 2x :period_days of billing history in the account for the previous-period comparison
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: One row = one service type's spend in the selected window against the equal-length
@@ -23,7 +24,8 @@
 --   discloses pricing coverage across both windows combined; not_assessed_reason explains a
 --   NOT_ASSESSED row.
 -- healthy: status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend
---   (a real $0 counts) sits below :min_spend_usd.
+--   (a real $0 counts) sits below :min_spend_usd, or the rise is under :min_change_share_pct of total
+--   spend in the window.
 -- investigate_if: CRITICAL - the increase is at/above :crit_increase_pct on at least :min_spend_usd of
 --   current spend, or brand-new spend above the floor with nothing in the previous period to compare
 --   against. WARN - at/above :warn_increase_pct. NOT_ASSESSED - read not_assessed_reason:
@@ -68,6 +70,8 @@ SELECT :period_days AS window_days, s.billing_origin_product,
          WHEN first_usage_date IS NULL OR first_usage_date > DATEADD(day, -2 * :period_days, __AS_OF_DATE__) THEN 'NOT_ASSESSED'
          WHEN s.unpriced_rows > 0 THEN 'NOT_ASSESSED'
          WHEN GREATEST(s.usd, s.prev_usd) < :min_spend_usd THEN 'OK'
+         -- a rise too small to matter next to the account's spend
+         WHEN s.usd - s.prev_usd < :min_change_share_pct / 100 * t.usd THEN 'OK'
          WHEN s.prev_usd = 0 THEN 'WARN'
          WHEN 100 * (s.usd - s.prev_usd) / s.prev_usd >= :crit_increase_pct THEN 'CRITICAL'
          WHEN 100 * (s.usd - s.prev_usd) / s.prev_usd >= :warn_increase_pct THEN 'WARN'

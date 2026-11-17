@@ -3,13 +3,14 @@
 -- domain: jobs_pipelines   tier: standard
 -- entity: dynamic tables = dt_full_name
 -- windowed: yes
+-- fix_sql: ALTER DYNAMIC TABLE {database_name|ident}.{schema_name|ident}.{dt_name|ident} SUSPEND;
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :warn_usd (default 10) usd: at or above this an unread table reads WARN; :crit_usd (default
---   100) usd: at or above this an unread table reads CRITICAL
+--   date; :warn_usd (default 100) usd: at or above this an unread table reads WARN; :crit_usd (default
+--   1000) usd: at or above this an unread table reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one live dynamic table refreshed in the window. consumer_read_queries counts

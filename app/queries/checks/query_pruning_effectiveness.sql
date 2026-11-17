@@ -10,13 +10,17 @@
 --   :min_read_bytes (default 1073741824) minimum read_bytes_sum a day must have before it is judged on
 --   its own - below it the day reads OK (too_small_to_judge); :min_recurring_flagged_days (default 2) number of
 --   flagged days the same (account, compute_type, warehouse, identity, statement_type) pattern must
---   show in the window before a CRITICAL day is trusted alone - a one-off flagged day is capped at WARN
+--   show in the window before a CRITICAL day is trusted alone - a one-off flagged day is capped at WARN;
+--   :min_query_partitions (default 10) partitions a query's tables must have before it can count in
+--   poor_query_count (a table of a few partitions cannot prune)
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: One row = a day + warehouse + identity + statement_type whose queries pruned or read files
 --   during a scan. The columns that matter are pruned_files_sum and read_files_sum - together they give
---   pruning_ratio (pruned / (pruned + read)); a low ratio on a repeating group means partition or file
---   layout, or the query's own predicates, are not letting Snowflake skip files it should be skipping.
+--   pruning_ratio (pruned / (pruned + read)); poor_query_count = the group's queries that each
+--   scanned more than (1 - :warn_prune_ratio) of at least :min_query_partitions partitions. A low
+--   ratio on a repeating group means partition or file layout, or the query's own predicates, are not
+--   letting Snowflake skip files it should be skipping.
 --   days_seen and days_flagged say, for that same (account, compute_type, warehouse, identity,
 --   statement_type) pattern across the whole window, how many days were observed and how many flagged
 --   WARN or CRITICAL - a CRITICAL day that is a one-off (days_flagged below
@@ -42,6 +46,9 @@ WITH daily AS (
          MAX(warehouse_name) AS warehouse_name,
          user_name AS executed_by, query_type AS statement_type,
          COUNT(*) AS query_count,
+         -- per query, so one big full scan does not mark every query of its group as poorly pruned
+         COUNT_IF(partitions_total >= :min_query_partitions
+                  AND partitions_scanned > (1 - :warn_prune_ratio) * partitions_total) AS poor_query_count,
          SUM(GREATEST(partitions_total - partitions_scanned, 0)) AS pruned_files_sum,
          SUM(partitions_scanned) AS read_files_sum,
          SUM(bytes_scanned) AS read_bytes_sum
@@ -71,7 +78,7 @@ enriched AS (
 )
 SELECT :period_days AS window_days, day, __ACCOUNT_ID__ AS account_id,
        IFF(warehouse_id IS NULL, 'CLOUD_SERVICES', 'WAREHOUSE') AS compute_type, warehouse_id, warehouse_name,
-       executed_by, statement_type, query_count, pruned_files_sum, read_files_sum,
+       executed_by, statement_type, query_count, poor_query_count, pruned_files_sum, read_files_sum,
        CAST(NULL AS BIGINT) AS read_partitions_sum, read_bytes_sum, CAST(NULL AS BIGINT) AS read_rows_sum,
        ROUND(pruning_ratio, 3) AS pruning_ratio, days_seen, days_flagged,
        read_bytes_sum < :min_read_bytes AS too_small_to_judge,

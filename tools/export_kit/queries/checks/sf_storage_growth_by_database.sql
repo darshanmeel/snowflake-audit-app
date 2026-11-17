@@ -12,9 +12,11 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = a database. start_bytes and end_bytes are the daily average (database plus
---   Fail-safe bytes) on the first and last day of the window it has data for; growth_pct is the change.
---   est_storage_usd_month prices end_bytes; projected_usd_month_in_30d extends the window's daily
---   growth for 30 more days. Dropped databases still billed show dropped_at.
+--   Fail-safe bytes) on the window's first and last day of data: 0 for a database created after the
+--   first day or no longer billed on the last, so the rows add up to the account's start and end.
+--   growth_pct is the change (NULL when it started at 0). est_storage_usd_month prices end_bytes;
+--   projected_usd_month_in_30d extends the window's daily growth for 30 more days. Dropped databases
+--   still billed show dropped_at.
 -- healthy: status = OK when the database costs under min_usd a month or grew less than warn_growth_pct
 --   over the window.
 -- investigate_if: WARN when it grew warn_growth_pct or more, or grew from empty; the SQL marks it
@@ -25,7 +27,7 @@
 --   make rebuildable data transient (config); 3) add retention/purge jobs for append-only history
 --   tables, or unload cold partitions (engineering).
 -- next: none
--- caveats: daily averages lag up to 3 hours; a new database with one day of data has no growth. Hybrid
+-- caveats: daily averages lag up to 3 hours; a database with one day of data reads NOT_ASSESSED. Hybrid
 --   table and archive storage are not included. Linear projection only.
 WITH d AS (
   SELECT database_id, database_name, usage_date, deleted,
@@ -34,19 +36,30 @@ WITH d AS (
   FROM SNOWFLAKE.ACCOUNT_USAGE.DATABASE_STORAGE_USAGE_HISTORY
   WHERE usage_date >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND usage_date < __AS_OF_DATE__
 ),
-g AS (
+w AS (
+  SELECT MIN(usage_date) AS win_first, MAX(usage_date) AS win_last FROM d
+),
+g0 AS (
   SELECT database_id, MAX_BY(database_name, usage_date) AS database_name, MAX(deleted) AS dropped_at,
          MIN(usage_date) AS first_day, MAX(usage_date) AS last_day, COUNT(*) AS days_seen,
-         MIN_BY(bytes, usage_date) AS start_bytes, MAX_BY(bytes, usage_date) AS end_bytes,
-         MAX_BY(failsafe_bytes, usage_date) AS end_failsafe_bytes, MAX(bytes) AS peak_bytes
+         MIN_BY(bytes, usage_date) AS first_bytes, MAX_BY(bytes, usage_date) AS last_bytes,
+         MAX_BY(failsafe_bytes, usage_date) AS last_failsafe_bytes, MAX(bytes) AS peak_bytes
   FROM d
   GROUP BY database_id
+),
+g AS (
+  -- not there on the window's first day = started at 0; gone before its last day = no longer billed
+  SELECT g0.*, w.win_first, w.win_last,
+         IFF(first_day > w.win_first, 0, first_bytes) AS start_bytes,
+         IFF(last_day < w.win_last, 0, last_bytes) AS end_bytes,
+         IFF(last_day < w.win_last, 0, last_failsafe_bytes) AS end_failsafe_bytes
+  FROM g0 CROSS JOIN w
 ),
 t AS (
   SELECT g.*,
          end_bytes - start_bytes AS growth_bytes,
          100 * (end_bytes - start_bytes) / NULLIF(start_bytes, 0) AS growth_pct,
-         (end_bytes - start_bytes) / NULLIF(DATEDIFF(day, first_day, last_day), 0) AS bytes_per_day,
+         (end_bytes - start_bytes) / NULLIF(DATEDIFF(day, win_first, win_last), 0) AS bytes_per_day,
          end_bytes / POWER(1024, 4) * __STORAGE_PRICE_TB_MONTH__ AS usd
   FROM g
 ),

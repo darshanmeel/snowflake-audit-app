@@ -4,13 +4,14 @@
 -- money: est_saving_usd_month
 -- entity: tables = table_id
 -- windowed: yes
+-- fix_sql: ALTER TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident} SET DATA_RETENTION_TIME_IN_DAYS = 0;
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS,
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :min_rows (default 1000000) rows: least changed rows a table needs before it can flag;
---   :crit_usd (default 100) usd a month: at or above this the row reads CRITICAL
+--   :crit_usd (default 500) usd a month: at or above this the row reads CRITICAL
 -- empty_if: edition_too_low, view_missing, role_cannot_see, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. churn_gb is changed rows times the table's average row size, an

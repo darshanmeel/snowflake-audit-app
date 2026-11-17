@@ -2,6 +2,7 @@
 -- title: Broad grants: an admin role, write, ownership or grant management to a role many users
 --   hold
 -- domain: governance_access   tier: standard
+-- entity: grants = securable, grantee, privilege_type
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,
 --   SNOWFLAKE.ACCOUNT_USAGE.USERS
@@ -16,7 +17,8 @@
 --   masking is on; a role is always shown in full - role names are not personal data),
 --   reason (plain words for why this row is here) and status. holders = users who directly hold the
 --   grantee role; users_holding_broad = distinct active users who directly hold any role with a row
---   here, of active_users (the same on every row, never added up).
+--   here, of active_users (the same on every row, never added up). is_write marks write and ownership
+--   privileges, is_manage OWNERSHIP and MANAGE GRANTS.
 -- healthy: not a row here - a grant to a role few users hold, or a read privilege, is ordinary access
 --   and does not appear (PUBLIC grants are in sf_gov_public_role_grants); see access_grants_inventory for the complete, unfiltered rollup
 --   every grant (broad or not) belongs to.
@@ -99,7 +101,7 @@ reach AS (
 SELECT 0 AS window_days, securable_type, securable,
        IFF(is_all_users, 'ALL_USERS', 'ROLE') AS grantee_type, grantee_name AS grantee,
        privilege AS privilege_type, FALSE AS is_inherited, CAST(NULL AS VARCHAR) AS inherited_from,
-       holders, r.users_holding_broad, u.n AS active_users,
+       holders, r.users_holding_broad, u.n AS active_users, is_write, is_manage,
        reason, status
 FROM flagged
 CROSS JOIN reach r

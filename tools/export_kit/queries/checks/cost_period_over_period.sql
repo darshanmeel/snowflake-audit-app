@@ -11,7 +11,9 @@
 --   previous, at/above which WARN; :crit_increase_pct (default 50) percent increase at/above which
 --   CRITICAL; :min_spend_usd (default 50) the current period's own list-priced spend must be at least
 --   this before a percent change is judged - below it the row reads OK regardless of the swing, since a
---   percent figure on a tiny base is noise
+--   percent figure on a tiny base is noise; :min_change_share_pct (default 1) the $ rise must be at
+--   least this share of the account's current-window spend before it can flag, so a small service
+--   doubling is not CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: One row = one account and service type's spend in the selected window against the
@@ -20,7 +22,8 @@
 --   change_pct compare them. price_basis (free/priced/unpriced) discloses pricing coverage across
 --   both windows combined; not_assessed_reason explains a NOT_ASSESSED row.
 -- healthy: status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend
---   (a real $0 counts) sits below :min_spend_usd
+--   (a real $0 counts) sits below :min_spend_usd, or the rise is under :min_change_share_pct of the
+--   account's spend in the window
 -- investigate_if: CRITICAL - the increase is at/above :crit_increase_pct on at least :min_spend_usd
 --   of current spend, or the row is brand-new spend above the floor with nothing in the previous
 --   period to compare against (there is no honest percentage for a jump from zero, so it reads
@@ -118,6 +121,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, billing_origin
            THEN 'NOT_ASSESSED'
          WHEN unpriced_rows > 0 THEN 'NOT_ASSESSED'
          WHEN GREATEST(cur_usd, prev_usd) < :min_spend_usd THEN 'OK'
+         -- a rise too small to matter next to the account's spend
+         WHEN cur_usd - prev_usd < :min_change_share_pct / 100 * acct_cur_usd THEN 'OK'
          WHEN prev_usd = 0 THEN 'WARN'
          WHEN 100 * (cur_usd - prev_usd) / prev_usd >= :crit_increase_pct THEN 'CRITICAL'
          WHEN 100 * (cur_usd - prev_usd) / prev_usd >= :warn_increase_pct THEN 'WARN'
@@ -126,5 +131,5 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, billing_origin
        CASE WHEN first_usage_date IS NULL OR first_usage_date > DATEADD(day, -2 * :period_days, __AS_OF_DATE__)
               THEN 'previous_window_not_covered'
             WHEN unpriced_rows > 0 THEN 'unpriced' END AS not_assessed_reason
-FROM by_product CROSS JOIN coverage
+FROM (SELECT b.*, SUM(cur_usd) OVER () AS acct_cur_usd FROM by_product b) CROSS JOIN coverage
 ORDER BY est_change_usd_list DESC NULLS LAST

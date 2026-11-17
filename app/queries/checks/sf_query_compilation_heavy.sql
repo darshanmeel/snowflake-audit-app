@@ -13,9 +13,10 @@
 --   reads WARN; :crit_cs_credits (default 50) cs credits: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one statement shape (query_parameterized_hash). compile_pct = compilation time
---   as a share of total elapsed time; cs_credits = cloud services credits its runs used (compilation,
---   metadata). High compile share means the optimizer, not the warehouse, is the bottleneck: huge SQL,
+-- read_this: one row = one statement shape (query_parameterized_hash), shown on its busiest warehouse.
+--   compile_pct = compilation time as a share of total elapsed time; compile_dominant_runs = runs whose
+--   compilation took longer than their execution; cs_credits = cloud services credits its runs used
+--   (compilation, metadata). High compile share means the optimizer, not the warehouse, is the bottleneck: huge SQL,
 --   deep views, many small statements, or large IN lists.
 -- healthy: status = OK when compilation is a small share of elapsed time or small in total
 -- investigate_if: WARN when compile_pct >= warn_compile_pct and compile_hours >= min_compile_hours, or
@@ -31,15 +32,17 @@
 WITH __INCLUDE_sf_cs_window_ratio__,
 qh AS (
   SELECT query_parameterized_hash, TO_VARCHAR(warehouse_id) AS warehouse_id, warehouse_name, user_name,
-         query_type, start_time, compilation_time, total_elapsed_time, credits_used_cloud_services,
+         query_type, start_time, compilation_time, execution_time, total_elapsed_time, credits_used_cloud_services,
          LENGTH(query_text) AS text_length
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
     AND query_parameterized_hash IS NOT NULL AND compilation_time > 0
 ),
 g AS (
-  SELECT query_parameterized_hash, MODE(warehouse_name) AS warehouse_name, MAX(warehouse_id) AS warehouse_id,
+  -- one id|name pair, so the name never comes from another warehouse than the id
+  SELECT query_parameterized_hash, MODE(COALESCE(warehouse_id, '') || '|' || COALESCE(warehouse_name, '')) AS main_wh,
          MODE(query_type) AS query_type, MODE(user_name) AS main_user_name, COUNT(*) AS runs,
+         COUNT_IF(compilation_time > execution_time) AS compile_dominant_runs,
          SUM(compilation_time) / 3600000 AS compile_hours,
          AVG(compilation_time) / 1000 AS avg_compile_s,
          100 * SUM(compilation_time) / NULLIF(SUM(total_elapsed_time), 0) AS compile_pct,
@@ -49,8 +52,9 @@ g AS (
   GROUP BY 1
   HAVING COUNT(*) >= :min_runs
 )
-SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, warehouse_name,
-       query_parameterized_hash, query_type, main_user_name, runs, compile_hours, avg_compile_s, compile_pct,
+SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
+       NULLIF(SPLIT_PART(main_wh, '|', 1), '') AS warehouse_id, NULLIF(SPLIT_PART(main_wh, '|', 2), '') AS warehouse_name,
+       query_parameterized_hash, query_type, main_user_name, runs, compile_dominant_runs, compile_hours, avg_compile_s, compile_pct,
        max_text_length, cs_credits, cs_credits * w.billed_ratio AS billed_cs_credits,
        cs_credits * w.billed_ratio * __CREDIT_PRICE__ AS est_billed_cs_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,

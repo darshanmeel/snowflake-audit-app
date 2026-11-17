@@ -11,7 +11,7 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one share visible to the audit role. For OUTBOUND shares consumer_accounts lists
---   the accounts it is shared to; listing_* columns count consumer queries and accounts in the window
+--   the accounts it is shared to (the full SHARES list; SHOW SHARES alone lists at most 3); listing_* columns count consumer queries and accounts in the window
 --   from LISTING_ACCESS_HISTORY (listings only; a direct share has no access log on the provider side).
 --   INBOUND shares are listed for completeness.
 -- healthy: status = OK for inbound shares and for outbound shares to a few known accounts that expose
@@ -41,7 +41,8 @@ sec AS (
          BOOLAND_AGG(IFF(LOWER(TO_VARCHAR(secure_objects_only)) IN ('true', 'yes'), TRUE,
                          IFF(LOWER(TO_VARCHAR(secure_objects_only)) IN ('false', 'no'), FALSE, NULL))) AS secure_objects_only,
          -- the full consumer list: SHOW SHARES "to" lists at most 3
-         MAX(IFF(NULLIF(TRIM(target_accounts), '') IS NULL, 0, ARRAY_SIZE(SPLIT(target_accounts, ',')))) AS target_count
+         MAX(IFF(NULLIF(TRIM(target_accounts), '') IS NULL, 0, ARRAY_SIZE(SPLIT(target_accounts, ',')))) AS target_count,
+         MAX(NULLIF(TRIM(target_accounts), '')) AS target_accounts
   FROM SNOWFLAKE.ACCOUNT_USAGE.SHARES
   WHERE deleted_on IS NULL
   GROUP BY 1
@@ -61,14 +62,15 @@ j AS (
   SELECT s.*,
          COALESCE(sec.target_count, IFF(NULLIF(TRIM(s.consumer_accounts), '') IS NULL, 0,
              ARRAY_SIZE(SPLIT(s.consumer_accounts, ',')))) AS consumer_count,
-         sec.secure_objects_only,
+         sec.secure_objects_only, sec.target_accounts,
          l.listing_queries, l.listing_consumer_accounts, l.last_listing_access
   FROM s
   LEFT JOIN sec ON sec.share_key = UPPER(SPLIT_PART(s.share_name, '.', -1))
   LEFT JOIN lah l ON l.share_name = UPPER(SPLIT_PART(s.share_name, '.', -1))
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, share_kind, share_name, database_name,
-       owner_role, owner_account, consumer_count, consumer_accounts, listing_global_name, secure_objects_only,
+       owner_role, owner_account, consumer_count,
+       COALESCE(target_accounts, consumer_accounts) AS consumer_accounts, listing_global_name, secure_objects_only,
        COALESCE(listing_queries, 0) AS listing_queries, COALESCE(listing_consumer_accounts, 0) AS listing_consumer_accounts,
        last_listing_access, created_on, share_comment,
        IFF(share_kind = 'OUTBOUND', ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(

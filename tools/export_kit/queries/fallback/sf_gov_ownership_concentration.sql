@@ -35,8 +35,10 @@ roles AS (
 ),
 agg AS (
   SELECT o.owner_role, o.object_type, r.is_admin, r.is_personal, r.user_name,
-         o.object_type NOT IN ('ROLE', 'USER', 'INTEGRATION', 'NETWORK_POLICY', 'ACCOUNT', 'RESOURCE_MONITOR',
-                               'DATABASE_ROLE', 'APPLICATION', 'SHARE') AS is_data_object,
+         -- policies, secrets and tags are security objects that SECURITYADMIN owning is the normal setup
+         o.object_type NOT IN ('ROLE', 'USER', 'INTEGRATION', 'ACCOUNT', 'RESOURCE_MONITOR',
+                               'DATABASE_ROLE', 'APPLICATION', 'SHARE', 'SECRET', 'TAG')
+           AND o.object_type NOT LIKE '%POLICY' AS is_data_object,
          COUNT(*) AS objects,
          LISTAGG(IFF(o.rn <= 10, o.object_fqn, NULL), ', ') AS sample_objects
   FROM own o
@@ -54,7 +56,10 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, owner_role, IFF(is_admin,
        user_name, object_type, is_data_object, objects, sample_objects,
        admin_data_objects, personal_objects,
        owner_role || ' owns ' || objects || ' ' || object_type || ' objects'
-         || IFF(is_personal, ' (a personal role)', '') AS reasons,
+         || IFF(is_personal, ' (a personal role)', '')
+         -- the status is judged on the role's total, not this row's count
+         || IFF(is_admin AND is_data_object, '; role total ' || admin_data_objects || ' data objects', '')
+         || IFF(is_personal, '; role total ' || personal_objects || ' objects', '') AS reasons,
        CAST(NULL AS VARCHAR) AS not_assessed_reason,
        CASE
          WHEN is_admin AND is_data_object AND admin_data_objects >= :crit_admin_owned THEN 'CRITICAL'

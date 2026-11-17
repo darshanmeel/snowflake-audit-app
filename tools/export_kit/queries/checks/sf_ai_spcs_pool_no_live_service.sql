@@ -11,7 +11,7 @@
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; the role should see the services SHOW lists (USAGE,
 --   MONITOR, OPERATE or OWNERSHIP) or the failed-service column reads empty
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :warn_usd (default 20) usd: idle spend at or above this reads WARN; :crit_usd (default 200) usd:
+--   date; :warn_usd (default 100) usd: idle spend at or above this reads WARN; :crit_usd (default 1000) usd:
 --   idle spend at or above this on a pool with no live service all window reads CRITICAL
 -- empty_if: no_activity, view_missing, role_cannot_see
 -- confidence: needs_confirmation

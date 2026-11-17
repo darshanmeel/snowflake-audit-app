@@ -2,12 +2,13 @@
 -- title: Tables nobody has read
 -- domain: storage   tier: standard
 -- windowed: no
+-- fix_sql: ALTER TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident} RENAME TO {database_name|ident}.{schema_name|ident}.{table_name|ident:_UNUSED};
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS,
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :idle_days (default 90) idle days: value this check uses; :min_gb (default 1) gb: least a row
---   needs before it can flag; :warn_usd (default 10) usd: at or above this the row reads WARN;
---   :crit_usd (default 100) usd: at or above this the row reads CRITICAL
+--   needs before it can flag; :warn_usd (default 50) usd: at or above this the row reads WARN;
+--   :crit_usd (default 500) usd: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = a live table of at least min_gb, older than idle_days, that no query read

@@ -88,10 +88,11 @@ function noteOf(s: Src, p: ApPageProps): string | null {
   const st = s.state;
   if (s.flaggedOnly && st.phase === "ready" && st.outcome === "ok_empty_filters") return null;
   if (st.phase === "loading") return "…";
-  if (st.phase === "error") return `– ${st.error || "Could not load"}`;
+  // the driver's own message stays in the check's drawer and the server log, never on a tile
+  if (st.phase === "error") return "– Failed: the check could not be read; open the check for details.";
   if (st.outcome === "ok_rows") return null;
   if (st.outcome === "not_assessed") return `– ${notAssessedText(st.data)}`;
-  if (st.outcome === "error") return `– ${(st.data && st.data.error) || "The check failed."}`;
+  if (st.outcome === "error") return "– Failed: the check could not be read; open the check for details.";
   if (st.outcome === "ok_empty_window") return `No data for this in ${rangeOf(p) || `the last ${p.filters.window} days`}`;
   if (st.outcome === "ok_empty_filters") {
     return st.data && st.data.scope && st.data.scope.none_flagged ? "Nothing flagged in this window." : "Rows exist, but the current filters exclude all of them.";
@@ -936,7 +937,10 @@ function WhLoad(p: ApPageProps) {
   const queued = (mcRows || []).filter((r) => isFlagged(r) && numOrZero(r.queued_pct) > 0);
   const qp = queued.map((r) => numOrZero(r.queued_pct));
   const oneCluster = queued.filter((r) => numOrZero(r.max_clusters) <= 1).length;
-  const luRows = rowsOf(lu);
+  const luAll = rowsOf(lu);
+  // Only judged warehouses: one with no load history has no low-load hours, not zero of them.
+  const luRows = luAll ? luAll.filter((r) => r.status !== "NOT_ASSESSED" && r.low_load_hours != null) : null;
+  const luSkipped = luAll && luRows ? luAll.length - luRows.length : 0;
   const low = luRows ? luRows.reduce((s, r) => s + numOrZero(r.low_load_hours), 0) : 0;
   const billed = luRows ? luRows.reduce((s, r) => s + numOrZero(r.billed_hours), 0) : 0;
   const lowItems: ShareItem[] = (luRows || []).filter((r) => numOrZero(r.billed_hours) > 0)
@@ -948,11 +952,11 @@ function WhLoad(p: ApPageProps) {
   const press = useRows(p, "query_warehouse_pressure");
   // The same group keys as Queries > Efficiency, so the two pages read one set of sums.
   const cacheAgg = useAgg(p, "sf_query_result_cache_misses", ["warehouse_id", "warehouse_name", "status"], "sum", "repeats", { also: ["missed_runs"] });
-  const pruneAgg = useAgg(p, "query_pruning_effectiveness", ["warehouse_id", "warehouse_name", "status"], "sum", "query_count");
+  const pruneAgg = useAgg(p, "query_pruning_effectiveness", ["warehouse_id", "warehouse_name", "status"], "sum", "query_count", { also: ["poor_query_count"] });
   const hours = useAgg(p, "query_workload_mix_hours", ["hour_of_day"], "sum", "query_count");
 
   const lede = loading(mc) || loading(lu) ? "…" : [
-    mcRows && queued.length ? `${fmtInt(queued.length)}${mcPop ? ` of ${fmtInt(mcPop)}` : ""} warehouses queue ${range} of their queries${oneCluster === queued.length ? ", all on one cluster" : ""}` : null,
+    mcRows && queued.length ? `${fmtInt(queued.length)}${mcPop ? ` of ${fmtInt(mcPop)}` : ""} warehouses queue ${range} of their load time${oneCluster === queued.length ? ", all on one cluster" : ""}` : null,
     luRows && billed > 0 ? `${fmtShare(pctOf(low, billed))} of billed hours carried little load` : null,
   ].filter(Boolean).join(", and ") || null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede ? (lede === "…" ? lede : `${lede}.`) : null); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -966,13 +970,13 @@ function WhLoad(p: ApPageProps) {
     <div className="ac-page">
       <Tiles>
         <IssueTile label="Queries queued at capacity" loading={loading(mc)}
-          headline={mcRows ? (range || "None") : null} unit={range ? "of their queries queue" : undefined} missingReason={missingOf(mc, p)}
+          headline={mcRows ? (range || "None") : null} unit={range ? "of load time queued" : undefined} missingReason={missingOf(mc, p)}
           base={mcRows ? `${fmtInt(queued.length)} of ${fmtInt(mcPop ?? mcRows.length)} warehouses.${queued.length ? ` ${fmtInt(oneCluster)} of them run on one cluster, with a maximum of 1.` : ""}` : null}
           cause={queued.length ? "A second cluster, or spreading the load, removes the queue." : null}
           status={statusOf(mc.f)} onOpen={() => scrollToAnchor("ac-clusters")} openLabel="Clusters allowed vs used ↓" />
         <IssueTile label="Billed hours with little load" loading={loading(lu)}
-          headline={luRows ? fmtShare(pctOf(low, billed)) : null} unit="of billed hours" missingReason={missingOf(lu, p)}
-          base={luRows ? `${fmtInt(luAff?.flagged ?? 0)} of ${fmtInt(luAff?.total || luRows.length)} warehouses flagged · ${fmtInt(Math.round(low))} of ${fmtInt(Math.round(billed))} h across all ${fmtInt(luRows.length)}.` : null}
+          headline={luRows && billed > 0 ? fmtShare(pctOf(low, billed)) : null} unit="of billed hours" missingReason={missingOf(lu, p) || "no warehouse could be judged: no size or load history"}
+          base={luRows ? `${fmtInt(luAff?.flagged ?? 0)} of ${fmtInt(luAff?.total || luRows.length)} warehouses flagged · ${fmtInt(Math.round(low))} of ${fmtInt(Math.round(billed))} h across the ${fmtInt(luRows.length)} judged.${luSkipped ? ` ${fmtInt(luSkipped)} not judged: no size or load history.` : ""}` : null}
           cause="Overlaps idle time, so not priced here: it is counted once, on Idle & settings."
           status={statusOf(lu.f)} onOpen={() => scrollToAnchor("ac-lowload")} openLabel="By warehouse ↓" />
       </Tiles>
@@ -985,7 +989,7 @@ function WhLoad(p: ApPageProps) {
         <div className="cx-stack">
           <div id="ac-lowload">
             <WPanel p={p} src={lu} title="Low-load hours, by warehouse" subtitle="Share of each warehouse's billed hours that carried little load">
-              {lowSorted.length === 0 ? <div className="chart-note-oneline">No billed hours in this window.</div> : (
+              {lowSorted.length === 0 ? <div className="chart-note-oneline">{luSkipped ? `– No warehouse could be judged: ${fmtInt(luSkipped)} have no size or load history.` : "No billed hours in this window."}</div> : (
                 <ShowMore n={10} total={lowSorted.length} noun="warehouses">{(k) => (
                   <NameBars ariaLabel="Low-load hours by warehouse" max={100} nameCol="minmax(150px, 1.3fr)" valueCol="48px"
                     rows={lowSorted.slice(0, k).map((it) => ({
@@ -1128,7 +1132,7 @@ const EFF_COLS: { k: EffSort; label: string; title: string }[] = [
   { k: "queued", label: "Queued", title: "Share of statement time queued at capacity" },
   { k: "cold", label: "Start-up wait", title: "Share of statement time waiting for the warehouse to start" },
   { k: "cache", label: "Cache miss", title: "Repeat runs that re-ran instead of using the result cache" },
-  { k: "prune", label: "Poor pruning", title: "Queries flagged for reading most of the table" },
+  { k: "prune", label: "Poor pruning", title: "Queries that read most of a table's partitions" },
 ];
 
 /** One row per warehouse with each efficiency measure its checks give; click a header to sort. */
@@ -1150,12 +1154,14 @@ function EfficiencyByWarehouse({ p, press, cache, prune }: { p: ApPageProps; pre
       const k = String(id ?? "");
       const cur = m.get(k) || { part: 0, whole: 0 };
       cur.whole += numOrZero(g.value);
-      cur.part += partCol ? numOrZero(g.also && g.also[partCol]) : flaggedOnly && (st === "CRITICAL" || st === "WARN") ? numOrZero(g.value) : 0;
+      // an export without partCol falls back to the flagged groups' whole count
+      const a = partCol && g.also ? g.also[partCol] : null;
+      cur.part += a != null ? numOrZero(a) : flaggedOnly && (st === "CRITICAL" || st === "WARN") ? numOrZero(g.value) : 0;
       m.set(k, cur);
     });
     return m;
   };
-  const cacheBy = ratio(cache, false, "missed_runs"), pruneBy = ratio(prune, true, null);
+  const cacheBy = ratio(cache, false, "missed_runs"), pruneBy = ratio(prune, true, "poor_query_count");
   const pct = (m: Map<string, { part: number; whole: number }>, id: any) => { const x = m.get(String(id ?? "")); return x && x.whole > 0 ? pctOf(x.part, x.whole) : null; };
   const list = (rows || []).filter((r) => numOrZero(r.query_count) > 0).map((r) => ({
     r, name: labelOf(r),
@@ -1219,8 +1225,15 @@ function QueryTimeByWarehouse({ p, press }: { p: ApPageProps; press: Src }) {
   const idleRows = rowsOf(useRows(p, "sf_wh_idle_minutes"));
   const nameById = new Map<string, string>();
   (daily || []).forEach((r) => { if (r.warehouse_id != null && r.warehouse_name) nameById.set(String(r.warehouse_id), String(r.warehouse_name)); });
-  const idleById = new Map<string, number>();
-  (idleRows || []).forEach((r) => { if (r.warehouse_id != null && r.idle_minutes != null) idleById.set(String(r.warehouse_id), (idleById.get(String(r.warehouse_id)) || 0) + numOrZero(r.idle_minutes)); });
+  // By account and id; a warehouse SHOW does not list has no size, so no minutes, but still its idle share.
+  const idleByKey = new Map<string, { min: number | null; pct: number | null }>();
+  (idleRows || []).forEach((r) => {
+    if (r.warehouse_id == null) return;
+    const cur = idleByKey.get(whKey(r)) || { min: null, pct: null };
+    if (r.idle_minutes != null) cur.min = (cur.min || 0) + numOrZero(r.idle_minutes);
+    if (r.idle_share_pct != null) cur.pct = numOrZero(r.idle_share_pct);
+    idleByKey.set(whKey(r), cur);
+  });
   // An export from before compile and blocked were split has no such column: that chip reads "–".
   const has = (col: string) => (rows || []).some((r) => r[col] != null);
   const parts = QT_PARTS.filter((x) => on.has(x.k) && has(x.col));
@@ -1237,7 +1250,7 @@ function QueryTimeByWarehouse({ p, press }: { p: ApPageProps; press: Src }) {
   const toggle = (k: QtKey) => setOn((cur) => { const n = new Set(cur); if (n.has(k)) { if (n.size > 1) n.delete(k); } else n.add(k); return n; });
   return (
     <WPanel p={p} src={press} title="Where query time goes, by warehouse"
-      subtitle="Share of each warehouse's statement time · pick the parts to compare · time, not dollars · idle billed hours beside the bar, never in it">
+      subtitle="Share of each warehouse's statement time, not dollars · a procedure counted once, in its statements · idle billed hours (or idle %) beside the bar, never in it">
       {rows && (
         <div className="qtime-wrap">
           <div className="qtime-controls">
@@ -1262,7 +1275,10 @@ function QueryTimeByWarehouse({ p, press }: { p: ApPageProps; press: Src }) {
           {list.length ? (
             <>
               {shown.map((x) => {
-                const idle = x.id != null && idleById.has(x.id) ? idleById.get(x.id)! : null;
+                const ix = x.id != null ? idleByKey.get(whKey(x.r)) : undefined;
+                const idle = ix ? ix.min : null;
+                const idleText = idle != null ? (idle < 60 ? "idle < 1 h" : `idle ${fmtInt(Math.round(idle / 60))} h`)
+                  : ix && ix.pct != null ? `idle ${fmtShare(ix.pct)}` : "idle –";
                 const text = parts.map((y) => ({ y, s: (100 * x.v[y.k]) / x.total })).filter((z) => z.s >= 1).map((z) => `${z.y.label.toLowerCase()} ${fmtShare(z.s)}`).join(" · ");
                 return (
                   <button key={whKey(x.r)} type="button" className="qtime-row" title={`${x.name}: ${fmtDur(x.total)} of statement time`}
@@ -1271,7 +1287,7 @@ function QueryTimeByWarehouse({ p, press }: { p: ApPageProps; press: Src }) {
                     <span className="qtime-bar" aria-label={text}>
                       {parts.map((y) => x.v[y.k] > 0 && <span key={y.k} style={{ width: `${(100 * x.v[y.k]) / x.total}%`, background: y.color }} />)}
                     </span>
-                    <span className="qtime-idle">{idle == null ? "idle –" : idle < 60 ? "idle < 1 h" : `idle ${fmtInt(Math.round(idle / 60))} h`}</span>
+                    <span className="qtime-idle" title={idle == null && ix && ix.pct != null ? "Share of compute credits that ran no query; hours unknown: the warehouse is not in SHOW WAREHOUSES" : undefined}>{idleText}</span>
                     <span className="qtime-text">{text}</span>
                   </button>
                 );
@@ -1288,6 +1304,12 @@ function QueryTimeByWarehouse({ p, press }: { p: ApPageProps; press: Src }) {
 // ═══════════════════════ Queries > Heavy ═══════════════════════
 
 /** A statement group as a label: its shape ("SELECT #a1b2c3d4"), never its text. */
+/** "1 run", "12 runs". */
+function runsText(n: unknown): string {
+  const v = numOrZero(n);
+  return `${fmtInt(v)} run${v === 1 ? "" : "s"}`;
+}
+
 function shapeOf(r: Row): string {
   if (r.statement_shape) return String(r.statement_shape);
   const type = String(r.statement_type || r.query_type || "").replace(/_/g, " ");
@@ -1319,7 +1341,7 @@ function QHeavy(p: ApPageProps) {
   const repSpend = repRows ? repRows.reduce((s, r) => s + repUsd(r), 0) : null;
   const repItems: CxBarItem[] = (repRows || []).map((r) => ({
     key: `${whKey(r)}|${r.query_parameterized_hash}`,
-    name: <><span className="cxd-chip">{`${String(r.query_type || "statement").replace(/_/g, " ")} #${String(r.query_parameterized_hash || "").slice(0, 8)}`}</span>{` · ${whLabel(r, p)}`}</>,
+    name: <><span className="cxd-chip">{`${String(r.query_type || "statement").replace(/_/g, " ")} #${String(r.query_parameterized_hash || "").slice(0, 8)}`}</span>{` · ${whLabel(r, p)}${numOrZero(r.distinct_warehouses) > 1 ? ` +${fmtInt(numOrZero(r.distinct_warehouses) - 1)} other warehouse${numOrZero(r.distinct_warehouses) === 2 ? "" : "s"}` : ""}`}</>,
     value: repUsd(r), status: r.status, valueText: fmtMoney(repUsd(r), 0),
     sub: `${fmtInt(r.runs)} runs${r.runs_per_day != null ? ` · ${Number(r.runs_per_day).toFixed(0)} a day` : ""}`,
   })).sort((a, b) => b.value - a.value);
@@ -1364,7 +1386,7 @@ function QHeavy(p: ApPageProps) {
           <CxBars items={typeItems} n={7} ariaLabel="Attributed compute by statement type" emptyText="No attributed compute in this window." />
           {typeSorted.length > 3 && typeAll > 0 && <div className="cxd-foot">{`The top 3 of ${fmtInt(typeSorted.length)} types are ${fmtShare(pctOf(top3, typeAll))} of it.`}</div>}
         </Panel>
-        <Panel p={p} src={repSrc} title="Expensive shapes run again" subtitle="Spend per flagged shape, shown for context · runs and runs a day">
+        <Panel p={p} src={repSrc} title="Expensive shapes run again" subtitle="Each row: one flagged statement shape on its busiest warehouse · $ and runs count every warehouse it ran on · runs a day">
           <CxBars items={repItems} n={6} noun="flagged shapes" ariaLabel="Repeated expensive shapes" emptyText="No expensive shape repeats in this window."
             onClick={() => DrawerBus.open({ id: "sf_query_repeated_expensive" })} />
         </Panel>
@@ -1407,7 +1429,7 @@ interface EffShape { wh: string; name: string; usd: number; text: string; status
 function QEfficiency(p: ApPageProps) {
   const press = useRows(p, "query_warehouse_pressure");
   const remote = useRows(p, "sf_query_remote_spill");
-  const prune = useAgg(p, "query_pruning_effectiveness", ["warehouse_id", "warehouse_name", "status"], "sum", "query_count");
+  const prune = useAgg(p, "query_pruning_effectiveness", ["warehouse_id", "warehouse_name", "status"], "sum", "query_count", { also: ["poor_query_count"] });
   // The shape lists read flagged rows only; the warehouse bars read sums, never every row.
   const scans = useFlaggedRows(p, "sf_query_full_scans");
   const cache = useAgg(p, "sf_query_result_cache_misses", ["warehouse_id", "warehouse_name", "status"], "sum", "repeats", { also: ["missed_runs"] });
@@ -1427,8 +1449,12 @@ function QEfficiency(p: ApPageProps) {
       if (st === "NOT_ASSESSED") return;
       const k = String(id ?? name ?? "");
       const cur = m.get(k) || { key: k, name: rowLabelOf({ warehouse_id: id, warehouse_name: name }, name ? "warehouse_name" : "warehouse_id", p.dims) || "(no warehouse)", part: 0, whole: 0, status: "OK" };
+      if (!id && !name) cur.name = "(no warehouse: metadata and cloud-services statements)";
       cur.whole += numOrZero(g.value);
-      if (st === "CRITICAL" || st === "WARN") { cur.part += numOrZero(g.value); if (cur.status !== "CRITICAL") cur.status = st; }
+      // per query where the export has it, so one full scan does not count its whole group
+      const poor = (g as any).also ? (g as any).also.poor_query_count : null;
+      if (poor != null) cur.part += numOrZero(poor);
+      if (st === "CRITICAL" || st === "WARN") { if (poor == null) cur.part += numOrZero(g.value); if (cur.status !== "CRITICAL") cur.status = st; }
       m.set(k, cur);
     });
     return [...m.values()].filter((w) => w.whole > 0);
@@ -1445,12 +1471,12 @@ function QEfficiency(p: ApPageProps) {
       label: "Queries that spill", noun: "queries", src: press,
       whs: byWh(rowsOf(press), (r) => r.spilling_query_count, (r) => r.query_count),
       shapeSrc: remote, shapeTitle: "spilled to remote storage",
-      shapes: () => shapesFrom(remote, "est_usd_list", (r) => `${fmtInt(Math.round(numOrZero(r.remote_spill_gb)))} GB remote · ${fmtInt(r.spilling_runs)} runs`),
+      shapes: () => shapesFrom(remote, "est_usd_list", (r) => `${fmtInt(Math.round(numOrZero(r.remote_spill_gb)))} GB remote · ${runsText(r.spilling_runs)}`),
     },
     prune: {
-      label: "Queries with poor pruning", noun: "queries", src: prune, whs: pruneWh,
+      label: "Queries with poor pruning", noun: "queries that read a table", src: prune, whs: pruneWh,
       shapeSrc: scans, shapeTitle: "read most of the table",
-      shapes: () => shapesFrom(scans, "est_usd_list", (r) => `${fmtShare(numOrZero(r.avg_scan_pct))} of ${r.table_fqn || "a table"} scanned · ${fmtInt(r.runs)} runs`),
+      shapes: () => shapesFrom(scans, "est_usd_list", (r) => `${fmtShare(numOrZero(r.avg_scan_pct))} of ${r.table_fqn || "a table"} scanned · ${runsText(r.runs)}`),
     },
     cache: {
       label: "Repeats that missed the result cache", noun: "repeat runs", src: cache,
@@ -1459,10 +1485,11 @@ function QEfficiency(p: ApPageProps) {
       shapes: () => shapesFrom(cacheShapes, "est_usd_list", (r) => `${fmtInt(r.missed_runs)} of ${fmtInt(r.repeats)} runs missed`),
     },
     compile: {
-      label: "Runs where compile time dominates", noun: "runs", src: comp,
-      whs: byWh(rowsOf(comp), (r) => (isFlagged(r) ? r.runs : 0), (r) => r.runs),
+      label: "Runs where compile time dominates", noun: "runs of repeated shapes", src: comp,
+      // per run where the export has it; an older export counts every run of a flagged shape
+      whs: byWh(rowsOf(comp), (r) => (r.compile_dominant_runs != null ? r.compile_dominant_runs : isFlagged(r) ? r.runs : 0), (r) => r.runs),
       shapeSrc: comp, shapeTitle: "spend most of their time compiling",
-      shapes: () => shapesFrom(comp, "est_billed_cs_usd_list", (r) => `${fmtShare(numOrZero(r.compile_pct))} compiling · ${fmtInt(r.runs)} runs`),
+      shapes: () => shapesFrom(comp, "est_billed_cs_usd_list", (r) => `${fmtShare(numOrZero(r.compile_pct))} compiling · ${runsText(r.runs)}`),
     },
   };
   // One tile per measure: the flagged share of what it judged, from the same sums as the cards.
@@ -1470,12 +1497,13 @@ function QEfficiency(p: ApPageProps) {
   const tot = (k: EffKey, whsOnly = false) => {
     const w = M[k].whs || [];
     const ws = whsOnly ? w.filter((x) => x.key !== "" && !/^\(.*\)$/.test(x.key) && !/^\(.*\)$/.test(x.name)) : w;
-    return { part: w.reduce((s, x) => s + x.part, 0), whole: w.reduce((s, x) => s + x.whole, 0), whs: ws.filter((x) => x.part > 0).length, all: ws.length };
+    return { part: w.reduce((s, x) => s + x.part, 0), whole: w.reduce((s, x) => s + x.whole, 0), whs: ws.filter((x) => x.part > 0).length,
+      flagged: ws.filter((x) => x.status === "WARN" || x.status === "CRITICAL").length, all: ws.length };
   };
   const shapeUsd = (k: EffKey) => M[k].shapes().reduce((s, x) => s + x.usd, 0);
   const extra: Record<EffKey, () => string | null> = {
     spill: () => null,
-    prune: () => { const t = tot("prune", true); return t.all ? `${fmtInt(t.whs)} of ${fmtInt(t.all)} warehouses` : null; },
+    prune: () => { const t = tot("prune", true); return t.all ? `${fmtInt(t.flagged)} of ${fmtInt(t.all)} warehouses flagged` : null; },
     cache: () => { const u = shapeUsd("cache"); return u > 0 ? `${fmtMoney(u, 0)} spend · context` : null; },
     compile: () => { const t = tot("compile", true); return t.all ? `${fmtInt(t.whs)} of ${fmtInt(t.all)} warehouses` : null; },
   };
@@ -1499,7 +1527,7 @@ function QEfficiency(p: ApPageProps) {
   const whFlagged = (k: EffKey) => (M[k].whs || []).filter((w) => w.part > 0).sort((a, b) => b.part / b.whole - a.part / a.whole || b.part - a.part);
   const flagDot = (s: string) => (s === "CRITICAL" || s === "WARN" ? s : undefined);
   const shapeItems = (k: EffKey): CxBarItem[] => M[k].shapes().sort((a, b) => b.usd - a.usd)
-    .map((s, i) => ({ key: `${s.wh}-${s.name}-${i}`, name: <span className="cxd-chip">{s.name}</span>, value: s.usd, status: s.status, valueText: fmtMoney(s.usd, 0), extra: s.text }));
+    .map((s, i) => ({ key: `${s.wh}-${s.name}-${i}`, name: <span className="cxd-chip">{s.name}</span>, value: s.usd, status: s.status, valueText: s.usd > 0 && s.usd < 0.5 ? "<$1" : fmtMoney(s.usd, 0), extra: s.text }));
   const cacheWh = whFlagged("cache");
   // Same when they read the same on screen: bars that are all one length say nothing.
   const pctKey = (w: EffWh) => fmtShare(pctOf(w.part, w.whole));
@@ -1520,7 +1548,7 @@ function QEfficiency(p: ApPageProps) {
       <Tiles>{(Object.keys(M) as EffKey[]).map(tile)}</Tiles>
       <Row2>
         <div id="ac-eff-prune">
-          <Panel p={p} src={scans} title="Poor pruning, by statement shape" subtitle="Spend per flagged shape, shown for context · share of partitions scanned">
+          <Panel p={p} src={scans} title="Poor pruning, by statement shape" subtitle="Each row: one flagged statement shape · $ = the compute its runs used in the window · share of the table's partitions it scanned">
             <CxBars items={shapeItems("prune")} n={6} noun="flagged shapes" ariaLabel="Statement shapes that scan most of the table" emptyText="No shape scans most of its table in this window." onClick={() => DrawerBus.open({ id: scans.id })} />
           </Panel>
         </div>
@@ -1576,7 +1604,7 @@ function QEfficiency(p: ApPageProps) {
 }
 (QEfficiency as any).ownsLede = true;
 // sf_perf_query_shape_regression.likely_cause, in words; worse pruning points at the table check
-const SLOW_CAUSE: Record<string, string> = { worse_pruning: "pruning got worse", more_data: "reads more data", spilling: "now spills", compile: "compiles longer", plan: "plan changed?" };
+const SLOW_CAUSE: Record<string, string> = { worse_pruning: "pruning got worse", more_data: "reads more data", spilling: "now spills", compile: "compiles longer", more_files: "more files in the stage", procedure_work: "more work inside the procedure", plan: "plan changed?" };
 
 // ═══════════════════════ Queries > Failures ═══════════════════════
 
@@ -1688,7 +1716,7 @@ function QFailures(p: ApPageProps) {
         <div id="qf-day">
           <Panel p={p} src={fg ? allDays : failDays} title={`Failed and cancelled, per ${grain}`}
             subtitle={grain === "day" ? "queries · today is partial · click a day for its cause" : "queries per month · the current month is partial"}>
-            {fg && ag && <GrainSwitch value={grain} onChange={setGrain} />}
+            {fg && ag && <GrainSwitch value={grain} onChange={setGrain} days={p.filters.window} />}
             {fg && ag && grain === "month" && <FailureMonths days={windowDayList(p.meta, p.filters.window, days)} failed={failedOnly} cancelled={cancelOnly} />}
             {fg && ag && grain === "day" && (
               <>
@@ -1768,6 +1796,9 @@ function FailureDay({ p, day, by, failed, total }: { p: ApPageProps; day: string
 
 // ═══════════════════════ Queries > Waiting ═══════════════════════
 
+// fewer queries than this and one queued query reads as a large share
+const QUEUE_MIN_QUERIES = 20;
+
 function QWaiting(p: ApPageProps) {
   // One call per grain: all queries as the value, the queued ones summed alongside.
   const all = useAgg(p, "query_queuing_waits", ["warehouse_id", "day"], "sum", "query_count", { also: ["queued_at_capacity_count", "waiting_at_capacity_ms_sum"] });
@@ -1793,11 +1824,19 @@ function QWaiting(p: ApPageProps) {
   const rowsW = [...whs.entries()].filter(([, w]) => w.q > 0).sort((a, b) => b[1].q - a[1].q).slice(0, 12);
   const whName = (id: string) => rowLabelOf({ warehouse_id: id === "null" ? null : id }, "warehouse_id", p.dims) || "(no warehouse)";
   const lockRows = rowsOf(locks);
-  const lockMin = lockRows ? lockRows.reduce((s, r) => s + numOrZero(r.blocked_minutes), 0) : 0;
+  // Each blocked statement once (account_blocked_minutes, one value per account); the object rows
+  // overlap when a statement waited on two objects. An older export sums the rows.
+  const lockAcct = new Map<string, number>();
+  (lockRows || []).forEach((r) => { if (r.account_blocked_minutes != null) lockAcct.set(String(r.account_id ?? ""), numOrZero(r.account_blocked_minutes)); });
+  const lockMin = !lockRows ? 0 : lockAcct.size ? [...lockAcct.values()].reduce((s, v) => s + v, 0) : lockRows.reduce((s, r) => s + numOrZero(r.blocked_minutes), 0);
   const lockTop = lockRows ? [...lockRows].sort((a, b) => numOrZero(b.blocked_minutes) - numOrZero(a.blocked_minutes))[0] : null;
   const lockItems: CxBarItem[] = (lockRows || []).map((r) => ({
     key: `${r.account_id}|${r.object_id}`, name: chartLabel(r.object_name, r.object_id), value: numOrZero(r.blocked_minutes), status: r.status,
     valueText: fmtDur(numOrZero(r.blocked_minutes) * 60), extra: `${fmtInt(r.blocked_statements)} statement${numOrZero(r.blocked_statements) === 1 ? "" : "s"}`,
+    // who held the lock and who waited: the first thing to know before changing a schedule
+    sub: r.top_blocker_user_name
+      ? `blocked by ${r.top_blocker_user_name} (${String(r.top_blocker_type || "statement").replace(/_/g, " ")}${r.top_blocker_shape ? ` #${r.top_blocker_shape}` : ""})${!r.top_waiting_user_name ? "" : r.top_waiting_user_name === r.top_blocker_user_name ? " · its own next run waited (runs overlap)" : ` · waiting: ${r.top_waiting_user_name}`}`
+      : undefined,
   })).sort((a, b) => b.value - a.value);
   const topW = rowsW[0];
   // Queue and start-up time in seconds, and start-up waits per warehouse.
@@ -1832,7 +1871,7 @@ function QWaiting(p: ApPageProps) {
         <IssueTile label="Blocked on locks" loading={loading(locks)}
           headline={lockRows ? fmtDur(lockMin * 60) : null} unit="waiting on a lock" missingReason={missingOf(locks, p)}
           base={lockRows && lockAff ? `${fmtInt(lockAff.flagged)} of ${fmtInt(lockAff.total)} ${lockAff.noun}.` : null}
-          cause={lockTop && lockMin > 0 ? `${fmtShare(pctOf(numOrZero(lockTop.blocked_minutes), lockMin))} of it on ${chartLabel(lockTop.object_name, lockTop.object_id)}.` : null}
+          cause={lockTop && lockMin > 0 ? `${fmtShare(Math.min(100, numOrZero(pctOf(numOrZero(lockTop.blocked_minutes), lockMin))))} of it on ${chartLabel(lockTop.object_name, lockTop.object_id)}.` : null}
           status={statusOf(locks.f)} onOpen={() => scrollToAnchor("ac-wait-locks")} openLabel="By object ↓" />
       </Tiles>
       <QueryTimeByWarehouse p={p} press={press} />
@@ -1859,10 +1898,11 @@ function QWaiting(p: ApPageProps) {
         </HourPanel>
       </div>
       <Row2>
-        <Panel p={p} src={qg ? all : queued} title="Queued %, by warehouse" subtitle={`Share of each warehouse's queries that queued · all ${fmtInt(days.length || p.filters.window)} days · most queued first`}>
+        <Panel p={p} src={qg ? all : queued} title="Queued %, by warehouse" subtitle={`Share of each warehouse's queries that queued · all ${fmtInt(days.length || p.filters.window)} days · warehouses with ${QUEUE_MIN_QUERIES}+ queries, most queued first`}>
           {qg && ag && (rowsW.length
             ? (() => {
-              const ranked = rowsW.map(([id, w]) => ({ id, name: whName(id), pct: pctOf(w.q, w.a) ?? 0, q: w.q, a: w.a })).sort((x, y) => y.pct - x.pct);
+              // every warehouse ranked by share, so a small one that queues badly is not cut by count
+              const ranked = [...whs.entries()].filter(([, w]) => w.q > 0 && w.a >= QUEUE_MIN_QUERIES).map(([id, w]) => ({ id, name: whName(id), pct: pctOf(w.q, w.a) ?? 0, q: w.q, a: w.a })).sort((x, y) => y.pct - x.pct);
               return (
                 <CxTableD aria="Queued share by warehouse" n={10} noun="warehouses"
                   cols={[{ label: "Warehouse", width: "40%" }, { label: "Queued", cls: "c-bar" }, { label: "", num: true }]}
@@ -1872,7 +1912,7 @@ function QWaiting(p: ApPageProps) {
             : <div className="chart-note-oneline">{`No query queued at capacity in ${rangeOf(p) || "this window"}.`}</div>)}
         </Panel>
         <div id="ac-wait-locks">
-          <Panel p={p} src={locks} title="Blocked on locks, by object" subtitle="Time statements waited on a lock · dot = status">
+          <Panel p={p} src={locks} title="Blocked on locks, by object" subtitle="Time statements waited on a lock · a statement that waited on two objects is under both · dot = status">
             <CxBars items={lockItems} n={8} noun="objects" ariaLabel="Lock waits by object" emptyText="No lock waits in this window." onClick={() => DrawerBus.open({ id: "sf_query_blocked_lock_waits" })} />
           </Panel>
         </div>

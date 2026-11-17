@@ -8,8 +8,8 @@
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :min_runs (default 10) runs: least judged runs a task needs before it can flag; :warn_noop_pct
 --   (default 50) noop pct: at or above this share of judged runs the row can read WARN; :crit_noop_pct
---   (default 90) noop pct: at or above this the row can read CRITICAL; :warn_usd (default 5) usd: least
---   no-op cost for WARN; :crit_usd (default 50) usd: least no-op cost for CRITICAL
+--   (default 90) noop pct: at or above this the row can read CRITICAL; :warn_usd (default 100) usd: least
+--   no-op cost for WARN; :crit_usd (default 1000) usd: least no-op cost for CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one task with succeeded runs in the window. A run is a no-op when its attributed

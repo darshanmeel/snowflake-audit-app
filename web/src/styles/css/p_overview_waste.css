@@ -47,3 +47,7 @@
 @media (max-width: 640px) { .ws-dia { flex-direction: column; } .ws-dia-sep { justify-content: center; } }
 .ws-method-list > summary { cursor: pointer; font-weight: 600; }
 .ws-method-list .section-title { margin-top: 12px; }
+.ws-fix-steps { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-sm); color: var(--text-2); margin-top: 4px; }
+.ws-fix-steps b { color: var(--text); }
+.ws-fix-steps ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ws-fix-tier { display: inline-block; min-width: 92px; margin-right: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); }

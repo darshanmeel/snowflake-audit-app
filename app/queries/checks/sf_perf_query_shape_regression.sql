@@ -21,7 +21,8 @@
 --   (result cache, metadata) are left out too. p50 is the median run, base_p90_s the slow end of the
 --   earlier days: a recent median inside that range is noise, not a slowdown. likely_cause compares the two parts: worse_pruning (a larger share of partitions scanned), more_data
 --   (more bytes per run with the same pruning), spilling (more spilled bytes per run), compile (compile
---   time grew most) or plan (none of these: compare the query profiles). extra_credits are the recent
+--   time grew most), more_files (a stage listing: more files in the stage), procedure_work (a CALL: the
+--   statements inside it take longer) or plan (none of these: compare the query profiles). extra_credits are the recent
 --   runs' attributed credits above what the same runs cost at the earlier credits per run: a change, not
 --   waste, never added to waste or savings.
 -- healthy: status = OK when the p50 run time grew less than warn_growth_pct, stays within the earlier
@@ -96,6 +97,9 @@ c AS (
               WHEN recent_spill_gb_per_run > 1 AND recent_spill_gb_per_run >= 2 * COALESCE(base_spill_gb_per_run, 0) THEN 'spilling'
               WHEN recent_gb_per_run >= 1.5 * NULLIF(base_gb_per_run, 0) THEN 'more_data'
               WHEN recent_compile_s - base_compile_s >= 0.5 * (recent_p50_s - base_p50_s) AND recent_compile_s > base_compile_s THEN 'compile'
+              -- listing a stage slows as files pile up; a CALL's time is the statements inside it
+              WHEN UPPER(statement_type) IN ('LIST_FILES', 'GET_FILES', 'LIST') THEN 'more_files'
+              WHEN UPPER(statement_type) = 'CALL' THEN 'procedure_work'
               ELSE 'plan' END AS likely_cause
   FROM s
 )

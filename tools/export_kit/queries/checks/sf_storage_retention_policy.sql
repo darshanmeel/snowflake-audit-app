@@ -6,7 +6,7 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.DATABASES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :max_retention_days (default 7) retention days: limit above which the row flags; :warn_usd
---   (default 10) usd: at or above this the row reads WARN; :crit_usd (default 100) usd: at or above
+--   (default 50) usd: at or above this the row reads WARN; :crit_usd (default 1000) usd: at or above
 --   this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
@@ -14,8 +14,11 @@
 --   bucket its tables by effective DATA_RETENTION_TIME_IN_DAYS (0, 1, 2-7, 8-30, 31-90).
 --   over_policy_tables keep more than max_retention_days; est_storage_usd_month is their Time Travel
 --   bytes today and est_saving_usd_month the part above the policy, assuming bytes scale with days.
--- healthy: status = OK when no table keeps more than max_retention_days, or it costs under warn_usd.
--- investigate_if: WARN when over-policy Time Travel costs warn_usd a month or more; CRITICAL when the
+--   over_policy_table_usd = that part per table (table_id:usd, largest first, clipped), so a total
+--   counts a table another storage check also prices once.
+-- healthy: status = OK when no table keeps more than max_retention_days, or the part above it costs
+--   under warn_usd a month: then the longer Time Travel is cheap insurance against a bad delete.
+-- investigate_if: WARN when the part above the policy costs warn_usd a month or more; CRITICAL when the
 --   part above the policy (est_saving_usd_month) is crit_usd or more.
 -- actions: 1) agree the retention each data tier needs (e.g. 1 day for staging, 7 for marts) (free); 2)
 --   ALTER DATABASE/SCHEMA/TABLE ... SET DATA_RETENTION_TIME_IN_DAYS; set it at database level so new
@@ -69,7 +72,13 @@ g AS (
          SUM(IFF(retention_time > :max_retention_days,
                  time_travel_bytes * (1 - :max_retention_days / retention_time), 0)) AS excess_tt_bytes,
          LEFT(LISTAGG(IFF(retention_time > :max_retention_days, table_fqn || ' (' || retention_time || 'd)', NULL), ', ')
-                WITHIN GROUP (ORDER BY table_fqn), 1000) AS over_policy_examples
+                WITHIN GROUP (ORDER BY table_fqn), 1000) AS over_policy_examples,
+         -- per-table excess $, largest first, so a monthly total counts a table other checks also price once
+         LEFT(LISTAGG(IFF(retention_time > :max_retention_days AND time_travel_bytes > 0,
+                          table_id || ':' || ROUND(time_travel_bytes * (1 - :max_retention_days / retention_time)
+                            / POWER(1024, 4) * __STORAGE_PRICE_TB_MONTH__, 4), NULL), ',')
+                WITHIN GROUP (ORDER BY time_travel_bytes * (1 - :max_retention_days / retention_time) DESC), 8000)
+           AS over_policy_table_usd
   FROM sf_storage_live_tables
   WHERE table_type = 'BASE TABLE'
   GROUP BY database_id
@@ -86,7 +95,7 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id,
        database_name, database_id, database_owner, database_is_transient, database_retention_days,
        :max_retention_days AS max_retention_days,
        tables_total, tables_0d, tables_1d, tables_2_7d, tables_8_30d, tables_31_90d,
-       max_table_retention_days, over_policy_tables, over_policy_examples,
+       max_table_retention_days, over_policy_tables, over_policy_examples, over_policy_table_usd,
        time_travel_bytes, over_policy_tt_bytes,
        usd AS est_storage_usd_month, saving_usd AS est_saving_usd_month,
        IFF(__STORAGE_PRICE_TB_MONTH__ IS NULL, 'unpriced', 'priced') AS price_basis,
@@ -98,7 +107,8 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id,
          WHEN over_policy_tables = 0 THEN 'OK'
          WHEN __STORAGE_PRICE_TB_MONTH__ IS NULL THEN 'NOT_ASSESSED'
          WHEN saving_usd >= :crit_usd THEN 'CRITICAL'
-         WHEN usd >= :warn_usd THEN 'WARN'
+         -- the part above policy, not all Time Travel: a long retention that costs little is cheap insurance
+         WHEN saving_usd >= :warn_usd THEN 'WARN'
          ELSE 'OK'
        END AS status
 FROM t

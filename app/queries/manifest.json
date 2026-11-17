@@ -11,6 +11,7 @@
       "empty_if": [],
       "money": "est_cost",
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ORGANIZATION_USAGE.METERING_DAILY_HISTORY",
@@ -87,6 +88,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -151,6 +153,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": "ALTER WAREHOUSE {warehouse_name|ident} SET AUTO_SUSPEND = {recommended_auto_suspend_s};",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
@@ -221,6 +224,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW WAREHOUSES",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -249,6 +253,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW WAREHOUSES",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -281,6 +286,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
@@ -352,6 +358,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
@@ -416,8 +423,11 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
         "SHOW WAREHOUSES"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see)",
@@ -451,11 +461,16 @@
           "name": "crit_waste_usd",
           "default": 200,
           "meaning": "the same that flags CRITICAL"
+        },
+        {
+          "name": "short_query_ms",
+          "default": 100,
+          "meaning": "statements with a shorter execution time are treated as unattributed query time, not idle"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = one warehouse that ran or was billed in the window. idle_credits = compute credits minus the credits Snowflake attributes to queries (WAREHOUSE_METERING_HISTORY), so it is the time the warehouse was running with no query in it, including the auto-stop wait after the last query. idle_minutes converts those credits at this warehouse's credits per hour for its size and generation, and est_wasted_usd_list prices them. It is POSSIBLE waste: a few idle seconds between two queries are normal and are part of it. Hours newer than 8 h (the attribution lag) and adaptive warehouses (no attribution) are left out. waste_reason says it in one line. The gaps and the auto-suspend options are in sf_wh_auto_suspend_tuning.",
+      "read_this": "One row = one warehouse that ran or was billed in the window. metered_idle_credits = compute credits minus the credits Snowflake attributes to queries (WAREHOUSE_METERING_HISTORY). Two parts are taken out: short_query_credits, the run time of statements under :short_query_ms that Snowflake does not attribute (QUERY_HISTORY execution time at the warehouse's rate), and resume_minimum_credits, the 60 s each resume bills whatever the setting (resumes x 60 s). idle_credits is what is left: the time the warehouse was running with no query in it, including the auto-stop wait after the last query. idle_minutes converts those credits at this warehouse's credits per hour for its size and generation (size_basis says where the size came from), and est_wasted_usd_list prices them. It is POSSIBLE waste: a few idle seconds between two queries are normal and are part of it. Hours newer than 8 h (the attribution lag) and adaptive warehouses (no attribution) are left out. waste_reason says it in one line. The gaps and the auto-suspend options are in sf_wh_auto_suspend_tuning.",
       "healthy": "status = OK - idle is below :warn_idle_pct percent of compute credits, or below :min_idle_minutes minutes in the window, and under :warn_waste_usd of possible waste (field heuristic).",
       "investigate_if": "status = WARN or CRITICAL - at least :min_idle_minutes idle minutes and at least :warn_idle_pct (WARN) or :crit_idle_pct (CRITICAL) percent of compute credits idle, or possible waste at/above :warn_waste_usd (WARN) or :crit_waste_usd (CRITICAL) dollars at any share, so a large idle cost on a busy warehouse is flagged too. NOT_ASSESSED is not a pass: read not_assessed_reason and waste_reason.",
       "actions": [
@@ -492,6 +507,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -567,6 +583,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW WAREHOUSES",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -630,6 +647,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -707,6 +725,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SHOW WAREHOUSES",
@@ -780,6 +799,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
@@ -813,13 +833,18 @@
           "name": "low_extra_cluster_pct",
           "default": 5,
           "meaning": "low extra cluster pct: value this check uses"
+        },
+        {
+          "name": "min_compute_usd",
+          "default": 100,
+          "meaning": "compute dollars in the window below which queueing alone never flags or asks for more clusters"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse. min/max_clusters and scaling_policy are the current settings; max_cluster_seen is the highest cluster number any query or scaling event used. queued_pct = queued load as a share of running plus queued load; extra_cluster_query_pct = share of queries run on cluster 2+.",
+      "read_this": "one row = one warehouse. min/max_clusters and scaling_policy are the current settings; max_cluster_seen is the highest cluster number any query or scaling event used. queued_pct = queued load as a share of running plus queued load: a share of load time, not of queries; extra_cluster_query_pct = share of queries run on cluster 2+. A warehouse under :min_compute_usd is not told to add clusters, since more clusters raise spend.",
       "healthy": "status = OK when queries rarely queue and min_clusters is 1",
-      "investigate_if": "WARN when queued_pct >= warn_queued_pct, min_clusters > 1, or ECONOMY policy queues; CRITICAL when queued_pct >= crit_queued_pct",
+      "investigate_if": "WARN when queued_pct >= warn_queued_pct, min_clusters > 1, or ECONOMY policy queues; CRITICAL when queued_pct >= crit_queued_pct; queueing counts only at :min_compute_usd or more",
       "actions": [
         "SET MIN_CLUSTER_COUNT = 1 unless a fixed floor is needed, extra minimum clusters bill whenever the warehouse runs (config)",
         "at the ceiling and queued, raise MAX_CLUSTER_COUNT or move a workload out (config, spend)",
@@ -841,6 +866,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": "ALTER WAREHOUSE {warehouse_name|ident} SET WAREHOUSE_SIZE = '{suggested_size|upper}';",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -924,6 +950,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_ELIGIBLE",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -979,6 +1006,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -1047,6 +1075,7 @@
           "warehouse"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -1066,19 +1095,19 @@
         {
           "name": "warn_usd",
           "default": 50,
-          "meaning": "possible waste usd: at or above this the row reads WARN"
+          "meaning": "possible saving in dollars at or above which the row reads WARN"
         },
         {
           "name": "crit_usd",
           "default": 500,
-          "meaning": "possible waste usd: at or above this the row reads CRITICAL"
+          "meaning": "the same that flags CRITICAL"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse with compute in the window. baseline_size is the size it ran at most hours before its current size began; current_size_since is when the current size began. size_credit_ratio is current over baseline credits per hour. est_wasted_usd_list is the busy compute since the resize times (1 - baseline / current rate): what the extra size cost if the same work would have fit the old size. Busy = compute minus the idle sf_wh_idle_minutes already counts, so no credit is waste twice. It is possible waste, not a bill line, and never added to spend.",
+      "read_this": "one row = one warehouse with compute in the window. baseline_size is the size it ran at most hours before its current size began; current_size_since is when the current size began. size_credit_ratio is current over baseline credits per hour. est_saving_usd_list is the busy compute since the resize times (1 - baseline / current rate): UP TO what resizing back would save, reached only if the old size ran the same work in the same time. Work that scales with size (a bulk load, a large scan) costs about the same credits at either size, so the real saving can be near 0. Busy = compute minus the idle sf_wh_idle_minutes counts. It is a possible saving, not waste: it is never added to waste or spend.",
       "healthy": "status = OK when the warehouse is at or below its usual size, never resized in the window, or the bigger size is new.",
-      "investigate_if": "WARN when a warehouse has run above its baseline size for min_days or more and the excess is >= warn_usd, CRITICAL at crit_usd. NOT_ASSESSED when there is no size history or no baseline hours (see not_assessed_reason).",
+      "investigate_if": "WARN when a warehouse has run above its baseline size for min_days or more and the saving ceiling is >= warn_usd, CRITICAL at crit_usd; check queueing and spill at the old size first. NOT_ASSESSED when there is no size history or no baseline hours (see not_assessed_reason).",
       "actions": [
         "ask resized_by whether the bigger size was a one-off fix (free)",
         "resize back and watch queueing and spill for a week (config)",
@@ -1108,6 +1137,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -1179,6 +1209,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": "ALTER WAREHOUSE {warehouse_name|ident} SUSPEND; ALTER WAREHOUSE {warehouse_name|ident} SET WAREHOUSE_TYPE = 'STANDARD';",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -1253,6 +1284,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
@@ -1313,6 +1345,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
@@ -1357,6 +1390,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -1427,6 +1461,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -1467,6 +1502,7 @@
           "hour_of_day"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -1520,6 +1556,7 @@
           "account_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -1577,6 +1614,7 @@
           "billing_origin_product"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -1602,13 +1640,18 @@
         {
           "name": "min_spend_usd",
           "default": 20,
-          "meaning": "the current period's own list-priced spend must be at least this before a percent change is judged - below it the row reads OK regardless of the swing. Needs 2x :period_days of billing history in the account for the previous-period comparison"
+          "meaning": "the current period's own list-priced spend must be at least this before a percent change is judged - below it the row reads OK regardless of the swing"
+        },
+        {
+          "name": "min_change_share_pct",
+          "default": 1,
+          "meaning": "the $ rise must be at least this share of total priced spend in the window before it can flag. Needs 2x :period_days of billing history in the account for the previous-period comparison"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "One row = one service type's spend in the selected window against the equal-length window right before it, both at the effective list price. A NULL service type is a genuine unattributed-usage row, kept as its own line (service_label 'Unattributed'), never dropped. usage_quantity is the native volume in usage_unit (credits, or TB-days for storage). usd_list and prev_usd_list are the two totals; change_usd_list and change_pct compare them. price_basis discloses pricing coverage across both windows combined; not_assessed_reason explains a NOT_ASSESSED row.",
-      "healthy": "status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend (a real $0 counts) sits below :min_spend_usd.",
+      "healthy": "status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend (a real $0 counts) sits below :min_spend_usd, or the rise is under :min_change_share_pct of total spend in the window.",
       "investigate_if": "CRITICAL - the increase is at/above :crit_increase_pct on at least :min_spend_usd of current spend, or brand-new spend above the floor with nothing in the previous period to compare against. WARN - at/above :warn_increase_pct. NOT_ASSESSED - read not_assessed_reason: 'previous_window_not_covered' when the account's own earliest recorded usage does not reach back far enough to cover the previous window at this window length; 'current_period_unpriced' / 'previous_period_unpriced' when that side's whole spend could not be priced at all.",
       "actions": [
         "look at usage_quantity next to the dollar move to see whether volume or price moved (free)",
@@ -1629,6 +1672,7 @@
       "empty_if": [],
       "money": "usd_list",
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -1694,6 +1738,7 @@
           "resource_key"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
@@ -1744,6 +1789,7 @@
           "usage_date"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -1807,6 +1853,7 @@
           "usage_date"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -1839,7 +1886,13 @@
       "pre": [],
       "empty_if": [],
       "money": null,
-      "entity": null,
+      "entity": {
+        "noun": "warehouses with failed SQL",
+        "columns": [
+          "warehouse_id"
+        ]
+      },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -1853,12 +1906,12 @@
         },
         {
           "name": "warn_waste_usd",
-          "default": 5,
+          "default": 100,
           "meaning": "dollars of compute used by failed statements on one warehouse that flags WARN"
         },
         {
           "name": "crit_waste_usd",
-          "default": 50,
+          "default": 1000,
           "meaning": "the same that flags CRITICAL"
         }
       ],
@@ -1892,6 +1945,7 @@
           "month_start"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -1924,6 +1978,7 @@
           "billing_origin_product"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -1950,12 +2005,17 @@
           "name": "min_spend_usd",
           "default": 50,
           "meaning": "the current period's own list-priced spend must be at least this before a percent change is judged - below it the row reads OK regardless of the swing, since a percent figure on a tiny base is noise"
+        },
+        {
+          "name": "min_change_share_pct",
+          "default": 1,
+          "meaning": "the $ rise must be at least this share of the account's current-window spend before it can flag, so a small service doubling is not CRITICAL"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "One row = one account and service type's spend in the selected window against the equal-length window immediately before it, both priced at the effective list price. est_current_usd_list and est_previous_usd_list are the two totals; est_change_usd_list and change_pct compare them. price_basis (free/priced/unpriced) discloses pricing coverage across both windows combined; not_assessed_reason explains a NOT_ASSESSED row.",
-      "healthy": "status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend (a real $0 counts) sits below :min_spend_usd",
+      "healthy": "status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend (a real $0 counts) sits below :min_spend_usd, or the rise is under :min_change_share_pct of the account's spend in the window",
       "investigate_if": "CRITICAL - the increase is at/above :crit_increase_pct on at least :min_spend_usd of current spend, or the row is brand-new spend above the floor with nothing in the previous period to compare against (there is no honest percentage for a jump from zero, so it reads CRITICAL outright); WARN - at/above :warn_increase_pct. NOT_ASSESSED - read not_assessed_reason: 'previous_window_not_covered' when the whole account's own earliest recorded usage (across every service, not just this row) does not reach back far enough to cover the previous window, so no comparison anywhere can be trusted at this window length; 'current_period_unpriced' when this row's current-period spend could not be priced at all (no credit price is available for the window), so there is no dollar figure to judge; 'previous_period_unpriced' is the same gap on the previous period's own side.",
       "actions": [
         "open cost_dollarized_by_service_day for this account and window, sorted by day and service, to see which service actually moved (free)",
@@ -1981,6 +2041,7 @@
           "billing_origin_product"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
       ],
@@ -2017,6 +2078,7 @@
           "usage_date"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
       ],
@@ -2053,6 +2115,7 @@
           "account_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -2068,7 +2131,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = one account's total net credit usage and list-price dollar estimate over the window. Use the currency_code to multiply by any FX rate or discount factor. price_basis (free/priced/unpriced) discloses whether net_list_cost_usd mixes free-usage services (a real $0) or is understated by a pricing-coverage gap.",
+      "read_this": "One row = one account's total net credit usage and list-price dollar estimate over the window. Use the currency_code to multiply by any FX rate or discount factor. net_list_cost_usd sums the priced lines, as the Cost pages do. price_basis is priced, partial (some usage has no price; unpriced_lines names it, e.g. archive storage) or unpriced (no line is priced).",
       "healthy": "n/a - inventory",
       "investigate_if": "n/a - inventory",
       "actions": [],
@@ -2091,6 +2154,7 @@
           "account_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
       ],
@@ -2131,6 +2195,7 @@
           "budget_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW SNOWFLAKE.CORE.BUDGET INSTANCES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY"
@@ -2183,6 +2248,7 @@
           "object_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_QUALITY_MONITORING_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY"
@@ -2239,6 +2305,7 @@
           "service_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -2301,6 +2368,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -2363,6 +2431,7 @@
           "database_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -2409,7 +2478,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = a database (row_kind 'database') or one of its schemas (row_kind 'schema'). query_credits = exact per-query compute credits of queries whose current database/schema was this one; serverless_credits = auto-clustering, materialized view, search optimization, serverless task and Snowpipe credits of objects in it; est_storage_usd_window = its average database + Fail-safe bytes priced for the days of the window. est_total_usd_list adds the three. '(no database)' collects queries run with no current database set. Schema rows carry query credits only, so they do not add up to the database row.",
+      "read_this": "one row = a database (row_kind 'database') or one of its schemas (row_kind 'schema'). query_credits = exact per-query compute credits of queries whose current database/schema was this one; serverless_credits = auto-clustering, materialized view, search optimization, serverless task and Snowpipe credits of objects in it; est_storage_usd_window = its average database + Fail-safe bytes priced for the days of the window. est_total_usd_list adds the three. '(no database)' collects queries run with no current database set. Schema rows carry query credits only, so they do not add up to the database row; is_alt_basis marks them, so the money figure is the database rows'.",
       "healthy": "status = OK when no database takes most of the spend and little query spend lacks a database.",
       "investigate_if": "WARN when a database is >= warn_share_pct of total spend (and >= min_spend_usd), or '(no database)' is >= warn_unassigned_pct of query credits; CRITICAL at crit_share_pct / crit_unassigned_pct.",
       "actions": [
@@ -2431,6 +2500,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -2483,6 +2553,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -2539,6 +2610,7 @@
           "dbt_key"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -2595,6 +2667,7 @@
       "empty_if": [],
       "money": "est_loaded_usd_list",
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -2654,6 +2727,7 @@
           "tag_value"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -2713,6 +2787,7 @@
           "object_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -2776,6 +2851,7 @@
           "usage_date"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ANOMALIES_DAILY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
@@ -2842,6 +2918,7 @@
           "usage_date"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
       ],
@@ -2892,6 +2969,7 @@
       "empty_if": [],
       "money": "est_billed_share_usd_list",
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
@@ -2948,6 +3026,7 @@
           "contract_number"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.REMAINING_BALANCE_DAILY",
         "SNOWFLAKE.ORGANIZATION_USAGE.CONTRACT_ITEMS"
@@ -3008,6 +3087,7 @@
           "transfer_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_TRANSFER_HISTORY"
       ],
@@ -3073,6 +3153,7 @@
           "usage_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
@@ -3102,7 +3183,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one invoice usage type for this account, plus an 'ALL CREDITS' row. invoice_amount is what Snowflake bills in the contract currency; effective_rate = amount / usage (per credit, or per TB for storage and transfer). For credit types, rate_gap_pct compares it with the credit price every $ column in this audit uses. The 'ALL CREDITS' row also compares invoiced credits with METERING_DAILY_HISTORY credits_billed (credit_gap_pct).",
+      "read_this": "one row = one invoice usage type for this account, plus an 'ALL CREDITS' row. invoice_amount is what Snowflake bills in the contract currency; effective_rate = amount / usage (per credit, or per TB for storage and transfer). For credit types, rate_gap_pct compares it with the credit price every $ column in this audit uses. The 'ALL CREDITS' row also compares invoiced credits with METERING_DAILY_HISTORY credits_billed (credit_gap_pct), and carries compute_effective_rate: $ per plain compute credit (no AI credits, no on-demand overage).",
       "healthy": "status = OK when the invoice rate and credits match what the audit uses within warn_gap_pct, so its dollars can be quoted to finance.",
       "investigate_if": "WARN when a gap is >= warn_gap_pct; CRITICAL when >= crit_gap_pct.",
       "actions": [
@@ -3135,6 +3216,7 @@
           "fulfillment_group_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.DATA_SHARING_USAGE.LISTING_AUTO_FULFILLMENT_REFRESH_DAILY",
         "SNOWFLAKE.DATA_SHARING_USAGE.LISTING_AUTO_FULFILLMENT_DATABASE_STORAGE_DAILY"
@@ -3200,6 +3282,7 @@
           "listing_global_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.DATA_SHARING_USAGE.MARKETPLACE_PAID_USAGE_DAILY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
@@ -3251,6 +3334,7 @@
           "service_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -3287,12 +3371,17 @@
           "name": "min_days_elapsed",
           "default": 3,
           "meaning": "days of the month that must have passed before a projection is judged"
+        },
+        {
+          "name": "min_change_share_pct",
+          "default": 1,
+          "meaning": "a service's projected rise over last month must be at least this share of the account's projected total before it can flag (TOTAL is always judged)"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one service type, plus a 'TOTAL' row that matches cost_monthly_actuals. Service types are the compute services, STORAGE and DATA_TRANSFER, from the same cost lines as cost_monthly_actuals, so TOTAL month to date matches that month's actuals. est_month_to_date_usd_list is list $ from the 1st to yesterday; the daily run rate is the average of the last run_rate_days days; projected = month to date + run rate x days left. The *_credits columns are billed credits (compute only; NULL on storage and transfer rows). vs_last_month_pct compares the projection's daily average with last month's daily average (months differ in length); a last month the account did not fully exist for, or the first days of a month, read NOT_ASSESSED (last_month_not_covered, too_early_in_month). monthly_budget_usd (0 = none) is checked on TOTAL.",
-      "healthy": "status = OK when the month is on track to land within warn_over_pct of last month (and under the budget, if set).",
+      "healthy": "status = OK when the month is on track to land within warn_over_pct of last month (and under the budget, if set), or a service's rise is under min_change_share_pct of the projected total.",
       "investigate_if": "WARN when the projection is >= warn_over_pct above last month, or a service is new this month; CRITICAL when >= crit_over_pct above, or TOTAL is projected over the budget.",
       "actions": [
         "open cost_daily_spikes and sf_cost_serverless_features for what changed this month (free)",
@@ -3324,6 +3413,7 @@
           "app_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW APPLICATIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.APPLICATION_DAILY_USAGE_HISTORY"
@@ -3379,6 +3469,7 @@
           "app_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.APPLICATION_DAILY_USAGE_HISTORY"
       ],
@@ -3443,6 +3534,7 @@
           "runtime_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.OPENFLOW_USAGE_HISTORY"
@@ -3509,6 +3601,7 @@
           "query_tag"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -3570,6 +3663,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -3637,6 +3731,7 @@
           "service_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.RATE_SHEET_DAILY"
       ],
@@ -3690,6 +3785,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW WAREHOUSES",
         "SHOW RESOURCE MONITORS",
@@ -3758,6 +3854,7 @@
           "monitor_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW RESOURCE MONITORS"
       ],
@@ -3804,6 +3901,7 @@
           "object_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.AUTOMATIC_CLUSTERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.MATERIALIZED_VIEW_REFRESH_HISTORY",
@@ -3872,6 +3970,7 @@
           "source_view"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY",
@@ -3922,6 +4021,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
       ],
@@ -3934,24 +4034,24 @@
         },
         {
           "name": "warn_idle_usd",
-          "default": 10,
-          "meaning": "idle usd: at or above this the row reads WARN"
+          "default": 50,
+          "meaning": "idle usd in one warehouse day: at or above this the row reads WARN"
         },
         {
           "name": "crit_idle_usd",
-          "default": 100,
-          "meaning": "idle usd: at or above this the row reads CRITICAL"
+          "default": 500,
+          "meaning": "the same that reads CRITICAL"
         },
         {
           "name": "warn_idle_pct",
           "default": 40,
-          "meaning": "idle pct: at or above this the row reads WARN"
+          "meaning": "idle pct of the day: at or above this, with at least a tenth of :warn_idle_usd, the row reads WARN"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one warehouse in one billed hour (UTC; day_of_week is ISO, 1 = Monday). status and the day_* columns judge the whole warehouse day and repeat on its hour rows. idle_credits = the hour's compute credits minus credits_attributed_compute_queries, Snowflake's own split of running time into query time and idle time (auto-suspend tails, gaps between queries, extra idle clusters). est_idle_context_usd_list is context, not waste: the warehouse's possible waste is counted once, in sf_wh_idle_minutes, and this per-day view is never added to it.",
-      "healthy": "status = OK when a day's idle spend is small or a small part of that warehouse's day.",
+      "healthy": "status = OK when a day's idle spend is small or a small part of that warehouse's day; the auto-suspend tail after a few resumes stays under the line on its own.",
       "investigate_if": "WARN when a day's idle is >= warn_idle_usd, or >= warn_idle_pct of the day with at least a tenth of that amount; CRITICAL when a day's idle is >= crit_idle_usd.",
       "actions": [
         "look for the days and warehouses that repeat, and for days with no business load such as weekends (free)",
@@ -3981,6 +4081,7 @@
           "database_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CATALOG_LINKED_DATABASE_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
@@ -4037,6 +4138,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.HYBRID_TABLE_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -4093,6 +4195,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
@@ -4159,6 +4262,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
       ],
@@ -4229,6 +4333,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.DATA_TRANSFER_HISTORY",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
@@ -4295,6 +4400,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS",
         "SNOWFLAKE.ORGANIZATION_USAGE.METERING_DAILY_HISTORY",
@@ -4358,6 +4464,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS",
         "SNOWFLAKE.ORGANIZATION_USAGE.METERING_DAILY_HISTORY",
@@ -4416,6 +4523,7 @@
           "service_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.LISTING_AUTO_FULFILLMENT_USAGE_HISTORY"
       ],
@@ -4485,6 +4593,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
       ],
@@ -4551,6 +4660,7 @@
           "region"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY",
@@ -4603,6 +4713,7 @@
       "empty_if": [],
       "money": "est_cost",
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.REPLICATION_USAGE_HISTORY",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
@@ -4664,6 +4775,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
@@ -4730,6 +4842,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY",
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS"
@@ -4796,6 +4909,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
       ],
@@ -4858,6 +4972,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW MANAGED ACCOUNTS",
         "SNOWFLAKE.READER_ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -4880,13 +4995,18 @@
           "name": "crit_usd",
           "default": 500,
           "meaning": "usd: at or above this the row reads CRITICAL"
+        },
+        {
+          "name": "min_unmonitored_usd",
+          "default": 5,
+          "meaning": "usd: least a reader with no resource monitor must spend before that alone flags it"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one reader (managed) account this provider account created. Reader accounts have no contract of their own: every credit their warehouses burn is billed to this account. credits_used is billed warehouse credits in the window (cloud services only above the daily 10% allowance); resource_monitors counts monitors defined inside the reader account; successful_logins / login_users show whether anyone still uses it.",
       "healthy": "status = OK when the reader account is used, capped by a resource monitor and spends under warn_usd.",
-      "investigate_if": "WARN when it spent >= warn_usd, spent anything with no resource monitor, or nobody signed in during the window (older than the window); CRITICAL when it spent >= crit_usd, or spent >= warn_usd with no resource monitor.",
+      "investigate_if": "WARN when it spent >= warn_usd, spent >= min_unmonitored_usd with no resource monitor, or nobody signed in during the window (older than the window); CRITICAL when it spent >= crit_usd, or spent >= warn_usd with no resource monitor.",
       "actions": [
         "drop reader accounts nobody signs in to (DROP MANAGED ACCOUNT) (free)",
         "create a resource monitor with a suspend trigger in each reader account and keep its warehouses X-Small with a 60 s auto-suspend (config)",
@@ -4914,6 +5034,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
@@ -4946,7 +5067,15 @@
       "pre": [],
       "empty_if": [],
       "money": null,
-      "entity": null,
+      "entity": {
+        "noun": "grants",
+        "columns": [
+          "securable",
+          "grantee",
+          "privilege_type"
+        ]
+      },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -4962,7 +5091,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = one (securable, grantee, privilege) grant that is BROAD - this is a filtered findings list, not the full grant rollup (that is access_grants_inventory). The columns that matter are securable (the full database.schema.table name), grantee (a user is masked when masking is on; a role is always shown in full - role names are not personal data), reason (plain words for why this row is here) and status. holders = users who directly hold the grantee role; users_holding_broad = distinct active users who directly hold any role with a row here, of active_users (the same on every row, never added up).",
+      "read_this": "One row = one (securable, grantee, privilege) grant that is BROAD - this is a filtered findings list, not the full grant rollup (that is access_grants_inventory). The columns that matter are securable (the full database.schema.table name), grantee (a user is masked when masking is on; a role is always shown in full - role names are not personal data), reason (plain words for why this row is here) and status. holders = users who directly hold the grantee role; users_holding_broad = distinct active users who directly hold any role with a row here, of active_users (the same on every row, never added up). is_write marks write and ownership privileges, is_manage OWNERSHIP and MANAGE GRANTS.",
       "healthy": "not a row here - a grant to a role few users hold, or a read privilege, is ordinary access and does not appear (PUBLIC grants are in sf_gov_public_role_grants); see access_grants_inventory for the complete, unfiltered rollup every grant (broad or not) belongs to.",
       "investigate_if": "CRITICAL - an admin role (ACCOUNTADMIN, SECURITYADMIN, SYSADMIN, USERADMIN, ORGADMIN) granted to a role many users hold: read reason and securable first. WARN - a write, OWNERSHIP or MANAGE GRANTS privilege granted to a role many users hold (at any scope).",
       "actions": [
@@ -4985,6 +5114,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES"
       ],
@@ -5017,6 +5147,7 @@
           "GRANTEE"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS"
@@ -5043,6 +5174,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY"
       ],
@@ -5088,6 +5220,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES"
       ],
@@ -5119,6 +5252,7 @@
           "tag_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES"
       ],
@@ -5151,6 +5285,7 @@
           "view_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.VIEWS",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -5184,6 +5319,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -5222,6 +5358,7 @@
           "privilege"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -5249,6 +5386,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -5290,6 +5428,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -5319,6 +5458,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -5349,6 +5489,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES",
@@ -5402,6 +5543,7 @@
           "app_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
       ],
@@ -5443,6 +5585,7 @@
           "object_subtype"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATABASES",
         "SNOWFLAKE.ACCOUNT_USAGE.SCHEMATA",
@@ -5491,6 +5634,7 @@
           "parameter"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW PARAMETERS IN ACCOUNT"
       ],
@@ -5539,6 +5683,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -5600,6 +5745,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -5680,6 +5826,7 @@
           "grantee_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
       ],
@@ -5733,6 +5880,7 @@
           "object_domain"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
@@ -5788,6 +5936,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
@@ -5834,6 +5983,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_CLASSIFICATION_LATEST",
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
@@ -5873,6 +6023,7 @@
           "database_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COLUMNS",
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
@@ -5925,6 +6076,7 @@
           "role_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_TRANSFER_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
@@ -5984,6 +6136,7 @@
           "database_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_METRIC_FUNCTION_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -6041,6 +6194,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.LOCAL.DATA_QUALITY_MONITORING_EXPECTATION_STATUS",
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_METRIC_FUNCTION_EXPECTATIONS",
@@ -6101,6 +6255,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_QUALITY_MONITORING_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY",
@@ -6169,6 +6324,7 @@
           "stage_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -6220,6 +6376,7 @@
           "integration_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW INTEGRATIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
@@ -6260,7 +6417,13 @@
       "pre": [],
       "empty_if": [],
       "money": null,
-      "entity": null,
+      "entity": {
+        "noun": "roles",
+        "columns": [
+          "owner_role"
+        ]
+      },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -6286,7 +6449,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one owning role x object type, for roles that are admin roles (ACCOUNTADMIN, SECURITYADMIN, USERADMIN, ORGADMIN) or look personal (a custom role granted to exactly one user and to no other role). objects is how many live objects of that type the role owns; sample_objects shows the 10 newest.",
+      "read_this": "one row = one owning role x object type, for roles that are admin roles (ACCOUNTADMIN, SECURITYADMIN, USERADMIN, ORGADMIN) or look personal (a custom role granted to exactly one user and to no other role). objects is how many live objects of that type the role owns; sample_objects shows the 10 newest. The status is per role: admin_data_objects and personal_objects are the role's totals, the same on each of its rows. Policies, secrets and tags are not data objects.",
       "healthy": "status = OK when data objects are owned by functional roles that roll up to SYSADMIN, and admin roles own only users, roles and account-level objects.",
       "investigate_if": "WARN when an admin role owns :warn_admin_owned+ data objects (tables, views, schemas, databases, warehouses ...) or a personal role owns :warn_personal_owned+ objects; CRITICAL when an admin role owns :crit_admin_owned+ data objects.",
       "actions": [
@@ -6317,6 +6480,7 @@
           "policy_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -6371,6 +6535,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.MASKING_POLICIES",
@@ -6423,6 +6588,7 @@
           "policy_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.AGGREGATION_POLICIES",
         "SNOWFLAKE.ACCOUNT_USAGE.PROJECTION_POLICIES",
@@ -6470,6 +6636,7 @@
           "object_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
       ],
@@ -6477,9 +6644,9 @@
       "params": [],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one live privilege held by the PUBLIC role, which every user and role in the account has. object_fqn is the object; object_type is what GRANTED_ON reports (TABLE, VIEW, DATABASE, WAREHOUSE, INTEGRATION, ROLE ...).",
+      "read_this": "one row = one live privilege held by the PUBLIC role, which every user and role in the account has. object_fqn is the object; object_type is what GRANTED_ON reports (TABLE, VIEW, DATABASE, WAREHOUSE, INTEGRATION, ROLE ...). can_write_or_own marks write, create, apply, manage and ownership privileges; is_snowflake_default marks a grant with no granting role (Snowflake's own).",
       "healthy": "status = OK for USAGE on functions, procedures and file formats, and on the Snowflake sample data.",
-      "investigate_if": "WARN for USAGE on databases, schemas, warehouses and stages, or read access to data (SELECT, READ) that is not sample data; CRITICAL when PUBLIC can write or own anything, holds a role, an integration or an account-level privilege.",
+      "investigate_if": "WARN for USAGE on databases, schemas, warehouses and stages, read access to data (SELECT, READ) that is not sample data, or USE AI FUNCTIONS on the account (Snowflake's default grant); CRITICAL when PUBLIC can write or own anything (can_write_or_own), holds a role, an integration or another account-level privilege.",
       "actions": [
         "REVOKE the privilege from PUBLIC and grant it to a functional role instead (free)",
         "check future grants on schemas for PUBLIC (SHOW FUTURE GRANTS IN SCHEMA) so it does not come back (free)"
@@ -6498,6 +6665,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -6536,6 +6704,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES"
@@ -6566,6 +6735,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -6609,7 +6779,7 @@
       "empty_if": [],
       "money": null,
       "entity": {
-        "noun": "columns",
+        "noun": "name-matched columns",
         "columns": [
           "database_name",
           "schema_name",
@@ -6617,8 +6787,10 @@
           "column_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COLUMNS",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES"
       ],
@@ -6634,7 +6806,7 @@
       "confidence_note": "Not yet run on a live account. Name matching only; no column value is read.",
       "read_this": "one row = one live untagged column whose name looks like a semantic category or a credential. The patterns follow Snowflake's semantic categories (EMAIL, PHONE_NUMBER, NATIONAL_IDENTIFIER ...) plus CREDENTIAL (not a Snowflake category: passwords, tokens, secrets). suggested_category and privacy_category are what SNOWFLAKE.CORE.SEMANTIC_CATEGORY and PRIVACY_CATEGORY would most likely say; confidence is high when the name is unambiguous (EMAIL, SSN, IBAN), medium when it often is (ADDRESS, ACCOUNT_NUMBER), low for quasi-identifiers that are often harmless (CITY, AGE). Snowflake classification, which reads the data, confirms it.",
       "healthy": "status = OK when nothing that looks like an identifier is untagged.",
-      "investigate_if": "WARN for an untagged column that looks like an IDENTIFIER or SENSITIVE with high or medium confidence or a credential; OK for the rest, listed as a suggestion.",
+      "investigate_if": "WARN for an untagged column of a live table whose name is an unambiguous IDENTIFIER or SENSITIVE (high confidence) or a credential; OK for the rest (medium and low), listed as a suggestion. Views and dropped tables are left out.",
       "actions": [
         "run Snowflake classification on the tables listed (CALL SYSTEM$CLASSIFY with auto_tag, or a classification profile on the database) so the system tags are set from the data (serverless credits, spend)",
         "put masking policies on the classification tags (config)"
@@ -6660,6 +6832,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW SHARES",
         "SNOWFLAKE.ACCOUNT_USAGE.SHARES",
@@ -6680,7 +6853,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one share visible to the audit role. For OUTBOUND shares consumer_accounts lists the accounts it is shared to; listing_* columns count consumer queries and accounts in the window from LISTING_ACCESS_HISTORY (listings only; a direct share has no access log on the provider side). INBOUND shares are listed for completeness.",
+      "read_this": "one row = one share visible to the audit role. For OUTBOUND shares consumer_accounts lists the accounts it is shared to (the full SHARES list; SHOW SHARES alone lists at most 3); listing_* columns count consumer queries and accounts in the window from LISTING_ACCESS_HISTORY (listings only; a direct share has no access log on the provider side). INBOUND shares are listed for completeness.",
       "healthy": "status = OK for inbound shares and for outbound shares to a few known accounts that expose secure objects only.",
       "investigate_if": "WARN when an outbound share has no consumers (stale), has :warn_consumers+ consumer accounts, or does not restrict itself to secure objects; CRITICAL when a share that allows non-secure objects reaches :warn_consumers+ accounts or is published as a listing that has consumers.",
       "actions": [
@@ -6711,6 +6884,7 @@
           "share_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES",
         "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
@@ -6762,6 +6936,7 @@
           "tag_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAGS",
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES"
@@ -6822,6 +6997,7 @@
           "table_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES"
       ],
@@ -6869,6 +7045,7 @@
           "role_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -6932,6 +7109,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS"
@@ -6985,6 +7163,7 @@
           "stage_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW STAGES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
@@ -7026,6 +7205,7 @@
           "schema_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SCHEMATA",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -7077,6 +7257,7 @@
           "source_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
@@ -7133,6 +7314,7 @@
           "target_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
       ],
@@ -7178,6 +7360,7 @@
           "target_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
       ],
@@ -7217,6 +7400,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
       ],
@@ -7281,6 +7465,7 @@
           "view_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.VIEWS",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -7328,6 +7513,7 @@
           "object_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -7368,6 +7554,7 @@
           "app_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW STREAMLITS IN ACCOUNT",
         "SHOW NOTEBOOKS IN ACCOUNT",
@@ -7385,14 +7572,14 @@
         {
           "name": "warn_usd",
           "default": 100,
-          "meaning": "usd: at or above this the row reads WARN"
+          "meaning": "usd: when the app's even share of its warehouse's spend (warehouse spend / apps_on_warehouse) is at or above this, the row reads WARN"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one Streamlit app or notebook. Both run with their OWNER's rights: anyone granted USAGE on the app acts as the owner role inside it, so an admin owner hands admin data to every viewer. granted_roles lists roles with USAGE; query_warehouse runs its queries, and warehouse_credits is that warehouse's total spend in the window (shared with anything else on it); apps_on_warehouse counts the apps pointing at it.",
+      "read_this": "one row = one Streamlit app or notebook. Both run with their OWNER's rights: anyone granted USAGE on the app acts as the owner role inside it, so an admin owner hands admin data to every viewer. granted_roles lists roles with USAGE; query_warehouse runs its queries, and warehouse_credits is that warehouse's total spend in the window (shared with anything else on it); apps_on_warehouse counts the apps pointing at it. est_warehouse_usd_list repeats on every app of that warehouse: never add it across rows.",
       "healthy": "status = OK when a functional role owns it and access is granted to named roles.",
-      "investigate_if": "WARN when SYSADMIN / USERADMIN owns it, PUBLIC has USAGE, or its warehouse spent >= warn_usd with apps on it (an open app keeps the warehouse awake); CRITICAL when ACCOUNTADMIN, SECURITYADMIN or ORGADMIN owns it.",
+      "investigate_if": "WARN when SYSADMIN / USERADMIN owns it, PUBLIC has USAGE, or its even share of the warehouse's spend is >= warn_usd (an open app keeps the warehouse awake); CRITICAL when ACCOUNTADMIN, SECURITYADMIN or ORGADMIN owns it.",
       "actions": [
         "transfer ownership to a least-privilege role made for the app (free)",
         "revoke USAGE from PUBLIC and grant to named roles (config)",
@@ -7418,6 +7605,7 @@
           "argument_signature"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.FUNCTIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.PROCEDURES",
@@ -7460,6 +7648,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
@@ -7511,6 +7700,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS",
         "SNOWFLAKE.ORGANIZATION_USAGE.LOGIN_HISTORY"
@@ -7576,6 +7766,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.ACCOUNTS",
         "SNOWFLAKE.ORGANIZATION_USAGE.USERS",
@@ -7630,6 +7821,7 @@
           "setting"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW PARAMETERS IN ACCOUNT"
       ],
@@ -7658,6 +7850,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -7712,6 +7905,7 @@
           "movement_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_MOVEMENT_VIOLATIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.DATA_MOVEMENT_POLICIES",
@@ -7759,6 +7953,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS"
@@ -7821,6 +8016,7 @@
           "group_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.REPLICATION_GROUPS",
         "SHOW REPLICATION GROUPS",
@@ -7866,6 +8062,7 @@
           "app_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.APPLICATION_SPECIFICATIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -7910,6 +8107,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW PARAMETERS IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.NETWORK_POLICIES",
@@ -7955,6 +8153,7 @@
           "policy_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW PARAMETERS IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.NETWORK_POLICIES",
@@ -7997,6 +8196,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
@@ -8049,6 +8249,7 @@
           "snowflake_resource_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.OUTBOUND_PRIVATELINK_ENDPOINTS",
         "SNOWFLAKE.ACCOUNT_USAGE.NETWORK_RULES",
@@ -8091,6 +8292,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY"
@@ -8140,6 +8342,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.INGRESS_NETWORK_ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
@@ -8195,6 +8398,7 @@
           "grantee"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
@@ -8230,6 +8434,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -8265,6 +8470,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -8316,6 +8522,7 @@
           "severity"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TRUST_CENTER_FINDINGS"
       ],
@@ -8371,6 +8578,7 @@
           "scanner_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.TRUST_CENTER.FINDINGS"
       ],
@@ -8404,6 +8612,7 @@
           "role_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -8452,6 +8661,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
@@ -8505,6 +8715,7 @@
           "policy_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW AUTHENTICATION POLICIES ON ACCOUNT"
       ],
@@ -8545,6 +8756,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -8597,6 +8809,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.EXTERNAL_ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -8655,6 +8868,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
         "SNOWFLAKE.ACCOUNT_USAGE.SCHEMATA",
@@ -8697,6 +8911,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
@@ -8749,6 +8964,7 @@
           "credential_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CREDENTIALS",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
@@ -8804,6 +9020,7 @@
           "client_version"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
         "SYSTEM$CLIENT_VERSION_INFO()"
@@ -8853,6 +9070,7 @@
           "rule_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.NETWORK_RULES",
         "SNOWFLAKE.ACCOUNT_USAGE.NETWORK_RULE_REFERENCES"
@@ -8903,6 +9121,7 @@
           "policy_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW PASSWORD POLICIES ON ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.PASSWORD_POLICIES",
@@ -8961,6 +9180,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CREDENTIALS",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
@@ -9023,6 +9243,7 @@
           "policy_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.MASKING_POLICIES",
         "SNOWFLAKE.ACCOUNT_USAGE.ROW_ACCESS_POLICIES",
@@ -9063,6 +9284,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -9112,6 +9334,7 @@
           "secret_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SECRETS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
@@ -9164,6 +9387,7 @@
           "target_column"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
@@ -9206,6 +9430,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SESSION_POLICIES",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
@@ -9225,7 +9450,7 @@
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one enabled PERSON user who signed in during the window. defined_policies is how many session policies exist in the account. With none, every session keeps the 240-minute idle default. With one or more, whether a user is covered cannot be read here, so the row is not assessed. admin_roles lists admin roles the user can use.",
-      "healthy": "n/a - with no session policy every row flags; with one the row cannot be judged.",
+      "healthy": "a session policy with a short idle timeout covers every person; rows then read not assessed, since Snowflake does not list where a session policy is attached.",
       "investigate_if": "WARN when no session policy exists; CRITICAL when that user can use ACCOUNTADMIN, SECURITYADMIN, ORGADMIN or USERADMIN.",
       "actions": [
         "CREATE SESSION POLICY with short idle timeouts and ALTER ACCOUNT SET SESSION POLICY (config)",
@@ -9253,6 +9478,7 @@
           "integration_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW SECURITY INTEGRATIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
@@ -9300,6 +9526,7 @@
           "policy_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.MASKING_POLICIES",
         "SNOWFLAKE.ACCOUNT_USAGE.ROW_ACCESS_POLICIES",
@@ -9346,6 +9573,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
@@ -9385,6 +9613,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW DATABASES",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -9432,6 +9661,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -9442,8 +9672,8 @@
       "params": [
         {
           "name": "lookback_days",
-          "default": 90,
-          "meaning": "days of ACCESS_HISTORY it reads, counted back from the export date"
+          "default": 30,
+          "meaning": "days of ACCESS_HISTORY it reads, counted back from the export date (the export sets it to its own window)"
         },
         {
           "name": "business_utc_offset",
@@ -9468,7 +9698,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one person x object x role x client x statement type x UTC hour (usage_date and hour_utc). People are users whose TYPE is PERSON; service users, SYSTEM (tasks), users with no TYPE and dropped users are left out. queries, read_queries, write_queries and ddl_queries count distinct queries. is_off_hours is judged at :business_utc_offset; the page can shift the offset and recount without a new export, because every row keeps its UTC hour.",
+      "read_this": "one row = one person x object x role x client x access kind (SELECT, DML, DDL) x UTC hour (usage_date and hour_utc). People are users whose TYPE is PERSON; service users, SYSTEM (tasks), users with no TYPE and dropped users are left out. queries, read_queries, write_queries and ddl_queries count distinct queries. is_off_hours is judged at :business_utc_offset; the page can shift the offset and recount without a new export, because every row keeps its UTC hour.",
       "healthy": "status = OK when people use objects in business hours.",
       "investigate_if": "WARN when a person ran queries on an object outside business hours at the configured offset; NOT_ASSESSED when ACCESS_HISTORY has no rows in the lookback.",
       "actions": [
@@ -9503,6 +9733,7 @@
           "object_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -9513,8 +9744,8 @@
       "params": [
         {
           "name": "lookback_days",
-          "default": 90,
-          "meaning": "days of ACCESS_HISTORY it reads, counted back from the export date"
+          "default": 30,
+          "meaning": "days of ACCESS_HISTORY it reads, counted back from the export date (the export sets it to its own window)"
         },
         {
           "name": "bucket_hours",
@@ -9529,7 +9760,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one object x user x role x client x statement type x UTC day (or hour). Every table, view, stage and other object in ACCESS_HISTORY is kept, not only the busy ones. read_queries, write_queries and ddl_queries count distinct queries; reads through a view count on the view and on its base tables. client is the first word of the session's client application (Snowflake UI, JDBC, PythonConnector, ODBC ...), task for tasks and no session when SESSIONS has none. statement_type is the QUERY_HISTORY query type (SELECT, INSERT, MERGE, CREATE_TABLE_AS_SELECT ...) and ddl_operations the DDL operations (CREATE, ALTER, DROP, RENAME ...). user_type is the user's TYPE today (NOT_SET when it has none, UNKNOWN when dropped). via names the procedure a query ran inside, or the Streamlit app whose QUERY_TAG it carries; NULL for direct queries. No query text or query id is kept: the page has the SQL to list the queries of one object. Off-hours use by people is in sf_use_access_hours.",
+      "read_this": "one row = one object x user x role x client x access kind (SELECT, DML, DDL) x UTC day (or hour). Every table, view, stage and other object in ACCESS_HISTORY is kept, not only the busy ones. read_queries, write_queries and ddl_queries count distinct queries; reads through a view count on the view and on its base tables. client is the first word of the session's client application (Snowflake UI, JDBC, PythonConnector, ODBC ...), task for tasks and no session when SESSIONS has none. statement_type is the kind of access (SELECT for a read, DML for a write, DDL) and ddl_operations the DDL operations (CREATE, ALTER, DROP, RENAME ...). user_type is the user's TYPE today (NOT_SET when it has none, UNKNOWN when dropped). via names the procedure a query ran inside, or the Streamlit app whose QUERY_TAG it carries; NULL for direct queries. No query text or query id is kept: the page has the SQL to list the queries of one object. Off-hours use by people is in sf_use_access_hours.",
       "healthy": "status = OK on every row; this check is a log, it does not judge.",
       "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY has no rows in the lookback.",
       "actions": [
@@ -9564,6 +9795,7 @@
           "object_key"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
@@ -9631,6 +9863,7 @@
           "object_key"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.VIEWS",
@@ -9691,6 +9924,7 @@
           "app_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS",
@@ -9741,6 +9975,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -9800,6 +10035,7 @@
           "role_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -9849,6 +10085,7 @@
           "dt_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -9916,6 +10153,7 @@
           "dt_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW DYNAMIC TABLES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
@@ -9977,6 +10215,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -10043,6 +10282,7 @@
           "dt_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
@@ -10126,6 +10366,7 @@
           "dt_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW DYNAMIC TABLES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
@@ -10182,6 +10423,7 @@
           "dt_full_name"
         ]
       },
+      "fix_sql": "ALTER DYNAMIC TABLE {database_name|ident}.{schema_name|ident}.{dt_name|ident} SUSPEND;",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -10197,12 +10439,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 10,
+          "default": 100,
           "meaning": "usd: at or above this an unread table reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 1000,
           "meaning": "usd: at or above this an unread table reads CRITICAL"
         }
       ],
@@ -10245,6 +10487,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
@@ -10290,7 +10533,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. The saving is an estimate on two weak signals: the warehouse time of the COPY statements, and the GB they read times an assumed compression ratio.",
-      "read_this": "one row = one warehouse and user that ran COPY INTO a table in the window. copy_shapes counts its distinct statement shapes (query_parameterized_hash, never the text). copies_per_day is per day it ran; median_mb is the bytes one COPY read. wh_credits prices the COPY run time at the warehouse's credits per hour; snowpipe_credits is what Snowpipe would bill for the same GB (times uncompressed_ratio). est_saving_credits is the difference when it is positive; est_saving_usd_list prices it. It is an ESTIMATE and a possible saving, never waste, and never added to the savings total. verdict: snowpipe_fits (frequent and small), keep_copy. auto_suspend_s is the warehouse's setting now: with auto-suspend off (0), moving the load saves nothing until the warehouse can suspend.",
+      "read_this": "one row = one warehouse and user that ran COPY INTO a table in the window. copy_shapes counts its distinct statement shapes (query_parameterized_hash, never the text). copies_per_day is per day it ran; median_mb is the bytes one COPY read. wh_credits prices the COPY run time at the warehouse's credits per hour, after merging COPYs that overlap on the warehouse (concurrent COPYs share one running warehouse, so each user gets its share of the merged busy time); snowpipe_credits is what Snowpipe would bill for the same GB (times uncompressed_ratio). est_saving_credits is the difference when it is positive; est_saving_usd_list prices it. It is an ESTIMATE and a possible saving, never waste, and never added to the savings total. verdict: snowpipe_fits (frequent and small), keep_copy. auto_suspend_s is the warehouse's setting now: with auto-suspend off (0), moving the load saves nothing until the warehouse can suspend.",
       "healthy": "status = OK unless a frequent, small COPY load is estimated to cost warn_credits more on a warehouse than on Snowpipe.",
       "investigate_if": "WARN when verdict = snowpipe_fits and est_saving_credits >= warn_credits; CRITICAL when >= crit_credits.",
       "actions": [
@@ -10325,6 +10568,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY"
       ],
@@ -10383,6 +10627,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -10446,6 +10691,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY"
       ],
@@ -10510,6 +10756,7 @@
           "pipe_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.PIPES"
@@ -10575,6 +10822,7 @@
           "channel_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SNOWPIPE_STREAMING_CHANNEL_HISTORY"
       ],
@@ -10641,6 +10889,7 @@
           "object_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SNOWPIPE_STREAMING_CLIENT_HISTORY",
@@ -10698,6 +10947,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.PIPE_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.PIPES"
@@ -10738,13 +10988,18 @@
           "name": "min_growth_usd",
           "default": 10,
           "meaning": "growth usd: least a row needs before it can flag"
+        },
+        {
+          "name": "min_small_file_usd",
+          "default": 10,
+          "meaning": "usd: least a pipe must cost before small files alone flag it"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one pipe (database.schema.pipe). credits, files and bytes are what the pipe loaded in the window; avg_file_mb is bytes per file; est_usd_per_gb is what one GB loaded costs. Many tiny files cost more per GB because Snowpipe also bills per file handled.",
+      "read_this": "one row = one pipe (database.schema.pipe). credits, files and bytes are what the pipe loaded in the window; avg_file_mb is bytes per file; est_usd_per_gb is what one GB loaded costs. Per-GB cost differs by pipe; on the older price model Snowpipe also billed per file, so tiny files cost more per GB. Current pricing is a flat rate per GB, so compare credits_per_1000_files.",
       "healthy": "status = OK when the pipe costs under warn_usd, files average at least min_avg_file_mb and cost did not jump.",
-      "investigate_if": "WARN when est_pipe_usd_list >= warn_usd, avg_file_mb < min_avg_file_mb over at least min_files files, or cost grew >= warn_growth_pct and by >= min_growth_usd; CRITICAL when est_pipe_usd_list >= crit_usd.",
+      "investigate_if": "WARN when est_pipe_usd_list >= warn_usd, avg_file_mb < min_avg_file_mb over at least min_files files and the pipe costs >= min_small_file_usd, or cost grew >= warn_growth_pct and by >= min_growth_usd; CRITICAL when est_pipe_usd_list >= crit_usd.",
       "actions": [
         "have the producer write bigger files (100-250 MB compressed) or batch them (free)",
         "for a steady row stream use Snowpipe Streaming instead of one file per event (config)",
@@ -10764,6 +11019,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.PIPES",
         "SNOWFLAKE.ACCOUNT_USAGE.PIPE_USAGE_HISTORY",
@@ -10816,6 +11072,7 @@
           "pipe_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW PIPES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.PIPES",
@@ -10874,6 +11131,7 @@
           "group_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW REPLICATION GROUPS",
         "SNOWFLAKE.ACCOUNT_USAGE.REPLICATION_GROUP_REFRESH_HISTORY",
@@ -10940,6 +11198,7 @@
           "stream_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW STREAMS IN ACCOUNT",
         "SHOW TASKS IN ACCOUNT",
@@ -10994,6 +11253,7 @@
           "stream_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW STREAMS IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -11046,6 +11306,7 @@
           "alert_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ALERT_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SERVERLESS_ALERT_HISTORY",
@@ -11119,6 +11380,7 @@
           "alert_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW ALERTS IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.ALERT_HISTORY"
@@ -11165,6 +11427,7 @@
       "empty_if": [],
       "money": "est_task_usd_list",
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SERVERLESS_TASK_HISTORY",
@@ -11223,6 +11486,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS"
@@ -11290,6 +11554,7 @@
           "attr_value"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS",
@@ -11328,6 +11593,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS"
@@ -11384,6 +11650,7 @@
           "root_task_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COMPLETE_TASK_GRAPHS"
       ],
@@ -11447,6 +11714,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS",
@@ -11477,12 +11745,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 5,
+          "default": 100,
           "meaning": "usd: least no-op cost for WARN"
         },
         {
           "name": "crit_usd",
-          "default": 50,
+          "default": 1000,
           "meaning": "usd: least no-op cost for CRITICAL"
         }
       ],
@@ -11517,6 +11785,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW TASKS IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.ROLES"
@@ -11566,6 +11835,7 @@
           "task_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SERVERLESS_TASK_HISTORY",
@@ -11616,6 +11886,7 @@
           "task_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS"
@@ -11667,6 +11938,7 @@
           "task_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASKS",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
@@ -11718,6 +11990,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS"
@@ -11781,6 +12054,7 @@
           "task_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -11849,6 +12123,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW TASKS",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY"
@@ -11887,6 +12162,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS",
@@ -11935,7 +12211,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one task that runs on a user warehouse. task_query_share_pct is the task's share of all queries on that warehouse; when tasks are most of what a warehouse does, its idle time (billed with no query running: the 60 s minimum and the auto-suspend tail) is mostly caused by them. est_idle_context_usd_list charges the warehouse's idle credits to the task by that share. est_idle_context_usd_list is context, not waste: the warehouse's idle is counted once, as possible waste, in sf_wh_idle_minutes; this row only shows how much of it these tasks account for.",
+      "read_this": "one row = one task that runs on a user warehouse. task_statements counts its runs plus the statements its procedures ran on that warehouse; task_query_share_pct is their share of all queries on that warehouse; when tasks are most of what a warehouse does, its idle time (billed with no query running: the 60 s minimum and the auto-suspend tail) is mostly caused by them. est_idle_context_usd_list charges the warehouse's idle credits to the task by that share. est_idle_context_usd_list is context, not waste: the warehouse's idle is counted once, as possible waste, in sf_wh_idle_minutes; this row only shows how much of it these tasks account for.",
       "healthy": "status = OK when the task is long enough, rare, or shares a busy warehouse.",
       "investigate_if": "WARN when the median run is under short_seconds, it runs at least min_runs_per_day, is >= min_task_query_share_pct of the warehouse's queries and the warehouse is >= warn_idle_pct idle, with est_idle_context_usd_list >= warn_usd; CRITICAL when that is >= crit_usd.",
       "actions": [
@@ -11959,6 +12235,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12014,6 +12291,7 @@
           "statement_fingerprint"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12064,6 +12342,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12109,6 +12388,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12154,6 +12434,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
@@ -12188,6 +12469,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12217,11 +12499,16 @@
           "name": "min_recurring_flagged_days",
           "default": 2,
           "meaning": "number of flagged days the same (account, compute_type, warehouse, identity, statement_type) pattern must show in the window before a CRITICAL day is trusted alone - a one-off flagged day is capped at WARN"
+        },
+        {
+          "name": "min_query_partitions",
+          "default": 10,
+          "meaning": "partitions a query's tables must have before it can count in poor_query_count (a table of a few partitions cannot prune)"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = a day + warehouse + identity + statement_type whose queries pruned or read files during a scan. The columns that matter are pruned_files_sum and read_files_sum - together they give pruning_ratio (pruned / (pruned + read)); a low ratio on a repeating group means partition or file layout, or the query's own predicates, are not letting Snowflake skip files it should be skipping. days_seen and days_flagged say, for that same (account, compute_type, warehouse, identity, statement_type) pattern across the whole window, how many days were observed and how many flagged WARN or CRITICAL - a CRITICAL day that is a one-off (days_flagged below :min_recurring_flagged_days) reads WARN instead, since one bad day is not the recurring-pattern signal this query exists to surface.",
+      "read_this": "One row = a day + warehouse + identity + statement_type whose queries pruned or read files during a scan. The columns that matter are pruned_files_sum and read_files_sum - together they give pruning_ratio (pruned / (pruned + read)); poor_query_count = the group's queries that each scanned more than (1 - :warn_prune_ratio) of at least :min_query_partitions partitions. A low ratio on a repeating group means partition or file layout, or the query's own predicates, are not letting Snowflake skip files it should be skipping. days_seen and days_flagged say, for that same (account, compute_type, warehouse, identity, statement_type) pattern across the whole window, how many days were observed and how many flagged WARN or CRITICAL - a CRITICAL day that is a one-off (days_flagged below :min_recurring_flagged_days) reads WARN instead, since one bad day is not the recurring-pattern signal this query exists to surface.",
       "healthy": "pruning_ratio at/above :warn_prune_ratio (field heuristic - tune :warn_prune_ratio for your account), or the day's read_bytes_sum is below :min_read_bytes (too little to matter: OK, with too_small_to_judge = TRUE).",
       "investigate_if": "pruning_ratio below :warn_prune_ratio (WARN) or below :crit_prune_ratio (CRITICAL) - field heuristic; a CRITICAL day only stays CRITICAL when days_flagged reaches :min_recurring_flagged_days for that pattern, otherwise it is capped to WARN. A stable low ratio on the same table/warehouse combination over several days is the real signal, not one bad day.",
       "actions": [
@@ -12243,6 +12530,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12254,21 +12542,31 @@
           "meaning": "days of history the check looks at, counted back from the export date"
         },
         {
+          "name": "warn_queue_pct",
+          "default": 5,
+          "meaning": "percent of the day+warehouse's statement time queued at capacity that flags WARN"
+        },
+        {
+          "name": "crit_queue_pct",
+          "default": 20,
+          "meaning": "the same that flags CRITICAL"
+        },
+        {
           "name": "warn_queue_secs",
           "default": 60,
-          "meaning": "combined queued-for-capacity + waiting-for-compute seconds per day+warehouse that flags WARN"
+          "meaning": "queued-at-capacity seconds per day+warehouse a day needs before it can flag WARN"
         },
         {
           "name": "crit_queue_secs",
           "default": 600,
-          "meaning": "... that flags CRITICAL"
+          "meaning": "... before it can flag CRITICAL"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = a day + hour-of-day (UTC) + warehouse that ran queries; day_of_week is ISO (1 = Monday). status is judged on the whole day + warehouse and repeated on its hour rows. The columns that matter are waiting_at_capacity_ms_sum (queued because the warehouse was already at max concurrency/scale) and waiting_for_compute_ms_sum (compute was still provisioning - cold start). A warehouse that shows up here repeatedly on the same day-of-week/hour pattern is under-sized or under-scheduled for its load, not just unlucky once.",
-      "healthy": "waiting_at_capacity_ms_sum + waiting_for_compute_ms_sum below :warn_queue_secs seconds/day per warehouse (field heuristic - tune :warn_queue_secs for your account).",
-      "investigate_if": "combined wait at/above :warn_queue_secs seconds (WARN) or :crit_queue_secs seconds (CRITICAL) - field heuristic; waits that recur on the same warehouse are the real signal, not a single spike.",
+      "read_this": "One row = a day + hour-of-day (UTC) + warehouse that ran queries; day_of_week is ISO (1 = Monday). status is judged on the whole day + warehouse, on queued-at-capacity time only (resume waits are context), and repeated on its hour rows. The columns that matter are waiting_at_capacity_ms_sum (queued because the warehouse was already at max concurrency/scale) and waiting_for_compute_ms_sum (compute was still provisioning - cold start). A warehouse that shows up here repeatedly on the same day-of-week/hour pattern is under-sized or under-scheduled for its load, not just unlucky once.",
+      "healthy": "the day+warehouse's queued-at-capacity time is below :warn_queue_pct percent of its statement time, or below :warn_queue_secs seconds (field heuristic).",
+      "investigate_if": "queued-at-capacity time at/above :warn_queue_pct percent of the day+warehouse's statement time and :warn_queue_secs seconds (WARN), or :crit_queue_pct percent and :crit_queue_secs seconds (CRITICAL) - field heuristic; waits that recur on the same warehouse are the real signal, not a single spike.",
       "actions": [
         "check whether the wait clusters at specific hours before changing anything, e.g. against query_workload_mix_hours (free)",
         "raise the warehouse's max clusters/scaling limit, or keep it warm through the busy window with a longer auto-stop (config)",
@@ -12296,6 +12594,7 @@
           "statement_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -12361,6 +12660,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
@@ -12444,6 +12744,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12485,6 +12786,7 @@
           "query_parameterized_hash"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.AGGREGATE_QUERY_HISTORY"
       ],
@@ -12559,6 +12861,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_INSIGHTS",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -12627,6 +12930,7 @@
           "query_parameterized_hash"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_INSIGHTS",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -12681,6 +12985,7 @@
           "warehouse"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
@@ -12742,6 +13047,7 @@
           "query_parameterized_hash"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -12781,7 +13087,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one statement shape on one warehouse, with successful runs in the last recent_days and in the days before. A shape is QUERY_PARAMETERIZED_HASH: the same statement with different literals. Run time is compile plus execution, so queueing and warehouse resume are left out; runs under 100 ms (result cache, metadata) are left out too. p50 is the median run, base_p90_s the slow end of the earlier days: a recent median inside that range is noise, not a slowdown. likely_cause compares the two parts: worse_pruning (a larger share of partitions scanned), more_data (more bytes per run with the same pruning), spilling (more spilled bytes per run), compile (compile time grew most) or plan (none of these: compare the query profiles). extra_credits are the recent runs' attributed credits above what the same runs cost at the earlier credits per run: a change, not waste, never added to waste or savings.",
+      "read_this": "one row = one statement shape on one warehouse, with successful runs in the last recent_days and in the days before. A shape is QUERY_PARAMETERIZED_HASH: the same statement with different literals. Run time is compile plus execution, so queueing and warehouse resume are left out; runs under 100 ms (result cache, metadata) are left out too. p50 is the median run, base_p90_s the slow end of the earlier days: a recent median inside that range is noise, not a slowdown. likely_cause compares the two parts: worse_pruning (a larger share of partitions scanned), more_data (more bytes per run with the same pruning), spilling (more spilled bytes per run), compile (compile time grew most), more_files (a stage listing: more files in the stage), procedure_work (a CALL: the statements inside it take longer) or plan (none of these: compare the query profiles). extra_credits are the recent runs' attributed credits above what the same runs cost at the earlier credits per run: a change, not waste, never added to waste or savings.",
       "healthy": "status = OK when the p50 run time grew less than warn_growth_pct, stays within the earlier p90, or the shape is short.",
       "investigate_if": "WARN when the p50 run time grew >= warn_growth_pct and is above the earlier p90; CRITICAL at crit_growth_pct.",
       "actions": [
@@ -12821,6 +13127,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_PRUNING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
@@ -12882,6 +13189,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_QUERY_PRUNING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -12952,6 +13260,7 @@
           "warehouse_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
@@ -12993,6 +13302,7 @@
           "object_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.LOCK_WAIT_HISTORY"
@@ -13022,7 +13332,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one locked object (from LOCK_WAIT_HISTORY), plus an '(object not recorded)' row for blocked statements with no lock record. blocked_minutes = QUERY_HISTORY.transaction_blocked_time of the waiting statements; max_wait_minutes = longest single wait; blockers = distinct blocking queries seen.",
+      "read_this": "one row = one locked object (from LOCK_WAIT_HISTORY), plus an '(object not recorded)' row for blocked statements with no lock record. blocked_minutes = QUERY_HISTORY.transaction_blocked_time of the waiting statements; max_wait_minutes = longest single wait; blockers = distinct blocking queries seen. A statement that waited on several objects counts its whole wait under each, so blocked_minutes does not add up across rows; account_blocked_minutes (the same on every row) counts each blocked statement once.",
       "healthy": "status = OK when total blocked time stays under warn_wait_minutes",
       "investigate_if": "WARN when blocked_minutes >= warn_wait_minutes; CRITICAL when >= crit_wait_minutes or one wait >= crit_max_wait_minutes",
       "actions": [
@@ -13049,6 +13359,7 @@
           "client"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -13111,6 +13422,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
@@ -13155,7 +13467,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one statement shape (query_parameterized_hash). compile_pct = compilation time as a share of total elapsed time; cs_credits = cloud services credits its runs used (compilation, metadata). High compile share means the optimizer, not the warehouse, is the bottleneck: huge SQL, deep views, many small statements, or large IN lists.",
+      "read_this": "one row = one statement shape (query_parameterized_hash), shown on its busiest warehouse. compile_pct = compilation time as a share of total elapsed time; compile_dominant_runs = runs whose compilation took longer than their execution; cs_credits = cloud services credits its runs used (compilation, metadata). High compile share means the optimizer, not the warehouse, is the bottleneck: huge SQL, deep views, many small statements, or large IN lists.",
       "healthy": "status = OK when compilation is a small share of elapsed time or small in total",
       "investigate_if": "WARN when compile_pct >= warn_compile_pct and compile_hours >= min_compile_hours, or cs_credits >= warn_cs_credits; CRITICAL when compile_hours >= crit_compile_hours or cs_credits >= crit_cs_credits",
       "actions": [
@@ -13182,6 +13494,7 @@
           "statement_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -13220,6 +13533,7 @@
           "error_code"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -13283,6 +13597,7 @@
           "query_parameterized_hash"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_QUERY_PRUNING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -13345,6 +13660,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS"
@@ -13401,6 +13717,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -13452,6 +13769,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -13502,6 +13820,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
@@ -13553,6 +13872,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
@@ -13587,7 +13907,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one exact query text (query_hash) that ran again within reuse_window_hours of an earlier successful run. missed_runs = repeats that scanned table data on a warehouse; no_scan_repeats = repeats that read nothing (result cache or metadata answers). credits = attributed credits of the missed runs.",
+      "read_this": "one row = one exact query text (query_hash) that ran again within reuse_window_hours of an earlier successful run, including shapes whose repeats never missed (OK), so missed_runs / repeats summed over rows is the miss share of every repeat. missed_runs = repeats that scanned table data on a warehouse; no_scan_repeats = repeats that read nothing (result cache or metadata answers). credits = attributed credits of the missed runs.",
       "healthy": "status = OK when repeated identical SELECTs are mostly answered without a scan or cost little",
       "investigate_if": "WARN when missed_runs >= min_misses and credits >= warn_credits; CRITICAL when missed_runs >= min_misses and credits >= crit_credits",
       "actions": [
@@ -13620,6 +13940,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -13672,6 +13993,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
@@ -13738,6 +14060,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_QUERY_PRUNING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
@@ -13807,6 +14130,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_QUERY_PRUNING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_PRUNING_HISTORY",
@@ -13879,6 +14203,7 @@
           "shape_hash"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -13927,6 +14252,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -13991,6 +14317,7 @@
           "access_path"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SHOW PARAMETERS IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -14041,6 +14368,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AGENT_USAGE_HISTORY"
       ],
@@ -14109,6 +14437,7 @@
           "compute_pool_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COMPUTE_POOLS",
         "SNOWFLAKE.ACCOUNT_USAGE.SNOWPARK_CONTAINER_SERVICES_HISTORY"
@@ -14170,6 +14499,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_ANALYST_USAGE_HISTORY"
       ],
@@ -14229,6 +14559,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_CODE_CLI_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_CODE_SNOWSIGHT_USAGE_HISTORY",
@@ -14307,6 +14638,7 @@
           "service_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_SEARCH_DAILY_USAGE_HISTORY"
       ],
@@ -14370,6 +14702,7 @@
           "service_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_SEARCH_DAILY_USAGE_HISTORY"
       ],
@@ -14435,6 +14768,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SNOWFLAKE_COWORK_USAGE_HISTORY"
       ],
@@ -14486,7 +14820,7 @@
     },
     {
       "query_id": "sf_ai_credits_on_failed_queries",
-      "title": "Cortex AI credits spent on queries that failed, timed out or were cancelled",
+      "title": "Cortex AI credits spent on queries that failed or timed out",
       "domain": "serving_ai",
       "tier": "standard",
       "runnable": true,
@@ -14507,6 +14841,7 @@
           "warehouse_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -14522,12 +14857,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 10,
+          "default": 100,
           "meaning": "failed usd: at or above this the row reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 1000,
           "meaning": "failed usd: at or above this the row reads CRITICAL"
         },
         {
@@ -14538,7 +14873,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one user x warehouse x AI function x model with AI credits on statements that did not succeed. Cortex bills the tokens it processed even when the statement fails or is cancelled later. failed_credits splits into cancelled (error 604), timed_out (error 630) and error (any other code; top_error_code is the commonest). failed_pct is the share of the row's AI credits in the window. Warehouse time of the same statements is in cost_failed_statement_waste, never added here.",
+      "read_this": "one row = one user x warehouse x AI function x model with AI credits on statements that did not succeed. Cortex bills the tokens it processed even when the statement fails or is cancelled later. failed_credits splits into timed_out (error 630) and error (any other code; top_error_code is the commonest). Cancelled statements (error 604) are shown (cancelled_credits, est_canceled_usd_list) and NOT counted, the same rule as cost_failed_statement_waste: cancelling a runaway batch is often the fix. failed_pct is the share of the row's AI credits in the window. Warehouse time of the same statements is in cost_failed_statement_waste, never added here.",
       "healthy": "status = OK when little AI spend is lost to failed statements.",
       "investigate_if": "WARN when failed credits cost >= warn_usd and are >= min_failed_pct of the row's AI spend; CRITICAL at crit_usd.",
       "actions": [
@@ -14578,6 +14913,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS",
@@ -14656,6 +14992,7 @@
           "model_version_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.MODEL_SERVING_USAGE_HISTORY"
       ],
@@ -14721,6 +15058,7 @@
           "user_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.NOTEBOOKS_CONTAINER_RUNTIME_HISTORY"
       ],
@@ -14785,6 +15123,7 @@
           "throughput_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY",
@@ -14847,6 +15186,7 @@
           "service_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY"
       ],
@@ -14856,6 +15196,11 @@
           "name": "period_days",
           "default": 30,
           "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "settle_days",
+          "default": 2,
+          "meaning": "settle days: last days left out, as in sf_ai_spend_by_feature_reconciled"
         },
         {
           "name": "min_spend_usd",
@@ -14880,7 +15225,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one AI-related service type (AI_SERVICES covers Cortex functions, search, analyst and document AI; SNOWPARK_CONTAINER_SERVICES covers compute pools). current = the window, previous = the window before; share_of_bill_pct is its part of all billed credits in the window.",
+      "read_this": "one row = one AI-related service type (AI_SERVICES covers Cortex functions, search, analyst and document AI; SNOWPARK_CONTAINER_SERVICES covers compute pools). current = the window, previous = the window before; the window ends settle_days before the export date; share_of_bill_pct is its part of all billed credits in the window (a credit share, not a $ share).",
       "healthy": "status = OK when AI spend is small, flat, or a small part of the bill.",
       "investigate_if": "WARN when a service spending >= min_spend_usd is new, grew >= warn_increase_pct, or is >= warn_share_pct of the bill; CRITICAL when it grew >= crit_increase_pct.",
       "actions": [
@@ -14907,6 +15252,7 @@
           "compute_pool_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SNOWPARK_CONTAINER_SERVICES_HISTORY"
       ],
@@ -14971,6 +15317,7 @@
           "compute_pool_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.BLOCK_STORAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.INTERNAL_DATA_TRANSFER_HISTORY",
@@ -15041,6 +15388,7 @@
           "compute_pool_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SNOWPARK_CONTAINER_SERVICES_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SERVICES",
@@ -15057,12 +15405,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 20,
+          "default": 100,
           "meaning": "usd: idle spend at or above this reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 200,
+          "default": 1000,
           "meaning": "usd: idle spend at or above this on a pool with no live service all window reads CRITICAL"
         }
       ],
@@ -15108,6 +15456,7 @@
           "service_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SERVICES",
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES",
@@ -15158,6 +15507,7 @@
           "feature"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY",
@@ -15243,6 +15593,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW EXTERNAL TABLES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
@@ -15293,6 +15644,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ICEBERG_STORAGE_OPTIMIZATION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -15367,6 +15719,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SHOW ICEBERG TABLES IN ACCOUNT",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -15414,6 +15767,7 @@
           "account_locator"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY",
         "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
@@ -15481,6 +15835,7 @@
           "object_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ARCHIVE_STORAGE_DATA_RETRIEVAL_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY",
@@ -15541,6 +15896,7 @@
           "set_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_STORAGE_USAGE",
         "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_SETS",
@@ -15562,9 +15918,9 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. The upper-bound size is derived from the documented columns.",
-      "read_this": "one row = one backup set (or one deprecated snapshot set). backups counts its backups, largest_backup_bytes the biggest one restored, added_bytes the data each backup added to the one before. retained_bytes_upper = smallest backup + all bytes added and removed between backups, an upper bound for the storage the set holds (files are shared between backups, so the true figure is lower). est_storage_usd_month prices that at the storage price per TB per month. policy_name is empty for a set no policy expires.",
+      "read_this": "one row = one backup set (or one deprecated snapshot set). backups counts its backups, largest_backup_bytes the biggest one restored, added_bytes the data each backup added to the one before. retained_bytes_upper = smallest backup + all bytes added and removed between backups, an upper bound for the storage the set holds (files are shared between backups, so the true figure is lower). own_bytes = the added and removed bytes only: the most the set holds beyond what the live table already bills, since the first backup shares its files with the table. est_storage_usd_month prices own_bytes and est_upper_usd_month prices retained_bytes_upper, both at the storage price per TB per month. policy_name is empty for a set no policy expires.",
       "healthy": "status = OK when a backup policy expires the set's backups.",
-      "investigate_if": "WARN when a set with no policy, or any snapshot set, holds at least :min_usd_month; CRITICAL at :crit_usd_month.",
+      "investigate_if": "WARN when a set with no policy, or any snapshot set, holds own bytes worth at least :min_usd_month; CRITICAL at :crit_usd_month.",
       "actions": [
         "attach a backup policy with an expiry to the sets nothing expires (config)",
         "drop sets for objects that no longer exist (free)",
@@ -15599,6 +15955,7 @@
           "table_id"
         ]
       },
+      "fix_sql": "ALTER TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident} SET DATA_RETENTION_TIME_IN_DAYS = 0;",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -15620,7 +15977,7 @@
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 500,
           "meaning": "usd a month: at or above this the row reads CRITICAL"
         }
       ],
@@ -15653,6 +16010,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS"
       ],
@@ -15702,6 +16060,7 @@
       ],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
@@ -15781,6 +16140,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.AUTOMATIC_CLUSTERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.COLUMN_QUERY_PRUNING_HISTORY",
@@ -15844,6 +16204,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.AUTOMATIC_CLUSTERING_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -15908,6 +16269,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
         "SNOWFLAKE.ACCOUNT_USAGE.DATABASES",
@@ -15927,20 +16289,20 @@
         },
         {
           "name": "warn_usd",
-          "default": 10,
+          "default": 50,
           "meaning": "usd: at or above this the row reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 500,
           "meaning": "usd: at or above this the row reads CRITICAL"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = a table name (database.schema.table) with dropped versions that still hold Time Travel, Fail-safe or clone-retained bytes. dropped_instances > 1 means the same name was dropped and recreated repeatedly (CREATE OR REPLACE loops): every replaced copy is kept for its retention plus 7 days of Fail-safe. purge_by is when the newest dropped copy leaves Fail-safe, unless a clone still holds its bytes. est_saving_usd_month, on flagged rows, is what can be removed: the clone-retained bytes (drop the clone), or the whole figure when the name churns (dropped churn_instances times or more), because the loop keeps re-creating that bill. Time Travel and Fail-safe of a one-off drop age out by themselves.",
-      "healthy": "status = OK when the dropped copies cost less than warn_usd a month.",
-      "investigate_if": "WARN when they cost warn_usd a month or more, or when the name was dropped churn_instances times or more; CRITICAL at crit_usd a month.",
+      "read_this": "one row = a table name (database.schema.table) with dropped versions that still hold Time Travel, Fail-safe or clone-retained bytes. dropped_instances > 1 means the same name was dropped and recreated repeatedly (CREATE OR REPLACE loops): every replaced copy is kept for its retention plus 7 days of Fail-safe. purge_by is when the newest dropped copy leaves Fail-safe, unless a clone still holds its bytes. est_storage_usd_month is what the dropped copies bill a month. est_saving_usd_month, on flagged rows, is what can be removed: the clone-retained bytes (drop the clone), or the whole figure when the name churns (dropped churn_instances times or more), because the loop keeps re-creating that bill. Time Travel and Fail-safe of a one-off drop age out by themselves, so they never flag.",
+      "healthy": "status = OK when what can be removed costs less than warn_usd a month and the name does not churn: a one-off drop leaves the bill by purge_by on its own.",
+      "investigate_if": "WARN when what can be removed costs warn_usd a month or more, or when the name was dropped churn_instances times or more; CRITICAL when what can be removed is crit_usd a month or more.",
       "actions": [
         "nothing frees Fail-safe early, so treat existing bytes as sunk and fix the pattern (free)",
         "make rebuilt tables TRANSIENT with DATA_RETENTION_TIME_IN_DAYS = 0 or 1, or put them in a transient schema (config)",
@@ -15960,6 +16322,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
@@ -15978,12 +16341,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 10,
+          "default": 50,
           "meaning": "usd: at or above this the row reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 500,
           "meaning": "usd: at or above this the row reads CRITICAL"
         }
       ],
@@ -16011,6 +16374,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.DATABASE_STORAGE_USAGE_HISTORY"
       ],
@@ -16044,7 +16408,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = a database. start_bytes and end_bytes are the daily average (database plus Fail-safe bytes) on the first and last day of the window it has data for; growth_pct is the change. est_storage_usd_month prices end_bytes; projected_usd_month_in_30d extends the window's daily growth for 30 more days. Dropped databases still billed show dropped_at.",
+      "read_this": "one row = a database. start_bytes and end_bytes are the daily average (database plus Fail-safe bytes) on the window's first and last day of data: 0 for a database created after the first day or no longer billed on the last, so the rows add up to the account's start and end. growth_pct is the change (NULL when it started at 0). est_storage_usd_month prices end_bytes; projected_usd_month_in_30d extends the window's daily growth for 30 more days. Dropped databases still billed show dropped_at.",
       "healthy": "status = OK when the database costs under min_usd a month or grew less than warn_growth_pct over the window.",
       "investigate_if": "WARN when it grew warn_growth_pct or more, or grew from empty; the SQL marks it CRITICAL when it grew crit_growth_pct or more, or the next 30 days at this pace add crit_added_usd a month, but the app shows a trend report as WARN at most.",
       "actions": [
@@ -16076,6 +16440,7 @@
           "table_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_LIFECYCLE_POLICY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_LIFECYCLE_POLICIES",
@@ -16142,6 +16507,7 @@
           "mv_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.MATERIALIZED_VIEW_REFRESH_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -16199,6 +16565,7 @@
           "table_id"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
@@ -16250,6 +16617,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
@@ -16264,20 +16632,20 @@
         },
         {
           "name": "warn_usd",
-          "default": 10,
+          "default": 50,
           "meaning": "usd: at or above this the row reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 1000,
           "meaning": "usd: at or above this the row reads CRITICAL"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = a live database. database_retention_days is its default; the tables_* columns bucket its tables by effective DATA_RETENTION_TIME_IN_DAYS (0, 1, 2-7, 8-30, 31-90). over_policy_tables keep more than max_retention_days; est_storage_usd_month is their Time Travel bytes today and est_saving_usd_month the part above the policy, assuming bytes scale with days.",
-      "healthy": "status = OK when no table keeps more than max_retention_days, or it costs under warn_usd.",
-      "investigate_if": "WARN when over-policy Time Travel costs warn_usd a month or more; CRITICAL when the part above the policy (est_saving_usd_month) is crit_usd or more.",
+      "read_this": "one row = a live database. database_retention_days is its default; the tables_* columns bucket its tables by effective DATA_RETENTION_TIME_IN_DAYS (0, 1, 2-7, 8-30, 31-90). over_policy_tables keep more than max_retention_days; est_storage_usd_month is their Time Travel bytes today and est_saving_usd_month the part above the policy, assuming bytes scale with days. over_policy_table_usd = that part per table (table_id:usd, largest first, clipped), so a total counts a table another storage check also prices once.",
+      "healthy": "status = OK when no table keeps more than max_retention_days, or the part above it costs under warn_usd a month: then the longer Time Travel is cheap insurance against a bad delete.",
+      "investigate_if": "WARN when the part above the policy costs warn_usd a month or more; CRITICAL when the part above the policy (est_saving_usd_month) is crit_usd or more.",
       "actions": [
         "agree the retention each data tier needs (e.g. 1 day for staging, 7 for marts) (free)",
         "ALTER DATABASE/SCHEMA/TABLE ... SET DATA_RETENTION_TIME_IN_DAYS; set it at database level so new tables inherit it, and keep the account's MIN_DATA_RETENTION_TIME_IN_DAYS low (config)",
@@ -16302,6 +16670,7 @@
           "schema_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
@@ -16366,6 +16735,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.SEARCH_OPTIMIZATION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.SEARCH_OPTIMIZATION_BENEFITS",
@@ -16431,6 +16801,7 @@
           "stage_scope"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.STAGE_STORAGE_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
@@ -16503,6 +16874,7 @@
           "stage_full_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.STAGE_STORAGE_USAGE_DETAILS",
         "SNOWFLAKE.ACCOUNT_USAGE.USERS"
@@ -16516,12 +16888,12 @@
         },
         {
           "name": "warn_usd_month",
-          "default": 5,
+          "default": 50,
           "meaning": "usd per month: a flagged stage at or above this reads WARN"
         },
         {
           "name": "crit_usd_month",
-          "default": 100,
+          "default": 500,
           "meaning": "usd per month: a flagged stage at or above this reads CRITICAL"
         }
       ],
@@ -16554,6 +16926,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
@@ -16605,6 +16978,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": "ALTER TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident} RENAME TO {database_name|ident}.{schema_name|ident}.{table_name|ident:_UNUSED};",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
@@ -16624,12 +16998,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 10,
+          "default": 50,
           "meaning": "usd: at or above this the row reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 100,
+          "default": 500,
           "meaning": "usd: at or above this the row reads CRITICAL"
         }
       ],
@@ -16662,6 +17036,7 @@
           "database_name"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -16721,6 +17096,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
@@ -16768,6 +17144,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
@@ -16832,6 +17209,7 @@
           "access_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.COLUMN_QUERY_PRUNING_HISTORY"
       ],
@@ -16886,6 +17264,7 @@
           "table_fqn"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
@@ -16929,6 +17308,7 @@
       "empty_if": [],
       "money": null,
       "entity": null,
+      "fix_sql": "DROP TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident};",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
@@ -16948,12 +17328,12 @@
         },
         {
           "name": "warn_usd",
-          "default": 5,
+          "default": 50,
           "meaning": "usd: at or above this the row reads WARN"
         },
         {
           "name": "crit_usd",
-          "default": 50,
+          "default": 500,
           "meaning": "usd: at or above this the row reads CRITICAL"
         }
       ],
@@ -16988,6 +17368,7 @@
           "table_type"
         ]
       },
+      "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
       ],

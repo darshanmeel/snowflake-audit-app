@@ -1857,7 +1857,7 @@ COVERAGE_REASON_FIX: dict[str, tuple[str, str]] = {
         "This feature needs Enterprise Edition or higher; no grant changes that.",
     ),
     "deep_check": ("a deep check, not in a standard export", "Export with --deep to run it."),
-    "timeout": ("timed out reading it", "Re-run the export with a shorter window."),
+    "timeout": ("timed out reading it", "Export again with --timeout-minutes 30."),
     "not_exported": ("not run in this export", "Re-run the export: this check produced no result last time."),
     "unknown": ("failed in the export", "Re-run the export and check its own error output for this check."),
 }
@@ -1902,6 +1902,9 @@ def spec_source_keys(spec: "registry.QuerySpec") -> list[str]:
 def reason_fix(reason: str, spec: "registry.QuerySpec", sources: list[str] | None = None) -> str:
     """The fix a reader can act on for this check: its own GRANT lines for an access problem."""
     generic = COVERAGE_REASON_FIX[reason][1]
+    # Fewer days only helps a check that reads a window; a snapshot check needs more time.
+    if reason == "timeout" and spec.windowed:
+        return "Export again with --timeout-minutes 30, or with fewer days."
     if reason != "no_access":
         return generic
     grants = app_reasons.grants_for(sources or spec_source_keys(spec))

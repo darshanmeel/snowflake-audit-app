@@ -25,6 +25,8 @@ import { buildWasteWorklist, wasteMissingReason, wasteTotal } from "../component
 import { MoneyPrintHeader } from "../components/print_summary";
 import { OV_TOTAL_CREDITS, pickNum, priceBasisText, sumPick } from "./tab_overview";
 import { forecastFigures, serviceOf, serviceWords } from "./tab_cost";
+import { MoverBySwitch, moverBar } from "../components/movers";
+import type { MoverBy } from "../components/movers";
 import { withoutTotalRows } from "./tab_area";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 
@@ -35,7 +37,7 @@ export function moneyAcctName(id: unknown): string {
 
 // Spend movers: the services that moved the most between the previous and the current period, as a
 // waterfall. Grouped by service; "others" is the remainder, so it closes the exact gap.
-export function buildSpendMovers(rows: Row[] | null | undefined, discountPct: unknown) {
+export function buildSpendMovers(rows: Row[] | null | undefined, discountPct: unknown, by: MoverBy = "change") {
   const judged = withoutTotalRows(rows).filter((r) => r.status !== "NOT_ASSESSED");
   if (!judged.length) return null;
   const disc = numOrZero(discountPct);
@@ -51,11 +53,13 @@ export function buildSpendMovers(rows: Row[] | null | undefined, discountPct: un
   const totalPrev = groups.reduce((s, g) => s + g.prev, 0);
   const totalCur = groups.reduce((s, g) => s + g.cur, 0);
   const totalDelta = totalCur - totalPrev;
-  const ranked = [...groups].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const ranked = [...groups].sort((a, b) => (by === "amount" ? b.cur - a.cur : Math.abs(b.delta) - Math.abs(a.delta)));
   const top = ranked.slice(0, 5);
   // The remainder, not a second sum: "N others" always closes the exact gap to `current`.
   const othersDelta = totalDelta - top.reduce((s, g) => s + g.delta, 0);
-  return { totalPrev, totalCur, totalDelta, top, othersDelta, othersCount: ranked.length - top.length };
+  const othersCur = totalCur - top.reduce((s, g) => s + g.cur, 0);
+  const othersPrev = totalPrev - top.reduce((s, g) => s + g.prev, 0);
+  return { totalPrev, totalCur, totalDelta, top, othersDelta, othersCur, othersPrev, othersCount: ranked.length - top.length };
 }
 
 
@@ -114,13 +118,14 @@ export interface SpendMoversCardProps {
 // One card for Money and the Overview: same check, same cut-off, so the change agrees on both.
 export function SpendMoversCard({ periodState, filters, title, sub, link, onLink, meta }: SpendMoversCardProps) {
   const [openSvc, setOpenSvc] = React.useState<string | null>(null);
+  const [by, setBy] = React.useState<MoverBy>("change");
   const shell = (body: React.ReactNode) => (
     <PatternCard title={title || "What moved spend"} sub={sub} link={link} onLink={onLink}>{body}</PatternCard>
   );
   const ready = periodState.phase === "ready" && periodState.outcome === "ok_rows";
   if (!ready) return shell(<ChartNote state={periodState} label="cost_period_over_period" />);
   const all: Row[] = periodState.data!.rows || [];
-  const movers = buildSpendMovers(all, periodState.data!.discount_pct);
+  const movers = buildSpendMovers(all, periodState.data!.discount_pct, by);
   const judged = withoutTotalRows(all).filter((r) => r.status !== "NOT_ASSESSED");
   // No price on either side means no $ to compare: say so, never draw $0 bars.
   const unpriced = judged.length > 0 && judged.every((r) => r.est_current_usd_list == null && r.est_previous_usd_list == null);
@@ -161,12 +166,12 @@ export function SpendMoversCard({ periodState, filters, title, sub, link, onLink
     key: g.id,
     label: <>{canOpen(g.id) ? <span aria-hidden="true">{openSvc === g.id ? "▾ " : "▸ "}</span> : null}
       {serviceWords(g.id === "__none__" ? null : g.id) + (g.prev < 1 && g.cur >= 1 ? " · new" : "")}</>,
-    value: g.delta, valueText: signedUsd(g.delta), tone: g.delta >= 0 ? "c2" as const : "c3" as const,
+    ...moverBar(by, g),
     onClick: canOpen(g.id) ? () => setOpenSvc(openSvc === g.id ? null : g.id) : null,
   }));
   if (movers.othersCount > 0) {
     items.push({ key: "__others__", label: `${fmtInt(movers.othersCount)} other service${movers.othersCount === 1 ? "" : "s"}`,
-      value: movers.othersDelta, valueText: signedUsd(movers.othersDelta), tone: "other" });
+      ...moverBar(by, { prev: movers.othersPrev, cur: movers.othersCur, delta: movers.othersDelta }), tone: "other" });
   }
   const days = periodState.data!.window_days;
   return shell(
@@ -175,8 +180,9 @@ export function SpendMoversCard({ periodState, filters, title, sub, link, onLink
         <span className="prev">{fmtMoney(movers.totalPrev, 0)}</span><span className="prev" aria-hidden="true">→</span>
         <span className="cur">{fmtMoney(movers.totalCur, 0)}{todayPartial ? <span className="cx-bar-share"> · today partial</span> : null}</span>
         <span className={movers.totalDelta >= 0 ? "up" : "down"}>{signedUsd(movers.totalDelta)}</span>
+        <MoverBySwitch value={by} onChange={setBy} />
       </div>
-      <CxBars items={items} ariaLabel="Change in spend by service" />
+      <CxBars items={items} ariaLabel={by === "amount" ? "Spend by service" : "Change in spend by service"} />
       {openSvc && renderDetail && renderDetail(openSvc)}
       {note && <div className="cx-moved-note">{note}</div>}
     </div>,

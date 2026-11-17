@@ -8,6 +8,7 @@
 // Three money units are shown side by side and NEVER added together: possible waste over the
 // window, possible saving over the window (a resize), and storage $ per month.
 import React from "react";
+import { FixSqlSection } from "../components/fixcopy_button";
 import { fmtInt, fmtMoney, fmtMoneyShort } from "../format";
 import { useNames } from "../components/names";
 import { belowFloorNoteText, aggTotal, numOrZero, useFindingAgg } from "../components/hooks";
@@ -39,7 +40,7 @@ type WasteFigure = WasteTotal[WasteUnit];
 export interface Offender { name: string; v: number; status?: string }
 
 /** A priced check's largest flagged rows, with the fetch they came from and its header. */
-export interface Offenders { rows: Offender[] | null; state: any; header?: any }
+export interface Offenders { rows: Offender[] | null; state: any; header?: any; raw?: Row[] }
 
 /** The props the area shell passes to each Waste sub-tab. */
 interface WastePageProps {
@@ -69,6 +70,15 @@ export function lowerFirstWord(s: string | null | undefined) {
 }
 
 const STATUS_RANK: Record<string, number> = { CRITICAL: 0, WARN: 1 };
+// Flagged rows fetched per check for the offender lists.
+const TOP_ROWS = 50;
+
+/** How many offenders a check flagged in all: more than the list when the fetch hit TOP_ROWS. */
+export function offenderTotal(entry: WasteEntry, off: Offenders): number {
+  const shown = (off.rows || []).length;
+  const flagged = entry.affected ? numOrZero(entry.affected.flagged) : entry.flaggedCount;
+  return (off.raw || []).length >= TOP_ROWS && flagged > shown ? flagged : shown;
+}
 
 // Where a priced check's money sits: its largest flagged rows, named, ranked by the item's own
 // column (discounted the same way the headline is, so offenders sum back to the check's figure).
@@ -79,8 +89,10 @@ export function offendersFor(entry: WasteEntry, topState: MultiFetchState | null
   const disc = numOrZero(st.data!.discount_pct);
   const labelCol = pickLabelColumn(cols);
   const agg = new Map<string, Offender>();
+  const raw: Row[] = [];
   (st.data!.rows || []).forEach((r: Row) => {
     if (r.status !== "CRITICAL" && r.status !== "WARN") return;
+    raw.push(r);
     const v = pickNum(r, [entry.col!]);
     if (v === null) return;
     const name = rowLabelOf(r, labelCol, dims) || emptyLabelFor(labelCol);
@@ -90,7 +102,7 @@ export function offendersFor(entry: WasteEntry, topState: MultiFetchState | null
     agg.set(name, cur);
   });
   const rows = [...agg.values()].filter((o) => o.v > 0).sort((a, b) => b.v - a.v);
-  return { rows, state: st, header: st.data!.header };
+  return { rows, state: st, header: st.data!.header, raw };
 }
 
 export function OffenderRow({ o, max, unit }: { o: Offender; max: number; unit: WasteUnit | null }) {
@@ -109,18 +121,36 @@ function openTarget(id: string) {
   return { home, target: { tab: home.tab, subtab: home.subtab, focusQueryId: id } };
 }
 
+const TIER_WORD: Record<string, string> = { free: "Free", config: "Configuration", engineering: "Engineering", spend: "Spend" };
+
+/** The header's fix steps, each with its kind ("(free)", "(config)" ...) as a label in front. */
+function fixSteps(actions: unknown): { tier: string | null; text: string }[] {
+  return (Array.isArray(actions) ? actions : []).map((a) => {
+    const s = String(a).trim().replace(/^\d+\)\s*/, "");
+    const m = s.match(/\s*\((free|config|engineering|spend)\)\.?\s*$/i);
+    return { tier: m ? TIER_WORD[m[1].toLowerCase()] : null, text: m ? s.slice(0, m.index).trim() : s };
+  });
+}
+
 // An opened priced check: its largest objects and the first fix, then a link to its home.
 function PricedBody({ entry, off, goTo }: { entry: WasteEntry; off: Offenders; goTo: GoToFn }) {
   const rows = off.rows || [];
   const top = rows.slice(0, 5);
+  const total = offenderTotal(entry, off);
   const action = off.header ? firstAction(off.header) : null;
+  const steps = fixSteps(off.header && off.header.actions);
   const { home, target } = openTarget(entry.id);
   return (
     <>
       {top.length === 0 ? <div className="faint">{off.state && off.state.phase !== "ready" ? "…" : entry.why}</div>
         : top.map((o) => <OffenderRow key={o.name} o={o} max={top[0].v} unit={entry.unit} />)}
-      {rows.length > top.length && <div className="faint">{`+${fmtInt(rows.length - top.length)} more: ${rows.slice(5, 8).map((o) => `${o.name} ${fmtMoneyShort(o.v)}`).join(", ")}${rows.length > 8 ? "…" : ""}`}</div>}
-      {action && <div className="ws-fix-line"><b>Fix</b><span>{action.text}</span></div>}
+      {total > top.length && <div className="faint">{`+${fmtInt(total - top.length)} more: ${rows.slice(5, 8).map((o) => `${o.name} ${fmtMoneyShort(o.v)}`).join(", ")}${rows.length > 8 ? "…" : ""}`}</div>}
+      {steps.length > 0 ? (
+        <div className="ws-fix-steps"><b>How to fix</b>
+          <ol>{steps.map((s, i) => <li key={i}>{s.tier && <span className="ws-fix-tier">{s.tier}</span>}{s.text}</li>)}</ol>
+        </div>
+      ) : action && <div className="ws-fix-line"><b>Fix</b><span>{action.text}</span></div>}
+      {off.header && off.header.fix_sql && <FixSqlSection template={off.header.fix_sql} rows={off.raw || []} />}
       <button type="button" className="ov-link-btn" onClick={() => goTo(target)}>{`Open in ${(AREA_REGISTRY[home.tab] || {}).label || "the check"} →`}</button>
     </>
   );
@@ -158,7 +188,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
   const worklist = React.useMemo(() => buildWasteWorklist(byId), [allFindingsIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const belowFloorById = useBelowFloorWaste(filters);
   const wt = wasteTotal(worklist, belowFloorById);
-  const topState = useWasteTopRows(worklist, filters, 50);
+  const topState = useWasteTopRows(worklist, filters, TOP_ROWS);
   const spendAgg = useFindingAgg("cost_dollarized_by_service_day", filters.window, filters.accountIds, ["usage_date"], "sum", COST_MONEY_COL);
   const spend = spendAgg.phase === "ready" && spendAgg.outcome === "ok_rows"
     ? aggTotal(spendAgg.data) : null;
@@ -198,6 +228,9 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
   const tileStatus = (fig: WasteFigure) => (fig.usd == null ? "not_assessed" : fig.flagged > 0 ? "warn" : "ok") as "warn" | "ok" | "not_assessed";
   const wastePct = wt.waste.usd != null ? pctOf(wt.waste.usd, spend) : null;
   const savingPct = wt.saving.usd != null ? pctOf(wt.saving.usd, spend) : null;
+  // Storage to free next to a month of spend: under 2% it is not worth a change on its own.
+  const monthSpend = spend && filters.window ? (spend / filters.window) * 30.4 : null;
+  const storageSmall = wt.month.usd != null && monthSpend ? wt.month.usd < 0.02 * monthSpend : false;
 
   // One table for every priced check, grouped by unit; a row opens its largest objects and the fix.
   const [openId, setOpenId] = React.useState<string | null>(null);
@@ -253,6 +286,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
 
   const idleRows = idleOff && idleOff.rows ? idleOff.rows : [];
   const idleShown = allIdle ? idleRows : idleRows.slice(0, 8);
+  const idleTotal = idleEntry && idleOff ? offenderTotal(idleEntry, idleOff) : 0;
   const idleCrit = idleShown.filter((o) => o.status === "CRITICAL").length;
   const idleStatusText = idleShown.length && idleCrit === idleShown.length ? "all shown are critical"
     : `${fmtInt(idleCrit)} of ${fmtInt(idleShown.length)} shown are critical`;
@@ -268,18 +302,20 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
           missingReason={missing(wt.waste)}
           base={wt.waste.usd != null ? `${wastePct != null ? `${fmtShare(wastePct)} of spend · ` : ""}${filters.window} days` : null}
           cause={wt.waste.usd != null ? <>{`${spend ? `Of ${fmtMoney(spend, 0)} spend, f` : "F"}lagged by ${checksOf(wt.waste)}.`}{shareOfTop(0, wt.waste) && <span className="cx-sub">{shareOfTop(0, wt.waste)}</span>}</> : null}
-          onOpen={toList} openLabel={`${fmtInt(sections[0].flagged.length)} checks ↓`} />
+          onOpen={toList} openLabel={`${fmtInt(sections[0].flagged.length)} ${sections[0].flagged.length === 1 ? "check" : "checks"} ↓`} />
         <IssueTile label="Possible saving from resizing" loading={!ready} status={wt.saving.usd == null ? "not_assessed" : "neutral"}
           headline={wt.saving.usd != null ? fmtMoney(wt.saving.usd, 0) : null}
           missingReason={missing(wt.saving)}
           base={wt.saving.usd != null ? `${savingPct != null ? `${fmtShare(savingPct)} of spend · ` : ""}${filters.window} days` : null}
-          cause={wt.saving.usd != null ? <>{`Flagged by ${checksOf(wt.saving)}.`}{topOf(1) && <span className="cx-sub">{`${topOf(1)!.affected ? `${fmtInt(topOf(1)!.affected.flagged)} of ${fmtInt(topOf(1)!.affected.total)} ${topOf(1)!.affected.noun}: ` : ""}${lowerFirstWord(topOf(1)!.title)}.`}</span>}</> : null}
-          onOpen={toList} openLabel={`${fmtInt(sections[1].flagged.length)} checks ↓`} />
+          cause={wt.saving.usd != null ? <>{`Flagged by ${checksOf(wt.saving)}.`}{overlapNote(wt.saving, (v) => fmtMoney(v, 0), "warehouse")
+            ? <span className="cx-sub">{overlapNote(wt.saving, (v) => fmtMoney(v, 0), "warehouse")}</span>
+            : topOf(1) && <span className="cx-sub">{`${topOf(1)!.affected ? `${fmtInt(topOf(1)!.affected.flagged)} of ${fmtInt(topOf(1)!.affected.total)} ${topOf(1)!.affected.noun}: ` : ""}${lowerFirstWord(topOf(1)!.title)}.`}</span>}</> : null}
+          onOpen={toList} openLabel={`${fmtInt(sections[1].flagged.length)} ${sections[1].flagged.length === 1 ? "check" : "checks"} ↓`} />
         <IssueTile label="Storage that could be freed" loading={!ready} status={tileStatus(wt.month)}
           headline={wt.month.usd != null ? fmtMoney(wt.month.usd, 0) : null} unit="per month" missingReason={missing(wt.month)}
           base={wt.month.usd != null && storeMonth ? `Of ${fmtMoney(storeMonth.usd, 0)} storage spend in ${monthWord(storeMonth.month)}` : null}
-          cause={wt.month.usd != null ? <>{`Flagged by ${checksOf(wt.month)}.`}{(overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)) && <span className="cx-sub">{overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)}</span>}</> : null}
-          onOpen={toList} openLabel={`${fmtInt(sections[2].flagged.length)} checks ↓`} />
+          cause={wt.month.usd != null ? <>{storageSmall ? `Small: ${fmtShare(pctOf(wt.month.usd, monthSpend))} of a month's spend. ` : ""}{`Flagged by ${checksOf(wt.month)}.`}{(overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)) && <span className="cx-sub">{overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)}</span>}</> : null}
+          onOpen={toList} openLabel={`${fmtInt(sections[2].flagged.length)} ${sections[2].flagged.length === 1 ? "check" : "checks"} ↓`} />
       </div>
       <div className="cx-note"><InfoMark /><span>{`Three units, never added.${floorNote ? ` ${floorNote}` : ""}`}</span></div>
 
@@ -295,7 +331,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
                 rows={idleShown.map((o) => ({ key: o.name, label: <NameIdText text={o.name} />, value: o.v, valueText: fmtMoney(o.v, 0), onClick: () => goTo(idleTarget) }))} />
               {idleRows.length > 8 && (
                 <button type="button" className="cx-show-all" onClick={() => setAllIdle(!allIdle)}>
-                  {allIdle ? "Show the top 8" : `Show all ${fmtInt(idleRows.length)} warehouses`}
+                  {allIdle ? "Show the top 8" : (idleTotal > idleRows.length ? `Show the top ${fmtInt(idleRows.length)} of ${fmtInt(idleTotal)} warehouses` : `Show all ${fmtInt(idleRows.length)} warehouses`)}
                 </button>
               )}
             </PatternCard>

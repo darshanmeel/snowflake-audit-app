@@ -5,8 +5,8 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS, SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :min_failsafe_gb (default 5) failsafe gb: least a row needs before it can flag; :churn_ratio
---   (default 1.0) churn ratio: value this check uses; :warn_usd (default 10) usd: at or above this the
---   row reads WARN; :crit_usd (default 100) usd: at or above this the row reads CRITICAL
+--   (default 1.0) churn ratio: value this check uses; :warn_usd (default 50) usd: at or above this the
+--   row reads WARN; :crit_usd (default 500) usd: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = a permanent table whose Fail-safe bytes are large and that looks rebuildable:

@@ -12,7 +12,8 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one exact query text (query_hash) that ran again within reuse_window_hours of an
---   earlier successful run. missed_runs = repeats that scanned table data on a warehouse;
+--   earlier successful run, including shapes whose repeats never missed (OK), so missed_runs / repeats
+--   summed over rows is the miss share of every repeat. missed_runs = repeats that scanned table data on a warehouse;
 --   no_scan_repeats = repeats that read nothing (result cache or metadata answers). credits =
 --   attributed credits of the missed runs.
 -- healthy: status = OK when repeated identical SELECTs are mostly answered without a scan or cost
@@ -56,8 +57,8 @@ g AS (
          SUM(IFF(r.missed, a.credits, 0)) AS credits,
          MAX(r.start_time) AS last_seen
   FROM rep r LEFT JOIN attr a ON a.query_id = r.query_id
+  -- shapes always served from cache stay in (OK), so a miss share counts every repeat
   GROUP BY 1
-  HAVING COUNT_IF(r.missed) > 0
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        NULLIF(SPLIT_PART(main_wh, '|', 1), '') AS warehouse_id, NULLIF(SPLIT_PART(main_wh, '|', 2), '') AS warehouse_name,

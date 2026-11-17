@@ -1,12 +1,13 @@
 -- query_id: cost_failed_statement_waste
 -- title: Failed SQL statements and the compute they used (possible waste)
 -- domain: cost   tier: standard
+-- entity: warehouses with failed SQL = warehouse_id
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :warn_waste_usd (default 5) dollars of compute used by failed statements on one warehouse
---   that flags WARN; :crit_waste_usd (default 50) the same that flags CRITICAL
+--   date; :warn_waste_usd (default 100) dollars of compute used by failed statements on one warehouse
+--   that flags WARN; :crit_waste_usd (default 1000) the same that flags CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: One row = one warehouse with at least one FAILED statement in the window.

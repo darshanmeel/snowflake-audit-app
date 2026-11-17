@@ -247,7 +247,8 @@
    "params": {
     "warn_increase_pct": 25,
     "crit_increase_pct": 50,
-    "min_spend_usd": 20
+    "min_spend_usd": 20,
+    "min_change_share_pct": 1
    },
    "needs_enterprise": false,
    "fallback": {
@@ -387,8 +388,8 @@
     "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
    ],
    "params": {
-    "warn_waste_usd": 5,
-    "crit_waste_usd": 50
+    "warn_waste_usd": 100,
+    "crit_waste_usd": 1000
    },
    "needs_enterprise": false
   },
@@ -430,7 +431,8 @@
    "params": {
     "warn_increase_pct": 25,
     "crit_increase_pct": 50,
-    "min_spend_usd": 50
+    "min_spend_usd": 50,
+    "min_change_share_pct": 1
    },
    "needs_enterprise": false,
    "fallback": {
@@ -636,7 +638,8 @@
     "warn_prune_ratio": 0.5,
     "crit_prune_ratio": 0.2,
     "min_read_bytes": 1073741824,
-    "min_recurring_flagged_days": 2
+    "min_recurring_flagged_days": 2,
+    "min_query_partitions": 10
    },
    "needs_enterprise": false
   },
@@ -649,6 +652,8 @@
     "ACCOUNT_USAGE.QUERY_HISTORY"
    ],
    "params": {
+    "warn_queue_pct": 5,
+    "crit_queue_pct": 20,
     "warn_queue_secs": 60,
     "crit_queue_secs": 600
    },
@@ -1071,8 +1076,8 @@
     "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
    ],
    "params": {
-    "warn_usd": 10,
-    "crit_usd": 100,
+    "warn_usd": 100,
+    "crit_usd": 1000,
     "min_failed_pct": 2
    },
    "needs_enterprise": false
@@ -1152,6 +1157,7 @@
     "ACCOUNT_USAGE.METERING_DAILY_HISTORY"
    ],
    "params": {
+    "settle_days": 2,
     "min_spend_usd": 50,
     "warn_increase_pct": 50,
     "crit_increase_pct": 150,
@@ -1206,8 +1212,8 @@
     "SHOW.SERVICES"
    ],
    "params": {
-    "warn_usd": 20,
-    "crit_usd": 200
+    "warn_usd": 100,
+    "crit_usd": 1000
    },
    "needs_enterprise": false
   },
@@ -1688,7 +1694,8 @@
     "crit_over_pct": 25,
     "min_spend_usd": 100,
     "monthly_budget_usd": 0,
-    "min_days_elapsed": 3
+    "min_days_elapsed": 3,
+    "min_change_share_pct": 1
    },
    "needs_enterprise": false,
    "fallback": {
@@ -1926,8 +1933,8 @@
     "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
    ],
    "params": {
-    "warn_idle_usd": 10,
-    "crit_idle_usd": 100,
+    "warn_idle_usd": 50,
+    "crit_idle_usd": 500,
     "warn_idle_pct": 40
    },
    "needs_enterprise": false,
@@ -2068,8 +2075,8 @@
     "ACCOUNT_USAGE.TABLES"
    ],
    "params": {
-    "warn_usd": 10,
-    "crit_usd": 100
+    "warn_usd": 100,
+    "crit_usd": 1000
    },
    "needs_enterprise": true
   },
@@ -2407,6 +2414,7 @@
    "pre": [],
    "sources": [
     "ACCOUNT_USAGE.COLUMNS",
+    "ACCOUNT_USAGE.TABLES",
     "ACCOUNT_USAGE.TAG_REFERENCES",
     "ACCOUNT_USAGE.POLICY_REFERENCES"
    ],
@@ -3384,7 +3392,8 @@
     "min_avg_file_mb": 10,
     "min_files": 1000,
     "warn_growth_pct": 50,
-    "min_growth_usd": 10
+    "min_growth_usd": 10,
+    "min_small_file_usd": 10
    },
    "needs_enterprise": false,
    "fallback": {
@@ -4483,7 +4492,8 @@
    ],
    "params": {
     "warn_usd": 50,
-    "crit_usd": 500
+    "crit_usd": 500,
+    "min_unmonitored_usd": 5
    },
    "needs_enterprise": false,
    "fallback": {
@@ -4544,7 +4554,7 @@
    ],
    "params": {
     "min_rows": 1000000,
-    "crit_usd": 100
+    "crit_usd": 500
    },
    "needs_enterprise": true
   },
@@ -4638,8 +4648,8 @@
    "params": {
     "min_gb": 1,
     "churn_instances": 5,
-    "warn_usd": 10,
-    "crit_usd": 100
+    "warn_usd": 50,
+    "crit_usd": 500
    },
    "needs_enterprise": false
   },
@@ -4655,8 +4665,8 @@
    "params": {
     "min_failsafe_gb": 5,
     "churn_ratio": 1.0,
-    "warn_usd": 10,
-    "crit_usd": 100
+    "warn_usd": 50,
+    "crit_usd": 500
    },
    "needs_enterprise": false
   },
@@ -4746,8 +4756,8 @@
    ],
    "params": {
     "max_retention_days": 7,
-    "warn_usd": 10,
-    "crit_usd": 100
+    "warn_usd": 50,
+    "crit_usd": 1000
    },
    "needs_enterprise": false
   },
@@ -4835,8 +4845,8 @@
    ],
    "params": {
     "stale_days": 60,
-    "warn_usd_month": 5,
-    "crit_usd_month": 100
+    "warn_usd_month": 50,
+    "crit_usd_month": 500
    },
    "needs_enterprise": false
   },
@@ -4870,8 +4880,8 @@
    "params": {
     "idle_days": 90,
     "min_gb": 1,
-    "warn_usd": 10,
-    "crit_usd": 100
+    "warn_usd": 50,
+    "crit_usd": 500
    },
    "needs_enterprise": false
   },
@@ -5058,8 +5068,8 @@
     "min_runs": 10,
     "warn_noop_pct": 50,
     "crit_noop_pct": 90,
-    "warn_usd": 5,
-    "crit_usd": 50
+    "warn_usd": 100,
+    "crit_usd": 1000
    },
    "needs_enterprise": false
   },
@@ -5246,7 +5256,7 @@
     "ACCOUNT_USAGE.USERS"
    ],
    "params": {
-    "lookback_days": 90,
+    "lookback_days": 30,
     "business_utc_offset": 0,
     "business_start_hour": 7,
     "business_end_hour": 19,
@@ -5266,7 +5276,7 @@
     "ACCOUNT_USAGE.USERS"
    ],
    "params": {
-    "lookback_days": 90,
+    "lookback_days": 30,
     "bucket_hours": 24,
     "row_cap": 1000000
    },
@@ -5538,8 +5548,8 @@
    "params": {
     "idle_days": 30,
     "old_clone_days": 90,
-    "warn_usd": 5,
-    "crit_usd": 50
+    "warn_usd": 50,
+    "crit_usd": 500
    },
    "needs_enterprise": false
   },
@@ -5732,6 +5742,8 @@
    ],
    "sources": [
     "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
     "SHOW.WAREHOUSES"
    ],
    "params": {
@@ -5739,18 +5751,21 @@
     "warn_idle_pct": 30,
     "crit_idle_pct": 60,
     "warn_waste_usd": 20,
-    "crit_waste_usd": 200
+    "crit_waste_usd": 200,
+    "short_query_ms": 100
    },
    "needs_enterprise": false,
    "fallback": {
     "pre": [
      "SHOW WAREHOUSES"
     ],
-    "reads": "INFORMATION_SCHEMA table functions WAREHOUSE_METERING_HISTORY",
-    "note": "warehouse credits for 6 months at most; adaptive warehouses left out; the warehouse name stands in for its id; no per-query attribution",
+    "reads": "INFORMATION_SCHEMA table functions WAREHOUSE_METERING_HISTORY, QUERY_HISTORY, none (no INFORMATION_SCHEMA source)",
+    "note": "warehouse credits for 6 months at most; adaptive warehouses left out; the warehouse name stands in for its id; no per-query attribution; queries for the last 7 days at most, only those this role can see; no spill, partition or cache figures; no rows: without ACCOUNT_USAGE the resume events are unknown, so the 60 s resume minimum is not taken out of idle",
     "needs": "MONITOR USAGE",
-    "query_feed": false,
+    "query_feed": true,
     "shims": [
+     "QUERY_HISTORY",
+     "WAREHOUSE_EVENTS_HISTORY",
      "WAREHOUSE_METERING_HISTORY"
     ]
    }
@@ -5883,7 +5898,8 @@
     "queued_load_min": 0.1,
     "warn_queued_pct": 5,
     "crit_queued_pct": 20,
-    "low_extra_cluster_pct": 5
+    "low_extra_cluster_pct": 5,
+    "min_compute_usd": 100
    },
    "needs_enterprise": false
   },
@@ -6146,5 +6162,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "4886b4e88463791a80a12ac7918334bf9f50f14cb8dd159980fe7b3f4ae33cf4"
+ "queries_sha256": "ef32669f8fd1d693d642f14524591063c8df84332473de29afeba5440cd822d1"
 }

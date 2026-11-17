@@ -6,14 +6,15 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.SESSIONS, SNOWFLAKE.ACCOUNT_USAGE.USERS
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition
--- params: :lookback_days (default 90) days of ACCESS_HISTORY it reads, counted back from the export date;
+-- params: :lookback_days (default 30) days of ACCESS_HISTORY it reads, counted back from the export date (the export
+--   sets it to its own window);
 --   :business_utc_offset (default 0) hours business time is ahead of UTC (e.g. 1 for Zurich in winter, -5
 --   for New York); :business_start_hour (default 7) local hour business hours start; :business_end_hour
 --   (default 19) local hour they end (Saturday and Sunday are off hours all day); :row_cap (default
 --   1000000) rows: the export keeps at most this many, newest hours first
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one person x object x role x client x statement type x UTC hour (usage_date and
+-- read_this: one row = one person x object x role x client x access kind (SELECT, DML, DDL) x UTC hour (usage_date and
 --   hour_utc). People are users whose TYPE is PERSON; service users, SYSTEM (tasks), users with no TYPE and
 --   dropped users are left out. queries, read_queries, write_queries and ddl_queries count distinct queries.
 --   is_off_hours is judged at :business_utc_offset; the page can shift the offset and recount without a

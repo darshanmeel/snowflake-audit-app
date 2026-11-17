@@ -5,6 +5,7 @@
 -- money: est_saving_usd_list
 -- entity: warehouses = warehouse_id
 -- pre: SHOW WAREHOUSES
+-- fix_sql: ALTER WAREHOUSE {warehouse_name|ident} SET AUTO_SUSPEND = {recommended_auto_suspend_s};
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES

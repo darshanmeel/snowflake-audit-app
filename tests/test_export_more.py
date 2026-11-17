@@ -57,6 +57,9 @@ class Cursor:
             if self.edition is None:
                 raise SnowflakeError("ORGANIZATION_USAGE.ACCOUNTS does not exist or not authorized.", 2003)
             return pa.table({"EDITION": [self.edition]})
+        if "ACCOUNT_USAGE.STORAGE_USAGE" in last and "AS rate" in last:
+            # storage: invoice dollars over the TB actually stored, already per TB-month
+            return pa.table({"RATE": [23.3], "DAYS": [90]})
         if "USAGE_IN_CURRENCY_DAILY" in last:
             return pa.table({"USAGE_KIND": ["compute", "storage"], "RATE": [3.0, 0.75],
                              "USAGE": [1000.0, 40.0], "DAYS": [90, 90]}) if self.rates is None else pa.table(self.rates)
@@ -106,7 +109,8 @@ def test_invoice_prices_are_marked_invoice_derived_with_their_basis(tmp_path):
     pricing = manifest["pricing"]
     assert pricing["source"] == "usage_in_currency_daily" and pricing["credit_price_usd"] == 3.0
     assert pricing["storage_source"] == "usage_in_currency_daily"
-    assert pricing["storage_price_usd_tb_month"] == pytest.approx(0.75 * ex.DAYS_PER_MONTH)
+    # never the invoice view's own storage unit times 30: that read 30 times too high
+    assert pricing["storage_price_usd_tb_month"] == pytest.approx(23.3)
     assert pricing["rate_basis"]["compute"] == {"days": 90, "usage": 1000.0}
 
 

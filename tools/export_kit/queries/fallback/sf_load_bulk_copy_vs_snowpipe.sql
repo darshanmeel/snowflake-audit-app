@@ -74,7 +74,8 @@ warehouse_config AS (
 ),
 cp AS (
   SELECT warehouse_name, user_name, COALESCE(query_parameterized_hash, query_hash) AS shape,
-         TO_DATE(start_time) AS d, execution_time, bytes_scanned, rows_inserted
+         TO_DATE(start_time) AS d, execution_time, bytes_scanned, rows_inserted,
+         DATEADD(millisecond, -execution_time, end_time) AS exec_start, end_time AS exec_end
   FROM __SHIM_QUERY_HISTORY__
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
     AND query_type = 'COPY' AND warehouse_id IS NOT NULL AND execution_status = 'SUCCESS'
@@ -87,14 +88,30 @@ g AS (
   FROM cp
   GROUP BY 1, 2
 ),
+cp_prev AS (
+  SELECT warehouse_name, exec_start, exec_end, execution_time,
+         MAX(exec_end) OVER (PARTITION BY warehouse_name ORDER BY exec_start, exec_end
+                             ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_end
+  FROM cp
+),
+-- COPYs that run at once share one running warehouse: busy time = first start to last end, less the gaps
+busy AS (
+  SELECT warehouse_name, SUM(execution_time) / 1000 AS wh_exec_s,
+         DATEDIFF(millisecond, MIN(exec_start), MAX(exec_end)) / 1000
+           - SUM(IFF(exec_start > prev_end, DATEDIFF(millisecond, prev_end, exec_start) / 1000, 0)) AS busy_s
+  FROM cp_prev
+  GROUP BY 1
+),
 r AS (
   SELECT c.warehouse_id, g.warehouse_name, c.warehouse_size, c.credits_per_hour,
          CAST(COALESCE(c.auto_stop_minutes, 0) * 60 AS INTEGER) AS auto_suspend_s, g.user_name, g.copy_shapes, g.copies, g.active_days,
          ROUND(g.copies / NULLIF(g.active_days, 0), 1) AS copies_per_day,
          g.median_exec_s, g.exec_s, g.gb_read, g.median_mb, g.rows_loaded,
-         g.exec_s / 3600 * c.credits_per_hour AS wh_credits,
+         -- each user's share of the merged busy time, so overlapping COPYs are not billed twice
+         g.exec_s * LEAST(COALESCE(b.busy_s / NULLIF(b.wh_exec_s, 0), 1), 1) / 3600 * c.credits_per_hour AS wh_credits,
          g.gb_read * :uncompressed_ratio * :snowpipe_credits_per_gb AS snowpipe_credits
   FROM g
+  LEFT JOIN busy b ON b.warehouse_name = g.warehouse_name
   LEFT JOIN warehouse_config c ON c.warehouse_name = g.warehouse_name
 ),
 f AS (

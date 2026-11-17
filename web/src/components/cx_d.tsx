@@ -73,7 +73,7 @@ export function CxBars({ items, n = 8, max, onClick, noun = "rows", emptyText, a
         const body = (
           <>
             <span className="cxd-bar-head">
-              <span className="cxd-bar-name">{dots && it.status !== undefined && <Dot status={it.status} />}{it.name}</span>
+              <span className="cxd-bar-name" title={typeof it.name === "string" ? it.name : undefined}>{dots && it.status !== undefined && <Dot status={it.status} />}{it.name}</span>
               <span className="cxd-bar-val">{it.valueText != null && <b>{it.valueText}</b>}{it.extra != null && <>{it.valueText != null ? " · " : ""}{it.extra}</>}</span>
             </span>
             <span className="cxd-track"><span className={`cxd-fill${it.hatched ? " hatched" : ""}`} style={{ width: `${w}%`, background: it.color }} /></span>

@@ -14,15 +14,17 @@ sf_cs_window AS (
 ),
 qh AS (
   SELECT query_parameterized_hash, TO_VARCHAR(warehouse_id) AS warehouse_id, warehouse_name, user_name,
-         query_type, start_time, compilation_time, total_elapsed_time, credits_used_cloud_services,
+         query_type, start_time, compilation_time, execution_time, total_elapsed_time, credits_used_cloud_services,
          LENGTH(query_text) AS text_length
   FROM __SHIM_QUERY_HISTORY__
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
     AND query_parameterized_hash IS NOT NULL AND compilation_time > 0
 ),
 g AS (
-  SELECT query_parameterized_hash, MODE(warehouse_name) AS warehouse_name, MAX(warehouse_id) AS warehouse_id,
+  -- one id|name pair, so the name never comes from another warehouse than the id
+  SELECT query_parameterized_hash, MODE(COALESCE(warehouse_id, '') || '|' || COALESCE(warehouse_name, '')) AS main_wh,
          MODE(query_type) AS query_type, MODE(user_name) AS main_user_name, COUNT(*) AS runs,
+         COUNT_IF(compilation_time > execution_time) AS compile_dominant_runs,
          SUM(compilation_time) / 3600000 AS compile_hours,
          AVG(compilation_time) / 1000 AS avg_compile_s,
          100 * SUM(compilation_time) / NULLIF(SUM(total_elapsed_time), 0) AS compile_pct,
@@ -32,8 +34,9 @@ g AS (
   GROUP BY 1
   HAVING COUNT(*) >= :min_runs
 )
-SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, warehouse_name,
-       query_parameterized_hash, query_type, main_user_name, runs, compile_hours, avg_compile_s, compile_pct,
+SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
+       NULLIF(SPLIT_PART(main_wh, '|', 1), '') AS warehouse_id, NULLIF(SPLIT_PART(main_wh, '|', 2), '') AS warehouse_name,
+       query_parameterized_hash, query_type, main_user_name, runs, compile_dominant_runs, compile_hours, avg_compile_s, compile_pct,
        max_text_length, cs_credits, cs_credits * w.billed_ratio AS billed_cs_credits,
        cs_credits * w.billed_ratio * __CREDIT_PRICE__ AS est_billed_cs_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,

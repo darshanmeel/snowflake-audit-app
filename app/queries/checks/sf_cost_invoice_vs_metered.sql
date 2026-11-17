@@ -18,7 +18,8 @@
 --   invoice_amount is what Snowflake bills in the contract currency; effective_rate = amount / usage
 --   (per credit, or per TB for storage and transfer). For credit types, rate_gap_pct compares it with
 --   the credit price every $ column in this audit uses. The 'ALL CREDITS' row also compares invoiced
---   credits with METERING_DAILY_HISTORY credits_billed (credit_gap_pct).
+--   credits with METERING_DAILY_HISTORY credits_billed (credit_gap_pct), and carries
+--   compute_effective_rate: $ per plain compute credit (no AI credits, no on-demand overage).
 -- healthy: status = OK when the invoice rate and credits match what the audit uses within warn_gap_pct,
 --   so its dollars can be quoted to finance.
 -- investigate_if: WARN when a gap is >= warn_gap_pct; CRITICAL when >= crit_gap_pct.
@@ -37,7 +38,10 @@ WITH inv AS (
          COALESCE(LOWER(rating_type) IN ('storage', 'data_transfer'),
                   usage_type ILIKE '%storage%' OR usage_type ILIKE '%transfer%') AS non_credit,
          MAX(currency) AS currency, COUNT(DISTINCT currency) AS currencies,
-         SUM(usage) AS usage_qty, SUM(usage_in_currency) AS amount
+         SUM(usage) AS usage_qty, SUM(usage_in_currency) AS amount,
+         -- on-demand overage is billed at another rate: left out of the contract credit rate
+         SUM(IFF(COALESCE(LOWER(balance_source), '') = 'overage', 0, usage)) AS usage_contract,
+         SUM(IFF(COALESCE(LOWER(balance_source), '') = 'overage', 0, usage_in_currency)) AS amount_contract
   FROM SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY
   WHERE account_locator = __ACCOUNT_ID__
     AND usage_date >= DATEADD(day, -:period_days, __AS_OF_DATE__)
@@ -52,12 +56,17 @@ met AS (
 ),
 rows_ AS (
   SELECT usage_type, rating_type, billing_type, non_credit, currency, currencies, usage_qty, amount,
-         CAST(NULL AS DOUBLE) AS metered_credits
+         CAST(NULL AS DOUBLE) AS metered_credits, CAST(NULL AS DOUBLE) AS compute_rate
   FROM inv
   UNION ALL
   -- only credit-rated consumption is comparable with metered credits (rebates and support are not)
   SELECT 'ALL CREDITS', 'compute', 'consumption', FALSE, MAX(inv.currency), COUNT(DISTINCT inv.currency),
-         SUM(inv.usage_qty), SUM(inv.amount), MAX(met.metered_credits)
+         SUM(inv.usage_qty), SUM(inv.amount), MAX(met.metered_credits),
+         -- the contract rate of plain compute credits: no AI credits (their own price), no overage
+         SUM(IFF(LOWER(COALESCE(inv.rating_type, 'compute')) = 'compute'
+                 AND NOT REGEXP_LIKE(UPPER(inv.usage_type), '(^|.*[_ ])(AI|CORTEX|COCO|COWORK)([_ ].*|$)'), inv.amount_contract, 0))
+           / NULLIF(SUM(IFF(LOWER(COALESCE(inv.rating_type, 'compute')) = 'compute'
+                 AND NOT REGEXP_LIKE(UPPER(inv.usage_type), '(^|.*[_ ])(AI|CORTEX|COCO|COWORK)([_ ].*|$)'), inv.usage_contract, 0)), 0)
   FROM inv CROSS JOIN met
   -- AI credits too: the metered side counts AI_SERVICES
   WHERE NOT inv.non_credit AND LOWER(COALESCE(inv.rating_type, 'compute')) IN ('compute', 'ai_compute')
@@ -65,8 +74,8 @@ rows_ AS (
 ),
 s AS (
   SELECT r.*, amount / NULLIF(usage_qty, 0) AS effective_rate,
-         -- AI credits (Cortex, Copilot) have their own price
-         IFF(LOWER(COALESCE(rating_type, '')) = 'ai_compute' OR REGEXP_LIKE(UPPER(usage_type), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'),
+         -- AI credits (Cortex, Copilot) have their own price; the invoice spells usage types with spaces
+         IFF(LOWER(COALESCE(rating_type, '')) = 'ai_compute' OR REGEXP_LIKE(UPPER(usage_type), '(^|.*[_ ])(AI|CORTEX|COCO|COWORK)([_ ].*|$)'),
              __AI_CREDIT_PRICE__, __CREDIT_PRICE__) AS app_price,
          IFF(non_credit OR LOWER(COALESCE(billing_type, 'consumption')) <> 'consumption', NULL,
              100 * (amount / NULLIF(usage_qty, 0) - app_price) / app_price) AS rate_gap_pct,
@@ -77,7 +86,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, usage_type, ra
        usage_type = 'ALL CREDITS' AS is_total_row, currency,
        usage_qty AS invoice_usage, amount AS invoice_amount, effective_rate,
        app_price AS app_credit_price_usd, rate_gap_pct,
-       metered_credits, credit_gap_pct,
+       metered_credits, credit_gap_pct, compute_rate AS compute_effective_rate,
        metered_credits * __CREDIT_PRICE__ AS est_metered_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        CASE WHEN usage_qty IS NULL THEN 'no_invoice_rows'

@@ -8,21 +8,23 @@
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 90) days of history the check looks at, counted back from the export
 --   date; :min_days (default 7) days a warehouse must have stayed at its current size before it can
---   flag; :warn_usd (default 50) possible waste usd: at or above this the row reads WARN; :crit_usd
---   (default 500) possible waste usd: at or above this the row reads CRITICAL
+--   flag; :warn_usd (default 50) possible saving in dollars at or above which the row reads WARN; :crit_usd
+--   (default 500) the same that flags CRITICAL; the dollars are the saving ceiling est_saving_usd_list
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one warehouse with compute in the window. baseline_size is the size it ran at
 --   most hours before its current size began; current_size_since is when the current size began.
---   size_credit_ratio is current over baseline credits per hour. est_wasted_usd_list is the busy compute
---   since the resize times (1 - baseline / current rate): what the extra size cost if the same work
---   would have fit the old size. Busy = compute minus the idle sf_wh_idle_minutes already counts, so no
---   credit is waste twice. It is possible waste, not a bill line, and never added to spend.
+--   size_credit_ratio is current over baseline credits per hour. est_saving_usd_list is the busy compute
+--   since the resize times (1 - baseline / current rate): UP TO what resizing back would save, reached
+--   only if the old size ran the same work in the same time. Work that scales with size (a bulk load, a
+--   large scan) costs about the same credits at either size, so the real saving can be near 0. Busy =
+--   compute minus the idle sf_wh_idle_minutes counts. It is a possible saving, not waste: it is never
+--   added to waste or spend.
 -- healthy: status = OK when the warehouse is at or below its usual size, never resized in the window, or the
 --   bigger size is new.
 -- investigate_if: WARN when a warehouse has run above its baseline size for min_days or more and the
---   excess is >= warn_usd, CRITICAL at crit_usd. NOT_ASSESSED when there is no size history
---   or no baseline hours (see not_assessed_reason).
+--   saving ceiling is >= warn_usd, CRITICAL at crit_usd; check queueing and spill at the old size
+--   first. NOT_ASSESSED when there is no size history or no baseline hours (see not_assessed_reason).
 -- actions: 1) ask resized_by whether the bigger size was a one-off fix (free); 2) resize back and
 --   watch queueing and spill for a week (config); 3) if the work really needs the size, keep it and
 --   shorten AUTO_SUSPEND (spend).
@@ -35,7 +37,9 @@
 --   at its start is known), so hours before a warehouse's first one are unknown and left out of the
 --   baseline. Who resized is the latest resize or alter event in the day
 --   before the change. Size rates are compared as ratios (X-Small 1 ... 6X-Large 512); a size name the
---   check does not know is left out. Convert-type changes are not read. The view lags up to 3 h.
+--   check does not know is left out. Convert-type changes are not read. The view lags up to 3 h. The
+--   saving is a ceiling: it assumes no speed-up from the bigger size. sf_wh_oversized can name the same
+--   warehouse for the same size-down; the two are one action, not two savings.
 WITH cons AS (
   SELECT warehouse_id, timestamp AS ts, MAX(size) AS size_name,
          MAX(CASE REPLACE(REPLACE(UPPER(size), '-', ''), ' ', '')
@@ -141,7 +145,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        baseline_size, current_size, current_rate / NULLIF(baseline_rate, 0) AS size_credit_ratio,
        stretch_start AS current_size_since, days_at_size, post_credits AS credits_since_resize,
        excess_credits, resized_by, resized_by_role,
-       excess_credits * __CREDIT_PRICE__ AS est_wasted_usd_list,
+       -- a saving ceiling, not waste: the bigger size may have run the work proportionally faster
+       excess_credits * __CREDIT_PRICE__ AS est_saving_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        CASE
          WHEN current_rate IS NULL THEN 'size_unknown'
@@ -163,4 +168,4 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
          ELSE 'OK'
        END AS status
 FROM s
-ORDER BY est_wasted_usd_list DESC NULLS LAST, warehouse
+ORDER BY est_saving_usd_list DESC NULLS LAST, warehouse

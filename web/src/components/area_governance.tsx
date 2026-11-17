@@ -156,6 +156,10 @@ const lastDay = (v: any) => (v ? fmtDayShort(day(v)) : "–");
 
 // A privilege that lets the grantee change or own the object, not only read or use it.
 const WRITE_PRIV = /OWNERSHIP|INSERT|UPDATE|DELETE|TRUNCATE|CREATE|MODIFY|^ALL|WRITE|APPLY|OPERATE|MANAGE|REBUILD/i;
+// access_broad_grants' own rules, for an export made before it returned is_write and is_manage.
+const BROAD_WRITE = /^(OWNERSHIP|INSERT|UPDATE|DELETE|TRUNCATE|MODIFY|EVOLVE SCHEMA|REBUILD)$|^CREATE |^APPLY/i;
+const BROAD_MANAGE = /^(OWNERSHIP|MANAGE GRANTS)$/i;
+const flagOr = (v: any, re: RegExp, priv: any) => (v != null ? isTrue(v) : re.test(String(priv || "")));
 
 /** One check's rows for a tile and a card: rows, "…" while loading, or "–" and why. */
 function useCheckRows(p: ApPageProps, id: string) {
@@ -183,15 +187,15 @@ export function ApAccessRoles(p: ApPageProps) {
   const why = (c: { note: string | null }) => (c.note && c.note !== "…" ? c.note : undefined);
 
   const pubRows = pub.rows || [];
-  const pubWrite = pubRows.filter((r) => WRITE_PRIV.test(String(r.privilege || ""))).length;
+  const pubWrite = pubRows.filter((r) => flagOr(r.can_write_or_own, WRITE_PRIV, r.privilege)).length;
   const pubAff = aff(pub.f);
   const broadAff = aff(broad.f);
   const broadRows = broad.rows || [];
   const broadRoles = new Set(broadRows.map((r) => String(r.grantee || ""))).size;
   // Distinct people reached, the same on every row of the check; an older export has no such column.
   const reach = broadRows.find((r) => r.users_holding_broad != null && r.active_users != null) || null;
-  const broadWrite = broadRows.filter((r) => isTrue(r.is_write)).length;
-  const broadManage = broadRows.filter((r) => isTrue(r.is_manage)).length;
+  const broadWrite = broadRows.filter((r) => flagOr(r.is_write, BROAD_WRITE, r.privilege_type)).length;
+  const broadManage = broadRows.filter((r) => flagOr(r.is_manage, BROAD_MANAGE, r.privilege_type)).length;
   const directAff = aff(direct);
   const sRows = schemas.rows || [];
   const managed = sRows.filter((r) => isTrue(r.is_managed_access)).length;
@@ -250,7 +254,7 @@ export function ApAccessRoles(p: ApPageProps) {
               const k = words(r.object_type) || "(unknown type)";
               const cur = by.get(k) || { value: 0, whole: 0 };
               cur.whole += 1;
-              if (WRITE_PRIV.test(String(r.privilege || ""))) cur.value += 1;
+              if (flagOr(r.can_write_or_own, WRITE_PRIV, r.privilege)) cur.value += 1;
               by.set(k, cur);
             });
             const items = [...by.entries()].map(([name, v]) => ({ name, value: v.value, whole: v.whole })).sort((x, y) => y.whole - x.whole || y.value - x.value);
@@ -1268,10 +1272,16 @@ export function ApSharingShares(p: ApPageProps) {
   const pl = useCheck(p, "sf_cost_marketplace_paid_listings");
   const ss = useCheck(everyCheck(p), "sf_gov_shares_sensitive_columns");
   const out = (sl.rows || []).filter((r) => String(r.share_kind || "").toUpperCase() === "OUTBOUND");
-  const consumers = out.reduce((s, r) => s + numOrZero(r.consumer_count), 0);
+  // Distinct accounts, since one consumer can get several shares; SHOW SHARES lists at most 3 per share,
+  // so when a list is cut short the count falls back to share-to-account grants.
+  const accLists = out.map((r) => String(r.consumer_accounts || "").split(",").map((a) => a.trim()).filter(Boolean));
+  const listsFull = out.every((r, i) => accLists[i].length >= numOrZero(r.consumer_count));
+  const consumersText = listsFull
+    ? plural(new Set(accLists.flat()).size, "consumer account")
+    : plural(out.reduce((s, r) => s + numOrZero(r.consumer_count), 0), "consumer account grant");
   const aI = ib.rows ? affOf(ib.f, ib.rows, "inbound databases") : null;
   useLede(p, sl.loading || ib.loading, [
-    sl.rows ? `${plural(distinct(out, "database_name"), "database")} leave the account through ${plural(out.length, "share")} to ${plural(consumers, "consumer account")}.` : null,
+    sl.rows ? `${plural(distinct(out, "database_name"), "database")} leave the account through ${plural(out.length, "share")} to ${consumersText}.` : null,
     aI ? `Inbound, ${ofText(aI)} went unread.` : null,
   ].filter(Boolean).join(" ") || null);
   return (
@@ -1279,7 +1289,7 @@ export function ApSharingShares(p: ApPageProps) {
       <SummaryTileRow compact>
         <CheckTile c={sl} label="Data shared out" badge build={() => ({
           headline: fmtInt(out.length), unit: `outbound ${out.length === 1 ? "share" : "shares"}`,
-          base: `${plural(distinct(out, "database_name"), "database")} to ${plural(consumers, "consumer account")}.`,
+          base: `${plural(distinct(out, "database_name"), "database")} to ${consumersText}.`,
           cause: `${fmtInt(out.filter((r) => !r.last_listing_access).length)} of ${fmtInt(out.length)} shares have no read seen.`, openLabel: "By share ↓",
         })} />
         <AffTile c={ib} label="Inbound, not read" as="count" noun="databases" openLabel="By database ↓"
@@ -1290,7 +1300,8 @@ export function ApSharingShares(p: ApPageProps) {
           return {
             headline: priced ? fmtMoney(usd, 0) : `${fmtInt(rows.reduce((s, r) => s + numOrZero(r.credits_used), 0))} credits`, unit: "spend",
             base: `${fmtInt(rows.filter(isFlagged).length)} of ${plural(rows.length, "reader account")} flagged.`,
-            cause: `${fmtInt(rows.filter((r) => numOrZero(r.resource_monitors) === 0).length)} run on your credits with no resource monitor.`,
+            // only readers that spend count: an idle reader with no monitor costs nothing
+            cause: `${fmtInt(rows.filter((r) => numOrZero(r.credits_used) > 0 && numOrZero(r.resource_monitors) === 0).length)} run on your credits with no resource monitor.`,
           };
         }} />
         {/* Listings bill in their own currency: labelled once, never added to $. */}

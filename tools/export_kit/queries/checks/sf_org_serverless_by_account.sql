@@ -30,9 +30,10 @@
 --   right-sized warehouse (spend).
 -- next: none
 -- caveats: needs ORGADMIN or a role granted the ORGANIZATION_USAGE billing viewer database roles;
---   without access this check fails. Serverless rates per credit differ by service; est_cost uses the
---   account's average credit rate, so sf_org_spend_by_account_and_service holds the exact billed amount
---   per usage type.
+--   without access this check fails. est_cost uses the account's average billed rate per credit, the
+--   AI rate (rating type ai_compute) for AI services and the compute rate for the rest, falling back to
+--   the blend of both when one has no usage; sf_org_spend_by_account_and_service holds the exact billed
+--   amount per usage type.
 WITH raw AS (
   SELECT account_locator, MAX(account_name) AS account_name, usage_date, service_type,
          IFF(service_type IN ('AI_SERVICES', 'AI_INFERENCE'), 'AI_SERVICES', service_type) AS report_type,
@@ -62,7 +63,11 @@ tot AS (
 ),
 rate AS (
   SELECT account_locator, MAX(currency) AS currency,
-         SUM(usage_in_currency) / NULLIF(SUM(usage), 0) AS credit_rate
+         SUM(usage_in_currency) / NULLIF(SUM(usage), 0) AS blended_rate,
+         SUM(IFF(LOWER(rating_type) = 'compute', usage_in_currency, 0))
+           / NULLIF(SUM(IFF(LOWER(rating_type) = 'compute', usage, 0)), 0) AS compute_rate,
+         SUM(IFF(LOWER(rating_type) = 'ai_compute', usage_in_currency, 0))
+           / NULLIF(SUM(IFF(LOWER(rating_type) = 'ai_compute', usage, 0)), 0) AS ai_rate
   FROM SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY
   -- credit-rated consumption only: rebates, support and per-TB lines are not the price of a credit
   WHERE LOWER(billing_type) = 'consumption' AND LOWER(rating_type) IN ('compute', 'ai_compute')
@@ -70,15 +75,21 @@ rate AS (
     AND usage_date < DATEADD(day, -:settle_days, __AS_OF_DATE__)
   GROUP BY account_locator
 ),
+-- AI credits (Cortex, Copilot) have their own price, in the bill and at list
+priced AS (
+  SELECT tot.*, rate.currency,
+         REGEXP_LIKE(tot.service_type, '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)') AS is_ai,
+         COALESCE(IFF(is_ai, rate.ai_rate, rate.compute_rate), rate.blended_rate) AS credit_rate
+  FROM tot LEFT JOIN rate ON rate.account_locator = tot.account_locator
+),
 s AS (
-  SELECT tot.*, rate.currency, rate.credit_rate,
-         credits * rate.credit_rate AS est_cost,
+  SELECT priced.*,
+         credits * credit_rate AS est_cost,
          100 * (credits - prev_credits) / NULLIF(prev_credits, 0) AS change_pct,
          100 * credits / NULLIF(account_credits, 0) AS share_of_account_pct,
-         -- AI credits (Cortex, Copilot) have their own price
-         credits * IFF(REGEXP_LIKE(service_type, '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'), __AI_CREDIT_PRICE__, __CREDIT_PRICE__) AS list_usd,
-         COALESCE(credits * rate.credit_rate, list_usd) AS cost_for_status
-  FROM tot LEFT JOIN rate ON rate.account_locator = tot.account_locator
+         credits * IFF(is_ai, __AI_CREDIT_PRICE__, __CREDIT_PRICE__) AS list_usd,
+         COALESCE(credits * credit_rate, list_usd) AS cost_for_status
+  FROM priced
   WHERE service_type NOT IN ('WAREHOUSE_METERING', 'WAREHOUSE_METERING_READER', 'CLOUD_SERVICES')
 )
 SELECT :period_days AS window_days, account_locator AS account_id, account_name, account_locator,

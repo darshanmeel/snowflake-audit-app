@@ -47,6 +47,13 @@ export function notAssessedText(data: Row | null | undefined) {
       const view = msg.match(/(?:ACCOUNT_USAGE|ORGANIZATION_USAGE)\.\w+/);
       return `Not assessed: the audit role can't read ${view ? view[0] : "what this check needs"}.`;
     }
+    // Snowflake's own codes, said in words with the fix: the raw message stays in the check's detail
+    const timeout = msg.match(/timeout of (\d+) second/i);
+    if (timeout || /\b000?630\b/.test(msg)) {
+      const min = timeout ? Math.round(Number(timeout[1]) / 60) : null;
+      return `Not assessed: timed out${min ? ` after ${min} min` : ""}. Export again with --timeout-minutes 30.`;
+    }
+    if (/\b000?604\b|cancel+ed by user|canceled/i.test(msg)) return "Not assessed: the query was cancelled during the export. Export again to run it.";
     return info.message ? `Not assessed: the check failed (${String(info.message).slice(0, 140)}).` : "Not assessed: the check failed in the export.";
   }
   if (isUnpricedAgg(data)) return NO_PRICE_READING;

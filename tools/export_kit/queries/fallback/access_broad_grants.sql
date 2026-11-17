@@ -65,7 +65,7 @@ reach AS (
 SELECT 0 AS window_days, securable_type, securable,
        IFF(is_all_users, 'ALL_USERS', 'ROLE') AS grantee_type, grantee_name AS grantee,
        privilege AS privilege_type, FALSE AS is_inherited, CAST(NULL AS VARCHAR) AS inherited_from,
-       holders, r.users_holding_broad, u.n AS active_users,
+       holders, r.users_holding_broad, u.n AS active_users, is_write, is_manage,
        reason, status
 FROM flagged
 CROSS JOIN reach r

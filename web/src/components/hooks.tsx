@@ -251,7 +251,8 @@ export function taskName(maps: DimMaps | Dims | null | undefined, fullName: any)
 export function warehouseName(maps: DimMaps | Dims | null | undefined, warehouseId: any) {
   if (!maps) return String(warehouseId);
   const w = maps.warehouses.get(String(warehouseId));
-  return (w && w.warehouse_name) || `warehouse ${String(warehouseId).slice(0, 8)}`;
+  // the caller adds the id in brackets, so the fallback says only why there is no name
+  return (w && w.warehouse_name) || "not visible to this role";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -368,8 +369,8 @@ export function addMonthKey(key: string) {
 // this as its own neutral colour, never reuse "steady"'s).
 export function buildMonthBars(groups: Row[] | null | undefined, discountPct: any, displayCount?: number) {
   const disc = numOrZero(discountPct);
-  // Rows repeat per product and per partial reason: merge them into one bar per month. Only the
-  // month still in progress reads partial; a month whose history starts mid-month is a full bar.
+  // Rows repeat per product and per partial reason: merge them into one bar per month. partial is the
+  // month in progress; startsMid is the oldest month, cut by the views' retention (drawn hatched too).
   const byMonth = new Map<string, { key: string; partial: boolean; total: number; startsMid?: boolean }>();
   (groups || []).forEach((g) => {
     const key = g.key && g.key[0] ? String(g.key[0]).slice(0, 10) : null;
@@ -420,5 +421,8 @@ export function buildMonthBars(groups: Row[] | null | undefined, discountPct: an
     const label = validDate ? `${MONTH_BAR_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}` : m.key;
     return { month: m.key, label, shortLabel, total: m.total, partial: m.partial, startsMid: !!m.startsMid, changePct, tone };
   });
-  return displayCount ? withTone.slice(-displayCount) : withTone;
+  const shown = displayCount ? withTone.slice(-displayCount) : withTone;
+  // 13 bars span two Septembers: the year goes on the first bar and on January
+  return shown.map((m, i) => (i === 0 || m.month.slice(5, 7) === "01") && m.label !== m.month
+    ? { ...m, shortLabel: `${m.shortLabel} ${m.month.slice(2, 4)}` } : m);
 }

@@ -194,6 +194,9 @@ export function actionImpact(a: Action) {
   if (a.impactText) return { text: a.impactText, tone: "none" };
   if (a.usd != null) return { text: fmtMoney(a.usd, 0) + (a.unit === "month" ? "/mo" : ""), tone: "money" };
   if (a.impact) return { text: "not priced", tone: "muted" };
+  // A flagged-only check that carries its own $ shows it as the Waste page does: for scale, not counted.
+  const own = a.wasteEntry && a.wasteEntry.ownMoney;
+  if (own) return { text: `${fmtMoney(own.usd, 0)}${own.perMonth ? "/mo" : ""} for scale · not counted`, tone: "muted" };
   if (a.kind === "risk") return { text: a.critical ? "Critical" : "Warning", tone: a.critical ? "crit" : "warn" };
   return { text: "not priced", tone: "muted" };
 }
@@ -728,9 +731,9 @@ export function ActionsPanel({ filters, dims, allFindingsIndex, goTo, roleAreas,
   // CFO: the auto-suspend saving leads; resizing is a second estimate of the same minutes.
   const autostop = actions.find((a) => a.key === "warehouse_autostop" && a.usd != null && a.unit === "saving");
   const autostopTile = autostop ? (
-    <IssueTile key="autostop" label="Possible saving" loading={!ready} pill={<KindChip>{`${filters.window} d`}</KindChip>}
+    <IssueTile key="autostop" label="Saving from auto-suspend" loading={!ready} pill={<KindChip>{`${filters.window} d`}</KindChip>}
       headline={fmtMoney(autostop.usd, 0)}
-      base={["auto-suspend", autostop.base ? `${fmtInt(autostop.base.flagged)} of ${fmtInt(autostop.base.total)} ${autostop.base.noun}` : null, `${filters.window} d`].filter(Boolean).join(" · ")}
+      base={[autostop.base ? `${fmtInt(autostop.base.flagged)} of ${fmtInt(autostop.base.total)} ${autostop.base.noun}` : null, `${filters.window} d`].filter(Boolean).join(" · ")}
       cause={wt.saving.usd != null ? `Resizing is a second estimate, ${fmtMoney(wt.saving.usd, 0)}: the two overlap and are not added.` : null}
       onOpen={() => setSelectedKey(autostop.key)} openLabel="Open →" />
   ) : savingTile;

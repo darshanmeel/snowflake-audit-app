@@ -55,9 +55,11 @@ cost_lines AS (
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        SUM(IFF(usage_unit = 'CREDITS', qty, 0)) AS total_net_credits, 'USD' AS currency_code,
-       -- a line with usage but no price leaves the total short: no total, never a partial one
-       IFF(COUNT_IF(rate IS NULL AND qty > 0) > 0, NULL, SUM(usd)) AS net_list_cost_usd,
+       -- the priced lines only, the same total the Cost pages sum; unpriced_lines says what is left out
+       IFF(COUNT_IF(rate IS NOT NULL) > 0, SUM(usd), NULL) AS net_list_cost_usd,
        'effective credit price' AS credit_price_source,
-       IFF(COUNT_IF(rate IS NULL) > 0, 'unpriced', 'priced') AS price_basis
+       CASE WHEN COUNT_IF(rate IS NOT NULL) = 0 THEN 'unpriced'
+            WHEN COUNT_IF(rate IS NULL AND qty > 0) > 0 THEN 'partial' ELSE 'priced' END AS price_basis,
+       LISTAGG(DISTINCT IFF(rate IS NULL AND qty > 0, sku_name, NULL), ', ') AS unpriced_lines
 FROM cost_lines
 WHERE period = 'current'

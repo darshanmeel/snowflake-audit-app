@@ -3,7 +3,8 @@
 -- domain: compute   tier: standard
 -- windowed: yes
 -- pre: SHOW WAREHOUSES
--- reads: SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES
+-- reads: SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,
+--   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY, SHOW WAREHOUSES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES
 --   lists only warehouses the role can see)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
@@ -11,14 +12,18 @@
 --   alone never flags; :warn_idle_pct (default 30) percent of compute credits that ran no query that
 --   flags WARN; :crit_idle_pct (default 60) the same that flags CRITICAL; :warn_waste_usd (default 20)
 --   possible waste in dollars that flags WARN at any idle share; :crit_waste_usd (default 200) the same
---   that flags CRITICAL
+--   that flags CRITICAL; :short_query_ms (default 100) statements with a shorter execution time are
+--   treated as unattributed query time, not idle
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: One row = one warehouse that ran or was billed in the window. idle_credits = compute credits
---   minus the credits Snowflake attributes to queries (WAREHOUSE_METERING_HISTORY), so it is the time the
---   warehouse was running with no query in it, including the auto-stop wait after the last query.
---   idle_minutes converts those credits at this warehouse's credits per hour for its size and generation,
---   and est_wasted_usd_list prices them. It is POSSIBLE waste: a few idle seconds between two queries are
+-- read_this: One row = one warehouse that ran or was billed in the window. metered_idle_credits = compute
+--   credits minus the credits Snowflake attributes to queries (WAREHOUSE_METERING_HISTORY). Two parts are
+--   taken out: short_query_credits, the run time of statements under :short_query_ms that Snowflake does
+--   not attribute (QUERY_HISTORY execution time at the warehouse's rate), and resume_minimum_credits, the
+--   60 s each resume bills whatever the setting (resumes x 60 s). idle_credits is what is left: the time
+--   the warehouse was running with no query in it, including the auto-stop wait after the last query.
+--   idle_minutes converts those credits at this warehouse's credits per hour for its size and generation
+--   (size_basis says where the size came from), and est_wasted_usd_list prices them. It is POSSIBLE waste: a few idle seconds between two queries are
 --   normal and are part of it. Hours newer than 8 h (the attribution lag) and adaptive warehouses (no
 --   attribution) are left out. waste_reason says it in one line. The gaps and the auto-suspend options
 --   are in sf_wh_auto_suspend_tuning.
@@ -41,8 +46,13 @@
 --   so idle time cannot be told from unattributed work
 -- caveats: Snowflake version: idle = compute credits minus credits_attributed_compute_queries (NULL on adaptive warehouses, which are not judged; hours newer than 8 h are left out on both sides),
 --   Snowflake's own split of warehouse time into query time and idle time. Minutes are estimated from
---   credits at the warehouse's current size and generation. Queries under about 100 ms are not attributed, so a very busy warehouse of tiny
---   queries reads a little more idle than it is. The 8 h lag counts back from the export time.
+--   credits at the warehouse's current size and generation; a warehouse SHOW does not list takes its most
+--   used QUERY_HISTORY size at the Gen1 rate, so a Gen2 one reads more minutes than it ran. Queries under
+--   about 100 ms are not attributed, which on a chatty warehouse can be most of its metered idle; their
+--   execution time is taken out at full rate, so overlapping short queries on one cluster are counted
+--   more than once and the deduction is an upper bound (capped at the metered idle). The resume minimum
+--   is also an upper bound: a resume whose first minute ran queries has no idle to remove. Each part is
+--   capped so idle never goes below 0; a warehouse with no known size keeps its metered idle. The 8 h lag counts back from the export time.
 WITH -- Current warehouse settings from the SHOW WAREHOUSES run just before (a check's `-- pre:` line),
 -- with the numeric id taken from metering history by name. credits_per_hour is the Service
 -- Consumption Table rate for the size, generation and resource constraint (rate_multiplier is its
@@ -110,6 +120,21 @@ warehouse_config AS (
     WHERE start_time >= DATEADD(day, -400, __AS_OF_DATE__)
     GROUP BY warehouse_name
   ) ids ON ids.warehouse_name = s."name"
+), -- Standard credits per hour by warehouse size, keyed by UPPER(REPLACE(size, '-', '')) so sizes from
+-- SHOW WAREHOUSES and QUERY_HISTORY both match; smaller_size is the one-step-down target for resizing.
+sf_wh_size_rate AS (
+  SELECT column1 AS size_key, column2 AS size_rank, column3 AS credits_per_hour,
+         column4 AS smaller_size, column5 AS larger_size
+  FROM VALUES
+    ('XSMALL', 1, 1, 'none', 'Small'), ('SMALL', 2, 2, 'X-Small', 'Medium'),
+    ('MEDIUM', 3, 4, 'Small', 'Large'), ('LARGE', 4, 8, 'Medium', 'X-Large'),
+    ('XLARGE', 5, 16, 'Large', '2X-Large'), ('2XLARGE', 6, 32, 'X-Large', '3X-Large'),
+    ('XXLARGE', 6, 32, 'X-Large', '3X-Large'), ('X2LARGE', 6, 32, 'X-Large', '3X-Large'),
+    ('3XLARGE', 7, 64, '2X-Large', '4X-Large'), ('XXXLARGE', 7, 64, '2X-Large', '4X-Large'),
+    ('X3LARGE', 7, 64, '2X-Large', '4X-Large'), ('4XLARGE', 8, 128, '3X-Large', '5X-Large'),
+    ('X4LARGE', 8, 128, '3X-Large', '5X-Large'), ('5XLARGE', 9, 256, '4X-Large', '6X-Large'),
+    ('X5LARGE', 9, 256, '4X-Large', '6X-Large'), ('6XLARGE', 10, 512, '5X-Large', 'none'),
+    ('X6LARGE', 10, 512, '5X-Large', 'none')
 ),
 m AS (
   SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name,
@@ -125,29 +150,78 @@ m AS (
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
   GROUP BY 1
 ),
+-- one aggregate per warehouse (never per statement): the most used size, for warehouses SHOW does not
+-- list, and the run time of statements too short for Snowflake to attribute, in the same settled hours
+q AS (
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id,
+         MODE(warehouse_size) AS qh_size,
+         MAX(IFF(UPPER(warehouse_type) = 'ADAPTIVE', 1, 0)) AS any_adaptive,
+         MAX(IFF(UPPER(warehouse_type) = 'SNOWPARK-OPTIMIZED', 1, 0)) AS any_snowpark,
+         SUM(IFF(execution_time < :short_query_ms AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()),
+                 execution_time, 0)) / 3600000.0 AS short_query_hours
+  FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+    AND warehouse_id IS NOT NULL
+  GROUP BY 1
+),
+-- each resume bills at least 60 s, which no auto-suspend setting removes
+r AS (
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, COUNT(*) AS resumes
+  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY
+  WHERE timestamp >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND timestamp < __AS_OF_DATE__
+    AND timestamp < DATEADD(hour, -8, CURRENT_TIMESTAMP())
+    AND event_name = 'RESUME_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED'
+  GROUP BY 1
+),
 j AS (
-  SELECT m.*, c.warehouse_type, c.warehouse_size, c.auto_stop_minutes, c.credits_per_hour,
-         IFF(m.attributed_hours > 0, GREATEST(m.attributed_compute_credits - m.attributed_query_credits, 0), NULL) AS idle_credits,
-         60 * m.compute_credits / NULLIF(c.credits_per_hour, 0) AS up_minutes
+  SELECT m.*, c.warehouse_type, COALESCE(c.warehouse_size, IFF(sr.size_key IS NULL, NULL, q.qh_size)) AS warehouse_size, c.auto_stop_minutes,
+         -- no SHOW row: the most used size in QUERY_HISTORY at the Gen1 rate (1.5 for Snowpark-optimized)
+         COALESCE(c.credits_per_hour,
+                  IFF(c.warehouse_name IS NULL AND q.any_adaptive = 0,
+                      sr.credits_per_hour * IFF(q.any_snowpark = 1, 1.5, 1.0), NULL)) AS credits_per_hour,
+         CASE WHEN c.warehouse_name IS NOT NULL THEN 'SHOW WAREHOUSES'
+              WHEN q.any_adaptive = 0 AND sr.credits_per_hour IS NOT NULL THEN 'QUERY_HISTORY size, Gen1 rate' END AS size_basis,
+         COALESCE(q.short_query_hours, 0) AS short_query_hours, COALESCE(r.resumes, 0) AS resumes,
+         IFF(m.attributed_hours > 0, GREATEST(m.attributed_compute_credits - m.attributed_query_credits, 0), NULL) AS metered_idle_credits
   FROM m LEFT JOIN warehouse_config c ON c.warehouse_name = m.warehouse_name
+  LEFT JOIN q ON q.warehouse_id = m.warehouse_id
+  LEFT JOIN sf_wh_size_rate sr ON sr.size_key = UPPER(REPLACE(q.qh_size, '-', '')) AND c.warehouse_name IS NULL
+  LEFT JOIN r ON r.warehouse_id = m.warehouse_id
+),
+-- the parts taken out are capped in turn, so idle never goes below 0
+k AS (
+  SELECT j.*,
+         60 * compute_credits / NULLIF(credits_per_hour, 0) AS up_minutes,
+         LEAST(short_query_hours * COALESCE(credits_per_hour, 0), metered_idle_credits) AS short_query_credits
+  FROM j
+),
+n AS (
+  SELECT k.*,
+         LEAST(resumes / 60.0 * COALESCE(credits_per_hour, 0), metered_idle_credits - short_query_credits) AS resume_minimum_credits
+  FROM k
+),
+net AS (
+  SELECT n.*, metered_idle_credits - short_query_credits - resume_minimum_credits AS idle_credits
+  FROM n
 ),
 scored AS (
-  SELECT j.*,
+  SELECT net.*,
          60 * idle_credits / NULLIF(credits_per_hour, 0) AS idle_minutes,
          100 * idle_credits / NULLIF(attributed_compute_credits, 0) AS idle_pct,
          idle_credits * __CREDIT_PRICE__ AS wasted_usd
-  FROM j
+  FROM net
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id,
        -- no SHOW row means the type is unknown, not STANDARD
-       COALESCE(warehouse_type, 'unknown (not in SHOW)') AS warehouse_kind, warehouse_size,
+       COALESCE(warehouse_type, 'unknown (not in SHOW)') AS warehouse_kind, warehouse_size, size_basis,
        CAST(auto_stop_minutes AS INTEGER) AS auto_stop_minutes,
        up_minutes, up_minutes - idle_minutes AS busy_minutes, idle_minutes, idle_pct AS idle_share_pct,
+       metered_idle_credits, short_query_credits, resumes, resume_minimum_credits, idle_credits,
        compute_credits AS net_credits, compute_credits * __CREDIT_PRICE__ AS est_usd_list,
        wasted_usd AS est_wasted_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        __CREDIT_PRICE__ * credits_per_hour / 60 AS usd_per_cluster_minute,
-       IFF(attributed_hours > 0, ROUND(idle_pct) || '% of compute credits ran no query', NULL) AS waste_reason,
+       IFF(attributed_hours > 0, ROUND(idle_pct) || '% of compute credits ran no query (short queries and resume minimums taken out)', NULL) AS waste_reason,
        CASE WHEN __CREDIT_PRICE__ IS NULL THEN 'unpriced'
             WHEN compute_credits = 0 THEN 'no_compute'
             WHEN attributed_hours = 0 THEN 'no_query_attribution' END AS not_assessed_reason,

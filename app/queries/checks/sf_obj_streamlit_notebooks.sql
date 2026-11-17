@@ -11,17 +11,19 @@
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; a role that can see the objects SHOW lists
 --   (SHOW returns only those)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :warn_usd (default 100) usd: at or above this the row reads WARN
+--   date; :warn_usd (default 100) usd: when the app's even share of its warehouse's spend (warehouse
+--   spend / apps_on_warehouse) is at or above this, the row reads WARN
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one Streamlit app or notebook. Both run with their OWNER's rights: anyone
 --   granted USAGE on the app acts as the owner role inside it, so an admin owner hands admin data to
 --   every viewer. granted_roles lists roles with USAGE; query_warehouse runs its queries, and
 --   warehouse_credits is that warehouse's total spend in the window (shared with anything else on it);
---   apps_on_warehouse counts the apps pointing at it.
+--   apps_on_warehouse counts the apps pointing at it. est_warehouse_usd_list repeats on every app of
+--   that warehouse: never add it across rows.
 -- healthy: status = OK when a functional role owns it and access is granted to named roles.
--- investigate_if: WARN when SYSADMIN / USERADMIN owns it, PUBLIC has USAGE, or its warehouse spent >=
---   warn_usd with apps on it (an open app keeps the warehouse awake); CRITICAL when ACCOUNTADMIN,
+-- investigate_if: WARN when SYSADMIN / USERADMIN owns it, PUBLIC has USAGE, or its even share of
+--   the warehouse's spend is >= warn_usd (an open app keeps the warehouse awake); CRITICAL when ACCOUNTADMIN,
 --   SECURITYADMIN or ORGADMIN owns it.
 -- actions: 1) transfer ownership to a least-privilege role made for the app (free); 2) revoke USAGE
 --   from PUBLIC and grant to named roles (config); 3) give apps their own X-Small warehouse with a
@@ -69,7 +71,10 @@ j AS (
              AND gr.name_key = UPPER(a.database_name || '.' || a.schema_name || '.' || a.app_name)
 ),
 scored AS (
-  SELECT j.*, warehouse_credits * __CREDIT_PRICE__ AS usd FROM j
+  -- the warehouse's spend is shared by every app on it, so the status reads the even share
+  SELECT j.*, warehouse_credits * __CREDIT_PRICE__ AS usd,
+         warehouse_credits * __CREDIT_PRICE__ / NULLIF(apps_on_warehouse, 0) AS share_usd
+  FROM j
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        app_type, app_fqn, app_name, database_name, schema_name, app_owner, created_on, comment,
@@ -79,11 +84,12 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
          IFF(admin_owner OR system_owner, 'runs as ' || app_owner || ' for every viewer', NULL),
          IFF(public_access, 'PUBLIC has USAGE', NULL),
-         IFF(usd >= :warn_usd, 'its warehouse spent ' || ROUND(usd) || ' USD', NULL)), '; ') AS reasons,
+         IFF(share_usd >= :warn_usd, 'its warehouse spent ' || ROUND(usd) || ' USD across '
+             || apps_on_warehouse || ' app(s)', NULL)), '; ') AS reasons,
        CAST(NULL AS VARCHAR) AS not_assessed_reason,
        CASE
          WHEN admin_owner THEN 'CRITICAL'
-         WHEN system_owner OR public_access OR usd >= :warn_usd THEN 'WARN'
+         WHEN system_owner OR public_access OR share_usd >= :warn_usd THEN 'WARN'
          ELSE 'OK'
        END AS status
 FROM scored

@@ -283,13 +283,14 @@ def rate_sheet_sql(account_locator: str, as_of: dt.date) -> str:
     return f"""
 SELECT kind AS usage_kind, MAX_BY(effective_rate, "DATE") AS rate
 FROM (
-  SELECT IFF(LOWER(rating_type) = 'ai_compute', 'ai', 'compute') AS kind, "DATE", effective_rate
+  SELECT IFF(LOWER(rating_type) = 'ai_compute' OR REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'), 'ai', 'compute') AS kind, "DATE", effective_rate
   FROM SNOWFLAKE.ORGANIZATION_USAGE.RATE_SHEET_DAILY
   WHERE account_locator = {_literal(account_locator)} AND currency = 'USD'
     AND "DATE" < CAST('{as_of.isoformat()}' AS DATE)
     AND LOWER(billing_type) = 'consumption' AND COALESCE(is_adjustment, FALSE) = FALSE
     AND (LOWER(rating_type) = 'ai_compute'
-         OR (LOWER(rating_type) = 'compute' AND service_type = 'WAREHOUSE_METERING'))
+         OR (LOWER(rating_type) = 'compute' AND (service_type = 'WAREHOUSE_METERING'
+                                                  OR REGEXP_LIKE(COALESCE(service_type, ''), '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)'))))
 )
 GROUP BY kind
 """

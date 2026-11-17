@@ -1,3 +1,4 @@
+import React from "react";
 // Day or month for a dated chart or table: a day view shows the latest 45 days, a month view the latest 18 months.
 import { fmtDayShort } from "../format";
 import { MultiLine } from "./charts";
@@ -6,7 +7,12 @@ export const DAY_ROWS_MAX = 45;
 export const MONTH_ROWS_MAX = 18;
 export type Grain = "day" | "month";
 
-export function GrainSwitch({ value, onChange }: { value: Grain; onChange: (g: Grain) => void }) {
+/** `days`: the window a month view would sum. Under 60 days it can only show partial months, so the
+ * switch hides and the chart stays on days. Leave it out where the month view reads whole months. */
+export function GrainSwitch({ value, onChange, days }: { value: Grain; onChange: (g: Grain) => void; days?: number }) {
+  const short = days !== undefined && days < 60;
+  React.useEffect(() => { if (short && value === "month") onChange("day"); }, [short, value, onChange]);
+  if (short) return null;
   return (
     <div className="ws-actions grain-switch" role="group" aria-label="Day or month">
       <button type="button" className={value === "day" ? "on" : ""} onClick={() => onChange("day")}>Day</button>

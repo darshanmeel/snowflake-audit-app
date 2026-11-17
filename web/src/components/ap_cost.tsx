@@ -24,6 +24,7 @@ import { CxBars, RankedTable, SplitBar as CxSplitBar, TieLine, plural } from "./
 import type { CxBarItem, RankedRow } from "./cx_a";
 import { ChargebackByDimension } from "./cost_chargeback_picker";
 import { withoutTotalRows } from "../tabs/tab_area";
+import { worstContract } from "../tabs/tab_money";
 import { dayKindOf, DAY_KINDS } from "../tabs/tab_overview";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
@@ -218,7 +219,7 @@ export function ApCostByService(p: ApPageProps) {
           {!ready ? <Note text={svc.note || "–"} /> : (
             <div>
               <CxSplitBar ariaLabel="Spend by kind" parts={kinds.map((k, i) => ({ key: k.k, label: k.k, value: k.v, sub: usd0(k.v), color: ["var(--c1)", "var(--c2)", "var(--c3)"][i] }))} />
-              {csUsd != null && billedDays > 0 && <div className="cx-moved-note">{`Cloud services above the free allowance: ${usd0(csUsd)} on ${fmtInt(billedDays)} of ${fmtInt(csDays.size)} days, billed on top of warehouse compute.`}</div>}
+              {csUsd != null && billedDays > 0 && <div className="cx-moved-note">{`Cloud services above the free allowance: ${usd0(csUsd)} on ${fmtInt(billedDays)} of ${fmtInt(csDays.size)} days, already included in the figures above.`}</div>}
             </div>
           )}
         </PatternCard>
@@ -695,12 +696,14 @@ export function ApCostContract(p: ApPageProps) {
   const rate = useCheckRows(p, "sf_cost_rate_sheet");
   const conF = findingOf(p, "sf_cost_contract_balance_burn"), invF = findingOf(p, "sf_cost_invoice_vs_metered"), rateF = findingOf(p, "sf_cost_rate_sheet");
 
-  // The contract that runs out first.
+  // The worst contract, the one Money and Actions show. runway_days is NULL when the balance is used
+  // up or nothing was drawn down: those read "0 days" and "no drawdown seen", never "no contract".
   const contracts = (con.rows || []).filter((r) => r.runway_days != null || r.days_to_contract_end != null);
-  const c0 = [...contracts].sort((a, b) => numOrZero(a.runway_days) - numOrZero(b.runway_days))[0] || null;
-  const runway = c0 && c0.runway_days != null ? Number(c0.runway_days) : null;
+  const c0 = worstContract(contracts) || contracts[0] || null;
+  const exhausted = !!c0 && isTrue(c0.is_exhausted);
+  const runway = c0 && c0.runway_days != null ? Number(c0.runway_days) : exhausted ? 0 : null;
   const toEnd = c0 && c0.days_to_contract_end != null ? Number(c0.days_to_contract_end) : null;
-  const early = runway != null && toEnd != null ? toEnd - runway : null;
+  const early = !exhausted && runway != null && toEnd != null ? toEnd - runway : null;
   const cur = (v: any) => (c0 && c0.currency && String(c0.currency).toUpperCase() !== "USD" ? `${fmtInt(Math.round(numOrZero(v)))} ${c0.currency}` : usd0(numOrZero(v)));
 
   // Effective $ per credit from the invoice's all-credits lines, against the app's list price.
@@ -709,10 +712,18 @@ export function ApCostContract(p: ApPageProps) {
   const totals = usdRows.filter((r) => isTrue(r.is_total_row));
   const amount = totals.reduce((s, r) => s + numOrZero(r.invoice_amount), 0);
   const usage = totals.reduce((s, r) => s + numOrZero(r.invoice_usage), 0);
-  const eff = usage > 0 ? amount / usage : null;
+  // Plain compute credits only (AI credits have their own price, overage another rate); the blend of
+  // all credits is the fallback for an export without compute_effective_rate.
+  const cTot = totals.filter((r) => r.compute_effective_rate != null);
+  const cUse = cTot.reduce((s, r) => s + numOrZero(r.invoice_usage), 0);
+  const computeOnly = cTot.length > 0 && cUse > 0;
+  const eff = computeOnly ? cTot.reduce((s, r) => s + Number(r.compute_effective_rate) * numOrZero(r.invoice_usage), 0) / cUse
+    : usage > 0 ? amount / usage : null;
   const list = totals.map((r) => r.app_credit_price_usd).find((v) => v != null);
   const listN = list != null ? Number(list) : null;
   const effGap = eff != null && listN ? ((eff - listN) / listN) * 100 : null;
+  // Paying less than the app price is not a problem; above it by the check's warn / crit gaps is.
+  const effSev = effGap == null ? sevOf(invF) : effGap >= 15 ? "critical" : effGap >= 5 ? "warn" : "ok";
   const lines = usdRows.filter((r) => !isTrue(r.is_total_row));
   const byType = new Map<string, { amount: number; gap: number | null; status: string }>();
   lines.forEach((r) => {
@@ -725,6 +736,9 @@ export function ApCostContract(p: ApPageProps) {
   });
   const typeList = [...byType.entries()].map(([k, g]) => ({ k, ...g })).sort((a, b) => b.amount - a.amount);
   const typeMax = typeList.length ? typeList[0].amount : 1;
+  // the same gaps the table shows, with a 2% tolerance for rounding to cents
+  const gapTypes = typeList.filter((t) => t.gap != null);
+  const aboveTypes = gapTypes.filter((t) => (t.gap as number) > 2);
 
   // Rates, one per usage type (the check repeats a rate per account).
   const rateMap = new Map<string, Row>();
@@ -743,15 +757,16 @@ export function ApCostContract(p: ApPageProps) {
       <Tiles>
         <IssueTile label="Balance runs out" loading={busy(con)} status={sevOf(conF)}
           headline={runway != null ? (early != null && early > 0 ? `${fmtInt(Math.round(early))} days` : `${fmtInt(Math.round(runway))} days`) : null}
-          unit={early != null && early > 0 ? "before the contract ends" : "of runway"} missingReason={why(con) || "no capacity contract in this export"}
+          unit={exhausted ? "balance used up" : early != null && early > 0 ? "before the contract ends" : "of runway"}
+          missingReason={why(con) || (c0 ? "no drawdown seen" : "no capacity contract in this export")}
           base={c0 ? `${cur(c0.prepaid_balance)} left; the term ends ${fmtDayShort(c0.contract_end_date)}${toEnd != null ? `, in ${fmtInt(toEnd)} days` : ""}.${contracts.length > 1 ? ` 1 of ${fmtInt(contracts.length)} contracts.` : ""}` : null}
           cause={c0 && c0.projected_depletion_date ? `At ${cur(c0.daily_burn)} a day the balance${runway != null ? ` lasts ${fmtInt(Math.round(runway))} days and` : ""} is gone on ${fmtDayShort(c0.projected_depletion_date)}.` : null}
           onOpen={openDrawer("sf_cost_contract_balance_burn")} openLabel="Open check →" />
-        <IssueTile label="Effective $ per credit" loading={busy(inv)} status={sevOf(invF)}
+        <IssueTile label="Effective $ per credit" loading={busy(inv)} status={effSev}
           headline={eff != null ? fmtMoney(eff, 2) : null} unit={`per credit${listN ? ` · list ${fmtMoney(listN, 2)}` : ""}`} missingReason={why(inv) || "no USD invoice lines"}
-          base={eff != null ? `From ${fmtInt(Math.round(usage))} credits invoiced, ${rangeOf(p)}.` : null}
-          cause={[affText(invF, "billed above the app price") ? `${affText(invF, "billed above the app price")}.` : null,
-            listN && effGap != null && Math.abs(effGap) >= 1 ? "Set the app's $ per credit to the invoice rate to match the bill." : null].filter(Boolean).join(" ") || null}
+          base={eff != null ? (computeOnly ? `Compute credits (no AI, no overage) invoiced, ${rangeOf(p)}.` : `From ${fmtInt(Math.round(usage))} credits invoiced, ${rangeOf(p)}.`) : null}
+          cause={[gapTypes.length ? `${fmtInt(aboveTypes.length)} of ${fmtInt(gapTypes.length)} usage types billed more than 2% above the app price.` : null,
+            computeOnly && listN && effGap != null && Math.abs(effGap) >= 1 ? "Set the app's $ per credit to the invoice rate to match the bill." : null].filter(Boolean).join(" ") || null}
           onOpen={() => scrollToAnchor("cr-inv")} openLabel="Invoiced vs metered ↓" />
         <IssueTile label="Rate changes mid-term" loading={busy(rate)} status={!(rate.rows && rates.length) ? "not_assessed" : changed.length ? sevOf(rateF) : "ok"}
           headline={rate.rows && rates.length ? `${fmtInt(changed.length)} of ${fmtInt(rates.length)}` : null} unit="rates" missingReason={why(rate) || "no rate sheet"}
@@ -889,6 +904,15 @@ export function ApCostBudgets(p: ApPageProps) {
   const noCap = whList.filter((w) => !w.capped).sort((a, b) => b.v - a.v);
   const noCapV = noCap.reduce((s, w) => s + w.v, 0);
   const share = (f: (w: (typeof whList)[number]) => boolean) => whList.filter(f).reduce((s, w) => s + w.v, 0);
+  // Spend on warehouses that could not be judged (SHOW does not list them): said apart, so the $ above
+  // is never read as all warehouse compute.
+  const hiddenKeys = new Map<string, number>();
+  (mon.rows || []).filter((r) => r.status === "NOT_ASSESSED").forEach((r) => {
+    const k = `${r.account_id}|${r.warehouse_id ?? r.warehouse_name}`;
+    if (!whs.has(k)) hiddenKeys.set(k, Math.max(hiddenKeys.get(k) || 0, val(r)));
+  });
+  const hiddenV = [...hiddenKeys.values()].reduce((s, v) => s + v, 0);
+  const seen = mCov.hidden ? ` the role can see` : "";
 
   // Monitors and their quota this cycle.
   const pRows = (proj.rows || []).filter((r) => numOrZero(r.credit_quota) > 0);
@@ -909,7 +933,7 @@ export function ApCostBudgets(p: ApPageProps) {
   const serverlessText = serverless != null ? usd0(serverless) : "– (not priced)";
 
   const lede = busy(mon) ? "…" : whList.length
-    ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)} warehouses have no monitor that suspends them; they spent ${fmt(noCapV)}, ${fmtShare(pctOf(noCapV, whTotal))} of warehouse compute.${pRows.length ? ` ${fmtInt(early.length)} of ${fmtInt(pRows.length)} monitors will hit their quota before the reset.` : ""}`
+    ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)} warehouses${seen} have no monitor that suspends them; they spent ${fmt(noCapV)}, ${fmtShare(pctOf(noCapV, whTotal))} of ${mCov.hidden ? "their" : "warehouse"} compute.${mCov.hidden ? ` ${fmtInt(mCov.hidden)} more warehouses (${fmt(hiddenV)}) could not be checked.` : ""}${pRows.length ? ` ${fmtInt(early.length)} of ${fmtInt(pRows.length)} monitors will hit their quota before the reset.` : ""}`
     : null;
   useLede(p, lede);
 
@@ -917,11 +941,12 @@ export function ApCostBudgets(p: ApPageProps) {
     <div className="sx-page">
       <Tiles>
         <IssueTile label="No suspending monitor" loading={busy(mon)} status={sevOf(monF)}
-          headline={whList.length ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)}` : null} unit="warehouses" missingReason={why(mon) || "no warehouses"}
-          base={whList.length ? `${fmt(noCapV)} of ${fmt(whTotal)} warehouse spend · ${fmtShare(pctOf(noCapV, whTotal))}${mCov.hidden ? ` · ${fmtInt(mCov.hidden)} not visible` : ""}` : null}
+          headline={whList.length ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)}` : null} unit={`warehouses${seen}`} missingReason={why(mon) || "no warehouses"}
+          base={whList.length ? `${fmt(noCapV)} of ${fmt(whTotal)} spend on ${mCov.hidden ? "the warehouses the role can see" : "warehouses"} · ${fmtShare(pctOf(noCapV, whTotal))}${mCov.hidden ? ` · ${fmtInt(mCov.hidden)} more not visible, ${fmt(hiddenV)}` : ""}` : null}
           cause="No monitor can suspend them; a notify-only monitor stops nothing." onOpen={() => scrollToAnchor("cb-nocap")} openLabel="By warehouse ↓" />
         <IssueTile label="Monitors over quota by the reset" loading={busy(proj)} status={sevOf(projF)}
-          headline={proj.rows && pRows.length ? `${fmtInt(early.length)} of ${fmtInt(pRows.length)}` : null} unit="monitors" missingReason={why(proj) || "no monitor with a quota"}
+          headline={proj.rows && pRows.length ? `${fmtInt(early.length)} of ${fmtInt(pRows.length)}` : null} unit="monitors"
+          missingReason={proj.rows && !pRows.length && proj.state.outcome !== "ok_empty_filters" ? "No monitor has a credit quota." : why(proj) || "no monitor with a quota"}
           base={pRows.length ? [`${fmtShare(pctOf(early.length, pRows.length))}`, "snapshot", nextReset ? `next reset ${fmtDayShort(nextReset)}` : null].filter(Boolean).join(" · ") : null}
           cause={lead ? `${lead.monitor_name} is at ${fmtShare(numOrZero(lead.used_pct))} of ${fmtInt(numOrZero(lead.credit_quota))} credits.` : null}
           onOpen={() => scrollToAnchor("cb-quota")} openLabel="Used of quota ↓" />

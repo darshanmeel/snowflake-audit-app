@@ -2,12 +2,13 @@
 -- title: Zero-copy clones nobody reads
 -- domain: storage   tier: standard
 -- windowed: no
+-- fix_sql: DROP TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident};
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS, SNOWFLAKE.ACCOUNT_USAGE.TABLES,
 --   SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :idle_days (default 30) idle days: value this check uses; :old_clone_days (default 90) old
---   clone days: value this check uses; :warn_usd (default 5) usd: at or above this the row reads WARN;
---   :crit_usd (default 50) usd: at or above this the row reads CRITICAL
+--   clone days: value this check uses; :warn_usd (default 50) usd: at or above this the row reads WARN;
+--   :crit_usd (default 500) usd: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one live table created by CLONE (its clone_group_id differs from its own id)

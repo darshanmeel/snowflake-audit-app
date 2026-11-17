@@ -63,7 +63,9 @@
 -- caveats: Snowflake version: memory pressure = spill (local and remote); concurrency pressure =
 --   queued_overload_time; cold start = queued_provisioning_time. compile_s_sum and blocked_s_sum
 --   (compilation_time, transaction_blocked_time) split the rest of total statement time for the
---   "where query time goes" chart. Scaling events from
+--   "where query time goes" chart. A CALL's execution time is left out of execution_s_sum and
+--   total_duration_s_sum (its child statements are their own rows); its own compile, queue and lock
+--   waits stay in. Scaling events from
 --   WAREHOUSE_EVENTS_HISTORY. warehouse_deleted is TRUE only when the warehouse's last create or drop
 --   event is a drop; warehouse_not_visible is TRUE when it is not in SHOW WAREHOUSES and not dropped (the
 --   role cannot see it: size, clusters and the ceiling are then unknown).
@@ -147,11 +149,12 @@ q AS (
          SUM(queued_overload_time) / 1000 AS overload_s,
          COUNT_IF(queued_provisioning_time > 0) AS waited_for_compute_count,
          SUM(queued_provisioning_time) / 1000 AS provisioning_s,
-         SUM(execution_time) / 1000 AS execution_s,
+         -- a CALL's run time is its child statements' time, which are rows of their own: count it once
+         SUM(IFF(query_type = 'CALL', 0, execution_time)) / 1000 AS execution_s,
          -- compile runs in cloud services and blocked waits on a lock: both inside total_elapsed_time
          SUM(compilation_time) / 1000 AS compile_s,
          SUM(transaction_blocked_time) / 1000 AS blocked_s,
-         SUM(total_elapsed_time) / 1000 AS total_s
+         SUM(total_elapsed_time - IFF(query_type = 'CALL', COALESCE(execution_time, 0), 0)) / 1000 AS total_s
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
     AND warehouse_id IS NOT NULL

@@ -11,9 +11,9 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: One row = one account's total net credit usage and list-price dollar estimate over the
---   window. Use the currency_code to multiply by any FX rate or discount factor. price_basis
---   (free/priced/unpriced) discloses whether net_list_cost_usd mixes free-usage services (a real
---   $0) or is understated by a pricing-coverage gap.
+--   window. Use the currency_code to multiply by any FX rate or discount factor. net_list_cost_usd
+--   sums the priced lines, as the Cost pages do. price_basis is priced, partial (some usage has no
+--   price; unpriced_lines names it, e.g. archive storage) or unpriced (no line is priced).
 -- healthy: n/a - inventory
 -- investigate_if: n/a - inventory
 -- actions: n/a - inventory, nothing to act on
@@ -22,9 +22,11 @@
 WITH __INCLUDE_cost_lines__
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        SUM(IFF(usage_unit = 'CREDITS', qty, 0)) AS total_net_credits, 'USD' AS currency_code,
-       -- a line with usage but no price leaves the total short: no total, never a partial one
-       IFF(COUNT_IF(rate IS NULL AND qty > 0) > 0, NULL, SUM(usd)) AS net_list_cost_usd,
+       -- the priced lines only, the same total the Cost pages sum; unpriced_lines says what is left out
+       IFF(COUNT_IF(rate IS NOT NULL) > 0, SUM(usd), NULL) AS net_list_cost_usd,
        'effective credit price' AS credit_price_source,
-       IFF(COUNT_IF(rate IS NULL) > 0, 'unpriced', 'priced') AS price_basis
+       CASE WHEN COUNT_IF(rate IS NOT NULL) = 0 THEN 'unpriced'
+            WHEN COUNT_IF(rate IS NULL AND qty > 0) > 0 THEN 'partial' ELSE 'priced' END AS price_basis,
+       LISTAGG(DISTINCT IFF(rate IS NULL AND qty > 0, sku_name, NULL), ', ') AS unpriced_lines
 FROM cost_lines
 WHERE period = 'current'

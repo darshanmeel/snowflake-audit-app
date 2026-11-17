@@ -114,7 +114,10 @@ p AS (
              / NULLIF(last_month_credits / days_in_last_month, 0)) AS vs_last_month_pct,
          first_usage_date > prev_month_start AS last_month_not_covered,
          days_elapsed < :min_days_elapsed AS too_early,
-         COALESCE(service_type = 'TOTAL' AND :monthly_budget_usd > 0 AND projected_usd > :monthly_budget_usd, FALSE) AS over_budget
+         COALESCE(service_type = 'TOTAL' AND :monthly_budget_usd > 0 AND projected_usd > :monthly_budget_usd, FALSE) AS over_budget,
+         -- the rise of the projected month over last month, scaled to the same days, against the projected total
+         projected_usd - last_month_usd * days_in_month / NULLIF(days_in_last_month, 0) AS rise_usd,
+         MAX(IFF(service_type = 'TOTAL', projected_usd, NULL)) OVER () AS total_projected_usd
   FROM s
 )
 SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, service_type, service_type = 'TOTAL' AS is_total_row, days_elapsed, days_in_month, days_in_last_month,
@@ -136,6 +139,7 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, service_type, service_typ
          WHEN over_budget THEN 'CRITICAL'
          WHEN projected_usd < :min_spend_usd THEN 'OK'
          WHEN last_month_not_covered OR too_early THEN 'NOT_ASSESSED'
+         WHEN service_type <> 'TOTAL' AND COALESCE(rise_usd, projected_usd) < :min_change_share_pct / 100 * total_projected_usd THEN 'OK'
          WHEN last_month_usd = 0 THEN 'WARN'
          WHEN vs_last_month_pct >= :crit_over_pct THEN 'CRITICAL'
          WHEN vs_last_month_pct >= :warn_over_pct THEN 'WARN'

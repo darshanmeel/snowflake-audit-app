@@ -16,7 +16,8 @@
 --   many session policies exist in the account. With none, every session keeps the 240-minute idle
 --   default. With one or more, whether a user is covered cannot be read here, so the row is not
 --   assessed. admin_roles lists admin roles the user can use.
--- healthy: n/a - with no session policy every row flags; with one the row cannot be judged.
+-- healthy: a session policy with a short idle timeout covers every person; rows then read not assessed,
+--   since Snowflake does not list where a session policy is attached.
 -- investigate_if: WARN when no session policy exists; CRITICAL when that user can use ACCOUNTADMIN,
 --   SECURITYADMIN, ORGADMIN or USERADMIN.
 -- actions: 1) CREATE SESSION POLICY with short idle timeouts and ALTER ACCOUNT SET SESSION POLICY

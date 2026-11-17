@@ -12,7 +12,7 @@ import React from "react";
 import { ACCOUNT_COLUMN, Api, acctId, scopeHasAccount } from "../api";
 import { fmtCell, fmtDayShort, fmtInt, fmtMoney, isNumericValue } from "../format";
 import { CopyLinkButton } from "./hash_state";
-import { FixCopyButton } from "./fixcopy_button";
+import { FixCopyButton, FixSqlSection } from "./fixcopy_button";
 import { Names, Ref, TaskFocus, resolveName, useNames } from "./names";
 import { DimNotAppliedChip, dimAppliedFromScope } from "./filters";
 import { Badge, Card, STATUS_WORD, StatusPill, Tip, bandOf, bandPillKind } from "./primitives";
@@ -1347,7 +1347,8 @@ export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findi
   // Names.isReady() as a dep: an id column resolved via resolveName inside planColumns or
   // buildEntitySummary must recompute once names finish loading.
   const plan = React.useMemo(
-    () => planColumns(rawCols, rows, data && data.discount_pct, data && data.order_by, data && data.query_id),
+    () => planColumns(rawCols, rows, data && data.discount_pct, data && data.order_by, data && data.query_id,
+      data && data.header && data.header.entity_columns),
     [rawCols, rows, data && data.discount_pct, data && data.order_by, Names.isReady()]
   );
   const hasStatus = rawCols.some((c) => c.name === "status");
@@ -1433,6 +1434,7 @@ export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findi
         confidenceNote={header.confidence === "needs_confirmation" ? header.confidence_note : null}
         scopeBadge={data.scope && !scopeHasAccount(data.scope) ? <FindingScopeBadge scope={data.scope} /> : null}
       />
+      {isOkRows && header.fix_sql && <FixSqlSection template={header.fix_sql} rows={data.rows || []} />}
       <RelatedChecks next={header.next} findingsIndex={findingsIndex} onJumpTo={onJumpTo} />
 
       <div style={{ marginTop: 14 }}>

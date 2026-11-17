@@ -32,7 +32,7 @@
 .cxd-bar-row.click:hover .cxd-bar-name { color: var(--link); }
 .cxd-bar-row.click:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cxd-bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 14px; row-gap: 2px; font-size: 13px; line-height: 1.4; }
-.cxd-bar-name { min-width: 0; flex: 1 1 120px; color: var(--text); overflow-wrap: anywhere; }
+.cxd-bar-name { min-width: 0; flex: 1 1 120px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cxd-bar-val { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cxd-bar-val b { color: var(--text); font-weight: 600; }
 .cxd-track { display: block; height: 6px; border-radius: 3px; background: var(--surface-3); margin-top: 6px; overflow: hidden; }

@@ -152,6 +152,11 @@ export function reconciliationLine(recon: Row | null | undefined) {
     ? ` · spend ${fmtMoney(recon.spend_usd, 0)} = split ${fmtMoney(recon.billing_usd, 0)} + storage & transfer ${fmtMoney(recon.outside_split_usd, 0)}`
     : "";
   if (recon.reconciled) return { tone: "ok", text: `Ties to the bill: yes (${fmtMoney(recon.billing_usd, 0)} billed = ${fmtMoney(recon.rollup_usd, 0)} split)${outside}` };
+  // A gap under 0.1% of the bill is rounding and late rows, not a split that leaks spend.
+  const diff = Math.abs(numOrZero(recon.difference_usd));
+  if (diff < 0.001 * Math.abs(numOrZero(recon.billing_usd))) {
+    return { tone: "ok", text: `Ties to the bill: within ${fmtMoney(diff, 0)} (${fmtMoney(recon.billing_usd, 0)} billed, ${fmtMoney(recon.rollup_usd, 0)} split)${outside}` };
+  }
   return { tone: "crit", text: `Ties to the bill: off by ${fmtMoney(Math.abs(numOrZero(recon.difference_usd)), 0)} (${fmtMoney(recon.billing_usd, 0)} billed, ${fmtMoney(recon.rollup_usd, 0)} split)${outside}` };
 }
 

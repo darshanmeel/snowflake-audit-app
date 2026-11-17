@@ -6,14 +6,15 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.SESSIONS, SNOWFLAKE.ACCOUNT_USAGE.USERS
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition
--- params: :lookback_days (default 90) days of ACCESS_HISTORY it reads, counted back from the export date;
+-- params: :lookback_days (default 30) days of ACCESS_HISTORY it reads, counted back from the export date (the export
+--   sets it to its own window);
 --   :business_utc_offset (default 0) hours business time is ahead of UTC (e.g. 1 for Zurich in winter, -5
 --   for New York); :business_start_hour (default 7) local hour business hours start; :business_end_hour
 --   (default 19) local hour they end (Saturday and Sunday are off hours all day); :row_cap (default
 --   1000000) rows: the export keeps at most this many, newest hours first
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one person x object x role x client x statement type x UTC hour (usage_date and
+-- read_this: one row = one person x object x role x client x access kind (SELECT, DML, DDL) x UTC hour (usage_date and
 --   hour_utc). People are users whose TYPE is PERSON; service users, SYSTEM (tasks), users with no TYPE and
 --   dropped users are left out. queries, read_queries, write_queries and ddl_queries count distinct queries.
 --   is_off_hours is judged at :business_utc_offset; the page can shift the offset and recount without a
@@ -29,10 +30,10 @@
 --   the role cannot see it), so off-hours use cannot be told from none
 -- caveats: one offset for the whole account: daylight saving and people in other time zones read as off
 --   hours by an hour or more. ACCESS_HISTORY lags up to 3 hours.
-WITH -- ACCESS_HISTORY over :lookback_days flattened to one event per query x object x kind (read, write, ddl),
+WITH -- ACCESS_HISTORY over :lookback_days (30 by default, the export window) flattened to one event per query x object x kind (read, write, ddl),
 -- with the query's role and statement type, its session's client and the user's TYPE today. Columns of
 -- sf_acc_rows: query_id, query_start_time (UTC), user_name, kind, object_domain, object_id, object_name,
--- ddl_operation, statement_type (with ' (source)' when a write statement only read the object), role_name, client,
+-- ddl_operation, statement_type (SELECT for a read, DML for a write, DDL), role_name, client,
 -- user_type, via. via is 'procedure DB.S.P' when the query ran
 -- inside a CALL (the immediate one, ACCESS_HISTORY.parent_query_id; the outermost, root_query_id, when the parent
 -- is not a CALL) and 'streamlit DB.S.APP' when its QUERY_TAG names a Streamlit app (only the app name is read from the tag). sf_acc_seen holds access_rows.
@@ -104,9 +105,8 @@ sf_acc_ut AS (
 sf_acc_rows AS (
   SELECT DISTINCT r.query_id, r.query_start_time, r.user_name, r.kind, r.object_domain, r.object_id, r.object_name,
          r.ddl_operation,
-         -- an object only read by a write statement (INSERT ... SELECT FROM a view) is its source, not its target
-         IFF(r.kind = 'read' AND q.query_type IS NOT NULL AND q.query_type NOT IN ('SELECT', 'UNKNOWN', 'GET_FILES', 'CALL', 'DESCRIBE', 'SHOW'),
-             q.query_type || ' (source)', COALESCE(q.query_type, 'UNKNOWN')) AS statement_type,
+         -- the kind of access, not the exact command: fewer rows, and read, write and DDL still apart
+         CASE r.kind WHEN 'read' THEN 'SELECT' WHEN 'write' THEN 'DML' ELSE 'DDL' END AS statement_type,
          COALESCE(q.role_name, '(unknown role)') AS role_name,
          -- tasks run as SYSTEM with no session; other queries without one are said so, not "unknown"
          COALESCE(NULLIF(s.client, ''), IFF(r.user_name = 'SYSTEM', 'task', 'no session')) AS client,

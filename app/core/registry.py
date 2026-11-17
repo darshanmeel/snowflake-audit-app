@@ -111,7 +111,7 @@ class RegistryError(ValueError):
 _HEADER_FIELD_NAMES = (
     "query_id", "title", "domain", "reads", "requires", "params", "confidence",
     "confidence_note", "read_this", "healthy", "investigate_if", "actions", "next", "caveats",
-    "runnable", "empty_if", "not_assessed_reasons", "windowed", "pre", "money", "entity",
+    "runnable", "empty_if", "not_assessed_reasons", "windowed", "pre", "money", "entity", "fix_sql",
 )
 _FIELD_RE = re.compile(r"^--\s*(" + "|".join(_HEADER_FIELD_NAMES) + r")\s*:\s?(.*)$")
 # "code: words; code2: words2", the same shape as tools/header_schema.py's _REASON_RE.
@@ -237,6 +237,7 @@ class QuerySpec:
     not_assessed_reasons: dict   # {code: words} for the query's own not_assessed_reason column
     money: str | None = None     # the output column that is the check's headline money figure
     entity: dict | None = None   # {"noun", "columns"}: what one row is an instance of
+    fix_sql: str | None = None   # SQL to fix one flagged row, {column} filled from that row; never run
 
     def param_defaults(self) -> dict:
         """{name: default} for every declared param (period_days included when windowed)."""
@@ -299,6 +300,7 @@ def _load_manifest() -> list[QuerySpec]:
                     not_assessed_reasons=_parse_not_assessed_reasons(raw.get("not_assessed_reasons", "")),
                     money=entry.get("money"),
                     entity=entry.get("entity"),
+                    fix_sql=entry.get("fix_sql"),
                 )
             )
     return specs

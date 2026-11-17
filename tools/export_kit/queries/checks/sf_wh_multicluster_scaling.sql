@@ -12,18 +12,20 @@
 --   date; :queued_load_min (default 0.1) queued load min: value this check uses; :warn_queued_pct
 --   (default 5) queued pct: at or above this the row reads WARN; :crit_queued_pct (default 20) queued
 --   pct: at or above this the row reads CRITICAL; :low_extra_cluster_pct (default 5) low extra cluster
---   pct: value this check uses
+--   pct: value this check uses; :min_compute_usd (default 100) compute dollars in the window below which
+--   queueing alone never flags or asks for more clusters
 -- not_assessed_reasons: no_queries: no query ran on the warehouse in the window; no_load_history:
 --   queries ran but WAREHOUSE_LOAD_HISTORY has no rows for it in the window, so queueing is unknown
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one warehouse. min/max_clusters and scaling_policy are the current settings;
 --   max_cluster_seen is the highest cluster number any query or scaling event used. queued_pct = queued
---   load as a share of running plus queued load; extra_cluster_query_pct = share of queries run on
---   cluster 2+.
+--   load as a share of running plus queued load: a share of load time, not of queries;
+--   extra_cluster_query_pct = share of queries run on cluster 2+. A warehouse under :min_compute_usd is
+--   not told to add clusters, since more clusters raise spend.
 -- healthy: status = OK when queries rarely queue and min_clusters is 1
 -- investigate_if: WARN when queued_pct >= warn_queued_pct, min_clusters > 1, or ECONOMY policy queues;
---   CRITICAL when queued_pct >= crit_queued_pct
+--   CRITICAL when queued_pct >= crit_queued_pct; queueing counts only at :min_compute_usd or more
 -- actions: 1) SET MIN_CLUSTER_COUNT = 1 unless a fixed floor is needed, extra minimum clusters bill
 --   whenever the warehouse runs (config); 2) at the ceiling and queued, raise MAX_CLUSTER_COUNT or move
 --   a workload out (config, spend); 3) ECONOMY and queued, switch to STANDARD; STANDARD with rare
@@ -139,7 +141,9 @@ j AS (
          GREATEST(COALESCE(qh.max_query_cluster, 0), COALESCE(e.max_event_cluster, 0)) AS max_cluster_seen,
          l.running_query_hours, l.queued_query_hours, l.queued_hours, m.compute_credits,
          100 * l.queued_query_hours / NULLIF(l.running_query_hours + l.queued_query_hours, 0) AS queued_pct,
-         100 * qh.extra_cluster_queries / NULLIF(qh.query_count, 0) AS extra_cluster_query_pct
+         100 * qh.extra_cluster_queries / NULLIF(qh.query_count, 0) AS extra_cluster_query_pct,
+         -- unpriced: no $ floor can be judged, so queueing is judged as is
+         COALESCE(m.compute_credits * __CREDIT_PRICE__ >= :min_compute_usd, TRUE) AS material
   FROM warehouse_config c
   LEFT JOIN ld l ON l.warehouse_name = c.warehouse_name
   LEFT JOIN ev e ON e.warehouse_name = c.warehouse_name
@@ -149,9 +153,9 @@ j AS (
 h AS (
   SELECT j.*,
          CASE
-           WHEN max_clusters = 1 AND queued_pct >= :warn_queued_pct THEN 'ENABLE_MULTI_CLUSTER'
-           WHEN max_clusters > 1 AND max_cluster_seen >= max_clusters AND queued_pct >= :warn_queued_pct THEN 'RAISE_MAX_CLUSTERS'
-           WHEN scaling_policy = 'ECONOMY' AND queued_pct >= :warn_queued_pct THEN 'SWITCH_TO_STANDARD'
+           WHEN material AND max_clusters = 1 AND queued_pct >= :warn_queued_pct THEN 'ENABLE_MULTI_CLUSTER'
+           WHEN material AND max_clusters > 1 AND max_cluster_seen >= max_clusters AND queued_pct >= :warn_queued_pct THEN 'RAISE_MAX_CLUSTERS'
+           WHEN material AND scaling_policy = 'ECONOMY' AND queued_pct >= :warn_queued_pct THEN 'SWITCH_TO_STANDARD'
            WHEN min_clusters > 1 THEN 'LOWER_MIN_CLUSTERS'
            WHEN max_clusters > 1 AND scaling_policy = 'STANDARD' AND COALESCE(queued_pct, 0) < 1
                 AND extra_cluster_query_pct < :low_extra_cluster_pct AND extra_cluster_queries > 0 THEN 'TRY_ECONOMY'
@@ -172,7 +176,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, 
        CASE
          WHEN query_count = 0 THEN 'NOT_ASSESSED'
          WHEN running_query_hours IS NULL THEN 'NOT_ASSESSED'
-         WHEN queued_pct >= :crit_queued_pct THEN 'CRITICAL'
+         WHEN material AND queued_pct >= :crit_queued_pct THEN 'CRITICAL'
          WHEN scaling_hint IN ('ENABLE_MULTI_CLUSTER', 'RAISE_MAX_CLUSTERS', 'SWITCH_TO_STANDARD', 'LOWER_MIN_CLUSTERS') THEN 'WARN'
          ELSE 'OK'
        END AS status

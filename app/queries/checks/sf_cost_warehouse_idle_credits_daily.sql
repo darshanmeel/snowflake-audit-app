@@ -5,9 +5,9 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :warn_idle_usd (default 10) idle usd: at or above this the row reads WARN; :crit_idle_usd
---   (default 100) idle usd: at or above this the row reads CRITICAL; :warn_idle_pct (default 40) idle
---   pct: at or above this the row reads WARN
+--   date; :warn_idle_usd (default 50) idle usd in one warehouse day: at or above this the row reads
+--   WARN; :crit_idle_usd (default 500) the same that reads CRITICAL; :warn_idle_pct (default 40) idle
+--   pct of the day: at or above this, with at least a tenth of :warn_idle_usd, the row reads WARN
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one warehouse in one billed hour (UTC; day_of_week is ISO, 1 = Monday). status
@@ -16,7 +16,8 @@
 --   idle time (auto-suspend tails, gaps between queries, extra idle clusters).
 --   est_idle_context_usd_list is context, not waste: the warehouse's possible waste is counted once, in
 --   sf_wh_idle_minutes, and this per-day view is never added to it.
--- healthy: status = OK when a day's idle spend is small or a small part of that warehouse's day.
+-- healthy: status = OK when a day's idle spend is small or a small part of that warehouse's day; the
+--   auto-suspend tail after a few resumes stays under the line on its own.
 -- investigate_if: WARN when a day's idle is >= warn_idle_usd, or >= warn_idle_pct of the day with at
 --   least a tenth of that amount; CRITICAL when a day's idle is >= crit_idle_usd.
 -- actions: 1) look for the days and warehouses that repeat, and for days with no business load such as

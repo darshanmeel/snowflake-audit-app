@@ -745,6 +745,16 @@ def sensitive_names(b: _B) -> None:
         b.au("COLUMNS", table_catalog="SANDBOX_DB", table_schema="SCRATCH", table_name="LEADS", table_id=9101,
              column_id=9200 + i, column_name=col, data_type=typ, ordinal_position=i + 1, is_nullable="YES",
              kind="COLUMN", deleted=None)
+    # the table they live in, and a view over it whose EMAIL column must not count a second time
+    for tid, name, kind in ((9101, "LEADS", "BASE TABLE"), (9102, "LEADS_V", "VIEW")):
+        b.au("TABLES", table_id=tid, table_name=name, table_schema_id=9100, table_schema="SCRATCH",
+             table_catalog_id=9099, table_catalog="SANDBOX_DB", table_owner="DATA_ADMIN", table_type=kind,
+             is_transient="NO", row_count=100, bytes=1024 ** 2 if kind == "BASE TABLE" else None, retention_time=1,
+             created=_ts(b.back(30), 9), last_altered=_ts(b.back(1), 9), last_ddl=_ts(b.back(30), 9),
+             last_ddl_by="DATA_ADMIN", is_iceberg="NO", is_dynamic="NO", is_hybrid="NO")
+    b.au("COLUMNS", table_catalog="SANDBOX_DB", table_schema="SCRATCH", table_name="LEADS_V", table_id=9102,
+         column_id=9210, column_name="CONTACT_EMAIL", data_type="TEXT", ordinal_position=1, is_nullable="YES",
+         kind="COLUMN", deleted=None)
 
 
 def policy_hits(b: _B) -> None:

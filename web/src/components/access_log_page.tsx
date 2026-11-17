@@ -28,7 +28,7 @@ const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const ADMIN = new Set(["ACCOUNTADMIN", "SECURITYADMIN", "ORGADMIN", "GLOBALORGADMIN", "SYSADMIN", "USERADMIN"]);
 const AdminChip = ({ roles }: { roles: any }) => String(roles || "").split(", ").some((r) => ADMIN.has(r))
   ? <span className="al-chip hi" title="A system admin role: use a role made for the job">admin role</span> : null;
-const WRITES = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "COPY", "CREATE_TABLE_AS_SELECT", "TRUNCATE_TABLE", "UNLOAD", "MULTI_TABLE_INSERT"]);
+const WRITES = new Set(["DML", "INSERT", "UPDATE", "DELETE", "MERGE", "COPY", "CREATE_TABLE_AS_SELECT", "TRUNCATE_TABLE", "UNLOAD", "MULTI_TABLE_INSERT"]);
 
 let start: { section: Section; object: string } = { section: "overview", object: "" };
 /** Open the Access log on one object, from another page (the page mounts fresh on navigation). */
@@ -88,7 +88,7 @@ function Name({ fqn, sens, onClick }: { fqn: any; sens?: any; onClick?: () => vo
 function Chips({ list }: { list: any }) {
   const items = String(list || "").split(", ").filter(Boolean);
   if (!items.length) return <span className="al-meta">–</span>;
-  return <span className="al-chips">{items.map((x) => <span key={x} className={`al-chip${WRITES.has(x) ? " w" : /^(CREATE|ALTER|DROP|RENAME)/.test(x) && !WRITES.has(x) ? " dd" : ""}`}>{x}</span>)}</span>;
+  return <span className="al-chips">{items.map((x) => <span key={x} className={`al-chip${WRITES.has(x) ? " w" : /^(DDL|CREATE|ALTER|DROP|RENAME)/.test(x) && !WRITES.has(x) ? " dd" : ""}`}>{x}</span>)}</span>;
 }
 
 /** Per-day stacked columns from {name, values: {day: n}} series; every day of the window is drawn. */
@@ -144,28 +144,6 @@ function ByCard({ by, scope }: { by: any; scope: string }) {
       })}
       {rows.length > 8 && <div className="al-meta">{`Top 8 of ${fmtInt(rows.length)}`}</div>}
       <div className="al-key"><span><i style={{ background: "var(--c1)" }} />Writes (DML)</span><span><i style={{ background: "var(--c2)" }} />Reads</span><span><i style={{ background: "var(--c3)" }} />DDL</span></div>
-    </Card>
-  );
-}
-
-function StatementsCard({ rows, scope }: { rows: Row[]; scope: string }) {
-  const max = Math.max(1, ...rows.map((r) => numOrZero(r.queries)));
-  return (
-    <Card title="Statement kinds" sub={`Queries per statement type · ${scope}`}>
-      {rows.slice(0, 12).map((r) => {
-        const k = numOrZero(r.ddl) ? "d" : numOrZero(r.writes) ? "w" : "r";
-        return (
-          <div key={String(r.k)} className="al-strow">
-            <span className={`al-dot ${k}`} />
-            <span className="al-mono sm" title={String(r.k)}>{String(r.k)}</span>
-            <span className="al-bar"><i className={k} style={{ width: `${(100 * numOrZero(r.queries)) / max}%` }} /></span>
-            <span className="al-num">{fmtInt(numOrZero(r.queries))}</span>
-            <span className="al-meta al-r">{`${fmtInt(numOrZero(r.objects))} obj · ${fmtInt(numOrZero(r.combos))} combos`}</span>
-          </div>
-        );
-      })}
-      {rows.length > 12 && <div className="al-meta">{`Top 12 of ${fmtInt(rows.length)} statement types`}</div>}
-      <div className="al-key"><span><i style={{ background: "var(--c1)" }} />Write</span><span><i style={{ background: "var(--c2)" }} />Read</span><span><i style={{ background: "var(--c3)" }} />DDL</span></div>
     </Card>
   );
 }
@@ -378,7 +356,6 @@ function Overview({ p, off, s, go }: { p: ApPageProps; off: number; s: Row; go: 
 
       <div className="al-split al-split2">
         <ByCard by={d.by} scope="all objects" />
-        <StatementsCard rows={d.statements || []} scope="all objects" />
       </div>
 
       {d.hours_available && hours.length > 0 && (
@@ -540,7 +517,6 @@ function ObjectView({ p, off, name, onPick, go, otype, setOtype }: { p: ApPagePr
           )}
           <div className="al-split al-split2">
             <ByCard by={d.by} scope="this object" />
-            <StatementsCard rows={d.statements} scope="this object" />
           </div>
           {roles.length > 0 && (
             <Card title="Role × client" sub="Queries in each cell · row and column totals">
@@ -555,7 +531,7 @@ function ObjectView({ p, off, name, onPick, go, otype, setOtype }: { p: ApPagePr
               </table>
             </Card>
           )}
-          <Card title="Queries by statement type" sub={`Per day · ${range(d.start, d.end)} · ${fmtInt(total)} queries`}>
+          <Card title="Queries by kind of access" sub={`Per day · ${range(d.start, d.end)} · ${fmtInt(total)} queries`}>
             <div className="al-tiles">
               <Tile l="DML · writes" v={<>{fmtInt(numOrZero(t.writes))} <small className="al-pct">{`${pct(numOrZero(t.writes), total)}%`}</small></>} s="INSERT · MERGE · COPY · UPDATE" />
               <Tile l="Reads" v={<>{fmtInt(numOrZero(t.reads))} <small className="al-pct">{`${pct(numOrZero(t.reads), total)}%`}</small></>} s="SELECT · CTAS source · UNLOAD" />
@@ -573,7 +549,7 @@ function ObjectView({ p, off, name, onPick, go, otype, setOtype }: { p: ApPagePr
             </div>
           </Card>
           <Card title={`Queries per day, by ${split === "action" ? "read / write / DDL" : split}`} sub="Every day of the window · the top 4 and Other"
-            right={<Seg label="Split by" value={split} options={[["user", "User"], ["role", "Role"], ["client", "Client"], ["statement", "Statement"], ["action", "R / W / DDL"]]} onPick={setSplit} />}>
+            right={<Seg label="Split by" value={split} options={[["user", "User"], ["role", "Role"], ["client", "Client"], ["action", "R / W / DDL"]]} onPick={setSplit} />}>
             {pd && <Columns days={pd.days} series={pd.series} n={pd.series.length + 1} unitLabel="queries / day" ariaLabel="Queries per day" />}
           </Card>
           <Card title="Who used it" sub={`One row per user, role and client · off hours at ${utc(off)}, people only`}
@@ -676,7 +652,7 @@ function PersonView({ p, off, s, name, onPick, go }: { p: ApPageProps; off: numb
             </Card>
           )}
           <Card title={`Queries per day, by ${split === "action" ? "read / write / DDL" : split}`} sub="Every day of the window · the top 4 and Other"
-            right={<Seg label="Split by" value={split} options={[["object", "Object"], ["role", "Role"], ["client", "Client"], ["statement", "Statement"], ["action", "R / W / DDL"]]} onPick={setSplit} />}>
+            right={<Seg label="Split by" value={split} options={[["object", "Object"], ["role", "Role"], ["client", "Client"], ["action", "R / W / DDL"]]} onPick={setSplit} />}>
             {pd && <Columns days={pd.days} series={pd.series} n={pd.series.length + 1} unitLabel="queries / day" ariaLabel="Queries per day" />}
           </Card>
           <div className="al-split al-split2">

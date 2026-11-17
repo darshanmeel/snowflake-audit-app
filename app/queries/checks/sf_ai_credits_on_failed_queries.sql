@@ -1,5 +1,5 @@
 -- query_id: sf_ai_credits_on_failed_queries
--- title: Cortex AI credits spent on queries that failed, timed out or were cancelled
+-- title: Cortex AI credits spent on queries that failed or timed out
 -- domain: serving_ai   tier: standard
 -- entity: AI callers = user_name, function_name, model_name, warehouse_name
 -- money: est_wasted_usd_list
@@ -8,7 +8,7 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :warn_usd (default 10) failed usd: at or above this the row reads WARN; :crit_usd (default 100)
+--   date; :warn_usd (default 100) failed usd: at or above this the row reads WARN; :crit_usd (default 1000)
 --   failed usd: at or above this the row reads CRITICAL; :min_failed_pct (default 2) failed pct of the
 --   row's AI credits: least a row needs before it can flag
 -- empty_if: view_missing, role_cannot_see, no_activity
@@ -18,9 +18,11 @@
 --   cannot be priced
 -- read_this: one row = one user x warehouse x AI function x model with AI credits on statements that did
 --   not succeed. Cortex bills the tokens it processed even when the statement fails or is cancelled
---   later. failed_credits splits into cancelled (error 604), timed_out (error 630) and error (any other
---   code; top_error_code is the commonest). failed_pct is the share of the row's AI credits in the window.
---   Warehouse time of the same statements is in cost_failed_statement_waste, never added here.
+--   later. failed_credits splits into timed_out (error 630) and error (any other code; top_error_code is
+--   the commonest). Cancelled statements (error 604) are shown (cancelled_credits, est_canceled_usd_list)
+--   and NOT counted, the same rule as cost_failed_statement_waste: cancelling a runaway batch is often the
+--   fix. failed_pct is the share of the row's AI credits in the window. Warehouse time of the same
+--   statements is in cost_failed_statement_waste, never added here.
 -- healthy: status = OK when little AI spend is lost to failed statements.
 -- investigate_if: WARN when failed credits cost >= warn_usd and are >= min_failed_pct of the row's AI
 --   spend; CRITICAL at crit_usd.
@@ -66,14 +68,15 @@ j AS (
 g AS (
   SELECT user_id, warehouse_id, function_name, model_name,
          SUM(credits) AS ai_credits,
-         SUM(IFF(failed, credits, 0)) AS failed_credits,
+         -- cancelled is shown, not counted, as in cost_failed_statement_waste
+         SUM(IFF(failed AND outcome <> 'cancelled', credits, 0)) AS failed_credits,
          SUM(IFF(outcome = 'cancelled', credits, 0)) AS cancelled_credits,
          SUM(IFF(outcome = 'timed_out', credits, 0)) AS timed_out_credits,
          SUM(IFF(outcome = 'error', credits, 0)) AS error_credits,
-         COUNT(DISTINCT IFF(failed, query_id, NULL)) AS failed_queries,
+         COUNT(DISTINCT IFF(failed AND outcome <> 'cancelled', query_id, NULL)) AS failed_queries,
          COUNT(DISTINCT query_id) AS ai_queries,
          MODE(IFF(outcome = 'error', error_code, NULL)) AS top_error_code,
-         MAX_BY(IFF(failed, query_id, NULL), IFF(failed, credits, NULL)) AS costliest_failed_query_id
+         MAX_BY(IFF(failed AND outcome <> 'cancelled', query_id, NULL), IFF(failed AND outcome <> 'cancelled', credits, NULL)) AS costliest_failed_query_id
   FROM j
   GROUP BY user_id, warehouse_id, function_name, model_name
   HAVING SUM(IFF(failed, credits, 0)) > 0
@@ -92,7 +95,7 @@ n AS (
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, user_name, warehouse_id, warehouse_name,
        function_name, model_name, ai_queries, failed_queries, ai_credits, failed_credits, cancelled_credits,
        timed_out_credits, error_credits, failed_pct, top_error_code, costliest_failed_query_id,
-       failed_usd AS est_wasted_usd_list,
+       failed_usd AS est_wasted_usd_list, cancelled_credits * __AI_CREDIT_PRICE__ AS est_canceled_usd_list,
        IFF(__AI_CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        CASE WHEN __AI_CREDIT_PRICE__ IS NULL THEN 'unpriced' END AS not_assessed_reason,
        CASE

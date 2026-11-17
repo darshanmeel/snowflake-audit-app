@@ -49,7 +49,7 @@ export interface WasteEntry {
   /** A flagged-only check that still carries its own $ (a saving, spend or context figure shown on
    * its own page): never counted here, but the page says where the figure lives. */
   ownMoney: { usd: number; kind: string; perMonth: boolean } | null;
-  /** Storage only: the part of `usd` on tables another storage check prices higher (counted there). */
+  /** The part of `usd` on objects (tables, warehouses) another check prices higher (counted there). */
   overlapUsd: number;
   /** Ran, but the export had no price for its $ column: its figure is "–", never $0. */
   unpriced: boolean;
@@ -152,7 +152,7 @@ export function wasteTotal(worklist: WasteEntry[] | null | undefined, belowFloor
     const priced = ran.filter((w) => w.usd != null);
     // Flagged checks with no figure of this unit's kind: a total of the rest would read $0 or too low.
     const unpriced = ran.filter((w) => w.isFlagged && w.usd == null).length;
-    // A table two storage checks both name is counted once, at the larger $ (the API marks the rest).
+    // A table (or warehouse) two checks both name is counted once, at the larger $ (the API marks the rest).
     const overlapUsd = priced.reduce((s, w) => s + w.overlapUsd, 0);
     return {
       usd: priced.length === 0 && unpriced > 0 ? null : priced.reduce((s, w) => s + (w.usd as number), 0) - overlapUsd,
@@ -213,6 +213,6 @@ export function useWasteTopRows(worklist: WasteEntry[] | null | undefined, filte
 }
 
 // The one line a storage total carries when checks name the same table: what it left out.
-export function overlapNote(fig: { usd: number | null; overlapUsd?: number } | null | undefined, fmt: (v: number) => string): string | null {
-  return fig && fig.usd != null && (fig.overlapUsd || 0) > 0 ? `Each table counted once: ${fmt(fig.overlapUsd as number)} where checks overlap is left out.` : null;
+export function overlapNote(fig: { usd: number | null; overlapUsd?: number } | null | undefined, fmt: (v: number) => string, noun = "table"): string | null {
+  return fig && fig.usd != null && (fig.overlapUsd || 0) > 0 ? `Each ${noun} counted once: ${fmt(fig.overlapUsd as number)} where checks overlap is left out.` : null;
 }

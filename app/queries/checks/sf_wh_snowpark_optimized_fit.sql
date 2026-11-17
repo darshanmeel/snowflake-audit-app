@@ -6,6 +6,7 @@
 -- entity: warehouses = warehouse_id
 -- pre: SHOW WAREHOUSES
 -- empty_if: role_cannot_see, no_activity
+-- fix_sql: ALTER WAREHOUSE {warehouse_name|ident} SUSPEND; ALTER WAREHOUSE {warehouse_name|ident} SET WAREHOUSE_TYPE = 'STANDARD';
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY,
 --   SHOW WAREHOUSES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES

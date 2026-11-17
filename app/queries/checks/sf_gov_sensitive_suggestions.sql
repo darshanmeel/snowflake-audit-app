@@ -1,9 +1,9 @@
 -- query_id: sf_gov_sensitive_suggestions
 -- title: Columns whose names look sensitive but carry no sensitive tag
 -- domain: governance_access   tier: deep
--- entity: columns = database_name, schema_name, table_name, column_name
+-- entity: name-matched columns = database_name, schema_name, table_name, column_name
 -- windowed: no
--- reads: SNOWFLAKE.ACCOUNT_USAGE.COLUMNS, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES,
+-- reads: SNOWFLAKE.ACCOUNT_USAGE.COLUMNS, SNOWFLAKE.ACCOUNT_USAGE.TABLES, SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES,
 --   SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :row_cap (default 200000) rows: the export keeps at most this many, identifiers first
@@ -17,8 +17,9 @@
 --   quasi-identifiers that are often harmless (CITY, AGE). Snowflake classification, which reads the data,
 --   confirms it.
 -- healthy: status = OK when nothing that looks like an identifier is untagged.
--- investigate_if: WARN for an untagged column that looks like an IDENTIFIER or SENSITIVE with high or
---   medium confidence or a credential; OK for the rest, listed as a suggestion.
+-- investigate_if: WARN for an untagged column of a live table whose name is an unambiguous IDENTIFIER or
+--   SENSITIVE (high confidence) or a credential; OK for the rest (medium and low), listed as a suggestion.
+--   Views and dropped tables are left out.
 -- actions: 1) run Snowflake classification on the tables listed (CALL SYSTEM$CLASSIFY with auto_tag, or
 --   a classification profile on the database) so the system tags are set from the data (serverless
 --   credits, spend); 2) put masking policies on the classification tags (config)
@@ -58,6 +59,8 @@ cols AS (
   SELECT UPPER(c.table_catalog) AS database_name, UPPER(c.table_schema) AS schema_name,
          UPPER(c.table_name) AS table_name, c.table_id, UPPER(c.column_name) AS column_name, c.data_type
   FROM SNOWFLAKE.ACCOUNT_USAGE.COLUMNS c
+  -- live tables that hold data: a view's columns repeat its base table's, a dropped table's are gone
+  JOIN SNOWFLAKE.ACCOUNT_USAGE.TABLES t ON t.table_id = c.table_id AND t.deleted IS NULL AND t.table_type <> 'VIEW'
   WHERE c.deleted IS NULL
     AND UPPER(c.table_catalog) <> 'SNOWFLAKE' AND UPPER(c.table_schema) <> 'INFORMATION_SCHEMA'
 ),
@@ -73,7 +76,8 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, m.database_name, m.schema
        m.table_id, m.column_name, m.data_type, m.category AS suggested_category, m.privacy_category,
        m.confidence,
        CASE WHEN m.category = 'CREDENTIAL' THEN 'WARN'
-            WHEN m.privacy_category IN ('IDENTIFIER', 'SENSITIVE') AND m.confidence IN ('high', 'medium') THEN 'WARN'
+            -- a medium name (CUSTOMER_NAME, ADDRESS, ACCOUNT_NO) is often a company or system value: listed, not flagged
+            WHEN m.privacy_category IN ('IDENTIFIER', 'SENSITIVE') AND m.confidence = 'high' THEN 'WARN'
             ELSE 'OK' END AS status
 FROM matched m
 -- the include lists the columns that already carry a sensitive tag

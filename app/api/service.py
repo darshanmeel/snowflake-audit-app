@@ -196,6 +196,9 @@ def substitute_header_params(spec: registry.QuerySpec, window_days: int | None =
         "healthy": substitute_params(spec.healthy, resolved),
         "investigate_if": substitute_params(spec.investigate_if, resolved),
         "actions": [substitute_params(a, resolved) for a in (spec.actions or [])],
+        "fix_sql": spec.fix_sql,
+        # what one row is about: the tables lead with these columns
+        "entity_columns": list((spec.entity or {}).get("columns") or []),
         "not_assessed_reasons": {
             code: substitute_params(words, resolved)
             for code, words in (spec.not_assessed_reasons or {}).items()
@@ -810,15 +813,74 @@ def _list_findings_uncached(
 # table also frees its Time Travel and Fail-safe, so a monthly total keeps each table's largest $ once.
 _STORAGE_TABLE_CHECKS = (
     "sf_storage_unused_tables", "sf_use_unused_clones", "sf_storage_dropped_not_purged",
-    "sf_storage_failsafe_on_staging", "sf_storage_churn_unread",
+    "sf_storage_failsafe_on_staging", "sf_storage_churn_unread", "sf_storage_retention_policy",
 )
+# Resizing savings on one warehouse are alternatives (a size down, sharing it, a standard type):
+# a total keeps each warehouse's largest saving once.
+_WAREHOUSE_SAVING_CHECKS = ("sf_wh_oversized", "sf_wh_consolidation_candidates", "sf_wh_snowpark_optimized_fit",
+                            "sf_wh_resize_left_upsized")
+# A database-grain row that prices its tables in one "table_id:usd,..." column instead of a table_id.
+_TABLE_USD_LIST_COLUMN = "over_policy_table_usd"
+_TABLE_USD_LIST_CLIP = 8000  # the LEFT(..., 8000) in sf_storage_retention_policy
+
+
+def _id_key(v) -> str:
+    """An id as one key whether it was read as 5904, 5904.0 or "5904"."""
+    try:
+        return str(int(float(v)))
+    except (TypeError, ValueError):
+        return str(v).strip()
+
+
+def _table_keys(df: pd.DataFrame, col: str):
+    """(table key, $) per flagged table: the table_id column, or a per-table "id:usd" list."""
+    if "table_id" in df.columns:
+        for tid, v in zip(df["table_id"], df[col]):
+            if not pd.isna(tid) and not pd.isna(v):
+                yield _id_key(tid), float(v)
+    elif _TABLE_USD_LIST_COLUMN in df.columns:
+        for cell in df[_TABLE_USD_LIST_COLUMN]:
+            parts = ("" if pd.isna(cell) else str(cell)).split(",")
+            if len(str(cell)) >= _TABLE_USD_LIST_CLIP:
+                parts = parts[:-1]  # clipped in Snowflake: the last entry may be cut short
+            for part in parts:
+                tid, _, v = part.partition(":")
+                try:
+                    yield _id_key(tid), float(v)
+                except ValueError:
+                    continue
+
+
+def _warehouse_keys(df: pd.DataFrame, col: str):
+    """(warehouse key, $) per flagged warehouse: its name (every check has it), else its id."""
+    if "warehouse_name" in df.columns:
+        names = df["warehouse_name"]
+    elif "warehouse" in df.columns:
+        # "NAME (id)", as the resize check labels it
+        names = df["warehouse"].map(lambda s: None if pd.isna(s) or str(s).startswith("unknown (") else str(s).rsplit(" (", 1)[0])
+    else:
+        names = pd.Series([None] * len(df), index=df.index)
+    ids = df["warehouse_id"] if "warehouse_id" in df.columns else pd.Series([None] * len(df), index=df.index)
+    for name, wid, v in zip(names, ids, df[col]):
+        if pd.isna(v) or (pd.isna(name) and pd.isna(wid)):
+            continue
+        yield (f"name:{str(name).upper()}" if not pd.isna(name) else f"id:{_id_key(wid)}"), float(v)
 
 
 def _mark_storage_overlap(rows, window_days, account_ids, env, attributes, tag, owner, dims) -> None:
-    """Set money.overlap_usd / overlap_tables on each storage check: the $ of its flagged tables that
-    another storage check prices higher, so a total subtracts it and counts every table once."""
-    per_table: dict[tuple[str, str], list[tuple[float, str]]] = {}
-    priced = [r for r in rows if r.query_id in _STORAGE_TABLE_CHECKS and r.money and r.money.get("kind") == "saving_month"
+    """Set money.overlap_usd / overlap_tables where checks price the same object: the storage checks
+    per table (a month figure), the warehouse saving checks per warehouse (a window figure)."""
+    _mark_overlap(rows, _STORAGE_TABLE_CHECKS, "saving_month", _table_keys,
+                  window_days, account_ids, env, attributes, tag, owner, dims)
+    _mark_overlap(rows, _WAREHOUSE_SAVING_CHECKS, "saving", _warehouse_keys,
+                  window_days, account_ids, env, attributes, tag, owner, dims)
+
+
+def _mark_overlap(rows, check_ids, kind, keys_of, window_days, account_ids, env, attributes, tag, owner, dims) -> None:
+    """Each object two checks of `check_ids` both flag keeps its largest $ once; the rest is the other
+    checks' money.overlap_usd (overlap_tables = how many objects), so a total subtracts it."""
+    per_obj: dict[tuple[str, str], list[tuple[float, str]]] = {}
+    priced = [r for r in rows if r.query_id in check_ids and r.money and r.money.get("kind") == kind
               and r.money.get("basis") == "flagged" and r.money.get("usd") is not None]
     if len(priced) < 2:
         return
@@ -830,17 +892,16 @@ def _mark_storage_overlap(rows, window_days, account_ids, env, attributes, tag, 
         except (duckdb.Error, OSError):
             continue
         df = out.df
-        if out.outcome != OUTCOME_OK_ROWS or col not in df.columns or "table_id" not in df.columns:
+        if out.outcome != OUTCOME_OK_ROWS or col not in df.columns:
             continue
         if "is_total_row" in df.columns:
             df = df[~df["is_total_row"].fillna(False).astype(bool)]
         accts = df["account_id"] if "account_id" in df.columns else pd.Series([None] * len(df), index=df.index)
-        for acct, tid, v in zip(accts, df["table_id"], df[col]):
-            if pd.isna(tid) or pd.isna(v):
-                continue
-            per_table.setdefault((str(acct), str(tid)), []).append((float(v), row.query_id))
+        for acct, sub in df.groupby(accts.astype(str), sort=False, dropna=False):
+            for key, v in keys_of(sub, col):
+                per_obj.setdefault((acct, key), []).append((v, row.query_id))
     overlap: dict[str, list[float]] = {}
-    for vals in per_table.values():
+    for vals in per_obj.values():
         if len(vals) < 2:
             continue
         keep = max(range(len(vals)), key=lambda i: vals[i][0])

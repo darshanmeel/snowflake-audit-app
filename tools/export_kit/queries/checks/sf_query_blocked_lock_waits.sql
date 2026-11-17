@@ -14,7 +14,9 @@
 -- read_this: one row = one locked object (from LOCK_WAIT_HISTORY), plus an '(object not recorded)' row
 --   for blocked statements with no lock record. blocked_minutes =
 --   QUERY_HISTORY.transaction_blocked_time of the waiting statements; max_wait_minutes = longest single
---   wait; blockers = distinct blocking queries seen.
+--   wait; blockers = distinct blocking queries seen. A statement that waited on several objects counts
+--   its whole wait under each, so blocked_minutes does not add up across rows;
+--   account_blocked_minutes (the same on every row) counts each blocked statement once.
 -- healthy: status = OK when total blocked time stays under warn_wait_minutes
 -- investigate_if: WARN when blocked_minutes >= warn_wait_minutes; CRITICAL when >= crit_wait_minutes or
 --   one wait >= crit_max_wait_minutes
@@ -32,7 +34,10 @@ WITH qh AS (
     AND transaction_blocked_time > 0
 ),
 lw AS (
-  SELECT query_id, TO_VARCHAR(object_id) AS object_id, object_name, lock_type,
+  -- database.schema.table, so the same table name in two databases reads apart (hybrid tables have no schema)
+  SELECT query_id, TO_VARCHAR(object_id) AS object_id,
+         COALESCE(database_name || '.' || schema_name || '.' || object_name, database_name || '.' || object_name, object_name) AS object_name,
+         lock_type,
          DATEDIFF(second, requested_at, acquired_at) AS wait_s, blocker_queries
   FROM SNOWFLAKE.ACCOUNT_USAGE.LOCK_WAIT_HISTORY
   WHERE requested_at >= DATEADD(day, -:period_days - 1, __AS_OF_DATE__) AND requested_at < __AS_OF_DATE__
@@ -48,6 +53,22 @@ j AS (
          q.query_id, q.warehouse_id, q.warehouse_name, q.user_name, q.query_type,
          q.transaction_blocked_time, l.wait_s, l.blocker_query_id, q.start_time
   FROM qh q LEFT JOIN lwq l ON l.query_id = q.query_id
+),
+bq AS (
+  -- the blocking statements: who ran them and what they were
+  SELECT query_id, user_name AS blocker_user_name, query_type AS blocker_type,
+         LEFT(query_parameterized_hash, 8) AS blocker_shape
+  FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+  WHERE start_time >= DATEADD(day, -:period_days - 1, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+    AND query_id IN (SELECT blocker_query_id FROM lwq WHERE blocker_query_id IS NOT NULL)
+),
+top_b AS (
+  -- per object, the blocker that made the most statements wait, and who waited on it most
+  SELECT j.object_id, bq.blocker_user_name, bq.blocker_type, bq.blocker_shape,
+         COUNT(DISTINCT j.query_id) AS blocked_by_top, MODE(j.user_name) AS waiting_user_name
+  FROM j JOIN bq ON bq.query_id = j.blocker_query_id
+  GROUP BY 1, 2, 3, 4
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY j.object_id ORDER BY COUNT(DISTINCT j.query_id) DESC, bq.blocker_user_name) = 1
 ),
 g AS (
   SELECT object_id, MAX(object_name) AS object_name, MAX(lock_type) AS lock_type,
@@ -69,6 +90,11 @@ g AS (
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, object_id, object_name, lock_type,
        warehouses AS warehouse_name, blocked_statements, blocked_ms / 60000 AS blocked_minutes,
        max_wait_minutes, blockers, blocked_users, main_query_type, last_seen,
+       t.blocker_user_name AS top_blocker_user_name, t.blocker_type AS top_blocker_type,
+       t.blocker_shape AS top_blocker_shape, t.blocked_by_top, t.waiting_user_name AS top_waiting_user_name,
+       -- once per blocked statement: one that waited on two objects is in both rows, but once here
+       (SELECT SUM(transaction_blocked_time) FROM qh) / 60000 AS account_blocked_minutes,
+       (SELECT COUNT(*) FROM qh) AS account_blocked_statements,
        CAST(NULL AS VARCHAR) AS not_assessed_reason,
        CASE
          WHEN blocked_ms / 60000 >= :crit_wait_minutes OR max_wait_minutes >= :crit_max_wait_minutes THEN 'CRITICAL'
@@ -76,4 +102,5 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, object_id, obj
          ELSE 'OK'
        END AS status
 FROM g
+LEFT JOIN top_b t USING (object_id)
 ORDER BY blocked_minutes DESC

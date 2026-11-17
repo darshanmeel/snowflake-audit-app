@@ -77,6 +77,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, billing_origin
            THEN 'NOT_ASSESSED'
          WHEN unpriced_rows > 0 THEN 'NOT_ASSESSED'
          WHEN GREATEST(cur_usd, prev_usd) < :min_spend_usd THEN 'OK'
+         -- a rise too small to matter next to the account's spend
+         WHEN cur_usd - prev_usd < :min_change_share_pct / 100 * acct_cur_usd THEN 'OK'
          WHEN prev_usd = 0 THEN 'WARN'
          WHEN 100 * (cur_usd - prev_usd) / prev_usd >= :crit_increase_pct THEN 'CRITICAL'
          WHEN 100 * (cur_usd - prev_usd) / prev_usd >= :warn_increase_pct THEN 'WARN'
@@ -85,5 +87,5 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, billing_origin
        CASE WHEN first_usage_date IS NULL OR first_usage_date > DATEADD(day, -2 * :period_days, __AS_OF_DATE__)
               THEN 'previous_window_not_covered'
             WHEN unpriced_rows > 0 THEN 'unpriced' END AS not_assessed_reason
-FROM by_product CROSS JOIN coverage
+FROM (SELECT b.*, SUM(cur_usd) OVER () AS acct_cur_usd FROM by_product b) CROSS JOIN coverage
 ORDER BY est_change_usd_list DESC NULLS LAST

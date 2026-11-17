@@ -25,7 +25,7 @@
 --   and Snowpipe credits of objects in it; est_storage_usd_window = its average database + Fail-safe
 --   bytes priced for the days of the window. est_total_usd_list adds the three. '(no database)'
 --   collects queries run with no current database set. Schema rows carry query credits only, so they do
---   not add up to the database row.
+--   not add up to the database row; is_alt_basis marks them, so the money figure is the database rows'.
 -- healthy: status = OK when no database takes most of the spend and little query spend lacks a
 --   database.
 -- investigate_if: WARN when a database is >= warn_share_pct of total spend (and >= min_spend_usd), or
@@ -121,6 +121,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, row_kind, data
        storage_usd AS est_storage_usd_window,
        IFF(row_kind = 'database', total_usd, NULL) AS est_total_usd_list,
        IFF(row_kind = 'database', 100 * total_usd / NULLIF(all_usd, 0), NULL) AS share_of_total_pct,
+       -- a schema row repeats part of its database's query credits and has no total: never in the $ or its unpriced count
+       row_kind = 'schema' AS is_alt_basis,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        IFF(__STORAGE_PRICE_TB_MONTH__ IS NULL, 'unpriced', 'priced') AS storage_price_basis,
        CASE WHEN __CREDIT_PRICE__ IS NULL THEN 'unpriced' END AS not_assessed_reason,

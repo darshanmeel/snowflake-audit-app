@@ -10,7 +10,6 @@
 # compare. Numbers only. Next export.
 # sf_use_access_log:
 #   bucket_hours: 24
-#   lookback_days: 90
 # sf_use_access_hours:
 #   business_utc_offset: 0
 #   business_start_hour: 7

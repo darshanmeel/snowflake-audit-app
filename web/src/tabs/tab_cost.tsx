@@ -31,13 +31,17 @@ import { NO_PRICE_LEDE, NO_PRICE_READING, isUnpricedAgg, notAssessedText } from 
 import { KpiRow, scrollToAnchor, windowShortLabel, windowSpan } from "../components/overview_tile";
 import { DAY_KINDS, dayKindOf, fillGaps, sumPick } from "./tab_overview";
 import { withoutTotalRows } from "./tab_area";
+import { MoverBySwitch, moverBar } from "../components/movers";
+import type { MoverBy } from "../components/movers";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import "../styles/css/p_shared_tabs.css";
 import "../styles/css/p_cost_mlai.css";
 
 type MonthBar = ReturnType<typeof buildMonthBars>[number];
+// the invoice check's settle_days default: its last days are left out while the org views settle
+const INVOICE_SETTLE_DAYS = 3;
 type Grid = number[][];
-interface ForecastFigures { projected: number | null; lastMonth: number | null; monthToDate: number | null }
+interface ForecastFigures { projected: number | null; lastMonth: number | null; monthToDate: number | null; perDayVsLastPct: number | null }
 
 export function costGridMax(grid: Grid | null | undefined) {
   let m = 0;
@@ -56,11 +60,12 @@ export function forecastFigures(rows: Row[] | null | undefined, discountPct: any
   const use = totals.length ? totals : rows;
   const keep = 1 - numOrZero(discountPct);
   const scaled = (v: number | null | undefined) => (v == null ? null : v * keep);
-  return {
-    projected: scaled(sumPick(use, ["est_projected_usd_list"])),
-    lastMonth: scaled(sumPick(use, ["est_last_month_usd_list"])),
-    monthToDate: scaled(sumPick(use, ["est_month_to_date_usd_list"])),
-  };
+  const projected = scaled(sumPick(use, ["est_projected_usd_list"]));
+  const lastMonth = scaled(sumPick(use, ["est_last_month_usd_list"]));
+  // per day, as the check judges it, so a 30-day month is not read as lower than a 31-day one
+  const dim = numOrZero(use[0] && use[0].days_in_month), dlm = numOrZero(use[0] && use[0].days_in_last_month);
+  const perDayVsLastPct = projected != null && lastMonth && dim > 0 && dlm > 0 ? ((projected / dim) / (lastMonth / dlm) - 1) * 100 : null;
+  return { projected, lastMonth, monthToDate: scaled(sumPick(use, ["est_month_to_date_usd_list"])), perDayVsLastPct };
 }
 
 // month tone -> its bar colour: "steady" (3 full priors, within +-15%) reads --c1; a month with
@@ -111,9 +116,9 @@ export function CostMonthBars({ months }: { months: MonthBar[] }) {
         <div className="month-bar-col" key={m.month}>
           <div className="month-bar-track">
             <div
-              className={`month-bar-fill${m.partial ? " partial" : ""}`}
-              style={{ height: `${Math.max(2, (m.total / max) * 100)}%`, background: m.partial ? undefined : monthToneColor(m.tone) }}
-              title={`${m.label}: ${fmtMoney(m.total, 0)}${m.partial ? " (in progress)" : m.changePct != null ? ` (${fmtChangePct(m.changePct)} vs trailing 3-mo avg)` : " (fewer than 3 full months on record)"}`}
+              className={`month-bar-fill${m.partial || m.startsMid ? " partial" : ""}`}
+              style={{ height: `${Math.max(2, (m.total / max) * 100)}%`, background: m.partial || m.startsMid ? undefined : monthToneColor(m.tone) }}
+              title={`${m.label}: ${fmtMoney(m.total, 0)}${m.partial ? " (in progress)" : m.startsMid ? " (part month: history starts mid-month)" : m.changePct != null ? ` (${fmtChangePct(m.changePct)} vs trailing 3-mo avg)` : " (fewer than 3 full months on record)"}`}
             />
           </div>
           <div className="month-bar-label">{m.shortLabel}</div>
@@ -389,7 +394,7 @@ export function CostHourCard({ filters, meta }: { filters: Filters; meta?: Meta 
     body = <CostHourHeatmap usdGrid={usd} jobsGrid={jobs} queriesGrid={queries} tzLabel={hourTimeZone(rows) || "UTC"} />;
   }
   return (
-    <PatternCard title="Spend by weekday and hour" sub={drawn ? `Darker = more spend in that hour · ${(rows && hourTimeZone(rows)) || "UTC"} · hover a cell for its task runs and queries` : "When in the week the money is spent"}>
+    <PatternCard title="Warehouse spend by weekday and hour" sub={drawn ? `Warehouses only · darker = more spend in that hour · ${(rows && hourTimeZone(rows)) || "UTC"} · hover a cell for its task runs and queries` : "When in the week warehouse money is spent (warehouses only)"}>
       {body}
     </PatternCard>
   );
@@ -507,10 +512,11 @@ export function TrendByCard({ filters, meta, serviceAgg }: { filters: Filters; m
   const sel = picked ? rows.find((r) => r.it.key === picked) || null : null;
   const lineRows = sel ? [sel] : rows.filter((r) => (r.total || 0) > 0).slice(0, TOP_LINES);
   const span = daySpan(days);
-  const openMonth = months.find((m) => m.why === "month in progress");
+  // the month in progress and the month the window cuts at its start are both part months
+  const partMonths = months.filter((m) => m.partial).map((m) => fmtMonth(m.key));
   const hasPartialDay = !!partialDay && days.includes(partialDay);
   const partialNote = grain === "day" ? `${hasPartialDay ? " · the last day is partial" : ""}${days.length > DAY_ROWS_MAX ? ` · chart: last ${DAY_ROWS_MAX} days` : ""}`
-    : `${openMonth ? ` · ${fmtMonth(openMonth.key)} is partial` : ""} · months inside this window only`;
+    : `${partMonths.length ? ` · ${partMonths.join(" and ")} ${partMonths.length === 1 ? "is" : "are"} partial` : ""} · months inside this window only`;
   // The axis top of what is drawn, at the chart's grain.
   const drawnMax = Math.max(0, ...lineRows.flatMap((r) => (grain === "day" ? r.vals.slice(-DAY_ROWS_MAX) : rollUpMonths(days, [r.vals]).series[0])));
   const scaleFmt = (v: number) => (priced ? fmtUsd(v) : `${Number(v.toPrecision(2))} credits`);
@@ -570,7 +576,7 @@ export function TrendByCard({ filters, meta, serviceAgg }: { filters: Filters; m
   );
 
   return (
-    <Card title={`Trend by ${kd.noun}`} right={<GrainSwitch value={grain} onChange={setGrain} />}>
+    <Card title={`Trend by ${kd.noun}`} right={<GrainSwitch value={grain} onChange={setGrain} days={filters.window} />}>
       <div className="ws-actions">
         {TREND_KINDS.map((k) => (
           <button key={k.key} type="button" className={k.key === kind ? "on" : ""} onClick={() => { setKind(k.key); setPicked(null); setShowAll(false); }}>{k.label}</button>
@@ -707,6 +713,8 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
   const daily = dkReady ? chartDays.map((day) => ({ day, value: byDay.get(day) || 0 })) : null;
   const dayFmt = unpricedSpend ? fmtCr : (v: number) => fmtMoney(v, 0);
   const spend = dkReady ? aggTotal(dayKindAgg.data) : null;
+  // Archive storage has no known price: its usage is left out of spend, and said so.
+  const archiveLeftOut = dkReady && (dayKindAgg.data.groups || []).some((g: Row) => String(g.key[1]) === "STORAGE_ARCHIVE" && numOrZero(g.also && g.also.net_usage_quantity) > 0);
   const partialDay = (meta && meta.cost_cutoff && meta.cost_cutoff.partial_day) || null;
   // The daily average is over full days only: today's partial day would pull it down.
   const fullDays = daily ? daily.filter((d) => d.day !== partialDay) : null;
@@ -756,12 +764,25 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
   // Invoice lines with no amount are not a $0 invoice.
   const invPriced = invRows ? invRows.filter((r: Row) => r.invoice_amount != null) : [];
   const outsideSplit = allocRecon ? numOrZero(allocRecon.outside_split_usd) : 0;
+  // The invoice check leaves out the last settle days (its default 3) and is compared like for like:
+  // metered over the same days, usage lines only (support and rebates are not usage).
+  const asOf = String((meta && meta.as_of_date) || "").slice(0, 10);
+  const settledTo = asOf ? new Date(Date.parse(`${asOf}T00:00:00Z`) - INVOICE_SETTLE_DAYS * 86400000).toISOString().slice(0, 10) : null;
+  const meteredSettled = dayRows && settledTo && !unpricedSpend ? dayRows.filter((r: { day: string }) => r.day < settledTo).reduce((t: number, r: { value: number }) => t + r.value, 0) : null;
+  const usageLine = (r: Row) => String(r.billing_type || "consumption").toLowerCase() === "consumption";
+  const invUsage = invPriced.filter(usageLine);
+  const invOther = sumBy(invPriced.filter((r: Row) => !usageLine(r)), "invoice_amount");
+  const invDays = settledTo ? `to ${fmtDayShort(new Date(Date.parse(`${settledTo}T00:00:00Z`) - 86400000).toISOString().slice(0, 10))}` : "settled days";
+  const invoiceSteps: ReconStep[] = [
+    { key: "metered_settled", label: "Metered, same days", value: meteredSettled, note: `${invDays}; the invoice view lags up to 72 h`,
+      missingReason: dayKindAgg.phase !== "ready" ? "…" : unpricedSpend ? NO_PRICE_READING : notAssessedText(dayKindAgg.data) },
+    { key: "invoice", label: invCurrencies.length === 1 ? `Invoiced usage (${invCurrencies[0]})` : "Invoiced usage", value: invUsage.length && !invForeign ? sumBy(invUsage, "invoice_amount") : null,
+      note: invOther ? `${signedUsd(invOther)} support, rebates and fees on top, not usage` : "usage lines",
+      missingReason: invForeign ? `In ${invForeign}: not comparable with $` : invoiceState.phase !== "ready" ? "…" : invoiceState.outcome === "ok_rows" ? "No invoice lines" : notAssessedText(invoiceState.data) },
+  ];
   const reconSteps: ReconStep[] = [
     { key: "metered", label: "Metered (usage views)", value: spend, note: "credits × your effective $ per credit",
       missingReason: dayKindAgg.phase !== "ready" ? "…" : unpricedSpend ? NO_PRICE_READING : notAssessedText(dayKindAgg.data) },
-    { key: "invoice", label: invCurrencies.length === 1 ? `Invoiced (${invCurrencies[0]})` : "Invoiced", value: invPriced.length && !invForeign ? sumBy(invPriced, "invoice_amount") : null,
-      note: "invoice lines; lag up to 72 h",
-      missingReason: invForeign ? `In ${invForeign}: not comparable with $` : invoiceState.phase !== "ready" ? "…" : invoiceState.outcome === "ok_rows" ? "No invoice lines" : notAssessedText(invoiceState.data) },
     { key: "allocated", label: "Allocated by cost center", value: allocUsd, note: outsideSplit > 0 ? `storage & transfer ${fmtMoney(outsideSplit, 0)} not split` : "split by cost center",
       missingReason: alloc.phase === "loading" ? "…" : alloc.phase === "error" ? "Could not load the split" : allocData && unpricedSpend ? NO_PRICE_READING : "No cost-center split" },
   ];
@@ -775,19 +796,22 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
       projected != null ? `${daily ? ", and t" : " T"}he month is heading for ${fmtMoney(projected, 0)}.` : (daily ? "." : "")].join("");
   React.useEffect(() => { if (onVerdict) onVerdict(lede); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [moverBy, setMoverBy] = React.useState<MoverBy>("change");
   const go = (subtab: string) => (goTo ? () => goTo({ tab: "cost", subtab }) : undefined);
-  const moverItems = mv ? [...mv.all].filter((g) => Math.abs(g.delta) >= 0.5).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)) : [];
+  // By change: services that moved, largest move first. By amount: every service, largest spend first.
+  const moverItems = mv ? [...mv.all].filter((g) => (moverBy === "amount" ? g.cur >= 0.5 || Math.abs(g.delta) >= 0.5 : Math.abs(g.delta) >= 0.5))
+    .sort((a, b) => (moverBy === "amount" ? b.cur - a.cur : Math.abs(b.delta) - Math.abs(a.delta))) : [];
   const shownMovers = moverItems.slice(0, 5);
-  const restDelta = mv ? mv.delta - shownMovers.reduce((s, g) => s + g.delta, 0) : 0;
+  const rest = mv ? { prev: mv.prev - shownMovers.reduce((s, g) => s + g.prev, 0), cur: mv.cur - shownMovers.reduce((s, g) => s + g.cur, 0), delta: mv.delta - shownMovers.reduce((s, g) => s + g.delta, 0) } : null;
   const moverBars = [
-    ...shownMovers.map((g) => ({ name: serviceWords(g.svc || null) + (g.prev < 1 && g.cur >= 1 ? " · new" : ""), value: g.delta, other: false })),
-    ...(moverItems.length > shownMovers.length && Math.abs(restDelta) >= 0.5 ? [{ name: `${fmtInt(moverItems.length - shownMovers.length)} other services`, value: restDelta, other: true }] : []),
+    ...shownMovers.map((g) => ({ name: serviceWords(g.svc || null) + (g.prev < 1 && g.cur >= 1 ? " · new" : ""), g, other: false })),
+    ...(rest && moverItems.length > shownMovers.length && (Math.abs(rest.delta) >= 0.5 || rest.cur >= 0.5) ? [{ name: `${fmtInt(moverItems.length - shownMovers.length)} other services`, g: rest, other: true }] : []),
   ];
   const spikeList = spikeDays.slice(0, 5).map((d) => fmtDayShort(d)).join(", ");
 
   // The daily chart's month view sums the same window days.
   const dayMonths = monthsOfDays(chartDays, (daily || []).map((d) => d.value));
-  const dayOpenMonth = dayMonths.find((m) => m.why === "month in progress");
+  const dayPartMonths = dayMonths.filter((m) => m.why).map((m) => fmtMonth(m.key));
 
   return (
     <div className="sx-page">
@@ -795,7 +819,7 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
         <IssueTile label="Spend" loading={dayKindAgg.phase === "loading"}
           headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${filters.window} days`} missingReason={notAssessedText(dayKindAgg.data)}
           base={spend != null ? `${range}.${avg != null ? ` Daily average ${fmtMoney(avg, 0)}.` : ""}` : null}
-          cause={mv ? `${fmtInt(mv.services)} services, metered at your effective $ per credit.` : "Metered at your effective $ per credit."} onOpen={go("service")} openLabel="By service →" />
+          cause={`${mv ? `${fmtInt(mv.services)} services, metered` : "Metered"} at your effective $ per credit.${archiveLeftOut ? " Archive storage is not priced and is left out." : ""}`} onOpen={go("service")} openLabel="By service →" />
         <IssueTile label="Change" loading={periodState.phase === "loading"}
           headline={changePct != null ? fmtChangePct(changePct) : null} unit={`vs previous ${filters.window} days`}
           missingReason={periodGap}
@@ -811,7 +835,7 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
           missingReason={forecastState.phase === "ready" ? notAssessedText(forecastState.data) : undefined}
           base={projected != null ? [forecast && forecast.monthToDate != null ? `${fmtMoney(forecast.monthToDate, 0)} so far.` : null,
             lastFull ? `${lastFull.label}, the last full month, was ${fmtMoney(lastFull.total, 0)}.` : null].filter(Boolean).join(" ") : null}
-          cause={projected != null && lastFull && lastFull.total > 0 ? `A projection: ${fmtChangePct((projected / lastFull.total - 1) * 100)} on ${lastFull.label}.` : null}
+          cause={forecast && forecast.perDayVsLastPct != null && lastFull ? `A projection: ${fmtChangePct(forecast.perDayVsLastPct)} per day vs ${lastFull.label}.` : null}
           onOpen={() => scrollToAnchor("ct-months")} openLabel="By calendar month ↓" />
       </KpiRow>
 
@@ -821,9 +845,12 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
             sub={`Change vs the previous ${filters.window} days, by service`}
             link="By service →" onLink={go("service") || null}>
             {mv && <div className="cx-moved-head"><span className="prev">{fmtMoney(mv.prev, 0)}</span><span className="prev" aria-hidden="true">→</span>
-              <span className="cur">{fmtMoney(mv.cur, 0)}</span><span className={mv.delta >= 0 ? "up" : "down"}>{signedUsd(mv.delta)}</span></div>}
-            {mv ? (moverBars.length ? <CxBars ariaLabel="Change in spend by service" items={moverBars.map((b, i) => ({
-              key: `${i}`, label: b.name, value: b.value, valueText: signedUsd(b.value), tone: b.other ? "other" as const : b.value >= 0 ? "c2" as const : "c3" as const }))} />
+              <span className="cur">{fmtMoney(mv.cur, 0)}</span><span className={mv.delta >= 0 ? "up" : "down"}>{signedUsd(mv.delta)}</span>
+              <MoverBySwitch value={moverBy} onChange={setMoverBy} /></div>}
+            {mv ? (moverBars.length ? <CxBars ariaLabel={moverBy === "amount" ? "Spend by service" : "Change in spend by service"} items={moverBars.map((b, i) => {
+              const bar = moverBar(moverBy, b.g);
+              return { key: `${i}`, label: b.name, ...bar, tone: b.other ? "other" as const : bar.tone };
+            })} />
               : <div className="chart-note-oneline">{`No service changed in ${range}.`}</div>)
               : periodRows ? <div className="chart-note-oneline">{`– ${periodGap}`}</div>
               : <ChartNote state={periodState} label="cost_period_over_period" />}
@@ -841,10 +868,10 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
 
       <div id="ct-days">
         <Card title={dayGrain === "day" ? (unpricedSpend ? "Credits by day, by kind" : "Spend by day, by kind") : (unpricedSpend ? "Credits by month" : "Spend by month")}
-          right={<GrainSwitch value={dayGrain} onChange={setDayGrain} />}>
+          right={<GrainSwitch value={dayGrain} onChange={setDayGrain} days={filters.window} />}>
           <div className="pc-sub">{dayGrain === "day"
             ? `${range}${partialDay ? " · the last day is partial" : ""}${spikeDays.length ? ` · spike days ${spikeList}${spikeDays.length > 5 ? "…" : ""}` : ""}`
-            : `The window's days summed by month${dayOpenMonth ? ` · ${fmtMonth(dayOpenMonth.key)} is partial` : ""}`}</div>
+            : `The window's days summed by month${dayPartMonths.length ? ` · ${dayPartMonths.join(" and ")} ${dayPartMonths.length === 1 ? "is" : "are"} partial` : ""}`}</div>
           {chartRows && daily ? (dayGrain === "day" ? (
             <DayKindTimeline rows={chartRows} days={chartDays} kinds={DAY_KINDS} partialDay={partialDay} height={200}
               kindColors={{ [DAY_KINDS[0]]: "var(--c1)", [DAY_KINDS[1]]: "var(--c2)", [DAY_KINDS[2]]: "var(--c-other)" }}
@@ -865,9 +892,9 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
 
       <CostHourCard filters={filters} meta={meta} />
 
-      <PatternCard title="Ties to the bill" sub="Metered → invoiced → allocated · the invoice view lags up to 72 h" link="Contract & rate →" onLink={go("contract") || null}>
+      <PatternCard title="Ties to the bill" sub="Metered → invoiced over the same days · metered → allocated over the window" link="Contract & rate →" onLink={go("contract") || null}>
         {dayKindAgg.phase === "loading" || invoiceState.phase === "loading" || alloc.phase === "loading"
-          ? <div className="chart-note-oneline">…</div> : <ReconciliationStrip steps={reconSteps} />}
+          ? <div className="chart-note-oneline">…</div> : <React.Fragment><ReconciliationStrip steps={invoiceSteps} /><ReconciliationStrip steps={reconSteps} /></React.Fragment>}
       </PatternCard>
     </div>
   );

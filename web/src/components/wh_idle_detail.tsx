@@ -23,6 +23,13 @@ export function suspendText(s: number | null | undefined): string {
   if (s == null || s <= 0) return "off";
   return s < 120 ? `${fmtInt(s)} s` : `${fmtInt(Math.round(s / 60))} min`;
 }
+/** A gap between queries in seconds: "<1 s" when it rounds to nothing (suspendText would say "off"). */
+function gapText(s: number | null | undefined): string {
+  if (s == null) return "–";
+  const v = Number(s);
+  if (v < 0.5) return "<1 s";
+  return v < 120 ? `${fmtInt(Math.round(v))} s` : `${fmtInt(Math.round(v / 60))} min`;
+}
 /** Minutes as hours: one decimal under 10 h. */
 export function hrs(min: number | null | undefined): string {
   const h = numOrZero(min) / 60;
@@ -35,17 +42,22 @@ export interface SuspendOption {
   savedMin: number | null; savingUsd: number | null; longer: boolean; recommended: boolean;
 }
 
-/** The replayed options of one tuning row; a saving $ only where the export kept one (flagged rows). */
-export function suspendOptions(t: Row, disc: number): SuspendOption[] {
+/** The replayed options of one tuning row; a saving $ only where the export kept one (flagged rows).
+ *  capMin / capUsd are the warehouse's idle shown beside the grid: the replayed gaps can run far past
+ *  the metered idle, so minutes are scaled down to it and $ capped at it. */
+export function suspendOptions(t: Row, disc: number, capMin?: number | null, capUsd?: number | null): SuspendOption[] {
   // A setting under 60 s is replayed as 60 s; off never suspends.
   const cur = t.auto_suspend_s == null || numOrZero(t.auto_suspend_s) <= 0 ? null : Math.max(60, numOrZero(t.auto_suspend_s));
+  const now = t.idle_min_now == null ? null : Number(t.idle_min_now);
+  const scale = capMin != null && now != null && now > capMin ? Math.max(capMin, 0) / now : 1;
   return SUSPEND_OPTIONS.map((s) => {
     const idle = t[`idle_min_${s}s`], res = t[`suspends_${s}s`], usd = t[`est_saving_${s}s_usd_list`];
+    const saving = usd == null ? null : Number(usd) * (1 - disc);
     return {
-      s, idleMin: idle == null ? null : Number(idle), resumes: res == null ? null : Number(res),
+      s, idleMin: idle == null ? null : Number(idle) * scale, resumes: res == null ? null : Number(res),
       extra: res == null || t.suspends_now == null ? null : Number(res) - Number(t.suspends_now),
-      savedMin: idle == null || t.idle_min_now == null ? null : Math.max(0, Number(t.idle_min_now) - Number(idle)),
-      savingUsd: usd == null ? null : Number(usd) * (1 - disc),
+      savedMin: idle == null || now == null ? null : Math.max(0, now - Number(idle)) * scale,
+      savingUsd: saving == null ? null : capUsd != null ? Math.min(saving, Math.max(capUsd, 0)) : saving,
       longer: cur != null && s >= cur, recommended: t.recommended_auto_suspend_s != null && Number(t.recommended_auto_suspend_s) === s,
     };
   });
@@ -58,7 +70,7 @@ export function cacheVerdict(t: Row | null | undefined): { verdict: string; line
   const facts = [
     cache != null ? `${fmtShare(Number(cache))} of scanned bytes from the warehouse cache` : null,
     rep != null ? `${fmtShare(Number(rep))} of queries repeat a shape` : null,
-    gap != null ? `median gap ${suspendText(Math.round(Number(gap)))}` : null,
+    gap != null ? `median gap ${gapText(Number(gap))}` : null,
   ].filter(Boolean).join(" · ");
   if (t.keep_warm === "keep_warm") return { verdict: "Keep warm: 5 min", line: `${facts}. A suspend empties that cache, so the next queries read from storage again.` };
   if (t.keep_warm === "suspend_sooner") return { verdict: "Suspend sooner", line: `${facts}. Little is lost when the cache empties.` };
@@ -157,14 +169,14 @@ function tuneSkipped(t: Row): string | null {
 
 function gapsText(t: Row | null | undefined): string | null {
   if (!t || t.gaps == null || t.status === "NOT_ASSESSED") return null;
-  return `${fmtInt(t.gaps)} idle gaps between queries · median ${suspendText(Math.round(numOrZero(t.median_gap_s)))} · longest ${hrs(t.longest_gap_min)}`;
+  return `${fmtInt(t.gaps)} idle gaps between queries · median ${gapText(t.median_gap_s)} · longest ${hrs(t.longest_gap_min)}`;
 }
 
 /** The options grid: setting · idle left · saves · resumes. Options at or above the current setting read "longer". */
-function OptionsGrid({ t, disc, windowDays, compact }: { t: Row; disc: number; windowDays: number; compact?: boolean }) {
+function OptionsGrid({ t, disc, windowDays, compact, capMin, capUsd }: { t: Row; disc: number; windowDays: number; compact?: boolean; capMin?: number | null; capUsd?: number | null }) {
   const skipped = tuneSkipped(t);
   if (skipped) return <div className="ac-change-none">{skipped}</div>;
-  const all = suspendOptions(t, disc);
+  const all = suspendOptions(t, disc, capMin, capUsd);
   const opts = compact ? all.filter((o) => !o.longer) : all;
   const cur = t.auto_suspend_s == null || numOrZero(t.auto_suspend_s) <= 0 ? null : numOrZero(t.auto_suspend_s);
   if (!opts.length) return <div className="ac-change-none">{`Auto-suspend already ${suspendText(cur)}`}</div>;
@@ -240,7 +252,7 @@ export function TopOffenders({ items, disc, windowDays, n = 5 }: { items: Offend
               <div className="ac-off-cost-word">{priced ? "possible waste" : "idle time"}</div>
             </div>
             <div className="ac-off-change" role="cell">
-              {o.tune ? <OptionsGrid t={o.tune} disc={disc} windowDays={windowDays} compact /> : <div className="ac-change-none">No replay for this warehouse</div>}
+              {o.tune ? <OptionsGrid t={o.tune} disc={disc} windowDays={windowDays} compact capMin={o.idleMin} capUsd={o.idleUsd} /> : <div className="ac-change-none">No replay for this warehouse</div>}
               {cv && <div className="ac-change-cache"><b>{cv.verdict}.</b>{` ${cv.line}`}</div>}
             </div>
           </div>
@@ -300,7 +312,7 @@ function IdleDrawerBlock({ target, filters, meta }: DrawerBlockProps) {
       <WarehouseHoursPerDay warehouseId={target.val} filters={filters} meta={meta} />
       <div className="dr-section">
         <div className="dr-eyebrow">Auto-suspend options · possible saving, not added to idle $</div>
-        {t ? <OptionsGrid t={t} disc={tDisc} windowDays={filters.window} />
+        {t ? <OptionsGrid t={t} disc={tDisc} windowDays={filters.window} capMin={ir && ir.idle_minutes != null ? numOrZero(ir.idle_minutes) : null} capUsd={idleUsd} />
           : !loadingAny && <div className="dr-note">{`– ${tuneWhy || "no replay for this warehouse"}`}</div>}
       </div>
       {t && (resumeLine(t) || cv) && (

@@ -14,7 +14,7 @@ import { firstAction } from "./overview_tile";
 import { moneyKindOf } from "./waste_total";
 import { NameId } from "./blocks_2";
 import { DRAWER_BLOCKS } from "./drawer_blocks";
-import { FixSection } from "./fixcopy_button";
+import { FixSection, FixSqlSection } from "./fixcopy_button";
 import {
   EmptyFiltersCard, EmptyWindowCard, ErrorCard, FindingDetail, NotAssessedCard, RowsCsvButton,
   buildEntitySummary, findDayColumn, metricValueText, sortEntityGroups, statusColorVar, tallyStatusCounts,
@@ -104,7 +104,8 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
   const allLoaded: Row[] = okRows ? (data!.rows || []) : [];
   const narrowed = !!(target.col && target.val != null);
   const rows = narrowed ? allLoaded.filter((r) => r[target.col!] != null && String(r[target.col!]) === target.val) : allLoaded;
-  const plan = React.useMemo(() => planColumns(cols, rows, data && data.discount_pct, data && data.order_by, data && data.query_id),
+  const plan = React.useMemo(() => planColumns(cols, rows, data && data.discount_pct, data && data.order_by, data && data.query_id,
+    data && data.header && data.header.entity_columns),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, key]);
   const hasStatus = cols.some((c) => c.name === "status");
@@ -145,7 +146,7 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
     } else if (isNumericValue(m.usd)) {
       const part = m.basis === "all" && m.usd_flagged != null && a && a.flagged > 0 && a.flagged < a.total;
       figs.push(<FigBox key="m" eyebrow={word} value={fmtMoneyOf(m, m.usd, 0)}
-        sub={part ? `${fmtMoneyOf(m, m.usd_flagged, 0)} on the flagged ${a.noun} · ${windowWord}` : windowWord} />);
+        sub={part ? `all ${fmtInt(a.total)} ${a.noun} · ${fmtMoneyOf(m, m.usd_flagged, 0)} of it on the ${fmtInt(a.flagged)} flagged · ${windowWord}` : windowWord} />);
     }
   }
   if (!notRun && a && !narrowed) {
@@ -182,9 +183,10 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
       {data && data.outcome === "ok_empty_window" && <EmptyWindowCard data={data} />}
       {data && data.outcome === "ok_empty_filters" && <EmptyFiltersCard data={data} />}
       {okRows && fix && <FixSection text={fix.full} />}
+      {okRows && data && data.header && data.header.fix_sql && <FixSqlSection template={data.header.fix_sql} rows={rows} />}
       {okRows && worst.length > 0 && (
         <div className="dr-section">
-          <div className="dr-eyebrow">{`Where · worst ${fmtInt(worst.length)} of ${fmtInt(summary!.list.length)} ${noun}`}</div>
+          <div className="dr-eyebrow">{`Where · worst ${fmtInt(worst.length)} of ${fmtInt(summary!.list.length)} ${noun} · each counts all its rows, flagged or not`}</div>
           <div className="dr-where" role="list">
             {worst.map((g) => {
               const v = metricValueText(plan.keyMetric, g.agg);

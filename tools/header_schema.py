@@ -43,7 +43,9 @@ FIELDS = [
 #   entity: <noun> = <col>[, <col>]   what one row of the table is an instance of, and the column(s)
 #                     that identify it (the "N of M <noun>" count); a check that names none falls back
 #                     to the entity columns in app/core/finding_columns.py.
-OPTIONAL_FIELDS = ["runnable", "empty_if", "not_assessed_reasons", "windowed", "pre", "money", "entity"]
+#   fix_sql: <statements>   the SQL a reader can run to fix one flagged row, with {column} (or
+#                     {column|upper}) for that row's values; text only, the app never runs it.
+OPTIONAL_FIELDS = ["runnable", "empty_if", "not_assessed_reasons", "windowed", "pre", "money", "entity", "fix_sql"]
 LIST_FIELDS = {"pre"}
 
 # Controlled vocabulary for the optional `empty_if:` field: the machine-checkable reasons a check
@@ -242,6 +244,7 @@ def parse_header(text: str, *, path: str = "<memory>") -> dict:
     except HeaderError as e:
         raise HeaderError(f"{path}: {e}") from None
     money = raw.get("money", "").strip() or None
+    fix_sql = raw.get("fix_sql", "").strip() or None
 
     return {
         "query_id": raw["query_id"].strip(),
@@ -255,6 +258,7 @@ def parse_header(text: str, *, path: str = "<memory>") -> dict:
         "not_assessed_reasons": not_assessed_reasons,
         "money": money,
         "entity": entity,
+        "fix_sql": fix_sql,
         "reads": parse_reads(raw["reads"]),
         "requires": raw["requires"].strip(),
         "params": parse_params(raw["params"]),

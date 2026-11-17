@@ -32,7 +32,8 @@ _cache: dict = {}
 def priv_class(priv: str, granted_on: str) -> str:
     """read | write | own | use: the badge a privilege gets."""
     p = (priv or "").upper()
-    if p == "OWNERSHIP" or granted_on == "ACCOUNT" or p.startswith("MANAGE") or p.startswith("APPLY"):
+    # Account-level privileges are classed by name: USE AI FUNCTIONS or MONITOR USAGE is use, not own.
+    if p == "OWNERSHIP" or p.startswith("MANAGE") or p.startswith("APPLY"):
         return "own"
     if p in READ or (p == "USAGE" and granted_on in ("DATABASE", "SCHEMA")):
         return "read"

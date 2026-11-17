@@ -6,17 +6,18 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.SESSIONS, SNOWFLAKE.ACCOUNT_USAGE.USERS
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition
--- params: :lookback_days (default 90) days of ACCESS_HISTORY it reads, counted back from the export date;
+-- params: :lookback_days (default 30) days of ACCESS_HISTORY it reads, counted back from the export date (the export
+--   sets it to its own window);
 --   :bucket_hours (default 24) hours per row: 24 counts per UTC day, 1 per UTC hour (up to 24 times the rows);
 --   :row_cap (default 1000000) rows: the export keeps at most this many, newest buckets first
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one object x user x role x client x statement type x UTC day (or hour). Every table,
+-- read_this: one row = one object x user x role x client x access kind (SELECT, DML, DDL) x UTC day (or hour). Every table,
 --   view, stage and other object in ACCESS_HISTORY is kept, not only the busy ones. read_queries,
 --   write_queries and ddl_queries count distinct queries; reads through a view count on the view and on
 --   its base tables. client is the first word of the session's client application (Snowflake UI, JDBC,
 --   PythonConnector, ODBC ...), task for tasks and no session when SESSIONS has none. statement_type is
---   the QUERY_HISTORY query type (SELECT, INSERT, MERGE, CREATE_TABLE_AS_SELECT ...) and ddl_operations
+--   the kind of access (SELECT for a read, DML for a write, DDL) and ddl_operations
 --   the DDL operations (CREATE, ALTER, DROP, RENAME ...). user_type is the user's TYPE today (NOT_SET when
 --   it has none, UNKNOWN when dropped). via names the procedure a query ran inside, or the Streamlit app whose
 --   QUERY_TAG it carries; NULL for direct queries. No query text or query id is kept: the page has the SQL to list
@@ -32,10 +33,10 @@
 -- caveats: ACCESS_HISTORY lags up to 3 hours and skips failed queries, reader accounts and data-sharing
 --   consumers. The role is the query's primary role. Days and hours are UTC. Downloads of query results
 --   (Snowsight, drivers) are not logged by Snowflake; GET and unloads are in sf_gov_file_downloads.
-WITH -- ACCESS_HISTORY over :lookback_days flattened to one event per query x object x kind (read, write, ddl),
+WITH -- ACCESS_HISTORY over :lookback_days (30 by default, the export window) flattened to one event per query x object x kind (read, write, ddl),
 -- with the query's role and statement type, its session's client and the user's TYPE today. Columns of
 -- sf_acc_rows: query_id, query_start_time (UTC), user_name, kind, object_domain, object_id, object_name,
--- ddl_operation, statement_type (with ' (source)' when a write statement only read the object), role_name, client,
+-- ddl_operation, statement_type (SELECT for a read, DML for a write, DDL), role_name, client,
 -- user_type, via. via is 'procedure DB.S.P' when the query ran
 -- inside a CALL (the immediate one, ACCESS_HISTORY.parent_query_id; the outermost, root_query_id, when the parent
 -- is not a CALL) and 'streamlit DB.S.APP' when its QUERY_TAG names a Streamlit app (only the app name is read from the tag). sf_acc_seen holds access_rows.
@@ -107,9 +108,8 @@ sf_acc_ut AS (
 sf_acc_rows AS (
   SELECT DISTINCT r.query_id, r.query_start_time, r.user_name, r.kind, r.object_domain, r.object_id, r.object_name,
          r.ddl_operation,
-         -- an object only read by a write statement (INSERT ... SELECT FROM a view) is its source, not its target
-         IFF(r.kind = 'read' AND q.query_type IS NOT NULL AND q.query_type NOT IN ('SELECT', 'UNKNOWN', 'GET_FILES', 'CALL', 'DESCRIBE', 'SHOW'),
-             q.query_type || ' (source)', COALESCE(q.query_type, 'UNKNOWN')) AS statement_type,
+         -- the kind of access, not the exact command: fewer rows, and read, write and DDL still apart
+         CASE r.kind WHEN 'read' THEN 'SELECT' WHEN 'write' THEN 'DML' ELSE 'DDL' END AS statement_type,
          COALESCE(q.role_name, '(unknown role)') AS role_name,
          -- tasks run as SYSTEM with no session; other queries without one are said so, not "unknown"
          COALESCE(NULLIF(s.client, ''), IFF(r.user_name = 'SYSTEM', 'task', 'no session')) AS client,

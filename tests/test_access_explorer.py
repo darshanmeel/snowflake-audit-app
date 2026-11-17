@@ -50,7 +50,11 @@ def test_priv_class():
     assert explorer.priv_class("INSERT", "TABLE") == "write"
     assert explorer.priv_class("CREATE TABLE", "SCHEMA") == "write"
     assert explorer.priv_class("OWNERSHIP", "TABLE") == "own"
-    assert explorer.priv_class("MONITOR USAGE", "ACCOUNT") == "own"
+    # account privileges: Snowflake's defaults read as use, creating as write, granting as own
+    assert explorer.priv_class("MONITOR USAGE", "ACCOUNT") == "use"
+    assert explorer.priv_class("USE AI FUNCTIONS", "ACCOUNT") == "use"
+    assert explorer.priv_class("CREATE DATABASE", "ACCOUNT") == "write"
+    assert explorer.priv_class("MANAGE GRANTS", "ACCOUNT") == "own"
 
 
 def test_walk_keeps_shortest_paths_first_and_counts_all():

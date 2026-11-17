@@ -112,7 +112,8 @@ export function isSettingColumn(name: string | null | undefined) { return SETTIN
 
 // Columns whose value repeats the same whole-window figure on many rows: never picked as a headline
 // or summed (a sum would count the same money once per row).
-export const NO_SUM_COLUMNS = new Set(["hour_usd_list", "window_usd_list", "password_users"]);
+// Per-warehouse figures repeated on every app row (sf_obj_streamlit_notebooks): never summed or picked.
+export const NO_SUM_COLUMNS = new Set(["hour_usd_list", "window_usd_list", "password_users", "est_warehouse_usd_list", "warehouse_credits"]);
 
 // snake_case -> Sentence case, with a small set of abbreviation fixes so a reader never has to
 // decode "usd"/"pct" by eye. Trailing "_id" is dropped (a bare id column CURATED does not
@@ -228,6 +229,11 @@ export const ENTITY_NOUN: Record<string, { s: string; p: string }> = {
   pipe_name: { s: "pipe", p: "pipes" },
   dynamic_table_name: { s: "dynamic table", p: "dynamic tables" },
   table_name: { s: "table", p: "tables" },
+  table_fqn: { s: "table", p: "tables" },
+  securable: { s: "object", p: "objects" },
+  object_fqn: { s: "object", p: "objects" },
+  integration_name: { s: "integration", p: "integrations" },
+  owner_role: { s: "role", p: "roles" },
   schema_name: { s: "schema", p: "schemas" },
   database_name: { s: "database", p: "databases" },
   warehouse_id: { s: "warehouse", p: "warehouses" },
@@ -311,21 +317,25 @@ export const ENTITY_DISPLAY_COL: Record<string, string> = {};
 // GET /api/finding; `discountPct` is data.discount_pct (the discount is already baked into each
 // money column's own `label`, see the _disc handling below); `orderBy` is data.order_by, read only
 // for pickKeyMetric's fallback.
-export function planColumns(columns: ApiColumn[] | null | undefined, rows: Row[] | null | undefined, discountPct?: number | null, orderBy?: string | null, queryId?: string | null) {
+// `leadCols` is the check's declared entity (finding.affected.columns): those columns lead the table.
+export function planColumns(columns: ApiColumn[] | null | undefined, rows: Row[] | null | undefined, discountPct?: number | null, orderBy?: string | null, queryId?: string | null, leadCols?: string[] | null) {
   const cols = columns || [];
   const byName: Record<string, ApiColumn> = {};
   cols.forEach((c) => { byName[c.name] = c; });
   const loadedRows = rows || [];
 
   // A task or pipe ranks above the warehouse it runs on, a table above its schema and database. A
-  // table mixing kinds of resource (cost_daily_by_resource) counts them by resource_key.
+  // table mixing kinds of resource (cost_daily_by_resource) counts them by resource_key. A full
+  // database.schema.table name ranks above the bare table name, which repeats across schemas.
   const ENTITY_PRIORITY = [
     "resource_key", "task_full_name", "root_task_name", "job_id", "pipe_name", "dynamic_table_name", "dt_full_name", "alert_full_name", "stage_full_name",
-    "table_name", "schema_name", "database_name", "compute_pool_name", "runtime_name", "notebook_name", "model_name", "set_name",
-    "listing_global_name", "tag_name", "source_view", "policy_name", "warehouse_id", "warehouse_name", "role_name", "user_name",
+    "table_fqn", "table_name", "securable", "object_fqn", "schema_name", "database_name", "compute_pool_name", "runtime_name", "notebook_name", "model_name", "set_name",
+    "listing_global_name", "tag_name", "source_view", "policy_name", "integration_name", "warehouse_id", "warehouse_name", "role_name", "user_name",
   ];
-  const entity = ENTITY_PRIORITY.find((n) => byName[n]) || null;
-  const entityNoun = entity ? ENTITY_NOUN[entity] || null : null;
+  const lead = leadCols && leadCols.length && leadCols.every((n) => byName[n]) ? leadCols : [];
+  // A one-column declared entity is also what rows group by; a composite one only leads.
+  const entity = (lead.length === 1 ? lead[0] : null) || ENTITY_PRIORITY.find((n) => byName[n]) || null;
+  const entityNoun = entity ? ENTITY_NOUN[entity] || (lead.length ? { s: "object", p: "objects" } : null) : null;
   const entityDisplayCol = entity ? (ENTITY_DISPLAY_COL[entity] && byName[ENTITY_DISPLAY_COL[entity]] ? ENTITY_DISPLAY_COL[entity] : null) : null;
 
   const hideNames = new Set<string>();
@@ -470,7 +480,8 @@ export function planColumns(columns: ApiColumn[] | null | undefined, rows: Row[]
   const visibleRaw = cols.filter((c) => !hideNames.has(c.name));
   const keyMetric = pickKeyMetric(visibleRaw.map(toMeta), entity, firstOrderByColumn(orderBy), allZero);
   const rank = (c: ApiColumn) => {
-    if (c.name === entity) return 0;
+    if (lead.includes(c.name)) return lead.indexOf(c.name) / 100;
+    if (c.name === entity) return 0.5;
     if (keyMetric && c.name === keyMetric.name) return 1;
     if (c.kind === "pct" || (CURATED[c.name] && CURATED[c.name].kind === "pct")) return 2;
     if (c.name === "status") return 3;

@@ -409,7 +409,9 @@ export function PlTasksCost(p: ApPageProps) {
       <CxStrip>
         <PlTile c={cost} open={open("sf_task_cost")} label="Task spend" make={(c) => {
           if (!c.priced) return { headline: null, missingReason: "No $/credit price in this export." };
-          const now = usdSum(c, c.rows, "est_task_usd_list"), prev = usdSum(c, c.rows, "est_prev_usd_list");
+          // compare only tasks measured now: an unmeasured task would read as a 100% drop
+          const measured = c.rows.filter((r) => r.est_task_usd_list != null);
+          const now = usdSum(c, measured, "est_task_usd_list"), prev = usdSum(c, measured, "est_prev_usd_list");
           const m = c.f && c.f.money;
           const total = m && m.unit !== "currency" && Number.isFinite(Number(m.usd)) ? Number(m.usd) : now;
           const ch = prev > 0 ? ((now - prev) / prev) * 100 : null;
@@ -918,7 +920,7 @@ export function PlLoadingPipes(p: ApPageProps) {
   const rateText = (v: number) => (pc.priced ? `${fmtMoney(v, 2)} / GB` : `${v.toFixed(2)} credits / GB`);
   const silentN = !pi.loading && !pi.note ? counts(pi, "pipes") : null;
   const lede = pc.loading || pi.loading ? "…" : [
-    worstPipe && rateAll ? `One pipe pays ${(rate(worstPipe) / rateAll).toFixed(rate(worstPipe) / rateAll >= 10 ? 0 : 1)}× the all-pipe cost per GB because its files average ${Number(numOrZero(worstPipe.avg_file_mb)).toFixed(1)} MB` : null,
+    worstPipe && rateAll ? `One pipe pays ${(rate(worstPipe) / rateAll).toFixed(rate(worstPipe) / rateAll >= 10 ? 0 : 1)}× the all-pipe cost per GB; its files average ${Number(numOrZero(worstPipe.avg_file_mb)).toFixed(1)} MB` : null,
     silentN && silentN.flagged > 0 ? `${fmtInt(silentN.flagged)}${ofPop(silentN)} have gone quiet` : null,
   ].filter(Boolean).join(". ") || null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede ? (lede === "…" ? lede : `${lede}.`) : null); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -932,7 +934,7 @@ export function PlLoadingPipes(p: ApPageProps) {
           return {
             headline: pc.priced ? fmtMoney(rateAll, 2) : rateAll.toFixed(2), unit: pc.priced ? "/ GB, all pipes" : "credits / GB, all pipes",
             base: `${fmtInt(n.population ?? c.rows.length)} pipes.${worstPipe ? ` The worst pays ${rateText(rate(worstPipe))}: ${pipeName(worstPipe)}.` : ""}`,
-            cause: "Snowpipe bills per file as well as per GB: small files cost more per GB.",
+            cause: "Per-GB cost differs by pipe. Small files add a per-file charge only on the older Snowpipe pricing.",
             status: tileStatus(c.rows.filter(isFlagged)),
           };
         }} />
@@ -972,14 +974,14 @@ export function PlLoadingPipes(p: ApPageProps) {
         }} />
       </Tiles>
       <Grid>
-        <PlCard c={pc} open={open("sf_pipe_cost_and_files")} title="Cost per GB rises as files shrink" subtitle="By pipe, with its average file size · dot = check status">
+        <PlCard c={pc} open={open("sf_pipe_cost_and_files")} title="Cost per GB, by pipe" subtitle="By pipe, with its average file size · dot = check status">
           {(c) => {
             const items: CxBarRow[] = c.rows.filter((r) => numOrZero(r.gb_inserted) > 0).map((r) => ({
               key: `${r.account_id}|${r.pipe_full_name}`, name: String(r.pipe_full_name || r.pipe_name || "(no name in this export)"), id: r.pipe_id, value: rate(r), status: rowStatus(r),
               strong: rateText(rate(r)), rest: `${Number(numOrZero(r.avg_file_mb)).toFixed(1)} MB files`,
             })).sort((x, y) => y.value - x.value);
             if (!items.length) return null;
-            // Spend by the pipe's average file size: where the per-file overhead lands.
+            // Spend by the pipe's average file size: where the small files land.
             const bins: [string, (mb: number) => boolean][] = [["files under 1 MB", (mb) => mb < 1], ["1–10 MB", (mb) => mb >= 1 && mb < 10], ["10–100 MB", (mb) => mb >= 10 && mb < 100], ["100 MB and up", (mb) => mb >= 100]];
             const col = c.priced ? "est_pipe_usd_list" : "credits";
             const val = (r: Row) => (c.priced ? usd(c, r, col) : numOrZero(r[col]));
@@ -1321,7 +1323,7 @@ export function PlServerlessFeature(p: ApPageProps) {
   const clusFlag = clus.rows ? clus.rows.filter(isFlagged).length : null;
 
   const lede = c0.loading ? "…" : now > 0
-    ? `${fmtInt(feats.length)} serverless features cost ${fmtV(now)} in the last ${fmtInt(p.filters.window)} days${ch != null ? `, ${ch >= 0 ? "up" : "down"} ${fmtShare(Math.abs(ch))}` : ""}.${feats[0] ? ` ${feats[0][0]} is the largest, at ${fmtV(feats[0][1].now)}.` : ""}`
+    ? `${fmtInt(feats.length)} per-object serverless features cost ${fmtV(now)} in the last ${fmtInt(p.filters.window)} days${ch != null ? `, ${ch >= 0 ? "up" : "down"} ${fmtShare(Math.abs(ch))}` : ""}.${feats[0] ? ` ${feats[0][0]} is the largest, at ${fmtV(feats[0][1].now)}.` : ""}`
     : null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1343,10 +1345,10 @@ export function PlServerlessFeature(p: ApPageProps) {
   return (
     <div className="sx-page ac-page">
       <Tiles4>
-        <PlTile c={c0} open={scrollTo("sv-feature")} label="Serverless spend" make={() => now > 0 ? {
+        <PlTile c={c0} open={scrollTo("sv-feature")} label="Per-object serverless spend" make={() => now > 0 ? {
           headline: fmtV(now), status: "neutral",
           base: `${[`Last ${fmtInt(p.filters.window)} days`, acctSpend && c0.priced ? `${fmtShare(pctOf(now, acctSpend))} of ${usd0(acctSpend)} total spend` : null, `${fmtInt(objects.length)} objects across ${fmtInt(feats.length)} features`].filter(Boolean).join(" · ")}.`,
-          cause: "Billed as serverless credits, not through a warehouse.", openLabel: "By feature ↓",
+          cause: "Features billed per object. Snowpipe Streaming, alerts, data quality and containers are not in it.", openLabel: "By feature ↓",
         } : null} />
         <PlTile c={c0} open={scrollTo("sv-movers")} label="Change" make={(c) => ch == null ? null : {
           headline: signedPct(ch), status: tileStatus(c.rows.filter(isFlagged)),

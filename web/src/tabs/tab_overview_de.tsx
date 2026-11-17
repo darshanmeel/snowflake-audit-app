@@ -111,6 +111,8 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
   const credits = spendRows ? sumPick(spendRows, OV_TOTAL_CREDITS) : null;
   const usdRaw = spendRows ? sumPick(spendRows, OV_USD) : null;
   const usd = usdRaw != null ? usdRaw * (1 - numOrZero(spendState.data && spendState.data.discount_pct)) : null;
+  // Lines with no price (archive storage) are left out of the $: say so instead of a silently low figure.
+  const unpricedNote = spendRows && spendRows.some((r: Row) => r.unpriced_lines) ? "some lines not priced" : null;
   const cur = okRows(curAgg) ? numOrZero(curAgg.data!.total_value) : null;
   const prev = okRows(prevAgg) ? numOrZero(prevAgg.data!.total_value) : null;
   const changePct = cur != null && prev != null && prev > 0 ? ((cur - prev) / prev) * 100 : null;
@@ -156,8 +158,9 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
         <IssueTile label="Credits per day" loading={trendState.phase === "loading" || spendState.phase === "loading"} status="neutral" pill={<StatusPill kind="neutral" />}
           headline={perDay != null ? fmtInt(Math.round(perDay)) : null} unit="credits / day"
           missingReason={why(null, trendState, "no usage in this window")}
-          base={perDay != null ? [credits != null ? `${fmtInt(Math.round(credits))} credits` : null, usd != null ? fmtMoney(usd, 0) : null,
-            changePct != null ? `${signed(changePct)} vs previous ${fmtInt(win)} days` : null].filter(Boolean).join(" · ") : null}
+          base={perDay != null ? [credits != null ? `${fmtInt(Math.round(credits))} credits` : null,
+            usd != null ? `${fmtMoney(usd, 0)}${unpricedNote ? ` (${unpricedNote})` : ""}` : null,
+            changePct != null ? `spend ${signed(changePct)} vs previous ${fmtInt(win)} days` : null].filter(Boolean).join(" · ") : null}
           cause={cSpikes.size ? `${fmtInt(cSpikes.size)} day${cSpikes.size === 1 ? "" : "s"} above the week before (dots).` : partialDay ? "Today is partial and left out." : null}
           {...sparkOf(fullDays, cSpikes)}
           onOpen={() => goTo({ tab: "cost" })} openLabel="Cost →" />

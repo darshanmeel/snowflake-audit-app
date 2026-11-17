@@ -57,7 +57,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
          WHEN __CREDIT_PRICE__ IS NULL THEN 'NOT_ASSESSED'
          WHEN usd >= :crit_usd THEN 'CRITICAL'
          WHEN usd >= :warn_usd
-           OR (files_inserted >= :min_files AND avg_file_mb < :min_avg_file_mb)
+           -- tiny files that cost almost nothing are not worth a producer change
+           OR (files_inserted >= :min_files AND avg_file_mb < :min_avg_file_mb AND usd >= :min_small_file_usd)
            OR (usd - prev_usd >= :min_growth_usd
                AND 100 * (credits - prev_credits) / NULLIF(prev_credits, 0) >= :warn_growth_pct) THEN 'WARN'
          ELSE 'OK'

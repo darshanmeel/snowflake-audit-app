@@ -244,7 +244,7 @@ export function QTrend(p: ApPageProps) {
         <div className="qt-bar">
           {picker}
           <div className="qt-bar-right">
-            <GrainSwitch value={grain} onChange={setGrain} />
+            <GrainSwitch value={grain} onChange={setGrain} days={p.filters.window} />
             <CsvButton fileName={`warehouse-${m.key}-${grain}`} columns={csvCols} rows={rows || []} />
           </div>
         </div>
