@@ -1273,7 +1273,7 @@ def render_report(manifest: dict) -> str:
 
 
 def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None, credit_price=None,
-               storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 900,
+               storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 300,
                connect_fn=None, now: dt.datetime | None = None, queries: Path = QUERIES,
                mask=None, mask_salt: str | None = None, sources=None, all_windows: bool = False) -> dict:
     """Run every check, tag source and dim into out_dir; one failure is recorded and the rest go on.
@@ -1529,7 +1529,7 @@ def main(argv=None) -> int:
     p.add_argument("--storage-price", type=float, help="USD per TB-month of storage")
     p.add_argument("--only", nargs="+", help="run just these check ids")
     p.add_argument("--max-rows", type=int, help="rows kept per check and window (default: each check's own cap, else 50,000)")
-    p.add_argument("--statement-timeout", type=int, default=900, metavar="SECONDS",
+    p.add_argument("--statement-timeout", type=int, default=300, metavar="SECONDS",
                    help="cancel any one statement after this long (default %(default)s)")
     p.add_argument("--no-zip", action="store_true", help="skip writing <out>.zip")
     p.add_argument("--mask", metavar="KINDS", help="replace these kinds of names with tokens, comma-separated: "

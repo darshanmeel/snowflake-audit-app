@@ -57,7 +57,7 @@ ENV_VARS = (
 )
 DAYS_PER_MONTH = 30.4
 # One runaway statement must not block every check after it (and keep a warehouse running): a session cap.
-DEFAULT_STATEMENT_TIMEOUT_S = 900
+DEFAULT_STATEMENT_TIMEOUT_S = 300  # 5 minutes; --statement-timeout 600 or 900 for heavy accounts
 DEFAULT_WORKERS = 4
 
 _HEADER_RE = re.compile(r"^--\s*([a-z_]+)\s*:\s*(.*)$")

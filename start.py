@@ -54,6 +54,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--refresh", action="store_true", help="export again even when data is already loaded")
     ap.add_argument("--workers", type=int, default=None, metavar="N",
                     help="checks run at once (default 4, or 1 with browser sign-in; each session signs in once)")
+    ap.add_argument("--timeout-minutes", type=int, default=None, metavar="N",
+                    help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)")
     ap.add_argument("--skip-role-hierarchy", action="store_true",
                     help="skip the role hierarchy checks (admin holders, MFA, sensitive reach): faster on large accounts")
     ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
@@ -262,6 +264,8 @@ def export(args: argparse.Namespace) -> int:
         cmd += ["--workers", str(args.workers)]
     if args.skip_role_hierarchy:
         cmd.append("--skip-role-hierarchy")
+    if args.timeout_minutes:
+        cmd += ["--timeout-minutes", str(args.timeout_minutes)]
     rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "AUDIT_FROM_START": "1"}).returncode
     if not rc:
         remove_old_results()

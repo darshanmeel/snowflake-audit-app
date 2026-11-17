@@ -86,6 +86,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="checks run at once, passed to tools/export_results.py (1 for browser sign-in, which asks once per session)",
     )
     ap.add_argument(
+        "--timeout-minutes", type=int, default=None, metavar="N",
+        help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)",
+    )
+    ap.add_argument(
         "--skip-role-hierarchy", action="store_true",
         help="skip the role hierarchy checks, passed to tools/export_results.py; much faster on large accounts",
     )
@@ -140,6 +144,8 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
         cmd.append("--all-windows")
     if args.skip_role_hierarchy:
         cmd.append("--skip-role-hierarchy")
+    if args.timeout_minutes:
+        cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
     return cmd
 
 

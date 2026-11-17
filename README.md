@@ -143,6 +143,9 @@ python -m app.api
 - Each new session asks you to sign in again, so the export runs one check at a time by default.
   For more at once, `python start.py --windows 30 --workers 4`: the sessions sign in one after
   another, one browser tab each (setup plus 4).
+- Large account: each statement stops after 5 minutes by default; `--timeout-minutes 10` (or 15)
+  gives heavy checks longer, and `--skip-role-hierarchy` leaves out the 23 checks that walk
+  role-to-role grants, the slowest part on accounts with many roles.
 - To sign in once per run, an admin runs `ALTER ACCOUNT SET ALLOW_ID_TOKEN = TRUE;` once. The
   connector then keeps the token in the operating system's keystore.
 - `SNOWFLAKE_AUTHENTICATOR` picks another authenticator; the default is `externalbrowser`.
