@@ -28,19 +28,19 @@ flowchart LR
 ### export_results.py — run the checks on Snowflake, write a results folder
 - Purpose: tools/export_results.py:1-8. Flow: flows/export.md. Prices: logic/pricing.md. Fallbacks: logic/fallbacks.md.
 - Main functions: `run_export` (1129-1366), `run_validate` (1382-1447), `render` (600-639), `assert_read_only` (642-647), `connect` (672-695), `account_context` (821-873), `probe_visibility` (938-975), `detect_edition` (788-818), `run_shims` (444-544), `run_query_feed` (410-441), `expand_shims` (142-180), `fallback_blocked` (242-254), `load_sources` (1080-1092), `render_report` (1095-1126), `main` (1547-1596).
-- Flags (tools/export_results.py:1411-1438): `--out DIR` (required, outside repo), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--max-rows` (50,000, tools/common.py:18), `--statement-timeout SECONDS` (900), `--only ID...`, `--workers N` (4, or 1 with browser sign-in), `--mask KINDS`, `--mask-salt TEXT`, `--validate`.
-- Exit: 0 ok, 1 connection error (or SQL errors in `--validate`), 2 config error (tools/export_results.py:1473-1514).
+- Flags (tools/export_results.py:1465-1495): `--out DIR` (required, outside repo), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--max-rows` (50,000, tools/common.py:18), `--statement-timeout SECONDS` (900), `--only ID...`, `--workers N` (4, or 1 with browser sign-in), `--mask KINDS`, `--mask-salt TEXT`, `--validate`.
+- Exit: 0 ok, 1 connection error (or SQL errors in `--validate`), 2 config error (tools/export_results.py:1530-1579).
 
 ### load_results.py — load a results folder or .zip into DuckDB
 - Purpose: tools/load_results.py:1-7. Main: `load_folder` (310), `safe_unzip` (191), `normalise_timestamps` (87), `build_finding_counts` (430), `main` (737). Masks person columns with `common.apply_masking` (tools/load_results.py:406, 563).
 - Flags (tools/load_results.py:716-734): `SRC` (optional; default newest export in the data folder), `--db PATH` (outside the repo or under `data/`).
 
 ### first_run.py — export then load, one command
-- Purpose and exit codes: tools/first_run.py:1-27. Runs `export_results.py --out <data dir>/results/<UTC stamp>` then `load_results.py <that folder>`, stops at the first failure (tools/first_run.py:122-153, 201-234).
-- Flags (tools/first_run.py:70-103): `--windows DAYS`, `--credit-price`, `--ai-credit-price`, `--storage-price`, `--workers N`. Every flag is forwarded only when given (tools/first_run.py:131-149).
-- Rule: no flag may contain token/password/secret/credential; checked when the parser is built (tools/first_run.py:53-55, 104-110). Tests: tests/test_first_run.py:192-217.
+- Purpose and exit codes: tools/first_run.py:1-27. Runs `export_results.py --out <data dir>/results/<UTC stamp>` then `load_results.py <that folder>`, stops at the first failure (tools/first_run.py:126-159, 207-247).
+- Flags (tools/first_run.py:70-107): `--windows DAYS`, `--credit-price`, `--ai-credit-price`, `--storage-price`, `--workers N`. Every flag is forwarded only when given (tools/first_run.py:135-155).
+- Rule: no flag may contain token/password/secret/credential; checked when the parser is built (tools/first_run.py:53-55, 108-114). Tests: tests/test_first_run.py:192-217.
 - Folder name: `datasource.results_stamp`, e.g. `20260929T101500Z` (app/core/datasource.py:45-49).
-- `AUDIT_FROM_START` (set by start.py) silences the `.env` advice and the "open the app" lines (tools/first_run.py:215-216, 229-230).
+- `AUDIT_FROM_START` (set by start.py) silences the `.env` advice and the "open the app" lines (tools/first_run.py:228-229, 242-243).
 
 ### common.py — helpers shared by export and load
 - `window_plan`, `window_sources`, `window_aliases_map` (tools/common.py:22-44); `is_windowed` (41-45); `apply_masking` (48-63, used by load_results); `blank_unflagged_waste` (66-83); `git_commit` (86-91); `DEFAULT_MAX_ROWS = 50_000`, `WINDOW_LABELS = (7, 30, 90)` (18-19).

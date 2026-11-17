@@ -36,10 +36,10 @@ flowchart LR
 | Price joined twice | Yes, by design | `tools/export_results.py:231-245` (price is a pasted literal) |
 | Units added together | Yes | `common/cost_lines.sql:4-9`, `app/core/finding_columns.py:15-55` |
 | Days with zero usage skipped | Partly | `checks/cost_daily_spikes.sql:47-65` (9 checks with a GENERATOR spine) |
-| Two "todays" | Yes in checks; doc gap in `verify/` | `tools/export_results.py:231-240, 886-889` |
+| Two "todays" | Yes in checks; doc gap in `verify/` | `tools/export_results.py:231-240, 926-929` |
 | Cloud services 10% | Yes | `common/sf_cs_billed_ratio.sql:1-12` |
 | Attribution is not a total | Yes | `checks/sf_cost_warehouse_idle_credits_daily.sql:29-66`, `common/sf_chg_query_credits.sql:1-30` |
-| Role visibility | Yes | `tools/export_results.py:715-770, 1094-1164` |
+| Role visibility | Yes | `tools/export_results.py:715-770, 1143-1215` |
 | Fail-safe NULL names | Yes | `common/sf_storage_live_tables.sql:25-28`, `checks/sf_storage_dropped_not_purged.sql:45-73` |
 | POLICY_REFERENCES gaps | Yes | `checks/sf_secx_session_policy_coverage.sql:13-14, 65-79`, `checks/sf_secx_password_policy_posture.sql:6-22` |
 | TABLE_ID / BASE_TABLE_ID | Yes | `checks/sf_storage_search_optimization_value.sql:38-46` |
@@ -80,7 +80,7 @@ flowchart LR
 
 - **Rule:** every window ends at one `__AS_OF_DATE__`, which is exclusive.
 - **How:**
-  - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:886-889, 1000`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
+  - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:926-929, 1040`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
   - `render` turns `__AS_OF_DATE__` into `CAST('<as_of>' AS DATE)` (`tools/export_results.py:240`). The window filter is `>= DATEADD(day, -:period_days, __AS_OF_DATE__) AND < __AS_OF_DATE__` (`README.md:52`).
 - **Deliberate uses of "now" in the checks** (inferred safe):
   - `DATEADD(hour, -8, CURRENT_TIMESTAMP())` as the attribution-lag guard, e.g. `checks/sf_cost_warehouse_idle_credits_daily.sql:34-35`.
@@ -97,7 +97,7 @@ flowchart LR
   - Daily billed ratio for `WAREHOUSE_METERING`: `GREATEST(SUM(cs + adj), 0) / NULLIF(SUM(cs), 0)` (`common/sf_cs_billed_ratio.sql:4-12`). Warehouse rows are priced as `credits_used_compute + credits_used_cloud_services * billed_ratio` (`checks/cost_daily_by_resource.sql:38-41`). 12 checks include it.
   - Window-level ratio for per-query cloud services: `common/sf_cs_window_ratio.sql:1-9` (2 checks).
   - Service totals use `METERING_DAILY_HISTORY.CREDITS_BILLED` directly (`common/cost_lines.sql:15`). 8 checks include `cost_lines`.
-  - README rule: "Cloud services are priced billed only ... never as `credits_used_cloud_services` alone" (`README.md:74-75`).
+  - README rule: "Cloud services are priced billed only ... never as `credits_used_cloud_services` alone" (`README.md:77-78`).
   - Hand check: `verify/cost.sql:44-60`.
 - **Example:**
   - The fake data sets `adj = -min(cs, 0.1 * compute)` for `WAREHOUSE_METERING` (`tests/fake_snowflake/data.py:938-942`).
@@ -109,17 +109,17 @@ flowchart LR
 - **Rule:** `QUERY_ATTRIBUTION_HISTORY` leaves out idle time and queries under about 100 ms, is NULL on adaptive warehouses, and lags 8 h. It is never treated as the warehouse bill, and a NULL split never reads as idle.
 - **How:**
   - Idle = compute minus attributed, only for hours older than 8 h with a non-NULL `credits_attributed_compute_queries` (`checks/sf_cost_warehouse_idle_credits_daily.sql:29-42`). A day with no attributed hours reads `NOT_ASSESSED`, `no_query_attribution` (`checks/sf_cost_warehouse_idle_credits_daily.sql:62-66`). 6 checks emit `no_query_attribution` and 17 read `credits_attributed_compute_queries` (grep).
-  - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:70-71`).
+  - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:73-74`).
   - The per-query credit include keeps every attributed query with an OUTER join to QUERY_HISTORY, and labels the missing context `(no query history row)` (`common/sf_chg_query_credits.sql:1-30`).
   - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1201-1209`).
   - The INFORMATION_SCHEMA stand-in returns NULL attribution, which reads "not assessed", never idle (`shims/WAREHOUSE_METERING_HISTORY.sql:5-8`).
-  - The export's default cut-off already trails by `LAG_HOURS = 8` when today is excluded (`tools/export_results.py:882-889`).
+  - The export's default cut-off already trails by `LAG_HOURS = 8` when today is excluded (`tools/export_results.py:882-929`).
 - **Example:** an hour with compute 2.0 and attributed 1.5 gives idle 0.5. The same hour on an adaptive warehouse (attributed NULL) gives idle NULL, and the day reads NOT_ASSESSED.
 
 ## 7. SHOW and role-filtered views show only what the role can see
 
 - **Before the run:** `probe_visibility` opens every source with `SELECT 1 ... LIMIT 0`, runs each `pre:` SHOW, and compares the warehouses that billed in the last 30 days with SHOW WAREHOUSES (`tools/export_results.py:715-760`).
-- **Per check** (`tools/export_results.py:1095-1164`):
+- **Per check** (`tools/export_results.py:1144-1215`):
   - edition too low -> `not_assessed`, `edition_too_low`;
   - unreadable with a fallback -> run the INFORMATION_SCHEMA version;
   - unreadable with no fallback -> `not_assessed`, `role_cannot_see`, never "empty".

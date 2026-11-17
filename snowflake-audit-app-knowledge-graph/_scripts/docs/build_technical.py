@@ -249,6 +249,7 @@ def sec_export():
         ("Detect edition", "<code>ORGANIZATION_USAGE.ACCOUNTS</code> readable?", "edition, or &quot;ENTERPRISE&quot; meaning at least, or unknown"),
         ("Shared fallback inputs (only if needed)", "unreadable sources + fallbacks", "28 six-hour <code>QUERY_HISTORY</code> slices, shim results"),
         ("Run each check <code>run_one</code>", "check + probe + edition", "<code>ok</code> / <code>empty</code> / <code>not_assessed</code> / <code>failed</code>"),
+        ("Record progress, resume", "each finished check; <code>--resume</code> after a stop", "<code>progress.jsonl</code> + <code>run.json</code> in <code>OUT.tmp</code>; a resumed run keeps ok, empty and not-assessed checks, reruns the rest with the same cut-off"),
         ("Per window <code>_run_check</code>", "render, <code>LIMIT 50001</code>", "rows cut to 50,000, window marked truncated"),
         ("Tag sources and dims", "main session, after all checks", "<code>tags_src/*.parquet</code>, <code>dims/*.parquet</code>"),
         ("Mask, manifest, report, rename", "<code>--mask</code> or <code>privacy.mask_fields</code>", "<code>manifest.json</code>, <code>report.md</code>, <code>OUT</code>"),
@@ -258,7 +259,7 @@ def sec_export():
     b += pair(
         payload("IN", "export one window set", "python tools/export_results.py --out <folder outside the repo> --windows 30", "sh"),
         payload("OUT", "console (README.md:343, tools/export_results.py:1188-1195)",
-                "[12/306] <check_id>: ok, 34 rows, 1.2s\n...\nwrote <folder>: N empty, N ok, ...\nnext: python tools/load_results.py <folder> --db PATH", "sh"))
+                "[12/307] <check_id>: ok, 34 rows, 1.2s\n...\nwrote <folder>: N empty, N ok, ...\nnext: python tools/load_results.py <folder> --db PATH", "sh"))
     b += sub("Per-check decision order")
     b += table(["Condition", "Status written", "Where"], [
         ["edition below Enterprise and the check needs it", f"{c('not_assessed')} / {c('edition_too_low')}, not run", cite("tools/export_results.py:800-810")],

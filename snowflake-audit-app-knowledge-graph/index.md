@@ -2,7 +2,7 @@
 
 A read-only Snowflake account audit: 307 SQL checks read `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, the export writes the results to a local folder, a loader turns that folder into a DuckDB file, and a FastAPI + React app on the user's machine (or in Streamlit in Snowflake) shows them.
 
-Built at commit `556a877`, cites last updated at commit `bd8792d` (see [README.md](README.md) for counts and how to rebuild).
+Built at commit `556a877`, cites last updated at commit `a1d6a32` (see [README.md](README.md) for counts and how to rebuild).
 
 ## Big picture
 
@@ -27,9 +27,9 @@ flowchart LR
 
 | What | Where |
 |---|---|
-| One command: venv, sign-in, 7-day export, load, open app | start.py:295 (`main`), args start.py:51-63 |
-| First run (export + load, 30 days) | tools/first_run.py:201 |
-| Export CLI | tools/export_results.py:1411 (`build_parser`), 1463 (`main`) |
+| One command: venv, sign-in, 7-day export, load, open app | start.py:339 (`main`), args start.py:51-65 |
+| First run (export + load, 30 days) | tools/first_run.py:207 |
+| Export CLI | tools/export_results.py:1465 (`build_parser`), 1463 (`main`) |
 | Load CLI | tools/load_results.py:716 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:35 (`uvicorn.run`) |
 | FastAPI app object and routers | app/api/app.py:134, 742-744 |

@@ -24,7 +24,7 @@ Code: `account_context` (tools/export_results.py:519-581); the kit has the same 
 - Storage price = invoice storage $ over the TB actually stored on the same days (`ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY`, `average_bytes / 1024^4`, service types STORAGE and STORAGE_READER), x `DAYS_PER_MONTH = 30.4` (`storage_rate_sql`, tools/export_results.py:58, 584-609). The invoice view's own storage `usage` unit is never used: read as TB-days and x 30, it priced storage 30 times too high.
 - A storage price outside 5-100 USD per TB-month prints a note to check it or pass `--storage-price` (tools/export_results.py:569-573).
 - Settings defaults: `credit_price_usd: 3.0`, `ai_credit_price_usd: 2.0`, `storage_price_usd_tb_month:` empty (config/settings.yml:20-22). Code defaults are all `None` (app/core/config.py:166-168). So storage is unpriced unless the CLI or invoice gives it.
-- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1510-1512).
+- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1575-1577).
 
 Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a storage rate of 23.3 per TB-month, tests/test_export_more.py:60-65):
 
@@ -44,7 +44,7 @@ Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a 
 
 ## 3. Invoice-derived prices and the discount what-if
 
-- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2215-2230, 2238-2243; README.md:511-512).
+- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2215-2230, 2238-2243; README.md:515-516).
 - `pricing.apply(df, discount_pct)` adds `<col>_disc = col x (1 - discount_pct)` only for list-price $ columns matched by `_LIST_COL_RE`; `*_share`/`*_pct`, `app_credit_price_usd`, `monthly_budget_usd` and invoice-currency amounts are never scaled (app/core/pricing.py:24-33, 75-84).
   - Example: `est_usd_list = 100`, `discount_pct = 0.15` -> `est_usd_list_disc = 85`; `est_usd_list_share` unchanged (app/core/pricing.py:24-33, 75-84; inferred from the regex, no direct test opened).
 - Org-check amounts in invoice currency (`amount`, `est_cost`, `prepaid_balance`, ...) are money but labelled "invoice currency (not discounted)" (app/core/pricing.py:35-49, 66-72).
@@ -79,4 +79,4 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 
 ## Open points
 
-- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:521-523; tools/export_kit/run_export.py:1142-1143). Code and README.md:497-505 include it.
+- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:521-523; tools/export_kit/run_export.py:1142-1143). Code and README.md:501-509 include it.

@@ -75,4 +75,4 @@ flowchart TD
 
 ## CLI
 
-- `python tools/load_results.py [SRC] [--db PATH]` (tools/load_results.py:716-734). README: README.md:458-475, 834-835.
+- `python tools/load_results.py [SRC] [--db PATH]` (tools/load_results.py:716-734). README: README.md:462-479, 838-835.
