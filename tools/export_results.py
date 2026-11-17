@@ -330,7 +330,11 @@ def run_show(cur, sql: str) -> str | None:
     """Run a `-- pre:` SHOW so the check's RESULT_SCAN can read it, and return its query id. Never
     fetched: the connector refuses fetch_arrow_all on SHOW output, and the check reads it server side."""
     assert_read_only(sql)
-    cur.execute(sql)
+    busy(sql)
+    try:
+        cur.execute(sql)
+    finally:
+        busy(None)
     return getattr(cur, "sfqid", None)
 
 
@@ -351,8 +355,12 @@ def pin_result_scans(sql: str, show_ids: list[str | None]) -> str:
 def run_sql(cur, sql: str, qid: str | None = None) -> pa.Table:
     sql = app_config.apply_sources(sql, _SOURCES)
     assert_read_only(sql)
-    cur.execute(sql)
-    table = cur.fetch_arrow_all()
+    busy(f"check {qid}" if qid else " ".join(sql.split())[:100])
+    try:
+        cur.execute(sql)
+        table = cur.fetch_arrow_all()
+    finally:
+        busy(None)
     if table is None:
         cols = [d[0] for d in cur.description or []]
         table = pa.table({c: pa.array([], pa.null()) for c in cols})
@@ -523,6 +531,65 @@ _VIEW_SCHEMAS = {"ACCOUNT_USAGE", "ORGANIZATION_USAGE", "READER_ACCOUNT_USAGE", 
                  "TRUST_CENTER", "LOCAL"}
 
 
+_BUSY: dict = {"what": None, "since": 0.0}
+
+
+def busy(what: str | None) -> None:
+    """What the export waits on now; the heartbeat names it when it takes longer than a minute."""
+    _BUSY.update(what=what, since=time.monotonic())
+
+
+def _heartbeat(every: int = 60) -> None:
+    while True:
+        time.sleep(every)
+        what, since = _BUSY["what"], _BUSY["since"]
+        if what and time.monotonic() - since >= every:
+            print(f"[{time.strftime('%H:%M:%S')}] still waiting {int(time.monotonic() - since)} s on: {what}", flush=True)
+
+
+def step(msg: str) -> None:
+    """One timed progress line, so a long silent stretch says where the export is."""
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def _probe_views(cur, views: list, unreadable: dict) -> None:
+    """Opens every view with LIMIT 0. Sent all at once where the connector allows it: one by one over
+    PrivateLink they took minutes. A fake cursor without execute_async runs them one by one."""
+    sqls = {f"{sch}.{name}": app_config.apply_sources(f"SELECT 1 FROM SNOWFLAKE.{sch}.{name} LIMIT 0", _SOURCES)
+            for sch, name in views}
+
+    def note(src: str, exc: Exception) -> None:
+        code = error_code(exc)
+        unreadable[src] = f"{short(exc)} (error {code})" if code else short(exc)
+
+    conn = getattr(cur, "connection", None)
+    if not (hasattr(cur, "execute_async") and hasattr(conn, "get_query_status_throw_if_error")):
+        for src, sql in sqls.items():
+            busy(sql)
+            try:
+                cur.execute(sql)
+            except Exception as exc:  # noqa: BLE001 -- any error means the check cannot read it
+                note(src, exc)
+        busy(None)
+        return
+    pending = {}
+    for src, sql in sqls.items():
+        try:
+            cur.execute_async(sql)
+            pending[src] = cur.sfqid
+        except Exception as exc:  # noqa: BLE001
+            note(src, exc)
+    busy(f"{len(pending)} view probes")
+    for src, qid in pending.items():
+        try:
+            while conn.is_still_running(conn.get_query_status(qid)):
+                time.sleep(0.2)
+            conn.get_query_status_throw_if_error(qid)
+        except Exception as exc:  # noqa: BLE001
+            note(src, exc)
+    busy(None)
+
+
 def probe_visibility(cur, specs, *, as_of: dt.date) -> dict:
     """Which views and SHOW commands the role can read, before any check runs.
 
@@ -535,19 +602,20 @@ def probe_visibility(cur, specs, *, as_of: dt.date) -> dict:
     views = sorted({(sch, name) for spec in specs for sch, name in spec.sources if sch in _VIEW_SCHEMAS})
     shows = sorted({stmt for spec in specs for stmt in spec.pre})
     out: dict = {"probed": len(views) + len(shows), "unreadable": {}, "failed_pre": {}, "warehouses": None}
-    for sch, name in views:
-        try:
-            cur.execute(app_config.apply_sources(f"SELECT 1 FROM SNOWFLAKE.{sch}.{name} LIMIT 0", _SOURCES))
-        except Exception as exc:  # noqa: BLE001 -- any error means the check cannot read it
-            code = error_code(exc)
-            out["unreadable"][f"{sch}.{name}"] = (f"{short(exc)} (error {code})" if code else short(exc))
+    step(f"checking which of {len(views)} views and {len(shows)} SHOW commands the role can read")
+    started = time.monotonic()
+    _probe_views(cur, views, out["unreadable"])
+    step(f"  views done in {int(time.monotonic() - started)} s, {len(out['unreadable'])} not readable")
+    busy(None)
     for stmt in shows:
+        step(f"  {stmt}")
         try:
             run_show(cur, stmt)
         except Exception as exc:  # noqa: BLE001
             out["failed_pre"][stmt] = short(exc)
     if not any("SHOW WAREHOUSES" in st.upper() for st in out["failed_pre"]) and             "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY" not in out["unreadable"]:
         try:
+            step("comparing billed warehouses with SHOW WAREHOUSES")
             show_id = run_show(cur, "SHOW WAREHOUSES")
             row = run_sql(cur, pin_result_scans(f"""
 SELECT COUNT(DISTINCT m.warehouse_name) AS metered,
@@ -745,8 +813,12 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     (work / "dims").mkdir()
 
     try:
+        step("signing in (a browser tab opens for SSO)")
+        busy("the sign-in (finish it in the browser tab)")
         conn = (connect_fn or connect)()
         cur = conn.cursor()
+        busy(None)
+        step("signed in")
     except ExportConfigError:
         shutil.rmtree(work, ignore_errors=True)
         raise
@@ -755,6 +827,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         raise ExportConnectionError(explain_connection_error(exc)) from exc
     try:
         try:
+            step("reading the account and its $ rates")
             ctx = account_context(cur, as_of=as_of, credit_price=credit_price, storage_price=storage_price,
                                   ai_credit_price=ai_credit_price)
             ctx.update(transfer_rates(params_for(EGRESS_CHECK, thresholds)))
@@ -762,6 +835,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             shutil.rmtree(work, ignore_errors=True)
             raise ExportConnectionError(explain_connection_error(exc)) from exc
         visibility = probe_visibility(cur, [app_registry.by_id(q) for q in checks], as_of=as_of)
+        step("detecting the edition")
         edition = detect_edition(cur)
         fallbacks = {q: t for q, t in load_fallbacks(sql_dir).items() if q in checks}
         ctx["info_schema_db"] = info_schema_db(cur) if fallbacks else None
@@ -772,6 +846,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         def render7(sql: str) -> str:
             return render(sql, days=7, params={}, ctx=ctx, sql_dir=sql_dir)
 
+        if to_run:
+            step(f"preparing fallbacks for {len(to_run)} checks whose views the role cannot read")
         if ctx["info_schema_db"] and any(uses_query_feed(fb) for fb in to_run):
             run_query_feed(cur, ctx, sql_dir, render7, assert_read_only)
         if ctx["info_schema_db"]:
@@ -779,7 +855,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                       render7, assert_read_only)
         findings: dict[str, dict] = {}
         total_checks = len(checks)
+        step(f"running {total_checks} checks, {workers} at a time")
         lock = threading.Lock()
+        connect_lock = threading.Lock()
         done = [0]
         local = threading.local()
         extra_conns: list = []
@@ -789,7 +867,10 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             if workers <= 1:
                 return cur
             if not hasattr(local, "cur"):
-                c = (connect_fn or connect)()
+                # One sign-in at a time: parallel browser (SSO) sign-ins block each other.
+                with connect_lock:
+                    step(f"signing in another session for {threading.current_thread().name}")
+                    c = (connect_fn or connect)()
                 with lock:
                     extra_conns.append(c)
                 local.cur = c.cursor()
@@ -1001,8 +1082,12 @@ def run_validate(out_dir: Path, *, windows: int = 7, only: list[str] | None = No
         checks = {q: checks[q] for q in only}
     thresholds = app_config.load_thresholds()
     try:
+        step("signing in (a browser tab opens for SSO)")
+        busy("the sign-in (finish it in the browser tab)")
         conn = (connect_fn or connect)()
         cur = conn.cursor()
+        busy(None)
+        step("signed in")
     except ExportConfigError:
         raise  # a missing .env setting is a config error (exit 2), not a connection error
     except Exception as exc:  # noqa: BLE001 -- sign-in and session setup: one line, never a traceback
@@ -1010,12 +1095,14 @@ def run_validate(out_dir: Path, *, windows: int = 7, only: list[str] | None = No
     results: dict[str, dict] = {}
     try:
         try:
+            step("reading the account and its $ rates")
             ctx = account_context(cur, as_of=as_of, credit_price=credit_price, storage_price=storage_price,
                                   ai_credit_price=ai_credit_price)
             ctx.update(transfer_rates(params_for(EGRESS_CHECK, thresholds)))
         except Exception as exc:  # noqa: BLE001
             raise ExportConnectionError(explain_connection_error(exc)) from exc
         visibility = probe_visibility(cur, [app_registry.by_id(q) for q in checks], as_of=as_of)
+        step("detecting the edition")
         edition = detect_edition(cur)
         jobs = [(qid, text, app_registry.by_id(qid).pre, params_for(qid, thresholds)) for qid, text in checks.items()]
         jobs += [(f"dim:{name}", text, [], {}) for name, text in load_dims(sql_dir).items()]
@@ -1177,6 +1264,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"report: {args.out / 'validate.md'}")
         # A source the role cannot read is normal; only a fault in a statement fails the run.
         return 1 if groups["failed"] else 0
+    threading.Thread(target=_heartbeat, daemon=True).start()
     try:
         manifest = run_export(args.out, windows=args.windows, max_rows=args.max_rows,
                               credit_price=args.credit_price, storage_price=args.storage_price,
