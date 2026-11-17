@@ -197,8 +197,15 @@ def db_in_use() -> bool:
     import duckdb
     try:
         duckdb.connect(str(path)).close()
-    except Exception:  # noqa: BLE001 - a lock shows up as different error types by version
-        return True
+    except Exception as e:  # noqa: BLE001 - a lock shows up as different error types by version
+        text = str(e).lower()
+        if "set lock" in text or "conflicting lock" in text or "used by another process" in text or "being used" in text:
+            return True
+        # Not a lock: a file this DuckDB cannot read (another version, or cut short). Moved aside, so the load builds a new one.
+        aside = path.with_name(path.name + ".unreadable")
+        aside.unlink(missing_ok=True)
+        path.replace(aside)
+        print(f"The old database could not be read ({str(e).splitlines()[0][:160]}); moved to {aside.name}.", flush=True)
     return False
 
 
