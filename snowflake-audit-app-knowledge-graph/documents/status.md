@@ -1,6 +1,6 @@
 # STATUS.md
 
-The project's current state: what is built, what ran live, what is not verified, and how the work is done (STATUS.md:1-59, last updated 6 Nov 2026).
+The project's current state: what is built, what ran live, what is not verified, and how the work is done (STATUS.md:1-60, last updated 6 Nov 2026).
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,7 @@ flowchart LR
 | Topic | Claim | Lines | Checked against code |
 |---|---|---|---|
 | Overall | POC feature-complete on `main`; ran on one small live trial account (3 days) plus fake and demo accounts | 6 | – |
-| Checks | 298 in `app/queries/checks` | 8 | README.md:6 says the same |
+| Checks | 307 in `app/queries/checks` (52 deep) | 8 | README.md:6 says the same |
 | Heaviest tables, full scans, own copies (`sources:`), table day by day | built; not yet run live | 9-12 | `apply_sources` named in app/core/config.py (not opened here) |
 | Activity, Last active, Access explorer | built; checked in browser on demo DB; Last active ran live on one small account | 13-15 | explorer route in app/api/explorer.py (not opened here) |
 | First live run | 152 ok, 122 empty, 4 not assessed, 1 failed (`sf_ai_model_serving_spend`, error 100038); prices from RATE_SHEET_DAILY ($3.00, $2.00) | 16 | – |
@@ -30,7 +30,7 @@ flowchart LR
 | Fake data | base files `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py` (don't change); demo `demo_*.py`; demo DB ~4 min, ~2.3 GB; nine scenarios; `worst_case` | 25-28 | tests/fake_snowflake/demo_scenarios.py:40-58 (nine entries) |
 | History | squashed to one commit on 15 Oct 2026 | 29 | `git log` now shows 91 commits since |
 
-## Working preferences (STATUS.md:54-59)
+## Working preferences (STATUS.md:55-60)
 
 - Commit and push to `main` after every finished change; don't over-engineer; no backward compatibility.
 - Push back on costly or rule-breaking requests.
@@ -40,5 +40,5 @@ flowchart LR
 
 ## Notes
 
-- "History: squashed to one commit" (STATUS.md:52) is history, not current state; there are 91 commits now (git log).
-- "Tests and the browser review only at the end" (STATUS.md:58) reads softer than CLAUDE.md's "Check every changed page in a real browser ... before calling it done" (CLAUDE.md:80). Compatible if "done" means end of batch; unclear.
+- "History: squashed to one commit" (STATUS.md:53) is history, not current state; there are 91 commits now (git log).
+- "Tests and the browser review only at the end" (STATUS.md:59) reads softer than CLAUDE.md's "Check every changed page in a real browser ... before calling it done" (CLAUDE.md:80). Compatible if "done" means end of batch; unclear.

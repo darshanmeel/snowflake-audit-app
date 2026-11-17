@@ -128,13 +128,12 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
 - **Next:**
   - re-export the live account and check Storage against the invoice;
   - a second review of every page for wrong or misleading numbers;
-  - compile-time drill-down (proposed: a likely cause per slow-compiling statement shape), waiting for a yes;
-  - re-render `docs/overview.html` and `docs/technical.html` for this batch.
+  - compile-time drill-down (proposed: a likely cause per slow-compiling statement shape), waiting for a yes.
 - **Fake data:** `tests/fake_snowflake/`.
   - Base account used by the tests: `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py`. Avoid changing these: tests depend on them. `new_checks_data.py` gained a full-scan statement and a redundant grant so two checks have something to find;
   - Demo layers: `demo_*.py`.
   - Build the demo DB with `python tools/build_demo_db.py` (about 4 min, about 2.3 GB of memory, one at a time) into `data/demo/` (git-ignored). `--list` shows the other kinds of account, `--scenario <name>` builds one, `--scenario all` builds all nine and `data/demo/coverage_report.md`. `worst_case` is the account in trouble: CRITICAL and WARN results no other account reaches. Run the app on it with `AUDIT_DB=data/demo/db_audit_demo.duckdb python -m app.api`.
-- **Docs and graph:** `docs/overview.html` (business) and `docs/technical.html` (engineers), built from the knowledge graph in `snowflake-audit-app-knowledge-graph/` (start at its `index.md`; built at commit 556a877, cites synced to commit 1dd9f05 on 17 Nov 2026). Both are kept in step with the code (CLAUDE.md, How we work).
+- **Docs and graph:** `docs/overview.html` (business) and `docs/technical.html` (engineers), built from the knowledge graph in `snowflake-audit-app-knowledge-graph/` (start at its `index.md`; built at commit 556a877, cites synced to commit bd8792d on 17 Nov 2026; both docs updated for the 17 Nov batch). Both are kept in step with the code (CLAUDE.md, How we work).
 - **History:** squashed to one commit on 15 Oct 2026.
 
 ## Working preferences

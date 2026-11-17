@@ -2,7 +2,7 @@
 
 A read-only Snowflake account audit: 307 SQL checks read `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, the export writes the results to a local folder, a loader turns that folder into a DuckDB file, and a FastAPI + React app on the user's machine (or in Streamlit in Snowflake) shows them.
 
-Built at commit `556a877`, cites last updated at commit `1dd9f05` (see [README.md](README.md) for counts and how to rebuild).
+Built at commit `556a877`, cites last updated at commit `bd8792d` (see [README.md](README.md) for counts and how to rebuild).
 
 ## Big picture
 

@@ -75,7 +75,7 @@ flowchart LR
 - The script lives once, in README "The grant script" (README.md:198-270); `tools/make_export_kit.py` copies it into `tools/export_kit/grants.sql` so the two never differ (tools/make_export_kit.py:112-132).
 - Who runs what: `USERADMIN` creates role/user, `SECURITYADMIN` grants the role, `ACCOUNTADMIN` grants `IMPORTED PRIVILEGES` and the viewer roles, `SYSADMIN` the warehouse (README.md:160-168).
 - Any role works; what it cannot read shows as "the role can't see it", never zero (README.md:50-51, 274-276).
-- Without `IMPORTED PRIVILEGES`, the four database roles open 257 of 306 checks (277 with an org role; README counts, not yet updated for the 307th); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:214-215, 283, 288).
+- Without `IMPORTED PRIVILEGES`, the four database roles open 258 of 307 checks (278 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:214-215, 283, 288).
 - No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:315-318).
 - Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:183-189).
 - Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:445-455; tools/export_results.py:1467-1491).
@@ -88,7 +88,7 @@ flowchart LR
 - An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:1001-1002, 1293; app/core/datasource.py:36-38).
 - Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:277-282).
 - Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 300 default (5 minutes; `--statement-timeout SECONDS` on the export, `--timeout-minutes` on start.py and first_run.py) (tools/export_results.py:60, 316-317, 1426).
-- Expected output: one line per check, `[12/298] check_id: ok, 34 rows, 1.2s` (README.md:440; tools/export_results.py:1441-1450), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1506-1513).
+- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:440; tools/export_results.py:1441-1450), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1506-1513).
 - Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1500-1514); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 212-217).
 - Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:497-505).
   - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:507-509).

@@ -19,7 +19,7 @@ flowchart TD
   H -->|finops / governance| OV[AreaPage overview -> OverviewContent<br/>tab_overview.tsx:421-423]
   OV & CTO & DE & MON -->|rail item / tile / chip<br/>goTo App.tsx:969-976| AREA[AreaPage area<br/>primitives.tsx:622-788]
   AREA -->|SubTabs click<br/>primitives.tsx:642-645| SUB[sub-tab Content + ChecksList]
-  SUB -->|Open check / row<br/>DrawerBus.open| DRW[CheckDrawer<br/>drawer.tsx:87]
+  SUB -->|Open check / row<br/>DrawerBus.open| DRW[CheckDrawer<br/>drawer.tsx:89]
   DRW -->|FindingDetail, CSV| CSV[GET /api/finding/id/rows.csv]
   SUB -->|"?" GuideHelp<br/>guide_links.tsx:40-45| GC[Guide check page focus=id]
   AREA -->|"How it's worked out ->"<br/>PageFooter primitives.tsx:510-522| GA[Guide tab page focus=how-area-key]
@@ -149,15 +149,17 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:458
 
 ```mermaid
 flowchart LR
-  Row[ChecksList row / tile / chart Open] -->|DrawerBus.open id| Bus[(DrawerBus<br/>hash open, ocol, oval, olabel)]
-  Bus --> UD[useDrawer<br/>drawer.tsx:52-54]
-  UD --> CD[CheckDrawer<br/>drawer.tsx:87]
-  CD -->|GET /api/finding/id<br/>drawer.tsx:90| FD[FindingDetail]
+  Row[ChecksList row / tile / chart Open] -->|DrawerBus.open id, rows| Bus[(DrawerBus<br/>hash open, ocol, oval, olabel)]
+  Bus --> UD[useDrawer<br/>drawer.tsx:54-56]
+  UD --> CD[CheckDrawer<br/>drawer.tsx:89]
+  CD -->|All rows / rows: true<br/>drawer.tsx:214| FD[FindingDetail in the full-width rows sheet]
   FD -->|outcome != ok_rows| Cards[NotAssessedCard / EmptyWindowCard / EmptyFiltersCard / ErrorCard<br/>finding_detail.tsx:688-822]
   FD -->|Download| CSV[GET /api/finding/id/rows.csv<br/>finding_detail.tsx:635-640]
 ```
 
-- `ocol`/`oval` narrow the drawer to one object. Then the drawer pages through every row (`allPages`) (`web/src/components/drawer.tsx:26-27`, `89`).
+- `ocol`/`oval` narrow the drawer to one object. Then the drawer pages through every row (`allPages`) (`web/src/components/drawer.tsx:26-29`, `92`).
+- The drawer floats over the page's right side (440px at 1100px and wider; a bottom sheet below), so the page keeps its own layout (`web/src/styles/css/c_redesign.css`, `.dr`).
+- Rows never render inside the drawer: "All N rows →" and "Rows →" in a checks list (`rows: true`, `web/src/components/checks_list.tsx:177`) open `FindingDetail` in a full-width sheet over the page, summary on top, the table below, CSV in its header. Back, ×, Escape or a click outside closes the sheet, then Escape closes the drawer (`web/src/components/drawer.tsx:95-101`, `214-228`).
 
 ## Issues
 

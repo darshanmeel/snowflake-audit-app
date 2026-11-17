@@ -102,7 +102,7 @@ def sub(t):
 manifest = json.loads((REPO / "app/queries/manifest.json").read_text(encoding="utf-8"))
 DOMAINS = {k: len(v) for k, v in manifest.items()}
 TOTAL = sum(DOMAINS.values())
-assert TOTAL == 306, TOTAL
+assert TOTAL == 307, TOTAL
 
 # ================================================================= 1. architecture
 def l0():
@@ -110,7 +110,7 @@ def l0():
     w, h, g = 138, 92, 34
     xs = [i * (w + g) for i in range(6)]
     m.box("sf", xs[0], 40, w, h, "Snowflake account", "usage views", "data", "DATA", "read-only: SELECT, WITH, SHOW")
-    m.box("ex", xs[1], 40, w, h, "Export", "export_results.py", "routine", "", "306 checks, 3 windows")
+    m.box("ex", xs[1], 40, w, h, "Export", "export_results.py", "routine", "", "307 checks, one window")
     m.box("fo", xs[2], 40, w, h, "Results folder", "parquet + manifest.json", "data", "DATA", "outside the repo")
     m.box("ld", xs[3], 40, w, h, "Loader", "load_results.py", "routine", "", "atomic swap")
     m.box("db", xs[4], 40, w, h, "DuckDB file", "findings dims summary tags", "data", "DATA", "audit.duckdb")
@@ -132,7 +132,7 @@ def l2():
     m.grp(235, 0, 255, 440, "EXPORT (tools/)")
     m.grp(510, 0, 205, 440, "DISK (outside repo)")
     m.grp(735, 0, 265, 440, "APP (local process)")
-    m.box("au", 15, 40, 165, 80, "ACCOUNT_USAGE ORGANIZATION_USAGE", "views, 306 checks", "data", "DATA", "SELECT / WITH / SHOW only")
+    m.box("au", 15, 40, 165, 80, "ACCOUNT_USAGE ORGANIZATION_USAGE", "views, 307 checks", "data", "DATA", "SELECT / WITH / SHOW only")
     m.box("is", 15, 160, 165, 80, "INFORMATION_SCHEMA SHOW", "fallback source", "data", "DATA", "used when ACCOUNT_USAGE is unreadable")
     m.box("q", 250, 40, 225, 80, "app/queries/", "checks fallback shims common dims", "routine", "", "headers drive everything")
     m.box("ex", 250, 160, 225, 80, "export_results.py", "probe, render, run, mask", "routine entry", "ENTRY", "run_export: tools/export_results.py:707")
@@ -199,7 +199,7 @@ def export_map():
     X = [0, 265, 530, 795]
     Y = [32, 264, 496]
     m.step("s1", X[0], Y[0], W, H, 1, "plan", ["cut-off, checks, window plan", "creates <code>OUT.tmp</code>"],
-           "<code>--windows 30</code>", "<code>as_of 2026-09-22</code> plan <code>[(7,7),(30,30),(90,30)]</code>")
+           "<code>--windows 30</code>", "<code>as_of 2026-09-22</code> plan <code>[(30,30),(90,30)]</code>; <code>--all-windows</code> adds 7")
     m.step("s2", X[1], Y[0], W, H, 2, "connect + prices", ["key file, else password, else browser", "price: CLI, rate sheet, invoice, settings"],
            "<code>.env</code> + 8 SNOWFLAKE_* keys", "UTC session, <code>credit 3.0</code>", cls="routine")
     m.step("s3", X[1], Y[1], W, H, 3, "probe + edition", ["<code>SELECT 1 ... LIMIT 0</code> per view", "edition from the org ACCOUNTS view"],
@@ -242,9 +242,9 @@ def sec_export():
     b += steps([
         ("Pick the money cut-off <code>_cutoff</code>", "now 2026-09-21 03:00 UTC, <code>include_today</code> true", "<code>as_of_date 2026-09-22</code> (first day left out)"),
         ("Refuse an output inside the repo", "<code>--out</code> under the repo", "exit 2: choose a folder outside it"),
-        ("Load checks, thresholds, windows", "<code>--windows 30</code>", "plan <code>[(7,7),(30,30),(90,30)]</code>, alias <code>90 -&gt; 30</code>"),
-        ("Connect: key file, else password, else browser", "<code>SNOWFLAKE_PRIVATE_KEY_FILE</code> set", "session <code>TIMEZONE=UTC</code>, <code>QUERY_TAG</code> (<code>query_source</code>), client name (<code>brand.name</code>), timeout 900 s"),
-        ("Fix three prices once", "no CLI price, invoice readable", "credit <code>3.0</code> source <code>usage_in_currency_daily</code>; storage <code>0.75 x 30.4 = 22.8</code>"),
+        ("Load checks, thresholds, windows", "<code>--windows 30</code>", "plan <code>[(30,30),(90,30)]</code> (one window; <code>--all-windows</code> adds 7), alias <code>90 -&gt; 30</code>; <code>--deep</code> adds the 52 deep checks"),
+        ("Connect: key file, else password, else browser", "<code>SNOWFLAKE_PRIVATE_KEY_FILE</code> set", "session <code>TIMEZONE=UTC</code>, <code>QUERY_TAG</code> (<code>query_source</code>), client name (<code>brand.name</code>), timeout 300 s (<code>--statement-timeout</code>)"),
+        ("Fix three prices once", "no CLI price, invoice readable", "credit <code>3.0</code> source <code>usage_in_currency_daily</code>; storage <code>23.3</code> per TB-month (invoice $ / TB stored)"),
         ("Probe every view", "<code>SELECT 1 FROM SNOWFLAKE.ACCOUNT_USAGE.V LIMIT 0</code>", "set of unreadable views + warehouse gap count"),
         ("Detect edition", "<code>ORGANIZATION_USAGE.ACCOUNTS</code> readable?", "edition, or &quot;ENTERPRISE&quot; meaning at least, or unknown"),
         ("Shared fallback inputs (only if needed)", "unreadable sources + fallbacks", "28 six-hour <code>QUERY_HISTORY</code> slices, shim results"),
@@ -360,7 +360,7 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
         "Render order: includes pasted first, then <code>:params</code>, then <code>__PLACEHOLDERS__</code>; a leftover <code>:name</code> raises " + cite("tools/export_results.py:222-265"),
         "Param values: header default, overridden by <code>config/thresholds.yml</code> " + cite("tools/export_results.py:203-210"),
         "Windows 7, 30, 90: <code>:period_days</code> is the window; the loader accepts only 0, 7, 30, 90 " + cite("tools/load_results.py:171-178"),
-        "<code>--windows 30</code> runs 7 and 30 only; the 90 label reuses the 30-day rows (alias), shown as partial in the UI " + cite("tools/common.py:22-38"),
+        "<code>--windows 30</code> runs the 30-day window once; the 90 label reuses its rows (alias), shown as partial in the UI, and 7 reads \"not in this export\". <code>--all-windows</code> runs 7 too " + cite("tools/common.py:22-37"),
     ])
     b += pair(payload("IN", "check text with placeholders", render_in, "sql"),
               payload("OUT", "render(days=30, as_of 2026-09-22, price 3.0, no storage price)", render_out, "sql"))
@@ -388,7 +388,7 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
         "Gates keep a partial answer honest: <code>MONITOR USAGE</code>, <code>MANAGE GRANTS</code>, <code>APPLY ... POLICY</code>; missing one reads <code>not_assessed</code> " + cite("tools/export_shared.py:45-87"),
         "Query feed: 28 six-hour slices of <code>INFORMATION_SCHEMA.QUERY_HISTORY</code>, read once for all query fallbacks; a slice at the 10,000-row limit is not flagged " + cite("tools/export_shared.py:333-365; README.md:452-453"),
         "Not covered by a fallback: 22 coverable checks left out on purpose, plus views with no equivalent (access history, tag references, org views) " + cite("README.md:426-442"),
-        "Result: 85 of 306 checks have a fallback, built on 52 rebuilt views " + cite("STATUS.md:40"),
+        "Result: 85 of 307 checks have a fallback, built on 52 rebuilt views " + cite("STATUS.md:40"),
     ])
     b += exset(
         card("ok", "Shim per database", [("view", "<code>COPY_HISTORY</code>, <code>each: database</code>"), ("databases", "3")],
@@ -619,13 +619,13 @@ def sec_money():
         "The Overview total reads – when any line with usage has no rate (e.g. archive storage), never a partial sum " + cite("app/queries/checks/overview_spend_estimate.sql"),
         "Prices are fixed once per export and pasted as literals (<code>__CREDIT_PRICE__</code>), so a price is never joined and never counted twice " + cite("tools/export_results.py:222-236, 433-485"),
         "Settings defaults: credit $3.00, AI credit $2.00, storage empty " + cite("config/settings.yml:20-22"),
-        "Invoice storage rate is per TB-day, multiplied by 30.4 " + cite("tools/export_results.py:57, 473-474"),
+        "Storage price = invoice storage $ over the TB stored on the same days (<code>ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY</code>), x 30.4. The invoice view's own storage unit is never used: read as TB-days it priced storage 30 times too high. A price outside $5-100 per TB-month prints a note " + cite("tools/export_results.py:58, 569-573, 584-609"),
         "Prices from the rate sheet or invoice are <code>invoice_derived</code>: the discount what-if does not apply to them " + cite("app/core/data.py:2197-2226"),
     ])
     b += sub("1 · Pricing order")
     b += exset(
-        card("ok", "Invoice readable", [("CLI price", "none"), ("compute", "3.0 per credit"), ("storage", "0.75 per TB-day")],
-             "credit <code>3.0</code> (usage_in_currency_daily); storage <code>0.75 x 30.4 = 22.8</code>", "tests/test_export_more.py:104-110"),
+        card("ok", "Invoice readable", [("CLI price", "none"), ("compute", "3.0 per credit"), ("storage", "23.3 per TB-month")],
+             "credit <code>3.0</code> (usage_in_currency_daily); storage <code>23.3</code> (usage_in_currency_daily)", "tests/test_export_more.py:107-114"),
         card("edge", "CLI price wins, per price", [("--credit-price", "4.0")], "credit <code>4.0</code> (cli); storage still from invoice", "tests/test_export_more.py:113-118"),
         card("edge", "Invoice denied", [("settings", "credit 2.5, storage 21.0"), ("org view", "error 2003")], "<code>2.5</code> and <code>21.0</code> source <code>settings</code>", "tests/test_export_more.py:128-130"),
         card("bad", "Nothing anywhere", [("CLI, invoice, settings", "all empty")], "<code>credit_price_usd = None</code>; $ columns empty, export warns", "tests/test_export_more.py:133-139"),
@@ -687,7 +687,7 @@ def sec_money():
         card("ok", "Test DB, today off", [("as_of", "2026-09-21T12:00:00Z")], "<code>data_through 2026-09-20</code>, <code>partial_day null</code>", "run via GET /api/meta; tests/test_totals_agree.py:85-87"),
         card("edge", "Today on (illustrative)", [("as_of_date", "2026-11-11"), ("as_of", "2026-11-10T09:30Z"), ("last_complete_day", "2026-11-08")],
              "<code>data_through 2026-11-08</code>, <code>partial_day 2026-11-10</code>, <code>partial_until 09:30</code> (traced by hand)", "derived from app/core/data.py:2149-2183"),
-        card("ok", "Checks that ran", [("test DB", "306 checks")], "<code>ran 293</code>, <code>not_ran {build_failed: 2, all_rows_not_assessed: 7}</code>", "run via GET /api/meta"),
+        card("ok", "Checks that ran", [("test DB", "307 checks")], "<code>ran 293</code>, <code>not_ran {build_failed: 2, all_rows_not_assessed: 7}</code>", "run via GET /api/meta"),
     )
     b += sub("6 · Materiality floor and discount")
     b += exset(
@@ -748,7 +748,7 @@ def sec_ui():
     b += sub("Number rules the UI enforces")
     b += table(["Rule", "Example"], [
         ["A check that did not run shows &quot;–&quot; and why, never $0", "<code>sf_org_dormant_accounts</code>: &quot;the role can't see it&quot; + the GRANT line"],
-        ["Counts name their unit", "&quot;12 of 48 warehouses&quot;, &quot;293 of 306 checks&quot;"],
+        ["Counts name their unit", "&quot;12 of 48 warehouses&quot;, &quot;293 of 307 checks&quot;"],
         ["Loading shows &quot;…&quot;, never interim values", "all tiles wait for the findings call"],
         ["Empty window", "&quot;No data for this in 16–22 Sep 2026&quot;"],
     ])
@@ -903,7 +903,7 @@ def sec_deploy():
     b += ul([
         "One script, in README &quot;The grant script&quot;, copied by <code>make_export_kit.py</code> to <code>tools/export_kit/grants.sql</code> " + cite("README.md:148-205; tools/make_export_kit.py:111-136"),
         "Creates <code>AUDIT_ROLE</code>, service user <code>AUDIT_USER</code> (<code>TYPE = SERVICE</code>, RSA key), warehouse <code>AUDIT_WH</code> (XSMALL, auto-suspend 60 s)",
-        "<code>GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE</code>, or the four viewer roles (USAGE, OBJECT, GOVERNANCE, SECURITY): 257 of 306 checks, 277 with an org role",
+        "<code>GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE</code>, or the four viewer roles (USAGE, OBJECT, GOVERNANCE, SECURITY): 258 of 307 checks, 278 with an org role",
         "Plus <code>MONITOR USAGE</code>, <code>MONITOR EXECUTION</code> on the account (<code>APPLY AUTHENTICATION|PASSWORD POLICY</code> optional, commented out: they let the role change those policies); app roles <code>TRUST_CENTER_VIEWER</code>, <code>BUDGET_VIEWER</code>, <code>DATA_QUALITY_MONITORING_VIEWER</code>",
         "<code>MONITOR</code> per warehouse and per resource monitor, repeated for new ones",
         "Optional org billing: <code>ORGANIZATION_BILLING_VIEWER</code>, <code>ORGANIZATION_USAGE_VIEWER</code>",

@@ -25,7 +25,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 - `ApPanel` writes `– ` plus the reason for a missing finding, a fetch error, `not_assessed` and `error` (`area_pages.tsx:70-75`).
 - The reason text comes from `notAssessedText`, in this order: not built → the API's `not_assessed.label` (+ `Needs: requires`) → a blocking source ("not readable by the audit role" / "not in this export") → failed or edition/role messages → unpriced aggregate → "Not in this export." (`web/src/components/scope.tsx:21-61`).
 - Tiles: a `NOT_ASSESSED`/`ERROR` band gives value `"-"`, reading `"Not assessed: <why>"` and a Why fact (`overview_tile.tsx:235-244`). `SummaryTile` turns `"-"` into an en dash and hides the unit (`overview_tile.tsx:138-140`, `156`).
-- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:64-72`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:688-710`).
+- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:66-74`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:688-710`).
 - Tests (`web/src/test/honesty.test.tsx:27-49`):
 
 | Input fetch body | Screen text |

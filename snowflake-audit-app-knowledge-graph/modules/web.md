@@ -43,7 +43,7 @@ flowchart TD
   AP --> PI[PageIntro + SubTabs + notes]
   AP --> CT[AreaContent.get area,subtab -> Content]
   AP --> CL[ChecksList<br/>checks_list.tsx:125]
-  AP --> CD[CheckDrawer<br/>drawer.tsx:88]
+  AP --> CD[CheckDrawer<br/>drawer.tsx:90]
   CD --> FD[FindingDetail<br/>finding_detail.tsx]
   App --> TP[TaskPanelOverlay<br/>task_panel.tsx:399]
 ```
@@ -65,7 +65,7 @@ flowchart TD
 | `area_policies.tsx` | PII › Masking & row policies blocks (who saw clear text, who can bypass, policy use) and Audit › Changes policy changes | `web/src/components/area_policies.tsx` |
 | `use_json.ts` | GET hook for the routes that are not check findings (/api/access/*, /api/policies/*) | `web/src/components/use_json.ts` |
 | `area_pipelines.tsx` | Tasks, Loading and Serverless pages | `web/src/components/area_pages.tsx:21`, `184-186` |
-| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:26-54`, `87` |
+| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:27-56`, `87` |
 | `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (the two ALTER SESSION statements, then SHOW steps, then the query) | `web/src/components/run_in_snowflake.tsx:30-150` |
 | `waste_total.tsx` | The one waste, saving and storage-per-month calculation | `web/src/components/waste_total.tsx:1-12`, `143-193` |
 | `overview_tile.tsx` | `SummaryTile`, `tileFromFinding`, the money cut-off, window labels | `web/src/components/overview_tile.tsx:135-168`, `237-274`, `283-348` |
@@ -119,7 +119,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 | `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:926-930` | `App.tsx:668-672` |
 | `owner` | owner filter text | `App.tsx:835` | `App.tsx:770`, `821-822` |
 | `wh`, `db`, `sch` | warehouse/database/schema filter, `|`-separated | `setDimFilter` `api.ts:136-146` | `api.ts:124-130` |
-| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:29-50` | `drawer.tsx:31-37` |
+| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:31-52` | `drawer.tsx:33-39` |
 | `task` | open task panel | `names.tsx:132` | `names.tsx:136` |
 | `explore`, `to`, `open` | Access explorer start (read once at module load) | links | `area_access_explorer.tsx:27-33` |
 
@@ -152,6 +152,6 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 
 - **Dead code:** `StateNote` and `NoDataBlock` were removed, but their CSS rules remain in `web/src/styles/styles.css` (not verified line by line).
 - **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1125`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:717-719`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:837`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
-- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:55`), yet the UI keeps old-hash redirects (`tab_registry.tsx:539-547`, `App.tsx:691-707`) and the Databricks-era names (`api.ts:67-67`).
-- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:34-35`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:694`).
+- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:56`), yet the UI keeps old-hash redirects (`tab_registry.tsx:539-547`, `App.tsx:691-707`) and the Databricks-era names (`api.ts:67-67`).
+- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:36-37`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:694`).
 - **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:400`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:571`).
