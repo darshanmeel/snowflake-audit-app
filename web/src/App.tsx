@@ -625,13 +625,14 @@ export function SideNav({ role, activeArea, activeSubtab, onSelectItem, findings
 }
 
 // The dark left rail: brand, lens, the lens's grouped pages, then the theme pinned at the bottom.
-export function Rail(props: NavProps & { onRoleChange: (role: string) => void }) {
-  const { meta, role, onRoleChange } = props;
+export function Rail(props: NavProps & { onRoleChange: (role: string) => void; onCollapse: () => void }) {
+  const { meta, role, onRoleChange, onCollapse } = props;
   return (
     <aside className="c-rail">
       <div className="brand c-brand">
         <BrandMark />
         <span className="brand-title">{(meta && meta.brand && meta.brand.name) || BRAND_NAME}</span>
+        <button type="button" className="c-rail-collapse" onClick={onCollapse} aria-label="Hide the menu" title="Hide the menu">«</button>
       </div>
       <LensSelect role={role} onChange={onRoleChange} />
       <div className="c-rail-nav">
@@ -798,6 +799,19 @@ export function App() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [appState, setAppState] = React.useState<Row | null>(null);
   const [navDrawerOpen, setNavDrawerOpen] = React.useState(false);
+  // The rail can be hidden on wide screens for more room; the choice is kept per browser.
+  const [railOpen, setRailOpen] = React.useState(() => {
+    try { return localStorage.getItem("rail") !== "closed"; } catch (e) { return true; }
+  });
+  const showRail = (open: boolean) => {
+    try { localStorage.setItem("rail", open ? "open" : "closed"); } catch (e) { /* this session's state still drives it */ }
+    setRailOpen(open);
+  };
+  // The ☰ button reopens the rail on wide screens and opens the drawer on narrow ones.
+  const openNav = () => {
+    if (!railOpen && window.matchMedia && window.matchMedia("(min-width: 901px)").matches) showRail(true);
+    else setNavDrawerOpen(true);
+  };
   const initFilters = React.useMemo(() => filtersFromHash(initHash), [initHash]);
   const initHashWindow = initFilters.window;
   const [window_, setWindow_] = React.useState(initHashWindow || 30);
@@ -1073,12 +1087,12 @@ export function App() {
   setAuditRange(windowRangeLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days));
 
   return (
-    <div className="c-app">
-      <Rail {...navProps} onRoleChange={applyRole} />
+    <div className={railOpen ? "c-app" : "c-app rail-closed"}>
+      <Rail {...navProps} onRoleChange={applyRole} onCollapse={() => showRail(false)} />
       <div className="c-main">
       <TopBar
         meta={meta}
-        onOpenNavDrawer={() => setNavDrawerOpen(true)}
+        onOpenNavDrawer={openNav}
         filtersWindow={window_}
         windows={windows}
         onSetWindow={setWindow_}
