@@ -47,7 +47,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 - `ApPanel` shows `…` while `state.phase === "loading"` (`area_pages.tsx:71`). Test: a fetch that never resolves shows `…` (`honesty.test.tsx:51-55`).
 - Tiles show `…` while loading or while the finding is missing (`overview_tile.tsx:233`). Page ledes show `…` while their checks load (`area_ai_storage.tsx:327-331`).
 - The checks-ran count shows `…` until `/api/meta` answers. It is never worked out from findings (`primitives.tsx:237-249`, `App.tsx:239-247`).
-- Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1054-1063`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2820-2822`).
+- Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1068-1077`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2820-2822`).
 - Partial totals are held back until they are complete. The below-floor waste note stays `null` until every item has settled (`waste_total.tsx:170-185`).
 - Exceptions: the Settings popover (`settings_panel.tsx:81`, `189`) and "Load more" (`finding_detail.tsx:1043`) say `Loading...`.
 
@@ -62,7 +62,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 
 ### Rule 4: today is partial, with one money cut-off
 
-- `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:885`, `overview_tile.tsx:277-281`). Every range label and partial bar reads it, so a page never has two "todays".
+- `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:899`, `overview_tile.tsx:277-281`). Every range label and partial bar reads it, so a page never has two "todays".
 - `windowSpan`: the last day is `cost_cutoff.data_through`, else the day before the export date. The window is capped at `snapshot_days` (`overview_tile.tsx:310-320`).
 - `windowRangeLabel` → `"16 Sep - 22 Sep 2026"`, plus `" and today (23 Sep, partial)"` when today was taken in, plus `" -- partial, export covers 10d of 30d"` (`overview_tile.tsx:332-342`).
   - Example: `data_through=2026-09-22`, `partial_day=2026-09-23`, window 7 → `16 Sep - 22 Sep 2026 and today (23 Sep, partial)`.
@@ -73,7 +73,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 
 ### Rule 5: empty-state text
 
-- `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:481-487`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1068-1069`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
+- `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:481-487`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1082-1083`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
 - `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:76-79`, `overview_tile.tsx:322-330`, `area_ai_storage.tsx:74-77`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
 - An empty window is "Not a verified zero", with "A longer window may have rows" on windowed checks (`finding_detail.tsx:747-785`).
 - A fallback source says so in one line: checks read from INFORMATION_SCHEMA (`primitives.tsx:578-587`).
