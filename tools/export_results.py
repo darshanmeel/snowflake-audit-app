@@ -974,6 +974,41 @@ def load_sources() -> None:
               file=sys.stderr)
 
 
+def _minutes(s: float) -> str:
+    return f"{s / 60:.1f} min" if s >= 60 else f"{s:.0f} s"
+
+
+def _timing_lines(manifest: dict, top: int = 20) -> list[str]:
+    """Where the time went: wall time per phase, how busy the workers were, timeouts, the slowest checks."""
+    t = manifest.get("timings") or {}
+    found = manifest["findings"]
+    ran = [(q, f.get("duration_s") or 0.0, f) for q, f in found.items() if (f.get("duration_s") or 0) > 0]
+    check_s = sum(s for _, s, _ in ran)
+    timeouts = sorted(q for q, f in found.items() if f.get("cause") == "timeout")
+    lines = ["## Timings", ""]
+    if t:
+        workers = t.get("workers") or 1
+        lines.append(f"wall: {_minutes(t.get('wall_s') or 0)}  workers: {workers}  "
+                     f"worker sign-ins: {_minutes(t.get('worker_sign_ins_s') or 0)}"
+                     + (f"  kept from the stopped run: {t['resumed_checks']} checks" if t.get("resumed_checks") else ""))
+        pool = (t.get("phases") or {}).get("checks")
+        if pool:
+            # 100% = every worker ran a check the whole time; low means a long tail or waits between checks.
+            lines.append(f"check time: {_minutes(check_s)} over {_minutes(pool)} of checks phase "
+                         f"= {check_s / (pool * workers):.0%} of {workers} workers busy")
+        lines += ["", "| phase | time |", "|---|---|"]
+        lines += [f"| {k} | {_minutes(v)} |" for k, v in (t.get("phases") or {}).items()]
+    else:
+        lines.append(f"check time: {_minutes(check_s)} (this export has no phase timings)")
+    lines += ["", f"timed out ({manifest.get('statement_timeout_s')} s): {len(timeouts)}"
+              + (" -- " + ", ".join(timeouts) if timeouts else ""), "",
+              f"slowest {min(top, len(ran))} checks:", "", "| check | seconds | status | share of check time |",
+              "|---|---|---|---|"]
+    for q, s, f in sorted(ran, key=lambda r: -r[1])[:top]:
+        lines.append(f"| {q} | {s:.0f} | {f['status']} | {s / check_s:.0%} |")
+    return lines + ["", "## Checks", ""]
+
+
 def render_report(manifest: dict, started: str, finished: str) -> str:
     """report.md: one row per check, failed first, then not assessed, then the rest."""
     def rank(item):
@@ -998,7 +1033,7 @@ def render_report(manifest: dict, started: str, finished: str) -> str:
     ] + (["read from your copies: " + ", ".join(f"SNOWFLAKE.{k} -> {v}" for k, v in manifest["sources"].items()), ""]
          if manifest.get("sources") else []) + [
         f"**{len(entries)} checks** -- " + ", ".join(f"{k}: {v}" for k, v in sorted(by_status.items())), "",
-    ] + _visibility_lines(manifest.get("visibility")) + [
+    ] + _visibility_lines(manifest.get("visibility")) + _timing_lines(manifest) + [
         "| check | domain | status | rows | not assessed rows | seconds | error |",
         "|---|---|---|---|---|---|---|",
     ]
@@ -1067,6 +1102,16 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     elif kept:
         step(f"resuming: {len(kept)} checks already done are kept, the rest run now")
 
+    # Seconds per phase of this run, for report.md: where a slow export spends its time.
+    phases: dict[str, float] = {}
+    clock = [time.monotonic()]
+    run_started = clock[0]
+
+    def lap(name: str) -> None:
+        t = time.monotonic()
+        phases[name] = round(t - clock[0], 1)
+        clock[0] = t
+
     try:
         _SHOW_IDS.clear()
         _BLOCK_IDS.clear()
@@ -1076,6 +1121,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         cur = conn.cursor()
         busy(None)
         step("signed in")
+        lap("sign_in")
     except ExportConfigError:
         if not resume:
             shutil.rmtree(work, ignore_errors=True)
@@ -1090,11 +1136,13 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             ctx = account_context(cur, as_of=as_of, credit_price=credit_price, storage_price=storage_price,
                                   ai_credit_price=ai_credit_price)
             ctx.update(transfer_rates(params_for(EGRESS_CHECK, thresholds)))
+            lap("account_and_rates")
         except Exception as exc:  # noqa: BLE001 -- the first statement failing is a session problem
             if not resume:
                 shutil.rmtree(work, ignore_errors=True)
             raise ExportConnectionError(explain_connection_error(exc)) from exc
         visibility = probe_visibility(cur, [app_registry.by_id(q) for q in checks], as_of=as_of)
+        lap("visibility_probes")
         step("detecting the edition")
         edition = detect_edition(cur)
         fallbacks = {q: t for q, t in load_fallbacks(sql_dir).items() if q in checks}
@@ -1113,6 +1161,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if ctx["info_schema_db"]:
             run_shims(cur, ctx, sorted({v for fb in to_run for v in shims_in(fb)}), load_shims(sql_dir),
                       render7, assert_read_only)
+        lap("edition_and_fallbacks")
         findings: dict[str, dict] = {}
         total_checks = len(checks)
         step(f"running {total_checks} checks, {workers} at a time")
@@ -1121,6 +1170,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         done = [0]
         local = threading.local()
         extra_conns: list = []
+        sign_ins: list[float] = []
 
         def worker_cursor():
             # A SHOW pre-step and its RESULT_SCAN must share a session, so each thread has its own.
@@ -1130,7 +1180,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 # One sign-in at a time: parallel browser (SSO) sign-ins block each other.
                 with connect_lock:
                     step(f"signing in another session for {threading.current_thread().name}")
+                    t0 = time.monotonic()
                     c = (connect_fn or connect)()
+                    sign_ins.append(time.monotonic() - t0)
                 with lock:
                     extra_conns.append(c)
                 local.cur = c.cursor()
@@ -1255,6 +1307,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     c.close()
                 except Exception:  # noqa: BLE001 -- closing a worker session must not hide the result
                     pass
+        lap("checks")
         tag_sources_ok: list[str] = []
         tag_sources_failed: dict[str, str] = {}
         tag_sources_cut: list[str] = []
@@ -1271,6 +1324,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             except Exception as exc:  # noqa: BLE001 -- a missing source leaves the tag tables unbuilt, never fatal
                 tag_sources_failed[name] = str(exc)[:300]
                 print(f"warning: tag source {name} failed: {str(exc)[:200]}", file=sys.stderr)
+        lap("tag_sources")
         dims_ok = []
         for name, text in load_dims(sql_dir).items():
             try:
@@ -1279,6 +1333,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 dims_ok.append(name)
             except Exception as exc:  # noqa: BLE001 -- a missing dim falls back to the loader's stub
                 print(f"warning: dim {name} failed: {str(exc)[:200]}", file=sys.stderr)
+        lap("dims")
     finally:
         conn.close()
 
@@ -1309,6 +1364,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "findings": dict(sorted(findings.items())),
         "dims": {"available": dims_ok},
         "tag_sources": {"available": tag_sources_ok, "failed": tag_sources_failed, "truncated": tag_sources_cut},
+        # This run only: a resumed export's kept checks keep the seconds of the run that did them.
+        "timings": {"workers": workers, "wall_s": round(time.monotonic() - run_started, 1), "phases": phases,
+                    "worker_sign_ins_s": round(sum(sign_ins), 1), "resumed_checks": len(kept)},
     }
     manifest = app_masking.mask_folder(work, mask, mask_salt, manifest)
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

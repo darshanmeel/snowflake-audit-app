@@ -24,7 +24,7 @@ Code: `account_context` (tools/export_results.py:519-581); the kit has the same 
 - Storage price = invoice storage $ over the TB actually stored on the same days (`ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY`, `average_bytes / 1024^4`, service types STORAGE and STORAGE_READER), x `DAYS_PER_MONTH = 30.4` (`storage_rate_sql`, tools/export_results.py:58, 584-609). The invoice view's own storage `usage` unit is never used: read as TB-days and x 30, it priced storage 30 times too high.
 - A storage price outside 5-100 USD per TB-month prints a note to check it or pass `--storage-price` (tools/export_results.py:569-573).
 - Settings defaults: `credit_price_usd: 3.0`, `ai_credit_price_usd: 2.0`, `storage_price_usd_tb_month:` empty (config/settings.yml:20-22). Code defaults are all `None` (app/core/config.py:166-168). So storage is unpriced unless the CLI or invoice gives it.
-- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1575-1577).
+- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1633-1635).
 
 Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a storage rate of 23.3 per TB-month, tests/test_export_more.py:60-65):
 

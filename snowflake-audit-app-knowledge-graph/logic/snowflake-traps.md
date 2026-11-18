@@ -39,7 +39,7 @@ flowchart LR
 | Two "todays" | Yes in checks; doc gap in `verify/` | `tools/export_results.py:231-240, 926-929` |
 | Cloud services 10% | Yes | `common/sf_cs_billed_ratio.sql:1-12` |
 | Attribution is not a total | Yes | `checks/sf_cost_warehouse_idle_credits_daily.sql:29-66`, `common/sf_chg_query_credits.sql:1-30` |
-| Role visibility | Yes | `tools/export_results.py:715-770, 1143-1215` |
+| Role visibility | Yes | `tools/export_results.py:715-770, 1195-1267` |
 | Fail-safe NULL names | Yes | `common/sf_storage_live_tables.sql:25-28`, `checks/sf_storage_dropped_not_purged.sql:45-73` |
 | POLICY_REFERENCES gaps | Yes | `checks/sf_secx_session_policy_coverage.sql:13-14, 65-79`, `checks/sf_secx_password_policy_posture.sql:6-22` |
 | TABLE_ID / BASE_TABLE_ID | Yes | `checks/sf_storage_search_optimization_value.sql:38-46` |
@@ -80,7 +80,7 @@ flowchart LR
 
 - **Rule:** every window ends at one `__AS_OF_DATE__`, which is exclusive.
 - **How:**
-  - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:926-929, 1040`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
+  - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:926-929, 1075`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
   - `render` turns `__AS_OF_DATE__` into `CAST('<as_of>' AS DATE)` (`tools/export_results.py:240`). The window filter is `>= DATEADD(day, -:period_days, __AS_OF_DATE__) AND < __AS_OF_DATE__` (`README.md:52`).
 - **Deliberate uses of "now" in the checks** (inferred safe):
   - `DATEADD(hour, -8, CURRENT_TIMESTAMP())` as the attribution-lag guard, e.g. `checks/sf_cost_warehouse_idle_credits_daily.sql:34-35`.
@@ -119,7 +119,7 @@ flowchart LR
 ## 7. SHOW and role-filtered views show only what the role can see
 
 - **Before the run:** `probe_visibility` opens every source with `SELECT 1 ... LIMIT 0`, runs each `pre:` SHOW, and compares the warehouses that billed in the last 30 days with SHOW WAREHOUSES (`tools/export_results.py:715-760`).
-- **Per check** (`tools/export_results.py:1144-1215`):
+- **Per check** (`tools/export_results.py:1196-1267`):
   - edition too low -> `not_assessed`, `edition_too_low`;
   - unreadable with a fallback -> run the INFORMATION_SCHEMA version;
   - unreadable with no fallback -> `not_assessed`, `role_cannot_see`, never "empty".

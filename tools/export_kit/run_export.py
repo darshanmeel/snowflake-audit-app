@@ -1315,6 +1315,16 @@ def render_report(manifest: dict) -> str:
         lines += [f"- **{qid}** [{f.get('error_code') or '-'}]: {' '.join((f.get('error') or '').split())}"
                   for qid, f in failed]
         lines += [f"- **{k}**: {' '.join((v or '').split())}" for k, v in other.items()]
+    # Where the time went: the slowest checks and the timeouts are the ones to rewrite or skip first.
+    ran = sorted(((q, f.get("duration_s") or 0.0, f) for q, f in entries if f.get("duration_s")), key=lambda r: -r[1])
+    check_s = sum(s for _, s, _ in ran) or 1.0
+    timeouts = sorted(q for q, f in entries if f.get("error_code") == "000630" or "timeout" in (f.get("error") or "").lower())
+    wall = (manifest.get("timings") or {}).get("wall_s")
+    lines += ["", "## Timings", "",
+              (f"wall: {wall / 60:.1f} min  " if wall else "") + f"check time: {check_s / 60:.1f} min",
+              f"timed out ({manifest.get('statement_timeout_s')} s): {len(timeouts)}" + (" -- " + ", ".join(timeouts) if timeouts else ""),
+              "", "| slowest checks | seconds | status | share of check time |", "|---|---|---|---|"]
+    lines += [f"| {q} | {sec:.0f} | {f['status']} | {sec / check_s:.0%} |" for q, sec, f in ran[:20]]
     lines += ["", "## All checks", "", "| check | status | rows | seconds | error |", "|---|---|---|---|---|"]
     for qid, f in entries:
         lines.append(f"| {qid} | {f['status']} | {f.get('exported_rows')} | {f.get('duration_s')} | {_md(f.get('error'))} |")
@@ -1343,6 +1353,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     `mask` lists the kinds of names to replace with tokens before the manifest and report are written.
     `sources` maps SNOWFLAKE views or schemas to your copies ({"ACCOUNT_USAGE": "MY_DB.AU_COPY"})."""
     global _SOURCES
+    run_started = time.monotonic()
     try:
         mask = parse_kinds(mask)
         _SOURCES = parse_sources(sources)
@@ -1574,6 +1585,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "findings": dict(sorted(findings.items())),
         "dims": {"available": dims_ok}, "dims_failed": dims_failed, "stopped_early": stopped,
         "tag_sources": {"available": tags_ok, "failed": tags_failed, "truncated": tags_cut},
+        "timings": {"workers": 1, "wall_s": round(time.monotonic() - run_started, 1)},
     }
     manifest = mask_folder(work, mask, mask_salt, manifest)
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

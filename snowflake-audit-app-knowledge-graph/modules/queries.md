@@ -2,7 +2,7 @@
 
 307 read-only SQL checks over `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, each one file with a comment header that drives the export, the manifest and every number the app shows.
 
-Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:60-295, 753-877, 994-1199`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1115-1251`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-520`, `tools/check_registry_ids.py:1-70`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
+Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:60-295, 753-877, 1029-1251`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1115-1251`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-520`, `tools/check_registry_ids.py:1-70`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
 
 ## Folder layout
 
@@ -55,7 +55,7 @@ flowchart TD
   DB -->|app/core/data.py money + entity| UI[tiles, N of M counts]
 ```
 
-- Edition gate, role gate, fallback branch: `tools/export_results.py:1140-1215`.
+- Edition gate, role gate, fallback branch: `tools/export_results.py:1192-1267`.
 - Probe: `tools/export_results.py:715-760`.
 - Run per window and overwrite `window_days` with the label: `tools/export_results.py:835-851`.
 
@@ -117,7 +117,7 @@ flowchart LR
 ## Windows
 
 - `WINDOW_LABELS = (7, 30, 90)`; `window_plan(30)` -> `[(7,7),(30,30),(90,30)]`; `window_sources` runs each distinct day count once at its smallest label (`tools/common.py:19, 22-38`).
-- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1468-1472`, `tools/common.py:27-30`). `--deep` also runs the deep-tier checks; without it they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1050-1052, 1146-1154`; `app/core/data.py:1859`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1142`).
+- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1526-1530`, `tools/common.py:27-30`). `--deep` also runs the deep-tier checks; without it they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1085-1087, 1198-1206`; `app/core/data.py:1859`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1194`).
 - Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:51-52`). The export overwrites `window_days` with the label (`tools/export_results.py:847-849`).
 - 220 of 307 checks are `windowed: yes` (manifest.json).
 

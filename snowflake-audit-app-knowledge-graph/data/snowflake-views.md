@@ -42,7 +42,7 @@ flowchart LR
   - TAG_REFERENCES;
   - masking and row access policies.
 
-  The export skips these checks as `edition_too_low` (`tools/export_results.py:1144-1145, 1155-1163`).
+  The export skips these checks as `edition_too_low` (`tools/export_results.py:1196-1197, 1207-1215`).
 - **Retention.** AU keeps 365 days (`references/traps.md:56`). `common/cost_lines.sql:20` asks for 400 days, and AU silently returns 365.
 - **Latency.** 45 min (queries) to 3 h for most views; cloud services 6 h; attribution 8 h; OU billing 72 h (`references/traps.md:45-53`).
 - **Probe.** Before any check runs, the export probes every view the checks read with `SELECT 1 ... LIMIT 0` (`tools/export_results.py:715-731`).
