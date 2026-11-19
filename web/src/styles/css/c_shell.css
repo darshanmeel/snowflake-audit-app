@@ -65,6 +65,9 @@
 .c-rail-nav {
   flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px;
   scrollbar-width: thin; scrollbar-color: var(--rail-active) transparent;
+  /* a fade at the foot says the list goes on; the padding lets the last entry scroll clear of it */
+  padding-bottom: 20px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 .c-rail-foot {
   margin-top: auto; padding: 12px 2px 0; border-top: 1px solid var(--rail-border);

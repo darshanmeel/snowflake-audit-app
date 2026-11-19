@@ -76,9 +76,10 @@
 .cx-nowrap { white-space: nowrap; }
 
 /* Dotted object names: DB.SCHEMA. muted above the object, wrapping at any point rather than cut. */
-.cx-obj { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.3; text-align: left; }
-.cx-obj-pre { font-size: 11px; color: var(--text-3); overflow-wrap: break-word; }
-.cx-obj-name { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.cx-obj { display: inline-flex; flex-direction: column; min-width: 0; max-width: 100%; line-height: 1.3; text-align: left; }
+/* one line each, cut with an ellipsis (the full name is the tooltip), so a long name never runs under its bar */
+.cx-obj-pre { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-obj-name { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Status dots, the word as the accessible name. */
 .cx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c-other); flex: none; }

@@ -223,17 +223,29 @@ export function SplitBar({ parts, ariaLabel }: { parts: SplitPart[]; ariaLabel: 
   const total = shown.reduce((s, p) => s + p.value, 0);
   if (!total) return null;
   const pct = (v: number) => (100 * v) / total;
+  // A segment under 15% is too narrow for its caption: it is named in a line under the bar instead.
+  const narrow = (p: SplitPart) => pct(p.value) < 15;
+  const small = shown.filter(narrow);
   return (
-    <div className="cx-split" role="list" aria-label={ariaLabel}>
-      {shown.map((p) => (
-        <div role="listitem" key={p.key} className="cx-split-col" style={{ flexGrow: p.value, flexBasis: 0 }}>
-          <span className={`cx-split-seg${p.hatch ? " hatch" : ""}`} style={p.hatch ? undefined : { background: p.color || "var(--c1)" }}>
-            {pct(p.value) >= 8 ? `${Math.round(pct(p.value))}%` : ""}
-          </span>
-          <span className="cx-split-label">{p.label}</span>
-          {p.sub && <span className="cx-split-sub">{p.sub}</span>}
+    <div>
+      <div className="cx-split" role="list" aria-label={ariaLabel}>
+        {shown.map((p) => (
+          <div role="listitem" key={p.key} className="cx-split-col" style={{ flexGrow: p.value, flexBasis: 0 }}>
+            <span className={`cx-split-seg${p.hatch ? " hatch" : ""}`} style={p.hatch ? undefined : { background: p.color || "var(--c1)" }}>
+              {pct(p.value) >= 8 ? `${Math.round(pct(p.value))}%` : ""}
+            </span>
+            {!narrow(p) && <span className="cx-split-label">{p.label}</span>}
+            {!narrow(p) && p.sub && <span className="cx-split-sub">{p.sub}</span>}
+          </div>
+        ))}
+      </div>
+      {small.length > 0 && (
+        <div className="cx-split-small">
+          {small.map((p) => (
+            <span key={p.key}><span className="cx-split-sw" style={{ background: p.hatch ? "var(--c-other)" : p.color || "var(--c1)" }} />{`${p.label}${p.sub ? ` · ${p.sub}` : ""} · ${pct(p.value) < 1 ? "<1" : Math.round(pct(p.value))}%`}</span>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }

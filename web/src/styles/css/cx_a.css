@@ -345,3 +345,7 @@ button.cx-sec-tr:hover { background: var(--surface-2); }
   .cx-cal-row { grid-template-columns: 64px minmax(0, 1fr) 78px; }
   .cx-cal-c { display: none; }
 }
+/* the narrow parts of a split bar, named under it */
+.cx-split-small { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--text-3); }
+.cx-split-small > span { display: inline-flex; align-items: center; gap: 6px; }
+.cx-split-sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }

@@ -571,7 +571,8 @@ function TaskRunTimes({ c, dims }: { c: PlCheck; dims: Dims }) {
         rows={rows.map((r) => ({
           key: `${r.account_id}|${r.task_full_name}`, status: rowStatus(r), onOpen: () => openTask(r),
           title: r.run_reason ? String(r.run_reason) : undefined,
-          cells: [taskLabel(r, dims), ...cols.map((x) => x.cell(r))],
+          // schema on its own line and the task name under it, so names that share a prefix still differ
+          cells: [<CxObjName key="n" full={taskName(dims as DimMaps, r.task_full_name || r.task_name)} id={r.task_id} />, ...cols.map((x) => x.cell(r))],
         }))} />
     </div>
   );

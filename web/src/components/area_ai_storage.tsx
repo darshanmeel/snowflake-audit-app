@@ -939,11 +939,19 @@ export function ApStorageGrowth(p: ApPageProps) {
   const arch = useCheck(p, "sf_storage_archive_retrieval");
   const types = useAggCheck(p, "table_inventory_type", ["table_type"], "table_count", ["table_bytes"]);
   const gStart = sumCol(gr.rows || [], "start_bytes"), gEnd = sumCol(gr.rows || [], "end_bytes");
+  // The 12-month trend the chart below draws, so the headline never reads against it.
+  const yr = useCheck(p, "sf_storage_monthly_by_type");
+  const yrMonths = (yr.rows || []).filter((r) => r.row_kind === "account" && !r.is_partial_month)
+    .sort((a, b) => String(a.month_start).localeCompare(String(b.month_start)));
+  const yrFirst = yrMonths[0], yrLast = yrMonths[yrMonths.length - 1];
+  const yrPart = yrFirst && yrLast && yrFirst !== yrLast && numOrZero(yrFirst.total_bytes) > 0
+    ? ` Over ${fmtInt(yrMonths.length)} months it went from ${fmtSize(gbOf(yrFirst.total_bytes))} to ${fmtSize(gbOf(yrLast.total_bytes))} (${numOrZero(yrLast.total_bytes) >= numOrZero(yrFirst.total_bytes) ? "+" : "−"}${fmtShare(Math.abs(pctOf(numOrZero(yrLast.total_bytes) - numOrZero(yrFirst.total_bytes), numOrZero(yrFirst.total_bytes)) ?? 0))}).`
+    : "";
   // Stale by the check's own finding, flagged or under its $ floor, so the lede and the tile count the same stages.
   const staleRows = (stale.rows || []).filter((r) => r.finding && r.finding !== "ok");
   const staleN = staleRows.length;
-  useLede(p, gr.loading || stale.loading, gr.rows && gStart > 0
-    ? `Storage ${gEnd >= gStart ? "grew" : "shrank"} ${fmtShare(Math.abs(pctOf(gEnd - gStart, gStart) ?? 0))} to ${fmtSize(gbOf(gEnd))} in the window.${stale.rows ? ` ${fmtInt(staleN)} of ${fmtInt(stale.rows.length)} stages hold files nobody cleaned up.` : ""}`
+  useLede(p, gr.loading || stale.loading || yr.loading, gr.rows && gStart > 0
+    ? `Storage ${gEnd >= gStart ? "grew" : "shrank"} ${fmtShare(Math.abs(pctOf(gEnd - gStart, gStart) ?? 0))} to ${fmtSize(gbOf(gEnd))} in the window.${yrPart}${stale.rows ? ` ${fmtInt(staleN)} of ${fmtInt(stale.rows.length)} stages hold files nobody cleaned up.` : ""}`
     : null);
   return (
     <div className="ais-page cx-c">
@@ -987,17 +995,19 @@ export function ApStorageGrowth(p: ApPageProps) {
       </SummaryTileRow>
       <StorageByMonth p={p} />
       <CxRow2>
-        <CxSlot c={gr} title="Growth by database" subtitle="% added in the window · projected $ a month it adds">
+        <CxSlot c={gr} title="Growth by database" subtitle="Bytes added in the window, biggest first · % growth and the projected $ a month it adds">
           {(rows, c) => {
+            // Ranked by bytes added: a tiny database that grew 50x never flattens the ones that matter.
             const list = rows.filter((r) => numOrZero(r.growth_bytes) > 0)
-              .map((r) => ({ r, pct: pctOf(numOrZero(r.growth_bytes), numOrZero(r.start_bytes)) ?? 0 })).sort((a, b) => b.pct - a.pct);
+              .map((r) => ({ r, pct: pctOf(numOrZero(r.growth_bytes), numOrZero(r.start_bytes)) ?? 0 })).sort((a, b) => numOrZero(b.r.growth_bytes) - numOrZero(a.r.growth_bytes));
             if (!list.length) return <div className="chart-note-oneline">No database grew in this window.</div>;
-            return <CxGridBars aria="Storage growth by database" n={8} cols={[{ label: "Growth" }, { label: "Adds" }]}
+            return <CxGridBars aria="Storage growth by database" n={8} cols={[{ label: "Added" }, { label: "Growth" }, { label: "Adds" }]}
               rows={list.map(({ r, pct }) => {
                 const add = numOrZero(r.projected_added_usd_month) * (1 - c.disc);
                 return {
                   key: String(r.database_id ?? r.database_name), name: `${nameId(r.database_name, r.database_id, "(unnamed database)")}${r.dropped_at ? " - dropped" : ""}`,
-                  value: pct, status: r.status, onOpen: c.open, cells: [signedShare(pct), isPriced([r]) ? perMonthAdd(add) : "–"],
+                  value: numOrZero(r.growth_bytes), status: r.status, onOpen: c.open,
+                  cells: [fmtSize(gbOf(r.growth_bytes)), signedShare(pct), isPriced([r]) ? perMonthAdd(add) : "–"],
                 };
               })} />;
           }}

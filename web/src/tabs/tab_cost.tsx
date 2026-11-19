@@ -113,7 +113,7 @@ export function CostMonthBars({ months }: { months: MonthBar[] }) {
   const max = Math.max(1, ...months.map((m) => m.total));
   return (
     <div className="month-bars">
-      {months.map((m) => (
+      {months.map((m, i) => (
         <div className="month-bar-col" key={m.month}>
           <div className="month-bar-track">
             <div
@@ -122,7 +122,8 @@ export function CostMonthBars({ months }: { months: MonthBar[] }) {
               title={`${m.label}: ${fmtMoney(m.total, 0)}${m.partial ? " (in progress)" : m.startsMid ? " (part month: history starts mid-month)" : m.changePct != null ? ` (${fmtChangePct(m.changePct)} vs trailing 3-mo avg)` : " (fewer than 3 full months on record)"}`}
             />
           </div>
-          <div className="month-bar-label">{m.shortLabel}</div>
+          {/* more than 8 months: every other label, ending on this month, so they never overlap */}
+          <div className="month-bar-label">{months.length <= 8 || (months.length - 1 - i) % 2 === 0 ? m.shortLabel : " "}</div>
         </div>
       ))}
     </div>
