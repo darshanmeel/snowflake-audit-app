@@ -35,6 +35,21 @@
 .cj-charts-2 > .pc-card + .pc-card, .cto-spend-row > .pc-card + .pc-card { margin-top: 0; }
 .cj-charts-2 > div > .pc-card + .pc-card, .cj-charts-2 > div > div + div > .pc-card { margin-top: 16px; }
 
+/* ─────────── Area Summary: a cause card per sub-tab, its worst checks as rows ─────────── */
+.as-grid { row-gap: 16px; }
+.as-list { list-style: none; margin: 0; padding: 0; }
+.as-list li + li { border-top: 1px solid var(--border-subtle); }
+.as-row {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; width: 100%;
+  background: none; border: 0; padding: 8px 0; font: inherit; text-align: left; color: var(--text); cursor: pointer;
+}
+div.as-row { cursor: default; }
+button.as-row:hover .as-name { text-decoration: underline; }
+.as-name { font-size: 13.5px; font-weight: 500; line-height: 1.35; min-width: 0; }
+.as-found { grid-column: 2; font-size: 12.5px; color: var(--text-3); line-height: 1.35; }
+.as-more { padding-top: 8px; font-size: 12.5px; color: var(--text-3); }
+.as-clean { font-size: 13px; color: var(--text-3); }
+
 /* ─────────── ActionList: rank · what + base · impact + kind · effort · Open → ─────────── */
 .al-card { padding: 16px 20px; }
 .al-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }

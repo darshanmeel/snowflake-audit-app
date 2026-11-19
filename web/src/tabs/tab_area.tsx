@@ -31,6 +31,7 @@ import { AREA_CHART_PAGES } from "../components/area_pages";
 import { COMPUTE_PAGES } from "../components/area_compute";
 import type { Dims, FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { GuideHelp } from "../components/guide_links";
+import { AreaSummary, summaryAreas } from "../components/area_summary";
 
 /** A column as GET /api/finding lists it. */
 type Col = { name: string; [key: string]: any };
@@ -491,3 +492,4 @@ export function QueryTagRollup({ filters, meta }: { filters: Filters; meta: Meta
   const extra = area === "queries" && s === "team" ? QueryTagRollup : null;
   registerAreaContent(area, s, extra);
 }));
+summaryAreas().forEach((area) => AreaContent.register(area, "summary", (props: any) => <AreaSummary area={area} {...props} />));

@@ -13,7 +13,7 @@ import { upToWord } from "../tabs/tab_area";
 import type { Filters, Finding, GoToFn, Meta } from "../types";
 import { GuideHelp } from "./guide_links";
 
-const LIST_RANK: Record<string, number> = { CRITICAL: 0, WARN: 1, NOT_ASSESSED: 2, ERROR: 2, OK: 3, RANKED: 3, EMPTY_WINDOW: 4, EMPTY_FILTERS: 4, INVENTORY: 5 };
+export const LIST_RANK: Record<string, number> = { CRITICAL: 0, WARN: 1, NOT_ASSESSED: 2, ERROR: 2, OK: 3, RANKED: 3, EMPTY_WINDOW: 4, EMPTY_FILTERS: 4, INVENTORY: 5 };
 
 function notRunReason(f: Finding) {
   return (f.not_assessed && f.not_assessed.label) || "did not run";
@@ -34,13 +34,13 @@ export interface ChecksListProps {
 }
 
 // Impact kinds: a figure counted on its own. Spend and context figures sit in SPEND IN SCOPE.
-const IMPACT_WORD: Record<string, string> = {
+export const IMPACT_WORD: Record<string, string> = {
   waste: "waste", saving: "saving", saving_month: "saving / month", spend_month: "storage / month", change: "change",
 };
 // A balance or a gap is a fact about the rows, not a $ impact: it reads after the count in FOUND.
 const FOUND_KINDS: Record<string, string> = { balance: "balance", gap: "gap" };
 // One currency style: USD reads "$"; another currency keeps its code (fmtMoneyOf).
-const moneyText = (m: Finding["money"], v: number) => (m && m.unit === "currency" && String(m.currency || "").toUpperCase() === "USD" ? fmtMoney(v, 0) : fmtMoneyOf(m, v, 0));
+export const moneyText = (m: Finding["money"], v: number) => (m && m.unit === "currency" && String(m.currency || "").toUpperCase() === "USD" ? fmtMoney(v, 0) : fmtMoneyOf(m, v, 0));
 const SCOPE_KINDS = new Set(["spend", "context"]);
 const SEV_WORD: Record<string, string> = { critical: "Critical", warn: "Warning", ok: "OK", not_assessed: "Not assessed", reference: "Reference", nodata: "No data" };
 
@@ -48,14 +48,14 @@ type Group = "priced" | "change" | "unpriced" | "reference";
 const GROUP_LABEL: Record<Group, string> = { priced: "Priced", change: "Change", unpriced: "Not priced", reference: "Reference" };
 const GROUP_ORDER: Group[] = ["priced", "change", "unpriced", "reference"];
 
-interface CkRow { f: Finding; band: string; sev: string; group: Group; impact: number | null; scope: number | null }
+export interface CkRow { f: Finding; band: string; sev: string; group: Group; impact: number | null; scope: number | null }
 
 const usdOf = (f: Finding) => {
   const m = f.money;
   return m && m.usd != null && Number.isFinite(Number(m.usd)) ? Number(m.usd) : null;
 };
 
-function rowOf(f: Finding, refs: Set<string>): CkRow {
+export function rowOf(f: Finding, refs: Set<string>): CkRow {
   const band = bandOf(f);
   const flagged = band === "CRITICAL" || band === "WARN";
   const ran = !(band === "NOT_ASSESSED" || band === "ERROR");
@@ -83,7 +83,7 @@ function foundText(f: Finding, band: string): string {
 }
 
 /** FOUND plus a balance or gap figure the check carries ("1 of 1 contracts · $198,991 balance"). */
-function foundWithFact(f: Finding, band: string): string {
+export function foundWithFact(f: Finding, band: string): string {
   const base = foundText(f, band);
   const kind = String(moneyKindOf(f) || "");
   const v = usdOf(f);
@@ -103,7 +103,7 @@ function noImpactText(r: CkRow): string {
 }
 
 /** The status in the list: a dot and a word; Not assessed keeps its dashed chip. */
-function SevCell({ sev }: { sev: string }) {
+export function SevCell({ sev }: { sev: string }) {
   if (sev === "not_assessed") return <StatusPill kind="not_assessed" />;
   return <span className={`cx-sev sev-${sev}`}><span className="cx-sev-dot" aria-hidden="true" />{SEV_WORD[sev] || sev}</span>;
 }

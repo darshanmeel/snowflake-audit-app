@@ -1,0 +1,104 @@
+// web/src/components/area_summary.tsx -- an area's Summary sub-tab: one card per sub-tab with how many
+// of its checks are flagged and its worst three, each a link to that check on its own sub-tab. Built
+// from the registry alone, so every area with checks on two or more sub-tabs gets one.
+import React from "react";
+import { fmtInt } from "../format";
+import { AREA_REGISTRY, countsForIds, visibleSubtabs } from "./tab_registry";
+import { PatternCard } from "./primitives";
+import { moneyKindOf } from "./waste_total";
+import { getCheckLabel } from "./labels";
+import { IMPACT_WORD, LIST_RANK, SevCell, foundWithFact, moneyText, rowOf } from "./checks_list";
+import type { CkRow } from "./checks_list";
+import type { Finding, GoToFn } from "../types";
+
+const TOP = 3;
+
+interface Props {
+  area: string;
+  allFindingsIndex?: Record<string, Finding> | null;
+  goTo?: GoToFn | null;
+  canDrill?: boolean;
+  setVerdict?: (v: React.ReactNode) => void;
+}
+
+// Critical first, then the biggest $ impact, then warnings.
+const worst = (x: CkRow, y: CkRow) => (LIST_RANK[x.band] ?? 5) - (LIST_RANK[y.band] ?? 5)
+  || Math.abs(y.impact ?? 0) - Math.abs(x.impact ?? 0);
+
+export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, setVerdict }: Props) {
+  const index = allFindingsIndex || null;
+  const findings = index ? Object.values(index) : null;
+  const subs = visibleSubtabs(area, findings).filter((s) => s.key !== "summary" && s.ids.length);
+  const cards = subs.map((s) => {
+    const owned = s.ids.map((id) => index && index[id]).filter(Boolean) as Finding[];
+    const refs = new Set(s.refIds);
+    const rows = owned.map((f) => rowOf(f, refs));
+    const flagged = rows.filter((r) => r.band === "CRITICAL" || r.band === "WARN").sort(worst);
+    const ran = rows.filter((r) => r.band !== "NOT_ASSESSED" && r.band !== "ERROR").length;
+    return { s, rows, flagged, ran, counts: countsForIds(owned, s.ids) };
+  });
+
+  const totalFlagged = cards.reduce((n, c) => n + c.flagged.length, 0);
+  const totalChecks = cards.reduce((n, c) => n + c.s.ids.length, 0);
+  const critical = cards.reduce((n, c) => n + c.counts.critical, 0);
+  const verdict = index
+    ? `${fmtInt(totalFlagged)} of ${fmtInt(totalChecks)} checks flagged across ${fmtInt(cards.length)} sub-tabs: `
+      + `${fmtInt(critical)} critical, ${fmtInt(totalFlagged - critical)} warning.`
+    : null;
+  React.useEffect(() => { if (setVerdict) setVerdict(verdict); }, [verdict]);
+
+  const open = (subtab: string, focusQueryId?: string) => {
+    if (goTo) goTo({ tab: area, subtab, focusQueryId: focusQueryId || null });
+  };
+
+  return (
+    <div className="cj-charts-2 as-grid">
+      {cards.map(({ s, flagged, ran, counts }) => {
+        // Critical and warning apart, so the card agrees with the sub-tab's badge (critical only).
+        const split = [counts.critical ? `${fmtInt(counts.critical)} critical` : null, counts.warn ? `${fmtInt(counts.warn)} warning` : null]
+          .filter(Boolean).join(" · ");
+        const sub = !index ? "…"
+          : !ran ? `– none of its ${fmtInt(s.ids.length)} checks ran in this export`
+          : `${split || "none flagged"} of ${fmtInt(s.ids.length)} checks`
+            + (ran < s.ids.length ? ` · ${fmtInt(s.ids.length - ran)} did not run` : "");
+        return (
+          <PatternCard key={s.key} title={s.label} sub={sub}
+            link={canDrill ? `Open ${s.label} →` : null} onLink={() => open(s.key)}>
+            {index && ran > 0 && (flagged.length ? (
+              <ul className="as-list">
+                {flagged.slice(0, TOP).map((r) => {
+                  const title = getCheckLabel(r.f.query_id, r.f.title).title;
+                  const kind = String(moneyKindOf(r.f) || "");
+                  const body = (
+                    <React.Fragment>
+                      <SevCell sev={r.sev} />
+                      <span className="as-name">{title}</span>
+                      <span className="as-found">
+                        {foundWithFact(r.f, r.band)}
+                        {r.impact != null && ` · ${moneyText(r.f.money, r.impact)} ${IMPACT_WORD[kind] || ""}`}
+                      </span>
+                    </React.Fragment>
+                  );
+                  return (
+                    <li key={r.f.query_id}>
+                      {canDrill
+                        ? <button type="button" className="as-row" onClick={() => open(s.key, r.f.query_id)}>{body}</button>
+                        : <div className="as-row">{body}</div>}
+                    </li>
+                  );
+                })}
+                {flagged.length > TOP && <li className="as-more">{`+ ${fmtInt(flagged.length - TOP)} more flagged`}</li>}
+              </ul>
+            ) : <div className="as-clean">{`Nothing flagged · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran`}</div>)}
+          </PatternCard>
+        );
+      })}
+    </div>
+  );
+}
+
+// Every area whose checks sit on two or more sub-tabs opens on its Summary.
+export function summaryAreas(): string[] {
+  return Object.keys(AREA_REGISTRY).filter((k) => AREA_REGISTRY[k].subtabs.some((s) => s.key === "summary"));
+}
+

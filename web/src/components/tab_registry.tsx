@@ -505,6 +505,11 @@ export const AREA_REGISTRY: Record<string, AreaDef> = {
     { key: "limits", label: "Known limitations", ids: [], refIds: [] },
   ] },
 };
+
+// An area whose checks sit on two or more sub-tabs opens on a Summary of them (area_summary.tsx).
+Object.values(AREA_REGISTRY).forEach((area) => {
+  if (area.subtabs.filter((s) => s.ids.length).length >= 2) area.subtabs.unshift({ key: "summary", label: "Summary", ids: [], refIds: [] });
+});
 export const AREA_ORDER = [
   "overview", "actions", "cost", "waste", "warehouses", "serverless", "queries", "tasks", "loading", "ai",
   "access", "pii", "lineage", "activity", "accesslog", "audit", "sharing", "storage", "findings", "coverage",
