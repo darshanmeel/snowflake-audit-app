@@ -16,7 +16,7 @@ flowchart LR
 
 ## Where it applies
 
-- `status_expr` builds `CASE WHEN floor ... THEN 'OK' WHEN t."status" = 'CRITICAL' THEN 'WARN' ELSE t."status" END` (materiality.py:154-177).
+- `status_expr` builds `CASE WHEN floor ... THEN 'OK' WHEN t."status" = 'CRITICAL' THEN 'WARN' ELSE t."status" END` (materiality.py:166-189).
 - Used by:
   - the SELECT list: `status` = effective, `status_raw` = raw, `below_floor` always present (data.py:258-280);
   - the status filter (data.py:612-616);
@@ -45,7 +45,7 @@ flowchart LR
 - Sorted result: crit_above < na_below < crit_below (tests/test_materiality.py:220-237).
 
 ### A USD floor is per 30 days
-- `_min_sql`: for unit USD and a table with `window_days`, the min is `min x window_days / 30` (materiality.py:143-151); count, bytes and seconds floors are absolute.
+- `_min_sql`: for unit USD and a table with `window_days`, the min is `min x covered days / 30`, where covered days is the window's own unless the export filled a longer label with shorter rows (a 90-day label holding 30 days uses 30; `_covered_days_sql`, materiality.py:143-163); count, bytes and seconds floors are absolute.
 - Example (tests/test_materiality.py:132-151): floor $50, row $30 -> at 30d OK (30 < 50), at 7d still CRITICAL (30 > 50 x 7/30 = 11.67).
 - Example (tests/test_materiality.py:153-169): count floor 20, row 15 at 7d -> OK (never scaled).
 
