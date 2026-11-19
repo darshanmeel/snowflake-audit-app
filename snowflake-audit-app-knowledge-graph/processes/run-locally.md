@@ -28,7 +28,7 @@ flowchart TD
 | `python start.py` | venv + .env + sign-in check + export + load + app | 7 | start.py:4-13, 53 |
 | `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 135-155; tools/export_results.py:1535 |
 | `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1532-1562 |
-| `python tools/load_results.py [DIR or .zip]` | load only (newest export if none given) | – | tools/load_results.py:716-806 |
+| `python tools/load_results.py [DIR or .zip]` | load only (newest export if none given) | – | tools/load_results.py:717-812 |
 | `python -m app.api` | start FastAPI on 127.0.0.1:8000 | – | app/api/__main__.py:27-35 |
 
 ## 1. Install
@@ -96,11 +96,11 @@ flowchart LR
 
 ## 5. Load
 
-- `tools/load_results.py <folder or .zip>` builds `audit.duckdb` in the data dir; no arg = newest export (tools/load_results.py:724-728, 739).
-- `--db` must be outside the repo or a `.duckdb` under the git-ignored `data/` (tools/load_results.py:70-75, 742-748).
-- Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:762-765; app/core/datasource.py:73-97).
+- `tools/load_results.py <folder or .zip>` builds `audit.duckdb` in the data dir; no arg = newest export (tools/load_results.py:725-729, 740).
+- `--db` must be outside the repo or a `.duckdb` under the git-ignored `data/` (tools/load_results.py:70-75, 743-749).
+- Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:763-766; app/core/datasource.py:73-97).
 - It builds the `tags.*` tables from `tags_src/*.parquet` via `tools/build_tags.py` (tools/load_results.py:387-428; tools/build_tags.py:1-13).
-- Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:767-806).
+- Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:768-812).
 - On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" only when opening the file fails on a lock. A file this DuckDB cannot read (another version, cut short) is renamed to `audit.duckdb.unreadable` and the load builds a new one (README.md:419-420; start.py:193-212).
 - `python start.py --resume` resumes the latest stopped export (`results/<stamp>.tmp` with a `run.json`) and lists the others; `--resume <stamp>` names one. `first_run.py --resume <stamp>` passes `--resume` to the export, which finishes into `results/<stamp>` and loads it (start.py:252-283, 306; tools/first_run.py:212-218). Stopped exports are removed only after an export finishes.
 - `python start.py --rerun` copies the latest finished export into a new `<stamp>.tmp`, keeps its finished checks, and reruns the failed, timed-out and missing ones with that export's window, deep setting and cut-off; `--rerun ID ...` reruns the named checks instead (start.py:61, 284-329, 351).

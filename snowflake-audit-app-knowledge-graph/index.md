@@ -30,7 +30,7 @@ flowchart LR
 | One command: venv, sign-in, 7-day export, load, open app | start.py:339 (`main`), args start.py:51-65 |
 | First run (export + load, 30 days) | tools/first_run.py:207 |
 | Export CLI | tools/export_results.py:1532 (`build_parser`), 1463 (`main`) |
-| Load CLI | tools/load_results.py:716 (`build_parser`), 727 (`main`) |
+| Load CLI | tools/load_results.py:717 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:35 (`uvicorn.run`) |
 | FastAPI app object and routers | app/api/app.py:134, 742-744 |
 | Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1477-1484 |

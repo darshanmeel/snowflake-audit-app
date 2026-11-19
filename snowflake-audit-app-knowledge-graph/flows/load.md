@@ -1,6 +1,6 @@
 # Load flow: export folder or zip -> DuckDB file + run_results sidecar
 
-One-line summary: `tools/load_results.py` turns an export folder (or a `.zip` of one) into a fresh DuckDB file with schemas `findings`, `dims`, `summary`, `tags` (built from a temporary `tags_src`), two meta tables in `main`, and a `<db>.run_results.json` sidecar; it then points the app at the new file (tools/load_results.py:1-8, 310-328, 460-713, 737-806).
+One-line summary: `tools/load_results.py` turns an export folder (or a `.zip` of one) into a fresh DuckDB file with schemas `findings`, `dims`, `summary`, `tags` (built from a temporary `tags_src`), two meta tables in `main`, and a `<db>.run_results.json` sidecar; it then points the app at the new file (tools/load_results.py:1-8, 310-328, 460-714, 738-812).
 
 ```mermaid
 flowchart TD
@@ -24,8 +24,8 @@ flowchart TD
 
 ## Steps (with code)
 
-1. **Pick source and target.** No SRC -> newest `results/<stamp>` holding a `manifest.json`, else `results/` itself (tools/load_results.py:218-223, 739). No `--db` -> `<data dir>/audit.duckdb` (tools/load_results.py:740; app/core/datasource.py:13, 65-66).
-2. **Refuse a db inside the repo** unless it is a `.duckdb` under `data/` (tools/load_results.py:70-75, 742-748). Exit code 2.
+1. **Pick source and target.** No SRC -> newest `results/<stamp>` holding a `manifest.json`, else `results/` itself (tools/load_results.py:218-223, 740). No `--db` -> `<data dir>/audit.duckdb` (tools/load_results.py:741; app/core/datasource.py:13, 65-66).
+2. **Refuse a db inside the repo** unless it is a `.duckdb` under `data/` (tools/load_results.py:70-75, 743-749). Exit code 2.
 3. **Unzip safely.** Zip date = newest entry under `findings/` or `dims/` (extract does not keep mtimes) (tools/load_results.py:256-279). Any entry starting with `/`, holding `:` or `..` is refused (tools/load_results.py:191-202). Temp dir always removed (tools/load_results.py:326-328).
 4. **Find the content root**: descend one wrapping folder, skip dot entries and `__MACOSX` (tools/load_results.py:226-234).
 5. **Read manifest** (export run manifest, not `app/queries/manifest.json`): `findings`, `max_rows`, `dims.available`, `window_aliases` (tools/load_results.py:461-489). Bad alias entries are skipped one by one (tools/load_results.py:482-489).
@@ -44,14 +44,14 @@ flowchart TD
 12. **Meta tables** (tools/load_results.py:641-679). `as_of` = manifest, else zip date, else newest file mtime (639).
 13. **Swap**: close, delete leftover `.wal`, `os.replace(tmp, db)`; on any error delete tmp files and re-raise (tools/load_results.py:680-692).
 14. **Sidecar** `<stem>.run_results.json` (tools/load_results.py:283-307, 694-695; app/core/datasource.py:69-70).
-15. **Point the app** at the db when it sits in the data dir (tools/load_results.py:762-765; app/core/datasource.py:77-84).
+15. **Point the app** at the db when it sits in the data dir (tools/load_results.py:763-766; app/core/datasource.py:77-84).
 
 ## Rules with examples
 
 | Rule | Input -> output | Evidence |
 |---|---|---|
 | A result file missing or unreadable | manifest says ok, file gone -> the check is loaded as failed with that reason | tools/load_results.py:558, 566 |
-| DB file locked by the running app | PermissionError -> "is open in the running app; stop the app, or pass --db <new file>", exit 2 | tools/load_results.py:755 |
+| DB file locked by the running app | PermissionError -> "is open in the running app; stop the app, or pass --db <new file>", exit 2 | tools/load_results.py:756 |
 | Zip as-of | zip entry time -> converted to UTC | tools/load_results.py |
 | Alias windows copy rows | 7-day export of windowed check -> `window_days` {7,30,90}; `window_aliases` = `{"30":"7","90":"7"}`; point-in-time stays {0} | tests/test_load_results.py:270-281 |
 | Session DB: 90 is a copy of 30 | `count(window_days=30) == count(window_days=90) > 0` | tests/test_load_results.py:77-89 |
@@ -75,4 +75,4 @@ flowchart TD
 
 ## CLI
 
-- `python tools/load_results.py [SRC] [--db PATH]` (tools/load_results.py:716-734). README: README.md:462-479, 838-835.
+- `python tools/load_results.py [SRC] [--db PATH]` (tools/load_results.py:717-735). README: README.md:462-479, 838-835.

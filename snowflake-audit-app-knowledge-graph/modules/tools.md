@@ -33,7 +33,7 @@ flowchart LR
 
 ### load_results.py — load a results folder or .zip into DuckDB
 - Purpose: tools/load_results.py:1-7. Main: `load_folder` (310), `safe_unzip` (191), `normalise_timestamps` (87), `build_finding_counts` (430), `main` (737). Masks person columns with `common.apply_masking` (tools/load_results.py:406, 563).
-- Flags (tools/load_results.py:716-734): `SRC` (optional; default newest export in the data folder), `--db PATH` (outside the repo or under `data/`).
+- Flags (tools/load_results.py:717-735): `SRC` (optional; default newest export in the data folder), `--db PATH` (outside the repo or under `data/`).
 
 ### first_run.py — export then load, one command
 - Purpose and exit codes: tools/first_run.py:1-27. Runs `export_results.py --out <data dir>/results/<UTC stamp>` then `load_results.py <that folder>`, stops at the first failure (tools/first_run.py:126-159, 207-247).

@@ -42,7 +42,7 @@ sequenceDiagram
 8. **Ctrl+C** keeps what ran, marks the rest `failed` "not run: the export was stopped ...", skips remaining tag sources and dims, and still writes `manifest.json` (`stopped_early: true`) and `report.md` (tools/export_kit/run_export.py:1556-1561, 1598-1604, 1635-1641, 1656, 1666-1667, 1680-1681, 1717; report line 1252-1253). Test: tests/test_export_kit.py:125-163.
 9. **Timings.** `manifest.timings` holds the wall time (one worker); report.md's Timings section lists the timeouts and the 20 slowest checks (tools/export_kit/run_export.py:1444-1453, 1483, 1720). The same `run_cost()` (from the shared block) runs last unless the export was stopped, into `manifest.run_cost` and report.md (tools/export_kit/run_export.py:1686-1688, 1719, 1454).
 10. **Output.** Same folder layout and manifest keys as `export_results.py`, masked before the manifest is written, renamed from `.tmp`, then zipped to `<out>.zip` unless `--no-zip` (tools/export_kit/run_export.py:1696-1728, 1775-1777). Test that both write the same: tests/test_export_kit.py:67-88.
-11. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:890; tools/load_results.py:716-734).
+11. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:890; tools/load_results.py:717-735).
 
 ## Business rules
 
