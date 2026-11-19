@@ -37,7 +37,7 @@ flowchart LR
 | React root | web/src/main.tsx:30 |
 | Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:472-503 |
 | Check catalog generator | tools/build_manifest.py:107 |
-| Export kit generator / kit runner | tools/make_export_kit.py:261 / tools/export_kit/run_export.py:1688 |
+| Export kit generator / kit runner | tools/make_export_kit.py:261 / tools/export_kit/run_export.py:1731 |
 | Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:171 / tools/streamlit_deploy/streamlit_app.py:1-221 |
 | Pre-commit check runner | tools/gate.py:52 |
 | Demo database builder | tools/build_demo_db.py:121 |

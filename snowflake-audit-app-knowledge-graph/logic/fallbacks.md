@@ -80,11 +80,11 @@ Not to be confused with `tools/gate.py`, the pre-commit check runner (tools/gate
 - `apply_sources` swaps `SNOWFLAKE.<schema>.<view>`: the view's own entry first, then its schema's (app/core/config.py:393-409). Applied in `render`, `run_sql` and the probe (tools/export_results.py:274, 431, 730).
 - Example (tests/test_sources.py:22-30): `{ACCOUNT_USAGE: MY_DB.AU, ACCOUNT_USAGE.QUERY_HISTORY: 'MY_DB.AUDIT."Q H"'}` -> `QUERY_HISTORY` -> `MY_DB.AUDIT."Q H"`, `TABLES` -> `MY_DB.AU.TABLES`, `ORGANIZATION_USAGE.RATE_SHEET_DAILY` unchanged, `QUERY_HISTORY_X` -> `MY_DB.AU.QUERY_HISTORY_X`.
 - Refused (tests/test_sources.py:33-43): schema -> 3-part name, view -> 2-part name, `A.B; DROP TABLE X`, a key with a space, a list.
-- The full export reads it from settings only; the kit takes `--source VIEW=COPY` only (tools/export_kit/run_export.py:1708-1710, 1722). Not yet run live (STATUS.md).
+- The full export reads it from settings only; the kit takes `--source VIEW=COPY` only (tools/export_kit/run_export.py:1751-1753, 1765). Not yet run live (STATUS.md).
 
 ## 7b. When the fallback itself fails
 
-- A role gap (a `fallback_blocked` reason, or `role_cannot_see`) reads `not_assessed` / `role_cannot_see`; a timeout or SQL fault reads `failed` with `cause` and `error_code` (tools/export_results.py:1244-1256). The kit does the same, adding `is_access_error` (tools/export_kit/run_export.py:1353, 1565).
+- A role gap (a `fallback_blocked` reason, or `role_cannot_see`) reads `not_assessed` / `role_cannot_see`; a timeout or SQL fault reads `failed` with `cause` and `error_code` (tools/export_results.py:1244-1256). The kit does the same, adding `is_access_error` (tools/export_kit/run_export.py:1395, 1607).
 - A skipped shim records why in `ctx["shim_errors"][view]`, so each check that needs it names the missing privilege (tools/export_kit/run_export.py:813).
 - `info_schema_db` prefers a STANDARD-kind database, not a shared or imported one (tools/export_shared.py:27-42, copied into tools/export_kit/run_export.py:456).
 

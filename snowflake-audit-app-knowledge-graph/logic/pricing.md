@@ -16,7 +16,7 @@ flowchart TD
 
 ## 1. Price source order
 
-Code: `account_context` (tools/export_results.py:520-582); the kit has the same with `index.json` defaults in place of settings (tools/export_kit/run_export.py:1224-1278).
+Code: `account_context` (tools/export_results.py:520-582); the kit has the same with `index.json` defaults in place of settings (tools/export_kit/run_export.py:1266-1320).
 
 - Each price is filled independently; a CLI price for one never blocks the invoice for another (tools/export_results.py:534-536, 559-569).
 - The org views are read only when some price is still missing (tools/export_results.py:540). No access is normal and prints a note (tools/export_results.py:543-544).
@@ -79,4 +79,4 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 
 ## Open points
 
-- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:522-524; tools/export_kit/run_export.py:1226-1227). Code and README.md:501-509 include it.
+- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:522-524; tools/export_kit/run_export.py:1268-1269). Code and README.md:501-509 include it.
