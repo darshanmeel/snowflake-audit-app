@@ -476,6 +476,36 @@ _SIZE_CREDITS = {"XSMALL": 1, "SMALL": 2, "MEDIUM": 4, "LARGE": 8, "XLARGE": 16,
                  "2XLARGE": 32, "X2LARGE": 32, "XXXLARGE": 64, "3XLARGE": 64, "X3LARGE": 64,
                  "4XLARGE": 128, "X4LARGE": 128, "5XLARGE": 256, "X5LARGE": 256, "6XLARGE": 512, "X6LARGE": 512}
 RUN_COST_LIMIT = 10000  # QUERY_HISTORY_BY_USER's most rows
+_SNOWPARK_RATE = {"MEMORY_1X_X86": 1.1, "MEMORY_16X": 1.5, "MEMORY_16X_X86": 1.5625, "MEMORY_64X": 1.875,
+                  "MEMORY_64X_X86": 2.0}
+
+
+def rate_multiplier(wtype, constraint, generation, interactive, cloud) -> float | None:
+    """A warehouse's rate against a Gen1 standard one of the same size, as app/queries/common/warehouse_config.sql
+    reads it (Service Consumption Table 1(b)-1(d)); None for an adaptive warehouse, which has no fixed rate."""
+    t, c = str(wtype or "").upper(), str(constraint or "").upper()
+    if t == "ADAPTIVE":
+        return None
+    if t == "SNOWPARK-OPTIMIZED":
+        return _SNOWPARK_RATE.get(c or "MEMORY_16X", 1.0)  # MEMORY_16X is the documented default
+    if t == "INTERACTIVE" or str(interactive).lower() in ("true", "y"):
+        return 0.6
+    if c == "STANDARD_GEN_2" or str(generation) == "2":
+        return 1.25 if str(cloud).upper() == "AZURE" else 1.35
+    return 1.0
+
+
+def _warehouse_kinds(cur) -> dict:
+    """{name: (type, resource_constraint, generation, is_interactive)} from SHOW WAREHOUSES; {} when it fails.
+    Query history has the type but not the generation or resource constraint."""
+    try:
+        cur.execute("SHOW WAREHOUSES")
+        cols = [str(d[0]).lower() for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    except Exception:  # noqa: BLE001 -- without it the rate falls back to the type from query history
+        return {}
+    return {r.get("name"): (r.get("type"), r.get("resource_constraint"), r.get("generation"), r.get("is_interactive"))
+            for r in rows}
 
 
 def _busy_seconds(spans: list) -> float:
@@ -491,42 +521,51 @@ def _busy_seconds(spans: list) -> float:
     return total
 
 
-def run_cost(cur, db: str | None, since: dt.datetime, query_tag: str, session_ids: list) -> dict:
+def run_cost(cur, db: str | None, since: dt.datetime, query_tag: str, session_ids: list, cloud=None) -> dict:
     """This run's own statements, read at the end from INFORMATION_SCHEMA, which has no lag (ACCOUNT_USAGE
     has up to 45 min, so cost_audit_self_usage never sees the run in progress). Never fails the export."""
     if not db:
         return {"error": "no database to call INFORMATION_SCHEMA from"}
     ids = [int(i) for i in session_ids if i is not None]
-    sql = ("SELECT warehouse_name, warehouse_size, cluster_number, start_time, end_time, credits_used_cloud_services "
+    sql = ("SELECT warehouse_name, warehouse_size, warehouse_type, cluster_number, start_time, end_time, "
+           "credits_used_cloud_services "
            f"FROM TABLE({_ident(db)}.INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER("
            f"END_TIME_RANGE_START => TO_TIMESTAMP_LTZ({_literal(since.strftime('%Y-%m-%d %H:%M:%S +0000'))}), "
            f"RESULT_LIMIT => {RUN_COST_LIMIT})) WHERE query_tag = {_literal(query_tag)}"
            + (f" AND session_id IN ({', '.join(map(str, ids))})" if ids else ""))
     spans: dict = {}
     count: dict = {}
-    cloud = 0.0
+    types: dict = {}
+    cs_credits = 0.0
     try:
         cur.execute(sql)
         rows = cur.fetchall()
-        for wh, size, cluster, start, end, cs in rows:
-            cloud += float(cs or 0)
+        for wh, size, wtype, cluster, start, end, cs in rows:
+            cs_credits += float(cs or 0)
             if wh and start and end:
                 spans.setdefault((wh, size or "", cluster), []).append((start, end))
                 count[wh] = count.get(wh, 0) + 1
+                types[wh] = wtype
     except Exception as exc:  # noqa: BLE001 -- the run's cost is a note, never a failed export
         return {"error": short(exc, 200)}
+    kinds = _warehouse_kinds(cur) if spans else {}
     warehouses: dict = {}
     for (wh, size, _), sp in spans.items():
         secs = _busy_seconds(sp)
-        rate = _SIZE_CREDITS.get(re.sub(r"[-\s]", "", str(size)).upper())
-        w = warehouses.setdefault(wh, {"warehouse": wh, "size": size, "statements": count[wh],
-                                       "busy_s": 0.0, "est_credits": 0.0})
+        kind = kinds.get(wh)
+        mult = rate_multiplier(*(kind or (types.get(wh), None, None, None)), cloud)
+        base = _SIZE_CREDITS.get(re.sub(r"[-\s]", "", str(size)).upper())
+        rate = None if base is None or mult is None else base * mult
+        w = warehouses.setdefault(wh, {"warehouse": wh, "size": size, "type": (kind or (types.get(wh),))[0],
+                                       "rate_multiplier": mult,
+                                       "rate_basis": "SHOW WAREHOUSES" if kind else "query history type only",
+                                       "statements": count[wh], "busy_s": 0.0, "est_credits": 0.0})
         w["busy_s"] = round(w["busy_s"] + secs, 1)
         w["est_credits"] = None if rate is None or w["est_credits"] is None else w["est_credits"] + secs / 3600 * rate
     for w in warehouses.values():
         w["est_credits"] = None if w["est_credits"] is None else round(w["est_credits"], 4)
     return {"statements": len(rows), "at_limit": len(rows) >= RUN_COST_LIMIT, "sessions": len(ids),
-            "no_warehouse": len(rows) - sum(count.values()), "cloud_services_credits": round(cloud, 4),
+            "no_warehouse": len(rows) - sum(count.values()), "cloud_services_credits": round(cs_credits, 4),
             "warehouses": sorted(warehouses.values(), key=lambda w: -w["busy_s"])}
 
 
@@ -543,13 +582,16 @@ def run_cost_lines(cost: dict | None, credit_price: float | None) -> list[str]:
     usd = f" = ${total * credit_price:,.2f}" if total is not None and credit_price is not None else ""
     lines += [f"statements: {'at least ' if cost.get('at_limit') else ''}{cost['statements']} in "
               f"{cost.get('sessions') or '?'} sessions ({cost.get('no_warehouse', 0)} ran without a warehouse)",
-              "warehouse: " + (f"~{total:.2f} credits{usd}" if total is not None else "a size without a known rate")
-              + " (busy time x the size's standard rate; others on the same warehouse make it lower, "
-              "the idle time before auto-suspend higher)",
+              "warehouse: " + (f"~{total:.2f} credits{usd}" if total is not None else "a size or type without a known rate")
+              + " (busy time x the warehouse's rate for its size, generation and type; others on the same "
+              "warehouse make it lower, the idle time before auto-suspend higher)",
               f"cloud services: {cost.get('cloud_services_credits', 0):.4f} credits before the 10% adjustment "
               "(usually billed at $0)"]
     if whs:
-        lines += ["", "| warehouse | size | statements | busy | est. credits |", "|---|---|---|---|---|"]
-        lines += [f"| {w['warehouse']} | {w['size']} | {w['statements']} | {w['busy_s'] / 60:.1f} min | "
+        lines += ["", "| warehouse | size | rate | statements | busy | est. credits |", "|---|---|---|---|---|---|"]
+        lines += [f"| {w['warehouse']} | {w['size']} | "
+                  f"{'-' if w.get('rate_multiplier') is None else 'x' + format(w['rate_multiplier'], 'g')}"
+                  f"{'' if w.get('rate_basis', 'SHOW WAREHOUSES') == 'SHOW WAREHOUSES' else ' (type only)'} | "
+                  f"{w['statements']} | {w['busy_s'] / 60:.1f} min | "
                   f"{'-' if w['est_credits'] is None else format(w['est_credits'], '.2f')} |" for w in whs]
     return lines

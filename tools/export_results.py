@@ -1340,7 +1340,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         # Last, so it sees every statement of this run: INFORMATION_SCHEMA has no lag.
         step("reading what this run cost")
         cost = run_cost(cur, ctx.get("info_schema_db") or info_schema_db(cur), now, app_config.query_source(),
-                        session_ids)
+                        session_ids, ctx.get("cloud"))
         lap("run_cost")
     finally:
         conn.close()
