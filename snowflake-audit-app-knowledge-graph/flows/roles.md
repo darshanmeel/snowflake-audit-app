@@ -6,7 +6,7 @@ A lens ("View as") picks which pages the rail lists, their grouping and the land
 
 ```mermaid
 flowchart LR
-  R{role<br/>hash role= > localStorage > finops<br/>App.tsx:826-830} --> FO[finops -> overview]
+  R{role<br/>hash role= > localStorage > finops<br/>App.tsx:831-835} --> FO[finops -> overview]
   R --> GV[governance -> overview]
   R --> DE[data_engineer -> overview]
   R --> CT[cto -> overview]
@@ -19,8 +19,8 @@ flowchart LR
 ```
 
 - Roles: `finops`, `data_engineer`, `governance`, `cto`, `cfo` (`App.tsx:115`). Labels come from `LENS_LABEL` (`web/src/components/lens_nav.ts:10`).
-- Home: `cfo` → `money`, every other role → `overview` (`App.tsx:125-128`). Which Overview renders depends on the role: CTO and data engineer get their own pages outside AreaPage (`App.tsx:1165-1205`); finops and governance get `OverviewContent` (`web/src/tabs/tab_overview.tsx:422-424`).
-- Stored in the hash as `role=`, left out for finops (`App.tsx:856`), and in localStorage `role` (`App.tsx:841-847`). Switching lens jumps to the new lens's home (`App.tsx:841-847`).
+- Home: `cfo` → `money`, every other role → `overview` (`App.tsx:125-128`). Which Overview renders depends on the role: CTO and data engineer get their own pages outside AreaPage (`App.tsx:1170-1210`); finops and governance get `OverviewContent` (`web/src/tabs/tab_overview.tsx:422-424`).
+- Stored in the hash as `role=`, left out for finops (`App.tsx:861`), and in localStorage `role` (`App.tsx:846-852`). Switching lens jumps to the new lens's home (`App.tsx:846-852`).
 
 ## Pages per lens (`LENS_NAV`, `lens_nav.ts:20-57`)
 
@@ -45,12 +45,12 @@ flowchart LR
 | Groups | Group labels per lens | finops → `[Spend, Waste, Reference]` (`roles.test.ts:21-28`) | `lens_nav.ts:20-57` |
 | Role areas | Actions and All findings filter to the lens's content areas. The CFO's also include `ai` | governance → `[actions, access, pii, lineage, activity, sharing, storage, audit, coverage]`; unknown role → finops (`roles.test.ts:30-33`) | `ROLE_AREAS` `App.tsx:135-141`, used by `useActions` `tab_actions.tsx:308-309` |
 | Lit entry | The sub-tab entry wins over the area entry | governance + access/users → "Users & sign-ins"; cfo + cost/trend → the plain Cost entry (`roles.test.ts:35-38`) | `activeNavItem` `lens_nav.ts:97-100` |
-| Clamp | A tab the lens doesn't list goes to the lens's home | `queries` under finops → `overview`; under data_engineer → `queries`; `tasks` under cfo → `money` (`roles.test.ts:40-44`) | `clampTabForRole` `App.tsx:146-148`; applied on load `App.tsx:835`, on role change `App.tsx:855-861`, as a safety net `App.tsx:850-854` |
-| Old links | Old tab keys are still accepted | `roles.test.ts:46-48` | `OLD_TAB_REDIRECTS` `tab_registry.tsx:546-549` |
+| Clamp | A tab the lens doesn't list goes to the lens's home | `queries` under finops → `overview`; under data_engineer → `queries`; `tasks` under cfo → `money` (`roles.test.ts:40-44`) | `clampTabForRole` `App.tsx:146-148`; applied on load `App.tsx:840`, on role change `App.tsx:860-866`, as a safety net `App.tsx:855-859` |
+| Old links | Old tab keys are still accepted | `roles.test.ts:46-48` | `OLD_TAB_REDIRECTS` `tab_registry.tsx:555-558` |
 
 - `money` and `tags` are accepted in the hash for every lens (`App.tsx:100-104`). The clamp still sends them home in any lens that doesn't list them, so a CFO `money` link pasted under FinOps lands on Overview (`App.tsx:146-148`, `lens_nav.ts:37-42`). The comment "still a real, linkable tab" (`App.tsx:100-101`) only holds within lenses that list it.
 - README's lens table matches `LENS_NAV` (`README.md:720-726`).
 
 ## Issues
 
-- The comment at `App.tsx:111-113` says the CTO lens decides "whether an area opens its summary or its full drill-down". `summaryOnly` is always `false` (`App.tsx:1183`), so every lens gets the full drill-down. Only the Overview page differs per lens.
+- The comment at `App.tsx:111-113` says the CTO lens decides "whether an area opens its summary or its full drill-down". `summaryOnly` is always `false` (`App.tsx:1188`), so every lens gets the full drill-down. Only the Overview page differs per lens.

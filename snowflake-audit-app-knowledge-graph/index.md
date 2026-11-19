@@ -95,6 +95,6 @@ flowchart LR
 | Shared SQL includes | 23 | app/queries/common/ |
 | Dims | 5 | app/queries/dims/ |
 | HTTP routes | 43: 25 in app.py, 2 in explorer.py, 11 in access_log.py, 4 in policies.py, 1 in guide.py (42 `/api/*` + the `GET /` no-build fallback) | `@app.get`/`@router.*` in app/api/*.py |
-| UI top-level tabs | 20 | web/src/components/tab_registry.tsx:514-517 (`AREA_ORDER`) |
+| UI top-level tabs | 20 | web/src/components/tab_registry.tsx:523-526 (`AREA_ORDER`) |
 | UI sub-tabs | 68 | [flows/ui-navigation.md](flows/ui-navigation.md) |
 | Lenses ("View as") | 5 | [flows/roles.md](flows/roles.md) |

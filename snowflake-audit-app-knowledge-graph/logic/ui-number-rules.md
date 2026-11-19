@@ -47,14 +47,14 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 - `ApPanel` shows `…` while `state.phase === "loading"` (`area_pages.tsx:72`). Test: a fetch that never resolves shows `…` (`honesty.test.tsx:51-55`).
 - Tiles show `…` while loading or while the finding is missing (`overview_tile.tsx:233`). Page ledes show `…` while their checks load (`area_ai_storage.tsx:328-332`).
 - The checks-ran count shows `…` until `/api/meta` answers. It is never worked out from findings (`primitives.tsx:238-250`, `App.tsx:239-247`).
-- Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1077-1086`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2847-2849`).
+- Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1082-1091`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2847-2849`).
 - Partial totals are held back until they are complete. The below-floor waste note stays `null` until every item has settled (`waste_total.tsx:170-185`).
 - Exceptions: the Settings popover (`settings_panel.tsx:81`, `189`) and "Load more" (`finding_detail.tsx:1043`) say `Loading...`.
 
 ### Rule 3: counts name their unit
 
 - Checks ran: `"12 of 48 checks ran"`, with the unit from `meta.checks_ran.unit` (default "checks") (`primitives.tsx:241-250`).
-- Rail: Coverage shows `"N not run"`, with title `"N of M checks did not run"`. A critical count's title says "N critical checks" (`App.tsx:536-555`). An area entry counts only the sub-tabs nested under it; a sub-tab the lens lists as its own entry carries its own count (`App.tsx:548-551`).
+- Rail: Coverage shows `"N not run"`, with title `"N of M checks did not run"`. A critical count's title says "N critical checks" (`App.tsx:536-560`). An area entry counts only the sub-tabs nested under it; a sub-tab the lens lists as its own entry carries its own count (`App.tsx:553-556`).
 - Tile: `value=flagged`, reading `"of <total> <noun> flagged"`, plus `" · N not judged"`. Rows that name no object read `"rows flagged · no single <noun>"` (`overview_tile.tsx:247-260`).
   - Example: `affected={flagged:3,total:48,noun:"warehouses"}` → `3` / `of 48 warehouses flagged`.
 - The "Also flagged on this tab" tile reads `N` plus ` of M checks` (`tab_area.tsx:437-441`). The account picker footer reads `"X shown · N of M accounts selected"` (`App.tsx:402`).
@@ -62,7 +62,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 
 ### Rule 4: today is partial, with one money cut-off
 
-- `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:906`, `overview_tile.tsx:277-281`). Every range label and partial bar reads it, so a page never has two "todays".
+- `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:911`, `overview_tile.tsx:277-281`). Every range label and partial bar reads it, so a page never has two "todays".
 - `windowSpan`: the last day is `cost_cutoff.data_through`, else the day before the export date. The window is capped at `snapshot_days` (`overview_tile.tsx:310-321`).
 - `windowRangeLabel` → `"16 Sep - 22 Sep 2026"`, plus `" and today (23 Sep, partial)"` when today was taken in, plus `" -- partial, export covers 10d of 30d"` (`overview_tile.tsx:333-343`).
   - Example: `data_through=2026-09-22`, `partial_day=2026-09-23`, window 7 → `16 Sep - 22 Sep 2026 and today (23 Sep, partial)`.
@@ -79,7 +79,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 
 ### Rule 5: empty-state text
 
-- `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:495-501`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1091-1092`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
+- `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:495-501`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1096-1097`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
 - `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:77-80`, `overview_tile.tsx:323-331`, `area_ai_storage.tsx:75-78`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
 - An empty window is "Not a verified zero", with "A longer window may have rows" on windowed checks (`finding_detail.tsx:747-785`).
 - A fallback source says so in one line: checks read from INFORMATION_SCHEMA (`primitives.tsx:592-601`).
