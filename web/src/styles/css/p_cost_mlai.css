@@ -43,7 +43,7 @@
 .month-bar-label { font-size: 10px; color: var(--text-3); }
 .month-chart { display: flex; align-items: flex-end; gap: 20px; }
 .month-chart .month-bars { flex: 1 1 auto; min-width: 0; }
-.month-legend { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--text-2); padding-bottom: 18px; }
+.month-legend { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; color: var(--text-2); padding-bottom: 18px; }
 .month-legend-title { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin-bottom: 2px; }
 .month-legend-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .month-legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
@@ -56,7 +56,7 @@
 /* ── Cost > Trend: When you spend (cost_by_hour_of_day), a plain weekday x hour grid. ── */
 .hour-heatmap { display: flex; flex-direction: column; gap: 2px; }
 .hh-row { display: flex; gap: 2px; align-items: center; }
-.hh-row-label { width: 30px; flex: none; font-size: 11px; color: var(--text-3); }
+.hh-row-label { width: 30px; flex: none; font-size: 10.5px; color: var(--text-3); }
 .hh-hour-label { flex: 1; min-width: 0; font-size: 9px; color: var(--text-faint); text-align: center; }
 .hh-cell { flex: 1; min-width: 8px; aspect-ratio: 1 / 1; border-radius: 2px; }
 
@@ -65,10 +65,10 @@
 .sku-trend-growth.tone-warn { color: var(--st-warn-ink); }
 
 /* Tags: one bar per required key */
-.tag-key-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-key-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Cost > By service: this period's bar over the previous period's track, with a change chip. */
-.cost-delta { font-family: var(--f-mono); font-size: 11.5px; text-align: center; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.cost-delta { font-family: var(--f-mono); font-size: 11px; text-align: center; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
 .cost-delta.tone-crit { background: var(--st-crit-tint); color: var(--st-crit-ink); }
 .cost-delta.tone-warn { background: var(--st-warn-tint); color: var(--st-warn-ink); }
 .cost-delta.tone-good { background: var(--st-ok-tint); color: var(--st-ok-ink); }
@@ -81,7 +81,7 @@
 .tag-rollup-table th:first-child, .tag-rollup-table td:first-child { padding-left: 0; }
 
 /* Tags: key x object-type matrix, shaded by the share missing the key (grey when not required). */
-.tag-matrix { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.tag-matrix { border-collapse: separate; border-spacing: 3px; font-size: 11.5px; }
 .tag-matrix th { font-weight: 500; color: var(--text-3); text-align: center; padding: 2px 6px; white-space: nowrap; }
 .tag-matrix th.tm-key { text-align: left; color: var(--text); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 .tag-matrix td { min-width: 76px; text-align: center; font-family: var(--f-mono); padding: 6px 8px; border-radius: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -89,7 +89,7 @@
 .tag-examples { min-width: 240px; }
 
 /* Tag filter: the $ and % of spend the applied filter reaches, next to its triggers. */
-.tag-chip-spend { font-size: 11.5px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.tag-chip-spend { font-size: 11px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .grain-switch { display: inline-flex; margin: 0; }
 
 /* Cost > Trend: the trend-by table head and picked item, month totals and a small line's scale. */
@@ -99,7 +99,7 @@
 .ct-month-value { font-family: var(--f-mono); color: var(--text-2); white-space: nowrap; }
 /* A line under 1 unit: MultiLine's 1-decimal ticks would read 0 and 0, so the note above carries the scale. */
 .ct-small-scale .cf-ytick { display: none; }
-.ct-scale-note { font-size: 11px; margin: 0 0 4px; }
+.ct-scale-note { font-size: 10.5px; margin: 0 0 4px; }
 .sku-spark-bar.partial {
   background: repeating-linear-gradient(45deg, var(--text-faint), var(--text-faint) 2px, transparent 2px, transparent 4px);
   opacity: .6;

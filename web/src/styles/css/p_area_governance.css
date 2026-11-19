@@ -5,50 +5,50 @@
 .gov-headline { margin: 0 0 10px; font-size: var(--fs-md); line-height: 1.4; color: var(--text-2); }
 .gov-headline b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .gov-sub { margin-top: 14px; }
-.gov-sub-title { margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.gov-sub-title { margin-bottom: 6px; font-size: 11.5px; font-weight: 600; color: var(--text-dim); }
 
 /* Coverage & Gaps: tiles, limitations list and the sources table toggle. */
 .cv-tiles { margin-bottom: 14px; }
-.cv-grant { font-family: var(--f-mono); font-size: 11px; color: var(--text-2); word-break: break-all; }
+.cv-grant { font-family: var(--f-mono); font-size: 10.5px; color: var(--text-2); word-break: break-all; }
 /* Notes in a drill table wrap instead of cutting off. */
 .cv-limits .dt-txt, .cv-limits .dt-name { white-space: normal; line-height: 1.4; }
 .cv-limits .dt-tr { align-items: start; padding-top: 10px; padding-bottom: 10px; }
 
 @media (max-width: 700px) {
-  .gov-headline { font-size: 13px; }
+  .gov-headline { font-size: 12.5px; }
 }
 
 /* Access › Explorer: name picker, role lanes and path chips. */
 .ax-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .ax-bar .cx-seg { align-self: center; }
 .ax-pick { position: relative; display: flex; align-items: center; gap: 8px; }
-.ax-input { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; font-size: 13px; color: var(--text); }
-.ax-input.wide { width: min(360px, 70vw); font-family: var(--f-mono); font-size: 12.5px; }
+.ax-input { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; font-size: 12.5px; color: var(--text); }
+.ax-input.wide { width: min(360px, 70vw); font-family: var(--f-mono); font-size: 12px; }
 .ax-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .ax-path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .ax-paths { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .ax-sep { color: var(--text-3); }
-.ax-node { display: inline-block; padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); font-family: var(--f-mono); font-size: 12px; color: var(--text); overflow-wrap: anywhere; text-align: left; }
+.ax-node { display: inline-block; padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); font-family: var(--f-mono); font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; text-align: left; }
 button.ax-node { cursor: pointer; }
 button.ax-node:hover { border-color: var(--text-3); }
 .ax-node.last { background: var(--surface); }
 .ax-node.admin { color: var(--st-crit); border-color: color-mix(in srgb, var(--st-crit) 35%, var(--surface)); background: color-mix(in srgb, var(--st-crit) 8%, var(--surface)); }
-.ax-obj { font-family: var(--f-mono); font-size: 12.5px; overflow-wrap: anywhere; }
-.ax-who { margin: 0 0 12px; font-size: 13.5px; color: var(--text-2); }
-.act-db-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13.5px; }
+.ax-obj { font-family: var(--f-mono); font-size: 12px; overflow-wrap: anywhere; }
+.ax-who { margin: 0 0 12px; font-size: 13px; color: var(--text-2); }
+.act-db-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; }
 
 /* Access › Explorer role graph: a box per role, an arrow per grant. */
 .ax-graph-box { max-width: 100%; overflow-x: auto; padding-bottom: 6px; }
 .ax-graph { display: block; }
-.ax-lane-label { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; fill: var(--text-3); }
+.ax-lane-label { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; fill: var(--text-3); }
 .ax-edge { fill: none; stroke: var(--text-3); stroke-opacity: .55; stroke-width: 1.3; }
 .ax-edge.back { stroke-dasharray: 4 4; }
 .ax-edge.on { stroke: var(--text); stroke-opacity: 1; stroke-width: 2; }
 .ax-arrow { fill: var(--text-3); }
 .ax-arrow.on { fill: var(--text); }
 .ax-gnode rect { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
-.ax-gnode text { font-family: var(--f-mono); font-size: 11.5px; fill: var(--text); }
-.ax-gnode .ax-badge { font-family: var(--f-sans); font-size: 11px; fill: var(--text-3); }
+.ax-gnode text { font-family: var(--f-mono); font-size: 11px; fill: var(--text); }
+.ax-gnode .ax-badge { font-family: var(--f-sans); font-size: 10.5px; fill: var(--text-3); }
 .ax-gnode.link { cursor: pointer; }
 .ax-gnode.link:hover rect { stroke: var(--text-3); }
 .ax-gnode.focus rect { fill: var(--surface); stroke: var(--text); stroke-width: 1.6; }
@@ -61,17 +61,17 @@ button.ax-node:hover { border-color: var(--text-3); }
 /* Where to cut: one wrapping line of role chips over the graph. */
 .ax-cut { margin: 0 0 10px; line-height: 1.9; }
 .ax-cut .ax-node { margin: 0 2px; }
-.ax-more { margin: 14px 2px 0; font-size: 12px; }
-.ax-namebtn { padding: 0; border: 0; background: none; font-family: var(--f-mono); font-size: 12.5px; color: var(--link, var(--text)); text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
-.ax-namebtn.user { font-family: var(--f-sans); font-size: 13.5px; font-weight: 600; }
+.ax-more { margin: 14px 2px 0; font-size: 11.5px; }
+.ax-namebtn { padding: 0; border: 0; background: none; font-family: var(--f-mono); font-size: 12px; color: var(--link, var(--text)); text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.ax-namebtn.user { font-family: var(--f-sans); font-size: 13px; font-weight: 600; }
 .ax-namebtn:hover { text-decoration-color: currentColor; }
 /* Explorer graph boxes: a schema (or warehouse, account, ...) or one object; arrows coloured by privilege class. */
 .ax-box rect { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
 .ax-box.link { cursor: pointer; }
 .ax-box.link:hover rect { stroke: var(--text-3); }
 .ax-box.more rect { stroke-dasharray: 4 3; }
-.ax-box-title { font-family: var(--f-mono); font-size: 12px; font-weight: 600; fill: var(--text); }
-.ax-box-sub { font-family: var(--f-sans); font-size: 11.5px; fill: var(--text-2); }
+.ax-box-title { font-family: var(--f-mono); font-size: 11.5px; font-weight: 600; fill: var(--text); }
+.ax-box-sub { font-family: var(--f-sans); font-size: 11px; fill: var(--text-2); }
 .ax-sens { fill: var(--st-crit); font-weight: 600; }
 .ax-bedge .ax-edge { stroke-opacity: .7; }
 .ax-bedge text { font-family: var(--f-mono); font-size: 10.5px; }
@@ -80,4 +80,4 @@ button.ax-node:hover { border-color: var(--text-3); }
 .ax-bedge.own .ax-edge { stroke: var(--st-crit); } .ax-bedge.own text { fill: var(--st-crit); }
 .ax-bedge.use .ax-edge { stroke: var(--text-3); } .ax-bedge.use text { fill: var(--text-3); }
 .ax-bedge.on .ax-edge { stroke-width: 2.2; stroke-opacity: 1; }
-.act-la-head { margin: 16px 0 8px; font-size: 13px; font-weight: 600; }
+.act-la-head { margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; }

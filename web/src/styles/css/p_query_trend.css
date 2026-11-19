@@ -19,7 +19,7 @@ button.qt-heat-row { cursor: pointer; }
 button.qt-heat-row:hover, .qt-heat-row.selected { background: var(--surface-2); }
 button.qt-heat-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .qt-heat-head { font-size: 10px; color: var(--text-faint); }
-.qt-heat-head .qt-heat-name, .qt-heat-head .qt-heat-total { font-size: 11px; color: var(--text-3); }
+.qt-heat-head .qt-heat-name, .qt-heat-head .qt-heat-total { font-size: 10.5px; color: var(--text-3); }
 .qt-heat-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 6px; }
 .qt-heat-col { white-space: nowrap; overflow: visible; text-align: left; }
 .qt-heat-total { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

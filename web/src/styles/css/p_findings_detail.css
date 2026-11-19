@@ -20,7 +20,7 @@
 .check-tab.tone-lavender.active .check-tab-count { color: inherit; opacity: .75; }
 
 /* The materiality-floor note under a finding's verdict line (finding_detail.tsx's FloorLine). */
-.floor-line { font-size: 12.5px; margin: 4px 0 2px; }
+.floor-line { font-size: 12px; margin: 4px 0 2px; }
 
 /* A row a materiality floor suppressed (real CRITICAL/WARN, judged too small to act on) --
    left in the raw table for a reader who wants to see everything, just visibly de-emphasised. */

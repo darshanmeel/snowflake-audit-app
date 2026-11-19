@@ -13,5 +13,5 @@
 .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* A CSV button with no rows must not look clickable. */
 .csv-download-btn:disabled { opacity: .5; cursor: default; }
-.fx-note { font-size: 12px; color: var(--text-3); margin: 2px 0 6px; }
+.fx-note { font-size: 11.5px; color: var(--text-3); margin: 2px 0 6px; }
 .fx-warn { color: var(--st-warn-ink); font-weight: 500; }

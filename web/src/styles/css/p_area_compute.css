@@ -24,8 +24,8 @@
 .ac-multiples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 700px) { .ac-multiples { grid-template-columns: minmax(0, 1fr); } }
 .ac-multiple { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ac-multiple-title { font-size: 12px; color: var(--text-dim); }
-.ac-multiple-figure { font-family: var(--f-serif); font-size: 21px; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
+.ac-multiple-title { font-size: 11.5px; color: var(--text-dim); }
+.ac-multiple-figure { font-family: var(--f-serif); font-size: 19px; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
 .ac-multiple-list { list-style: none; margin: 0; padding: 0; font-size: var(--fs-xs); color: var(--text-2); }
 .ac-multiple-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -57,7 +57,7 @@
 .ac-off-open:hover b { text-decoration: underline; }
 .ac-off-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text-2); margin-top: 6px; font-size: var(--fs-xs); }
 .ac-kind-chip { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); }
-.ac-off-usd { font-size: 20px; line-height: 26px; font-weight: 600; }
+.ac-off-usd { font-size: 19px; line-height: 26px; font-weight: 600; }
 .ac-off-cost-track { height: 4px; border-radius: 2px; background: var(--surface-2); margin: 6px 0 4px; overflow: hidden; }
 .ac-off-cost-track > div { height: 100%; background: var(--text); border-radius: 2px; }
 .ac-off-cost-word { font-size: var(--fs-xs); color: var(--text-faint); }
@@ -95,7 +95,7 @@
 
 /* The Idle drawer block. */
 .ac-dr-size { margin-top: 6px; }
-.ac-dr-line { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.ac-dr-line { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 .ac-dr-line b { color: var(--text); }
 .ac-dr-line.muted { color: var(--text-3); }
 
@@ -106,20 +106,20 @@
 /* Where query time goes, by warehouse */
 .qtime-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
 .qtime-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.qtime-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-3); font: inherit; font-size: 13px; cursor: pointer; }
+.qtime-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-3); font: inherit; font-size: 12.5px; cursor: pointer; }
 .qtime-chip.on { color: var(--text); border-color: var(--text-3); }
 .qtime-chip:not(.on) .qtime-sw { opacity: 0.3; }
 .qtime-chip:disabled { cursor: default; opacity: 0.6; }
 .qtime-sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-.qtime-sort { font-size: 13px; color: var(--text-2); }
+.qtime-sort { font-size: 12.5px; color: var(--text-2); }
 .qtime-sort select { font: inherit; margin-left: 4px; }
 .qtime-row { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(160px, 3fr) 88px; grid-template-areas: "name bar idle" ". text text"; gap: 2px 12px; width: 100%; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .qtime-row:hover { background: var(--surface-2, rgba(0, 0, 0, 0.03)); }
-.qtime-name { grid-area: name; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qtime-name { grid-area: name; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qtime-bar { grid-area: bar; display: flex; height: 14px; align-self: center; border-radius: 3px; overflow: hidden; background: var(--border); }
 .qtime-bar > span { height: 100%; }
-.qtime-idle { grid-area: idle; font-size: 12px; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
-.qtime-text { grid-area: text; font-size: 12px; color: var(--text-3); }
+.qtime-idle { grid-area: idle; font-size: 11.5px; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.qtime-text { grid-area: text; font-size: 11.5px; color: var(--text-3); }
 @media (max-width: 640px) {
   .qtime-row { grid-template-columns: 1fr 72px; grid-template-areas: "name idle" "bar bar" "text text"; }
 }

@@ -7,13 +7,13 @@
 .dt-tr {
   display: grid; grid-template-columns: var(--dt-cols); gap: 12px; align-items: center;
   width: 100%; min-height: 44px; padding: 6px 8px; margin: 0; border: 0; border-top: 1px solid var(--border-subtle);
-  background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; border-radius: 8px;
+  background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; border-radius: 8px;
 }
 button.dt-tr { cursor: pointer; }
 button.dt-tr:hover, .dt-tr.selected { background: var(--surface-2); }
 button.dt-tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.dt-th, .dt-th:hover { min-height: 28px; border-top: 0; background: none; font-size: 11px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
-.dt-num { text-align: right; font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt-th, .dt-th:hover { min-height: 28px; border-top: 0; background: none; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
+.dt-num { text-align: right; font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dt-th .dt-num { font-family: inherit; font-size: inherit; }
 .dt-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 .dt-name { display: flex; align-items: center; gap: 0; min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -24,7 +24,7 @@ button.dt-tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2
 .dt-bar-fill.blk-hatch { background: repeating-linear-gradient(45deg, var(--c-untagged-line) 0 1.5px, var(--c-untagged-bg) 1.5px 4px); }
 .dt-bar-fill.tone-warn { background: var(--st-warn); }
 .dt-bar-fill.tone-crit { background: var(--st-crit); }
-.dt-chip { display: inline-block; padding: 1px 6px; border-radius: 6px; font-family: var(--f-mono); font-size: 11px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
+.dt-chip { display: inline-block; padding: 1px 6px; border-radius: 6px; font-family: var(--f-mono); font-size: 10.5px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
 .dt-chip.tone-warn { background: var(--st-warn-tint); color: var(--st-warn-ink); }
 .dt-chip.tone-crit { background: var(--st-crit-tint); color: var(--st-crit-ink); }
 @media (max-width: 700px) {
@@ -40,16 +40,16 @@ button.dt-tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2
 @media (max-width: 1100px) { .summary-tile-row.sx-tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .summary-tile-row.sx-tiles-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .summary-tile-row.sx-tiles-4, .summary-tile-row.sx-tiles-3 { grid-template-columns: minmax(0, 1fr); } }
-.sx-foot { margin-top: 10px; font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.sx-foot { margin-top: 10px; font-size: 12px; color: var(--text-3); line-height: 1.45; }
 
 /* ─────────── Waste: definitions, statuses, the floor strip ─────────── */
 .sx-defs { display: flex; flex-direction: column; }
 
 /* ─────────── Rates and parameters: label · chip · value ─────────── */
-.sx-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: 13px; }
+.sx-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: 12.5px; }
 .sx-kv:first-child { border-top: 0; }
 .sx-kv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.sx-kv-name b { font-family: var(--f-mono); font-weight: 600; font-size: 12.5px; }
+.sx-kv-name b { font-family: var(--f-mono); font-weight: 600; font-size: 12px; }
 @media (max-width: 520px) { .sx-kv { grid-template-columns: minmax(0, 1fr) auto; } .sx-kv > :nth-child(2) { display: none; } }
 
 /* ─────────── Waste › Flagged, not priced: pill · title over its reason ─────────── */
