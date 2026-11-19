@@ -71,7 +71,7 @@ flowchart TD
 - Read-only connections; the API shares one per file and swaps it when the file identity changes (app/core/data.py:120-164).
 - `db_state()`: `no_database` / `build_incomplete` (no `dims.dim_account`) / `ready` (app/core/data.py:201-219).
 - Missing `findings.f_<qid>` -> `FindingNotBuiltError`, rendered NOT_ASSESSED (app/core/data.py:76-79, 239-250).
-- Sidecar read by `run_results()`; a check absent from it is `not_built` (app/core/data.py:1823-1840, 2004-2024).
+- Sidecar read by `run_results()`; a check absent from it is `not_built` (app/core/data.py:1837-1854, 2018-2038).
 
 ## CLI
 

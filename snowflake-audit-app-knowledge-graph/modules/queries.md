@@ -117,7 +117,7 @@ flowchart LR
 ## Windows
 
 - `WINDOW_LABELS = (7, 30, 90)`; `window_plan(30)` -> `[(7,7),(30,30),(90,30)]`; `window_sources` runs each distinct day count once at its smallest label (`tools/common.py:19, 22-38`).
-- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1538-1542`, `tools/common.py:27-30`). `--deep` also runs the deep-tier checks; without it they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1089-1091, 1203-1211`; `app/core/data.py:1861`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1199`).
+- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1538-1542`, `tools/common.py:27-30`). `--deep` also runs the deep-tier checks; without it they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1089-1091, 1203-1211`; `app/core/data.py:1875`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1199`).
 - Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:51-52`). The export overwrites `window_days` with the label (`tools/export_results.py:850-852`).
 - 220 of 307 checks are `windowed: yes` (manifest.json).
 

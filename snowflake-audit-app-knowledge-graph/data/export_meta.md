@@ -1,6 +1,6 @@
 # summary.* schema, meta tables and the run_results sidecar
 
-One-line summary: the loader writes row counts per check (`summary.*`), what the export was (`main.direct_export_meta`), per-check truncation and source (`main.direct_export_findings_meta`), and per-check ok/failed in `<db stem>.run_results.json`; the app reads all four to label numbers and to say why a check did not run (tools/load_results.py:431-458, 636-692; app/core/data.py:1639-1685, 1831-1848).
+One-line summary: the loader writes row counts per check (`summary.*`), what the export was (`main.direct_export_meta`), per-check truncation and source (`main.direct_export_findings_meta`), and per-check ok/failed in `<db stem>.run_results.json`; the app reads all four to label numbers and to say why a check did not run (tools/load_results.py:431-458, 636-692; app/core/data.py:1639-1685, 1845-1862).
 
 ```mermaid
 flowchart LR
@@ -44,5 +44,5 @@ flowchart LR
 - `failed` covers export status `failed`/`not_assessed` and rejected files; `reason` = export `cause`, else `classify_error(error, error_code)` (tools/load_results.py:544-550, 566-569).
 - `all_rows_not_assessed` when `not_assessed_rows == exported_rows` (tools/load_results.py:591-592).
 - Truncated ok check message: "kept the first N rows per window" (tools/load_results.py:299).
-- App: absent check -> `not_built`; missing file -> `available: false`, never an exception (app/core/data.py:1823-1840, 2004-2024).
+- App: absent check -> `not_built`; missing file -> `available: false`, never an exception (app/core/data.py:1837-1854, 2018-2038).
 - `AUDIT_RUN_RESULTS` overrides the path (app/core/data.py:115-117).
