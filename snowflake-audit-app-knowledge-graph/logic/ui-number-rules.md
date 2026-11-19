@@ -69,10 +69,13 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 - `partialBarKeys` fades today's bar, and in monthly charts the current month (`overview_tile.tsx:283-296`). A daily chart's note then reads "The faded bar is today (<day>): partial." (`tab_area.tsx:208`).
 - The top bar's `SnapshotStatus` shows `Export <when> UTC · today partial · N of M checks ran`. Its tooltip says billing can lag a few hours (`App.tsx:239-263`).
 - A partial window shows `30d partial` on the window button (`App.tsx:343-363`) and `"30d: partial, 10 of 30 days"` under the page title (`primitives.tsx:578-588`).
-- Snapshot sub-tabs, where every check has `windowed === false`, say "snapshot at export, <day> — the N-day window does not apply" (`primitives.tsx:760-762`).
+- Snapshot sub-tabs, where every check has `windowed === false`, say "snapshot at export, <day> — the N-day window does not apply" (`primitives.tsx:771-773`).
 - A window the export never ran is disabled on the window control with the days the export holds; a partial window divides per-day rates by the days it covers and says "previous N days" with N = covered days (`App.tsx:340-353`).
 - A reference list (`refIds`) is never a finding, flagged rows or not: badges, the checks list (`checks_list.tsx:69`) and All findings (`findings_table.tsx:19-24`) agree.
 - A $ figure names the objects the check could not judge (`notJudgedNote`), and a check cut at the export's row cap reads "at least" (`upToWord`, `tab_area.tsx:52-58`; `truncated` on GET /api/findings).
+- A bar chart whose bars cannot tell rows apart (one bar, or all within 2%) prints one line with the names instead (`flatNote`, web/src/components/flat_bars.tsx), in the bar components of cx_a, cx_d and cx_e.
+- A sub-tab whose checks all found nothing or could not run shows one line instead of its tiles and charts; the checks list stays (`emptyTab`, web/src/components/primitives.tsx).
+- Audit counts admins with a password and no MFA (`password_without_mfa`), the same definition as Access › Users; SSO and key-pair admins are not counted (web/src/components/area_governance.tsx).
 
 ### Rule 5: empty-state text
 

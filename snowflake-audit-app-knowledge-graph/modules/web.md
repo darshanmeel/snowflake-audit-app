@@ -34,7 +34,7 @@ flowchart TD
   Top --> Fil[FiltersControl popover: AttributeFilters, TagPicker, OwnerFilter, DimFilters, AccountsControl, Refresh, Settings<br/>App.tsx:443-493]
   App --> Drw[SideNavDrawer below ~900px<br/>App.tsx:651-689]
   App --> Body{nav.tab}
-  Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:656-816]
+  Body -->|most tabs| AP[AreaPage<br/>primitives.tsx:656-828]
   Body -->|money| Money[MoneyTab<br/>tab_money.tsx:334]
   Body -->|overview + cto| Cto[CtoOverview<br/>tab_overview.tsx:227]
   Body -->|overview + data_engineer| De[DeOverview<br/>tab_overview_de.tsx:34]
@@ -51,13 +51,13 @@ flowchart TD
 | Part | Responsibility | Evidence |
 |---|---|---|
 | `App` | Shell only: filters, role, nav state, hash sync, loads status/meta/accounts/findings. It never draws an area's content. | `web/src/App.tsx:1-6`, `758-1168` |
-| `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:656-816` |
+| `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:656-828` |
 | `AreaContent` | Registry of `(area, subtab) -> Component`. Each tab module registers itself when it loads | `web/src/area_content.ts:1-16` |
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:396-498` |
 | `area_pages.tsx` | `AREA_CHART_PAGES` map plus `ApPanel` (one check → one chart, or the reason there is none) | `web/src/components/area_pages.tsx:59-92`, `181-190` |
-| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2080-2160` |
-| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:1975-1982` |
+| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2117-2197` |
+| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:1977-1984` |
 | `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:52-82`, `327-330`, `1301-1305` |
 | `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1025-1028` |
 | `access_log_page.tsx` | Activity › Access log: left panel (Overview, One object, One person), UTC-offset slider, shared `ByCard` and `StatementsCard` | `web/src/components/access_log_page.tsx` |
@@ -151,7 +151,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 ## Issues found
 
 - **Dead code:** `StateNote` and `NoDataBlock` were removed, but their CSS rules remain in `web/src/styles/styles.css` (not verified line by line).
-- **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1185`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:740-742`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:894`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
+- **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1185`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:751-753`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:894`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:111-113`).
 - **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:56`), yet the UI keeps old-hash redirects (`tab_registry.tsx:545-553`, `App.tsx:731-747`) and the Databricks-era names (`api.ts:67-67`).
 - **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:37-38`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:728`).
 - **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:400`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:577`).
