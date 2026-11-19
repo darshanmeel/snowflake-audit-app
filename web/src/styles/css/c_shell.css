@@ -187,3 +187,15 @@ table.findings > thead > tr > th, table.data th {
 .sev-n.warn .sev-n-dot { background: var(--st-warn); }
 .c-rail .sev-n.crit .sev-n-dot { background: #e0675c; }
 .c-rail .sev-n.warn .sev-n-dot { background: #e0a050; }
+
+/* Phone: long value labels wrap and pickers fit, so no page scrolls sideways. */
+@media (max-width: 700px) {
+  .c-main .cxd-bar-head { flex-wrap: wrap; }
+  .c-main .cxd-bar-val { white-space: normal; min-width: 0; flex: 1 1 100%; }
+  .c-main .cx-rank-val, .c-main .cx-rank-val .cx-muted, .c-main .cx-muted { white-space: normal; min-width: 0; }
+  .c-main select { max-width: 100%; min-width: 0; }
+  .c-main label:has(select) { display: flex; flex-wrap: wrap; gap: 4px 8px; max-width: 100%; min-width: 0; }
+  .cx-days-x:last-child { transform: translateX(-100%); }
+  /* a wide table scrolls inside its box instead of widening the card around it */
+  .c-main .cx-table-box, .c-main .cx-table-wrap { contain: inline-size; max-width: 100%; }
+}

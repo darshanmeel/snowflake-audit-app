@@ -2,6 +2,7 @@
 // rows (one colour, scaled to the largest shown), the "ties to the bill" line, the account-wide ran
 // line inside a checks card, calendar months as rows, and the dashed one-line empty strip.
 import React from "react";
+import { flatNote } from "./flat_bars";
 import { fmtInt, fmtMoney, fmtMoneyShort } from "../format";
 import { fmtChangePct } from "./hooks";
 import { bandOf, ranCountsOf } from "./primitives";
@@ -29,6 +30,8 @@ export interface CxBarItem {
 // Ranked bars, either the label above each bar ("above") or a fixed grid label | bar | value, so every
 // track starts and ends at the same x. Bars scale to the largest shown, not to 100%.
 export function CxBars({ items, layout = "grid", ariaLabel, labelWidth }: { items: CxBarItem[]; layout?: "grid" | "above"; ariaLabel: string; labelWidth?: number }) {
+  const flat = flatNote(items);
+  if (flat) return <>{flat}</>;
   const max = Math.max(0, ...items.map((it) => Math.abs(it.value)));
   const pct = (v: number) => (max > 0 ? Math.max(1.5, (100 * Math.abs(v)) / max) : 0);
   return (

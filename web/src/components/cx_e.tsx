@@ -2,6 +2,7 @@
 // single-colour ranked bars on fixed columns, a run grid with its own numeric columns, a section
 // eyebrow and a one-line stat. Callers pass aggregated values; nothing here fetches.
 import React from "react";
+import { flatNote } from "./flat_bars";
 import { fmtInt } from "../format";
 import { HealthBadge, NameId } from "./blocks_2";
 import type { Health, RunCell } from "./blocks_2";
@@ -35,6 +36,8 @@ export function CxRanked({ items, max, layout = "grid", ariaLabel, labelWidth }:
   items: CxRankItem[]; max?: number; layout?: "grid" | "above"; ariaLabel?: string; labelWidth?: number;
 }) {
   if (!items.length) return null;
+  const flat = flatNote(items.map((i) => ({ key: i.key, label: i.label, value: i.value, valueText: i.strong })));
+  if (flat) return <>{flat}</>;
   const top = max ?? Math.max(1, ...items.map((i) => i.value));
   const pct = (v: number) => Math.max(0, Math.min(100, (100 * v) / (top || 1)));
   const style = labelWidth ? ({ "--cx-label-w": `${labelWidth}px` } as React.CSSProperties) : undefined;
