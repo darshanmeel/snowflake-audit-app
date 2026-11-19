@@ -26,8 +26,8 @@ flowchart TD
 | Command | What it does | Default days | Source |
 |---|---|---|---|
 | `python start.py` | venv + .env + sign-in check + export + load + app | 7 | start.py:4-13, 53 |
-| `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 135-155; tools/export_results.py:1526 |
-| `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1523-1553 |
+| `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 135-155; tools/export_results.py:1535 |
+| `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1532-1562 |
 | `python tools/load_results.py [DIR or .zip]` | load only (newest export if none given) | – | tools/load_results.py:716-806 |
 | `python -m app.api` | start FastAPI on 127.0.0.1:8000 | – | app/api/__main__.py:27-35 |
 
@@ -45,13 +45,13 @@ flowchart TD
 
 - Make the key: `openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt` then `openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub` (README.md:96-99). Encrypted variant `-v2 des3` + `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` (README.md:101-107).
 - Paste the public key (no BEGIN/END lines, no line breaks) into `CREATE USER ... RSA_PUBLIC_KEY` or `ALTER USER ... SET RSA_PUBLIC_KEY` (README.md:111-113).
-- Sign-in choice, first match wins (tools/export_results.py:306-331):
+- Sign-in choice, first match wins (tools/export_results.py:307-332):
   1. `SNOWFLAKE_PRIVATE_KEY_FILE` (+ passphrase) → key pair.
   2. `SNOWFLAKE_PASSWORD` → password.
   3. neither → `SNOWFLAKE_AUTHENTICATOR` or `externalbrowser`, with a cached temporary credential.
-- Browser sign-in forces 1 worker, else 4 (tools/export_results.py:61, 444-451).
+- Browser sign-in forces 1 worker, else 4 (tools/export_results.py:62, 445-452).
   - Example: `.env` with only ACCOUNT and USER → `--workers` default 1; with a `.p8` → 4.
-- Where values come from: environment first, then the first matching line of `.env` per key; `SNOWFLAKE_ACCOUNT` and `SNOWFLAKE_USER` are required, else exit 2 "missing ..." (tools/export_results.py:53-57, 289-300).
+- Where values come from: environment first, then the first matching line of `.env` per key; `SNOWFLAKE_ACCOUNT` and `SNOWFLAKE_USER` are required, else exit 2 "missing ..." (tools/export_results.py:54-58, 290-301).
 - `start.py` prompts in this order: account, user, role, warehouse, key file; a blank key means browser (start.py:38-44, 129-160).
   - Account cleanup: `https://myorg-myacct.snowflakecomputing.com/` → `myorg-myacct` (start.py:123-126).
   - A key path that is not a file is asked again (start.py:139-141).
@@ -78,18 +78,18 @@ flowchart LR
 - Without `IMPORTED PRIVILEGES`, the four database roles open 258 of 307 checks (278 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:217-218, 286, 291).
 - No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:318-321).
 - Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:186-192).
-- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:449-459; tools/export_results.py:1582-1606).
-  - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1596-1601).
+- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:449-459; tools/export_results.py:1591-1615).
+  - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1605-1610).
 
 ## 4. Export
 
 - `first_run.py` makes `<data dir>/results/<UTC stamp>` such as `results/20260929T101500Z` (tools/first_run.py:122-129; app/core/datasource.py:45-49).
 - Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:601-607).
-- An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:1076-1077, 1405; app/core/datasource.py:36-38).
-- Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:277-282).
-- Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 300 default (5 minutes; `--statement-timeout SECONDS` on the export, `--timeout-minutes` on start.py and first_run.py) (tools/export_results.py:60, 316-317, 1538).
-- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:444; tools/export_results.py:1556-1565), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1629-1636).
-- Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1623-1637); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 225-230).
+- An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:1078-1079, 1414; app/core/datasource.py:36-38).
+- Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:278-283).
+- Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 300 default (5 minutes; `--statement-timeout SECONDS` on the export, `--timeout-minutes` on start.py and first_run.py) (tools/export_results.py:61, 317-318, 1547).
+- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:444; tools/export_results.py:1565-1574), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1638-1645).
+- Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1632-1646); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 225-230).
 - Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:501-509).
   - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:511-513).
 - Main options: `--windows`, `--deep`, `--all-windows`, `--max-rows` (50,000), `--statement-timeout` (code default 300; README's table still says 900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:465-476).

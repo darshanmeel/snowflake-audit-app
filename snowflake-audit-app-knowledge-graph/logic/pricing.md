@@ -16,15 +16,15 @@ flowchart TD
 
 ## 1. Price source order
 
-Code: `account_context` (tools/export_results.py:519-581); the kit has the same with `index.json` defaults in place of settings (tools/export_kit/run_export.py:1140-1194).
+Code: `account_context` (tools/export_results.py:520-582); the kit has the same with `index.json` defaults in place of settings (tools/export_kit/run_export.py:1224-1278).
 
-- Each price is filled independently; a CLI price for one never blocks the invoice for another (tools/export_results.py:533-535, 558-568).
-- The org views are read only when some price is still missing (tools/export_results.py:539). No access is normal and prints a note (tools/export_results.py:542-543).
-- Rate sheet wins over the invoice for credit and AI, never for storage (`key != "storage"`, tools/export_results.py:562-563).
-- Storage price = invoice storage $ over the TB actually stored on the same days (`ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY`, `average_bytes / 1024^4`, service types STORAGE and STORAGE_READER), x `DAYS_PER_MONTH = 30.4` (`storage_rate_sql`, tools/export_results.py:58, 584-609). The invoice view's own storage `usage` unit is never used: read as TB-days and x 30, it priced storage 30 times too high.
-- A storage price outside 5-100 USD per TB-month prints a note to check it or pass `--storage-price` (tools/export_results.py:569-573).
+- Each price is filled independently; a CLI price for one never blocks the invoice for another (tools/export_results.py:534-536, 559-569).
+- The org views are read only when some price is still missing (tools/export_results.py:540). No access is normal and prints a note (tools/export_results.py:543-544).
+- Rate sheet wins over the invoice for credit and AI, never for storage (`key != "storage"`, tools/export_results.py:563-564).
+- Storage price = invoice storage $ over the TB actually stored on the same days (`ORGANIZATION_USAGE.STORAGE_DAILY_HISTORY`, `average_bytes / 1024^4`, service types STORAGE and STORAGE_READER), x `DAYS_PER_MONTH = 30.4` (`storage_rate_sql`, tools/export_results.py:59, 585-610). The invoice view's own storage `usage` unit is never used: read as TB-days and x 30, it priced storage 30 times too high.
+- A storage price outside 5-100 USD per TB-month prints a note to check it or pass `--storage-price` (tools/export_results.py:570-574).
 - Settings defaults: `credit_price_usd: 3.0`, `ai_credit_price_usd: 2.0`, `storage_price_usd_tb_month:` empty (config/settings.yml:20-22). Code defaults are all `None` (app/core/config.py:166-168). So storage is unpriced unless the CLI or invoice gives it.
-- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1633-1635).
+- No price anywhere stays `None` and `main` warns that $ columns are empty (tools/export_results.py:1642-1644).
 
 Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a storage rate of 23.3 per TB-month, tests/test_export_more.py:60-65):
 
@@ -39,7 +39,7 @@ Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a 
 ## 2. The rate SQL
 
 - **Rate sheet** (`rate_sheet_sql`, tools/export_shared.py:280-297): latest `effective_rate` before as-of, USD, `billing_type = consumption`, not an adjustment; `rating_type = ai_compute` -> AI, `compute` with `service_type = WAREHOUSE_METERING` -> credit.
-- **Invoice** (`org_rate_sql`, tools/export_results.py:612-637): `SUM(usage_in_currency) / SUM(usage)` over the 90 days before as-of, per `rating_type` in compute/storage/ai_compute; consumption only, no adjustments, no `overage` balance; service types matching `(AI|CORTEX|COCO|COWORK)` (the same regex as app/queries/common/cost_lines.sql:17) are left out of the compute rate.
+- **Invoice** (`org_rate_sql`, tools/export_results.py:613-638): `SUM(usage_in_currency) / SUM(usage)` over the 90 days before as-of, per `rating_type` in compute/storage/ai_compute; consumption only, no adjustments, no `overage` balance; service types matching `(AI|CORTEX|COCO|COWORK)` (the same regex as app/queries/common/cost_lines.sql:17) are left out of the compute rate.
   - Example (tests/test_export_more.py:96-104): `CORTEX_FUNCTIONS` and `AI_SERVICES` match, `CLOUD_SERVICES`, `WAREHOUSE_METERING`, `SNOWPIPE_STREAMING` don't.
 
 ## 3. Invoice-derived prices and the discount what-if
@@ -62,7 +62,7 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 ## 5. AI credits
 
 - In `cost_lines`, a service type matching `(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)` is priced at `__AI_CREDIT_PRICE__`, every other at `__CREDIT_PRICE__` (app/queries/common/cost_lines.sql:16-18).
-- The price comes from rate sheet `ai_compute`, else invoice `ai_compute`, else `ai_credit_price_usd` (tools/export_shared.py:280-297; tools/export_results.py:558-568).
+- The price comes from rate sheet `ai_compute`, else invoice `ai_compute`, else `ai_credit_price_usd` (tools/export_shared.py:280-297; tools/export_results.py:559-569).
 - First live run read $3.00/credit and $2.00/AI credit from `RATE_SHEET_DAILY` (STATUS.md, "First live run").
 
 ## 6. Storage and data transfer $
@@ -70,7 +70,7 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 - Storage TB-days = `(storage + stage + failsafe + hybrid) bytes / 1024^4` per day, rate = `__STORAGE_PRICE_TB_MONTH__ / 30.4` (app/queries/common/cost_lines.sql:25-30).
   - Example: 10 TB on one day at $23/TB-month -> 10 x 23 / 30.4 = $7.57 for that day.
 - Archive (cool/cold) tiers have rate NULL: unpriced, never $0 (app/queries/common/cost_lines.sql:32-38).
-- Data transfer is an estimate per TB: same cloud, other region, or other cloud (app/queries/common/cost_lines.sql:42-46). The two $/TB rates come from the `sf_cost_data_transfer_egress` check's params (`EGRESS_CHECK`, `transfer_rates` tools/export_results.py:214-217), default 20 and 90 (tools/export_results.py:248-249); the Guide SQL fills the same values (app/api/guide.py).
+- Data transfer is an estimate per TB: same cloud, other region, or other cloud (app/queries/common/cost_lines.sql:42-46). The two $/TB rates come from the `sf_cost_data_transfer_egress` check's params (`EGRESS_CHECK`, `transfer_rates` tools/export_results.py:215-218), default 20 and 90 (tools/export_results.py:249-250); the Guide SQL fills the same values (app/api/guide.py).
 
 ## 7. Waste $ only on flagged rows
 
@@ -79,4 +79,4 @@ Rule: each day, cloud services up to 10% of that day's warehouse compute are fre
 
 ## Open points
 
-- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:521-523; tools/export_kit/run_export.py:1142-1143). Code and README.md:501-509 include it.
+- `account_context` docstrings say "CLI, else invoice, else settings" and omit the rate sheet step (tools/export_results.py:522-524; tools/export_kit/run_export.py:1226-1227). Code and README.md:501-509 include it.

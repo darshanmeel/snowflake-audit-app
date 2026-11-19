@@ -1,6 +1,6 @@
 # dims.* — names for ids, and the "of M" count bases
 
-One-line summary: five small tables, one SQL file each in `app/queries/dims/`, run by the export into `dims/<name>.parquet` and loaded as `dims.<name>`; a dim that is missing becomes an empty stub so the app still starts and shows ids instead of names (tools/export_results.py:194-195, 1328-1335; tools/load_results.py:42-58, 600-635).
+One-line summary: five small tables, one SQL file each in `app/queries/dims/`, run by the export into `dims/<name>.parquet` and loaded as `dims.<name>`; a dim that is missing becomes an empty stub so the app still starts and shows ids instead of names (tools/export_results.py:195-196, 1331-1338; tools/load_results.py:42-58, 600-635).
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 | `dim_user` | `user_name` | live users only | app/queries/dims/dim_user.sql:2-4 | "N of M users" (app/core/finding_columns.py:90), tag compliance (app/core/tag_compliance.py:73-76) |
 | `dim_database` | `database_name` | live databases only | app/queries/dims/dim_database.sql:2-4 | "N of M databases" (app/core/finding_columns.py:91), tag compliance (app/core/tag_compliance.py:80-82) |
 
-- Placeholders `__ACCOUNT_ID__`, `__AS_OF_DATE__` are filled by the export (tools/export_results.py:240-241).
+- Placeholders `__ACCOUNT_ID__`, `__AS_OF_DATE__` are filled by the export (tools/export_results.py:241-242).
 - No primary keys are declared in DuckDB; keys above are logical (tools/load_results.py:612, 623).
 
 ## Rules with examples

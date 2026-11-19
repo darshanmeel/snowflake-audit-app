@@ -1,6 +1,6 @@
 # manifest.json — two different files with one name
 
-One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (307 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1340-1371; tools/load_results.py:461-467).
+One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (307 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1348-1380; tools/load_results.py:461-467).
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ flowchart LR
 
 ## B. Export run manifest: results/<stamp>/manifest.json
 
-- Written once per export (tools/export_results.py:1340-1371). Keys the loader uses:
+- Written once per export (tools/export_results.py:1348-1380). Keys the loader uses:
 
 | Key | Loader use | Evidence |
 |---|---|---|
@@ -48,4 +48,4 @@ flowchart LR
 | `pricing.credit_price_usd` | tag cost tables priced or empty | tools/load_results.py:419-423 |
 
 - No manifest -> import mode; nothing is truncated or failed (tools/load_results.py:491-500).
-- Export also writes `sources`, `monitor_usage`, `manage_grants`, `days`, `mode`, `export_date`, `statement_timeout_s`, `include_snowflake_tasks`, `timings` (workers, wall_s, phases, worker_sign_ins_s, resumed_checks; read only by report.md) that the loader does not store (tools/export_results.py:1340-1371 vs tools/load_results.py:642-666).
+- Export also writes `sources`, `monitor_usage`, `manage_grants`, `days`, `mode`, `export_date`, `statement_timeout_s`, `include_snowflake_tasks`, `timings` (workers, wall_s, phases, worker_sign_ins_s, resumed_checks; read only by report.md), `run_cost` (statements, sessions, no_warehouse, cloud_services_credits, warehouses[] with busy_s and est_credits, or `error`; read only by report.md) that the loader does not store (tools/export_results.py:1348-1380 vs tools/load_results.py:642-666).

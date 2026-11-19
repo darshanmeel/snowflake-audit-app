@@ -140,9 +140,9 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:458
 | storage | unused | `:456` | `ApStorageUnused` `area_ai_storage.tsx:1015` | |
 | storage | retention | `:461` | `ApStorageRetention` `area_ai_storage.tsx:1160` | |
 | storage | backups | `:466` | `ApStorageBackups` `area_ai_storage.tsx:1308` | |
-| coverage (Coverage & gaps) | sources | `:508` | `CoverageSourcesPanel` `tab_coverage.tsx:232` | `GET /api/coverage` (`tab_coverage.tsx:87-99`), finding `cost_audit_self_usage`, `sf_cost_source_freshness` |
-| coverage | couldnt | `:509` | `CoverageCouldntPanel` `tab_coverage.tsx:383` | `/api/coverage` |
-| coverage | limits | `:510` | `CoverageLimitsPanel` `tab_coverage.tsx:554` | `/api/coverage` |
+| coverage (Coverage & gaps) | sources | `:508` | `CoverageSourcesPanel` `tab_coverage.tsx:233` | `GET /api/coverage` (`tab_coverage.tsx:87-99`), finding `cost_audit_self_usage`, `sf_cost_source_freshness` |
+| coverage | couldnt | `:509` | `CoverageCouldntPanel` `tab_coverage.tsx:384` | `/api/coverage` |
+| coverage | limits | `:510` | `CoverageLimitsPanel` `tab_coverage.tsx:555` | `/api/coverage` |
 
 - "+agg" comes from counting `useFindingAgg`/`useAgg` in each file (`area_compute.tsx:60`, `area_ai_storage.tsx:59-61`), not from tracing each sub-tab. The edges are marked `inferred` in `graph/extra_web.jsonl`.
 - Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1981`, `area_ai_storage.tsx:1399`, `area_activity.tsx:1027`, `tab_area.tsx:402-436`).
