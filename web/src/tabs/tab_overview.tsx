@@ -336,9 +336,9 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
           cause={aff(sd) ? `${fmtInt(aff(sd)!.flagged)} of ${fmtInt(aff(sd)!.total)} ${aff(sd)!.noun} ran slower than the period before.` : null}
           onOpen={() => goTo({ tab: "queries", subtab: "waiting" })} openLabel="Queries →" />
         <IssueTile label="Security" loading={!findingsReady} status={sev.sec}
-          headline={aff(mfa) ? fmtShare(pctOf(aff(mfa)!.flagged, aff(mfa)!.total)) : null} unit="of users have no MFA"
+          headline={aff(mfa) ? fmtShare(pctOf(aff(mfa)!.flagged, aff(mfa)!.total)) : null} unit="of password users signed in with no MFA"
           missingReason={naReason(mfa)}
-          base={aff(mfa) ? `${fmtInt(aff(mfa)!.flagged)} of ${fmtInt(aff(mfa)!.total)} ${aff(mfa)!.noun}, as of the export.` : null}
+          base={aff(mfa) ? `${fmtInt(aff(mfa)!.flagged)} of ${fmtInt(aff(mfa)!.total)} ${aff(mfa)!.noun} with a password and no MFA signed in with the password alone in the window. Admins: Audit.` : null}
           cause={[aff(pub) ? `The PUBLIC role can reach ${fmtInt(aff(pub)!.flagged)} of ${fmtInt(aff(pub)!.total)} ${aff(pub)!.noun}.` : null,
             aff(broad) ? `${fmtInt(aff(broad)!.flagged)} broad ${aff(broad)!.noun}.` : null].filter(Boolean).join(" ") || null}
           onOpen={() => goTo({ tab: "access", subtab: "users" })} openLabel="Access →" />

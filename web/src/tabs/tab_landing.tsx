@@ -96,6 +96,9 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
   const monF = byId.sf_cost_resource_monitor_coverage;
   // The same count as Budgets and Warehouses: warehouses the role sees with no monitor that suspends them.
   const monCov = okRows(monState) ? monitorCoverage(monState.data!.rows) : null;
+  // The check's own flagged count and base, as Budgets and Actions show; the rest had no cap but spent too little.
+  const monAff = monF && monF.affected && Number(monF.affected.total) > 0 ? { flagged: Number(monF.affected.flagged) || 0, total: Number(monF.affected.total) } : null;
+  const monSmall = monAff && monCov ? Math.max(monCov.noCap - monAff.flagged, 0) : 0;
   const naReason = (f: Finding | undefined) => (f ? ((f.not_assessed && f.not_assessed.label) || "did not run") : (findingsReady ? "not in this export" : undefined));
 
   const settled = findingsReady && dayKindAgg.phase !== "loading" && periodState.phase !== "loading" && ccAlloc.phase !== "loading" && monState.phase !== "loading";
@@ -106,7 +109,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
         : `Spend was ${fmtMoney(spend, 0)} over the last ${coveredDays(filters.window)} days.`,
       wastePct != null && wt.waste.usd != null ? `${fmtMoney(wt.waste.usd, 0)} of it (${fmtShare(wastePct)}) looks like possible waste${topWaste && wt.waste.usd > 0
         ? `; the largest part is ${/^[A-Z][a-z]/.test(topWaste.title) ? topWaste.title.charAt(0).toLowerCase() + topWaste.title.slice(1) : topWaste.title}, ${fmtMoney(topWaste.usd, 0)}` : ""}.` : null,
-      monCov && monCov.total ? `${fmtInt(monCov.noCap)} of ${fmtInt(monCov.total)} warehouses have no monitor that suspends them${untaggedPct != null ? `, and ${fmtShare(untaggedPct)} of the split has no cost center` : ""}.`
+      monAff ? `${fmtInt(monAff.flagged)} of ${fmtInt(monAff.total)} warehouses spend with no monitor that suspends them` : monCov && monCov.total ? `${fmtInt(monCov.noCap)} of ${fmtInt(monCov.total)} warehouses have no monitor that suspends them${untaggedPct != null ? `, and ${fmtShare(untaggedPct)} of the split has no cost center` : ""}.`
         : untaggedPct != null ? `${fmtShare(untaggedPct)} of the split has no cost center.` : null].filter(Boolean).join(" ");
   React.useEffect(() => { if (setVerdict) setVerdict(lede); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -142,9 +145,10 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
             affOf(tagF) ? `${fmtInt(affOf(tagF)!.flagged)} of ${fmtInt(affOf(tagF)!.total)} ${affOf(tagF)!.noun} untagged` : null].filter(Boolean).join(" · ") + "." : null}
           onOpen={() => goTo({ tab: "tags" })} openLabel="Tags →" />,
         <IssueTile key="mon" label="No suspending monitor" loading={!findingsReady || monState.phase === "loading"} status={sevOf(monF)}
-          headline={monCov && monCov.total ? `${fmtInt(monCov.noCap)} of ${fmtInt(monCov.total)}` : null} unit="warehouses"
+          headline={monAff ? `${fmtInt(monAff.flagged)} of ${fmtInt(monAff.total)}` : monCov && monCov.total ? `${fmtInt(monCov.noCap)} of ${fmtInt(monCov.total)}` : null} unit="warehouses"
           missingReason={naReason(monF)}
-          base={monCov && monCov.total ? `${fmtShare(pctOf(monCov.noCap, monCov.total))} have no resource monitor that suspends.${monCov.hidden ? ` ${fmtInt(monCov.hidden)} more not visible.` : ""}` : null}
+          base={monAff ? `Flagged: they spend with no monitor that suspends.${monSmall ? ` ${fmtInt(monSmall)} more have none but spent too little to flag.` : ""}`
+            : monCov && monCov.total ? `${fmtShare(pctOf(monCov.noCap, monCov.total))} have no resource monitor that suspends.${monCov.hidden ? ` ${fmtInt(monCov.hidden)} more not visible.` : ""}` : null}
           onOpen={() => goTo({ tab: "cost", subtab: "budgets" })} openLabel="Budgets & guardrails →" />,
       ]}>
         <IssueTile label="Spend" loading={dayKindAgg.phase === "loading"}

@@ -392,7 +392,7 @@ export function ApAccessUsers(p: ApPageProps) {
   return (
     <div className="ais-page cx-e">
       <SummaryTileRow compact>
-        <AffTile c={mfa} label="People without MFA" noun="users" openLabel="The fix →" onOpen={() => DrawerBus.open({ id: "sf_sec_users_without_mfa" })}
+        <AffTile c={mfa} label="Password-only sign-ins" noun="users" openLabel="The fix →" onOpen={() => DrawerBus.open({ id: "sf_sec_users_without_mfa" })}
           cause={(rows) => `${fmtInt(admins)} of the ${fmtInt(rows.filter(isFlagged).length)} hold ACCOUNTADMIN, SECURITYADMIN or ORGADMIN.`} />
         <AffTile c={stale} label="Users who never sign in" noun="users"
           cause={(rows) => {

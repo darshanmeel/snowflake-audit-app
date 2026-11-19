@@ -249,11 +249,13 @@ function WhIdle(p: ApPageProps) {
   const suspendLong = cfgRows ? cfgRows.filter((r) => numOrZero(r.auto_stop_minutes) > 10) : null;
   // A warehouse the check could not judge is neither covered nor uncovered: left out of count and total.
   const monRows = rowsOf(mon) ? rowsOf(mon)!.filter((r) => r.status !== "NOT_ASSESSED") : null;
-  const noMonitor = monRows ? sumBy(monRows, whKey, (r) => whLabel(r, p), { susp: (r) => (r.has_suspend === true ? 1 : 0) }).filter((w) => w.susp === 0) : null;
+  // Flagged warehouses only, out of the check's own total: the 9 of 37 Budgets, Overview and Actions show.
+  const monAff = mon.f && mon.f.affected && Number(mon.f.affected.total) > 0 ? mon.f.affected : null;
+  const noMonitor = monRows ? sumBy(monRows.filter((r) => r.status === "CRITICAL" || r.status === "WARN"), whKey, (r) => whLabel(r, p), { susp: (r) => (r.has_suspend === true ? 1 : 0) }).filter((w) => w.susp === 0) : null;
   const risky = cfgRows ? new Set([...suspendOff!, ...suspendLong!].map(whKey)).size : null;
   // Each count is out of the warehouses its own check saw, the same total as its row in the checks list.
   const cfgPop = cfgRows ? cfgRows.length : null;
-  const monPop = monRows ? new Set(monRows.map(whKey)).size : null;
+  const monPop = monAff ? Number(monAff.total) : monRows ? new Set(monRows.map(whKey)).size : null;
 
   const tuneSaving = moneyHeadline(tune.f);
   const idleAff = affectedOf(idle.f);
@@ -371,7 +373,7 @@ function WhIdle(p: ApPageProps) {
               list={suspendOff ? suspendOff.map((r) => ({ name: whLabel(r, p), val: usdOrDash(r) })) : null} />
             <RiskMultiple title="Auto-suspend over 10 min" src={cfg} p={p} pop={cfgPop} status="WARN"
               list={suspendLong ? suspendLong.map((r) => ({ name: whLabel(r, p), val: `${fmtInt(r.auto_stop_minutes)} min` })) : null} />
-            <RiskMultiple title="No monitor that suspends" src={mon} p={p} pop={monPop} status="WARN"
+            <RiskMultiple title="No monitor that suspends (flagged)" src={mon} p={p} pop={monPop} status="WARN"
               list={noMonitor ? noMonitor.map((w) => ({ name: w.name, val: "" })) : null} />
           </div>
         </ChartCard>
