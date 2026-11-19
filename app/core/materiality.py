@@ -148,7 +148,19 @@ def _min_sql(floor: Floor, columns) -> str:
     table carries no window_days column at all (a point-in-time table)."""
     if floor.unit != "USD" or "window_days" not in columns:
         return f"{floor.min}"
-    return f'(CASE WHEN t."window_days" > 0 THEN {floor.min} * t."window_days" / 30.0 ELSE {floor.min} END)'
+    return f'(CASE WHEN t."window_days" > 0 THEN {floor.min} * {_covered_days_sql()} / 30.0 ELSE {floor.min} END)'
+
+
+def _covered_days_sql() -> str:
+    """The days a window's rows really cover: a 90-day label the export filled with its 30-day rows
+    holds 30 days, so its floor is the 30-day one, not 3x it."""
+    from app.core import data as app_data  # data imports this module
+    coverage = app_data.exported_window_coverage() or {}
+    short = {w: d for w, d in coverage.items() if d and int(d) != int(w)}
+    if not short:
+        return 't."window_days"'
+    whens = " ".join(f"WHEN {int(w)} THEN {int(d)}" for w, d in sorted(short.items()))
+    return f'(CASE t."window_days" {whens} ELSE t."window_days" END)'
 
 
 def status_expr(query_id: str, columns) -> str:

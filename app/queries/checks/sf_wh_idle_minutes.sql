@@ -84,11 +84,14 @@ q AS (
 ),
 -- each resume bills at least 60 s, which no auto-suspend setting removes
 r AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, COUNT(*) AS resumes
+  -- one resume can write a STARTED and a COMPLETED row, and some accounts log only STARTED:
+  -- the larger of the two counts is the number of resumes
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id,
+         GREATEST(COUNT_IF(event_state = 'STARTED'), COUNT_IF(COALESCE(event_state, 'COMPLETED') <> 'STARTED')) AS resumes
   FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY
   WHERE timestamp >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND timestamp < __AS_OF_DATE__
     AND timestamp < DATEADD(hour, -8, CURRENT_TIMESTAMP())
-    AND event_name = 'RESUME_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED'
+    AND event_name = 'RESUME_WAREHOUSE'
   GROUP BY 1
 ),
 j AS (

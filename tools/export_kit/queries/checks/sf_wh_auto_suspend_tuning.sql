@@ -158,10 +158,13 @@ qs AS (
   GROUP BY 1
 ),
 ev AS (
-  -- one action writes a STARTED and a COMPLETED row; the larger of the two counts is the action count
+  -- one action writes a STARTED and a COMPLETED row, and some accounts log only STARTED; the larger of
+  -- the two counts is the action count
   SELECT warehouse_name,
-         COUNT_IF(event_name = 'RESUME_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED') AS observed_resumes,
-         COUNT_IF(event_name = 'SUSPEND_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED') AS observed_suspends,
+         GREATEST(COUNT_IF(event_name = 'RESUME_WAREHOUSE' AND event_state = 'STARTED'),
+                  COUNT_IF(event_name = 'RESUME_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED')) AS observed_resumes,
+         GREATEST(COUNT_IF(event_name = 'SUSPEND_WAREHOUSE' AND event_state = 'STARTED'),
+                  COUNT_IF(event_name = 'SUSPEND_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED')) AS observed_suspends,
          GREATEST(COUNT_IF(event_name = 'RESIZE_WAREHOUSE' AND event_state = 'STARTED'),
                   COUNT_IF(event_name = 'RESIZE_WAREHOUSE' AND COALESCE(event_state, 'COMPLETED') <> 'STARTED')) AS manual_resizes
   FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY
