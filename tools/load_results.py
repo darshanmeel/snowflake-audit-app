@@ -702,6 +702,7 @@ def _load_root(root: Path, db_path: Path, *, zip_as_of: str | None = None) -> di
         "missing_file": missing_file,
         "failed_load": failed_load,
         "failed_in_export": failed_in_export,
+        "reasons": {q: e["reason"] for q, e in run_extras.items() if q in failed_in_export},
         "dims_available": dims_available,
         "dims_missing": dims_missing,
         "dims_note": (manifest.get("dims") or {}).get("note"),
@@ -768,8 +769,13 @@ def main(argv: list[str] | None = None) -> int:
     if result["not_built"]:
         failed_ids = sorted(result["failed_in_export"])
         not_run_ids = [q for q in result["not_built"] if q not in result["failed_in_export"]]
-        if failed_ids:
-            print(f"{len(failed_ids)} failed or rejected (app shows these as failed): " + ", ".join(failed_ids))
+        # Grouped by why: a deep check left out of a standard export or a view the role can't read is
+        # not a failure, and the app says so.
+        by_reason: dict[str, list[str]] = {}
+        for q in failed_ids:
+            by_reason.setdefault(result["reasons"].get(q) or "failed", []).append(q)
+        for reason, ids in sorted(by_reason.items(), key=lambda kv: -len(kv[1])):
+            print(f"{len(ids)} not loaded ({reason}): " + ", ".join(ids))
         if not_run_ids:
             print(
                 f"{len(not_run_ids)} not run this export (app shows these as not built): "
