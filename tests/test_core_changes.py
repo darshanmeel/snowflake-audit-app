@@ -229,7 +229,9 @@ def test_the_new_lineage_and_audit_checks_are_in_the_registry_with_rows():
     rows = _findings()
     for qid in NEW_CHECKS:
         assert rows[qid]["outcome"] in ("ok_rows", "not_assessed"), (qid, rows[qid]["outcome"])
-    assert rows["sf_audit_object_ddl_timeline"]["status_counts"].get("CRITICAL")
+    # a report: its critical rows read WARN at most (app/core/materiality.py REPORT_IDS_CAPPED_AT_WARN)
+    counts = rows["sf_audit_object_ddl_timeline"]["status_counts"]
+    assert counts.get("WARN") and not counts.get("CRITICAL")
 
 
 def test_retried_queries_are_not_failed_statement_waste():
