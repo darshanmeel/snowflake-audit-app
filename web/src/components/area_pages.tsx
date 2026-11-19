@@ -19,6 +19,7 @@ import { AI_STORAGE_PAGES } from "./area_ai_storage";
 import { GOV_CHART_PAGES } from "./area_governance";
 import { ACTIVITY_CHART_PAGES } from "./area_activity";
 import { PlLoadingCopy, PlLoadingPipes, PlServerlessClustering, PlServerlessFeature, PlServerlessMvso, PlTasksCost, PlTasksDynamic, PlTasksFailures, PlTasksHygiene } from "./area_pipelines";
+import { coveredDays } from "../range_store";
 
 /** What a chart slot's build gets besides the rows. */
 export interface ApCtx {
@@ -76,7 +77,7 @@ export function ApPanel({ id, title, subtitle, area, subtab, findings, filters, 
   if (outcome === "error") return note(`– ${(state.data && state.data.error) || "The check failed."}`);
   if (outcome === "ok_empty_window") {
     const w = windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days);
-    return note(`No data for this in ${w || `the last ${filters.window} days`}`);
+    return note(`No data for this in ${w || `the last ${coveredDays(filters.window)} days`}`);
   }
   if (outcome === "ok_empty_filters") return note("Rows exist, but the current filters exclude all of them.");
   if (outcome !== "ok_rows") return null;

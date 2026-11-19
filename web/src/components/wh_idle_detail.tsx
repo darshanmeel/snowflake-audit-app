@@ -3,6 +3,7 @@
 // spend; each auto-suspend option's saving is an estimate shown on its own, never added to the idle $.
 import React from "react";
 import { fmtInt, fmtMoney } from "../format";
+import { coveredDays } from "../range_store";
 import { numOrZero, useFindingData } from "./hooks";
 import { DrawerBus, useDrawer } from "./drawer";
 import { registerDrawerBlock } from "./drawer_blocks";
@@ -298,7 +299,7 @@ function IdleDrawerBlock({ target, filters, meta }: DrawerBlockProps) {
   const busyUsd = spendUsd != null && idleUsd != null ? Math.max(spendUsd - idleUsd, 0) : null;
   const tuneWhy = tune.phase === "ready" && tune.outcome !== "ok_rows" ? "the auto-suspend replay did not run in this export" : !t && tRows ? "no replay row for this warehouse" : null;
   const cv = cacheVerdict(t);
-  const hints = [t ? gen2Hint(t) : null, adaptiveHint(t, ir, m, meta, filters.window)].filter(Boolean) as string[];
+  const hints = [t ? gen2Hint(t) : null, adaptiveHint(t, ir, m, meta, coveredDays(filters.window))].filter(Boolean) as string[];
   return (
     <div className="ac-dr">
       {loadingAny && <div className="dr-loading">…</div>}
@@ -312,7 +313,7 @@ function IdleDrawerBlock({ target, filters, meta }: DrawerBlockProps) {
       <WarehouseHoursPerDay warehouseId={target.val} filters={filters} meta={meta} />
       <div className="dr-section">
         <div className="dr-eyebrow">Auto-suspend options · possible saving, not added to idle $</div>
-        {t ? <OptionsGrid t={t} disc={tDisc} windowDays={filters.window} capMin={ir && ir.idle_minutes != null ? numOrZero(ir.idle_minutes) : null} capUsd={idleUsd} />
+        {t ? <OptionsGrid t={t} disc={tDisc} windowDays={coveredDays(filters.window)} capMin={ir && ir.idle_minutes != null ? numOrZero(ir.idle_minutes) : null} capUsd={idleUsd} />
           : !loadingAny && <div className="dr-note">{`– ${tuneWhy || "no replay for this warehouse"}`}</div>}
       </div>
       {t && (resumeLine(t) || cv) && (

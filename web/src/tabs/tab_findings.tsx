@@ -17,6 +17,7 @@ import { MONEY_KIND_WORD } from "./tab_area";
 import "../styles/css/p_area_governance.css";
 import { CONTENT_AREAS } from "../App";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 export const AF_HOME_AREAS = AREA_ORDER.filter((k) => !["overview", "waste", "findings", "coverage"].includes(k));
 export const AF_REFERENCE_IDS = (function () {
@@ -46,8 +47,8 @@ export function afVerdict(counts: Record<string, number>, total: number, windowD
   if (total === 0) return "No checks are in scope for the current filters.";
   if (!lensOnly && !ranMeta) return "…";
   const head = lensOnly
-    ? <>{`The ${lens || "current"} lens has `}<b>{`${fmtInt(total)} checks`}</b>{` on the last ${windowDays} days.`}</>
-    : <><b>{`${fmtInt(ranMeta!.assessed)} of ${fmtInt(ranMeta!.total)} ${ranMeta!.unit}`}</b>{` ran on the last ${windowDays} days.`}</>;
+    ? <>{`The ${lens || "current"} lens has `}<b>{`${fmtInt(total)} checks`}</b>{` on the last ${coveredDays(windowDays)} days.`}</>
+    : <><b>{`${fmtInt(ranMeta!.assessed)} of ${fmtInt(ranMeta!.total)} ${ranMeta!.unit}`}</b>{` ran on the last ${coveredDays(windowDays)} days.`}</>;
   const crit = counts.CRITICAL || 0, warn = counts.WARN || 0;
   const mid = crit || warn
     ? <>{" "}{crit ? <b>{`${fmtInt(crit)} ${crit === 1 ? "is" : "are"} critical`}</b> : null}{crit && warn ? " and " : ""}{warn ? `${fmtInt(warn)} ${warn === 1 ? "is a warning" : "are warnings"}` : ""}{" — look at those first."}</>
@@ -251,7 +252,7 @@ export function AllFindingsPanel({ filters, allFindingsIndex, goTo, meta, roleAr
         <ChartCard title="What came out critical, by area" subtitle={`${fmtInt(checkedRows.length)} checks ${scopeWord}, reference kept apart · bar length = checks in the area · highest share critical first`} takeaway={null}>
           <CriticalByArea entries={withMeta} onArea={(a) => setAreaFilter(areaFilter === a ? null : a)} />
         </ChartCard>
-        <ChartCard title="Possible waste in critical checks" subtitle={`Last ${filters.window} days · the critical waste checks that put a figure on it`} takeaway={null}>
+        <ChartCard title="Possible waste in critical checks" subtitle={`Last ${coveredDays(filters.window)} days · the critical waste checks that put a figure on it`} takeaway={null}>
           <button type="button" className="ck-link af-waste-link" onClick={() => goTo({ tab: "waste" })}>Waste &amp; savings →</button>
           <CriticalWaste index={allFindingsIndex} allowed={allowedAreas} goTo={goTo} />
         </ChartCard>

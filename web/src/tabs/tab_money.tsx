@@ -29,6 +29,7 @@ import { MoverBySwitch, moverBar } from "../components/movers";
 import type { MoverBy } from "../components/movers";
 import { withoutTotalRows } from "./tab_area";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 export function moneyAcctName(id: unknown): string {
   if (id === null || id === undefined || id === "") return "Account-level (no account id)";
@@ -173,7 +174,7 @@ export function SpendMoversCard({ periodState, filters, title, sub, link, onLink
     items.push({ key: "__others__", label: `${fmtInt(movers.othersCount)} other service${movers.othersCount === 1 ? "" : "s"}`,
       ...moverBar(by, { prev: movers.othersPrev, cur: movers.othersCur, delta: movers.othersDelta }), tone: "other" });
   }
-  const days = periodState.data!.window_days;
+  const days = coveredDays(periodState.data!.window_days);
   return shell(
     <div className="money-movers-body">
       <div className="cx-moved-head" title={`Previous ${days} days → last ${days} days`}>
@@ -415,13 +416,13 @@ export function MoneyTab({ filters, meta, findingsById, goTo, role }: MoneyTabPr
   const lede = !settled ? "…" : spend == null ? (isUnpricedAgg(dailyAgg.data) ? NO_PRICE_LEDE : "Spend could not be assessed for this export.")
     : [deltaPct != null && Math.abs(deltaPct) >= 0.5
         ? `Spend ${deltaPct >= 0 ? "rose" : "fell"} ${fmtPct(Math.abs(deltaPct), 0)} to ${fmtMoney(spend, 0)}.`
-        : `Spend was ${fmtMoney(spend, 0)} over the last ${filters.window} days.`,
+        : `Spend was ${fmtMoney(spend, 0)} over the last ${coveredDays(filters.window)} days.`,
       [projected != null ? `${monthName || "This month"} is on course for ${fmtMoney(projected, 0)}` : null,
         endDays != null && endDays >= 0 ? `the contract ends in ${fmtInt(Math.round(endDays))} day${Math.round(endDays) === 1 ? "" : "s"}` : null]
         .filter(Boolean).join(", and ").replace(/^the/, "The") + "."].filter((x) => x !== ".").join(" ");
 
   const printLines = [
-    spend != null ? `Spend ${fmtMoney(spend, 0)} over ${filters.window} days${deltaPct != null ? `, ${fmtChangePct(deltaPct)} vs the previous period` : ""}.` : null,
+    spend != null ? `Spend ${fmtMoney(spend, 0)} over ${coveredDays(filters.window)} days${deltaPct != null ? `, ${fmtChangePct(deltaPct)} vs the previous period` : ""}.` : null,
     wasteUsd != null ? `Possible waste ${fmtMoney(wasteUsd, 0)}${wastePct != null ? ` (${fmtShare(wastePct)} of spend)` : ""}; never added to spend.` : null,
     projected != null ? `Month-end forecast ${fmtMoney(projected, 0)}.` : null,
     untaggedPct != null ? `${fmtShare(untaggedPct)} of spend has no cost center (${fmtMoney(ccUntagged, 0)}).` : null,
@@ -457,8 +458,8 @@ export function MoneyTab({ filters, meta, findingsById, goTo, role }: MoneyTabPr
             cause="The last days are left out: org billing lags." onOpen={() => goTo({ tab: "cost", subtab: "contract" })} openLabel="Contract & rate →" />,
         ]}>
         <IssueTile label="Spend" loading={dailyAgg.phase === "loading"}
-          headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${filters.window} days`} missingReason={notAssessedText(dailyAgg.data)}
-          base={[delta != null && deltaPct != null ? `${fmtChangePct(deltaPct)} (${signedMoney(delta)}) vs previous ${filters.window} days` : null,
+          headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${coveredDays(filters.window)} days`} missingReason={notAssessedText(dailyAgg.data)}
+          base={[delta != null && deltaPct != null ? `${fmtChangePct(deltaPct)} (${signedMoney(delta)}) vs previous ${coveredDays(filters.window)} days` : null,
             credits != null ? `${fmtInt(Math.round(credits))} credits` : null].filter(Boolean).join(" · ") || null}
           cause={priceText && priceText !== "…" ? priceText : null} onOpen={() => goTo({ tab: "cost" })} openLabel="Cost →" />
         <IssueTile label="Month-end forecast" loading={forecastState.phase === "loading"}
@@ -477,7 +478,7 @@ export function MoneyTab({ filters, meta, findingsById, goTo, role }: MoneyTabPr
 
       <div className="cj-charts-2 cx-top">
         <SpendMoversCard periodState={periodState} filters={filters} meta={meta} title="What moved spend"
-          sub={`Change vs the previous ${filters.window} days, by service`} link="Cost › Trend →" onLink={() => goTo({ tab: "cost", subtab: "trend" })} />
+          sub={`Change vs the previous ${coveredDays(filters.window)} days, by service`} link="Cost › Trend →" onLink={() => goTo({ tab: "cost", subtab: "trend" })} />
         <PatternCard title="By calendar month" sub={`Last 12 billed months, then ${monthName || "this month"} to date and its forecast (dashed)`}>
           {months && months.length ? <CalMonthRows months={months} projected={projected} /> : <ChartNote state={monthAgg} label="cost_monthly_actuals" />}
         </PatternCard>
@@ -521,9 +522,9 @@ export function MoneyTab({ filters, meta, findingsById, goTo, role }: MoneyTabPr
               <button type="button" className="ln-btn" onClick={printWholePage}>Save as PDF</button>
             </div>
             <StatStrip ariaLabel="Four figures to forward" cells={[
-              { key: "spend", label: "Spend", value: spend != null ? fmtMoney(spend, 0) : null, unit: ` last ${filters.window} days`,
+              { key: "spend", label: "Spend", value: spend != null ? fmtMoney(spend, 0) : null, unit: ` last ${coveredDays(filters.window)} days`,
                 base: [credits != null ? `${fmtInt(Math.round(credits))} credits` : null, range].filter(Boolean).join(" · ") || null, missing: notAssessedText(dailyAgg.data) },
-              { key: "change", label: `Change vs previous ${filters.window} days`, value: deltaPct != null ? fmtChangePct(deltaPct) : null,
+              { key: "change", label: `Change vs previous ${coveredDays(filters.window)} days`, value: deltaPct != null ? fmtChangePct(deltaPct) : null,
                 base: delta != null ? signedMoney(delta) : null, missing: "no previous period to compare" },
               { key: "forecast", label: "Month-end forecast", value: projected != null ? fmtMoney(projected, 0) : null, unit: " partial month",
                 base: [mtd != null ? `${fmtMoney(mtd, 0)} so far` : null, prog ? `day ${prog.day} of ${prog.days}` : null].filter(Boolean).join(" · ") || null, missing: notAssessedText(forecastState.data) },

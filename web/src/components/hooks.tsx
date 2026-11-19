@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------------------------
 import React from "react";
 import { Api, excludedNoAccount, scopeHasAccount } from "../api";
+import { coveredDays } from "../range_store";
 import { fmtInt, fmtMoney, fmtPct } from "../format";
 import type { Dims, FetchState, Row } from "../types";
 
@@ -307,7 +308,7 @@ export function fillDays(days: { day: string; value: any }[] | null | undefined,
   if (!asOfDate) {
     return [...byDay.keys()].sort().map((day) => ({ day, value: byDay.get(day)! }));
   }
-  const span = Math.max(0, Math.min(windowDays, snapshotDays != null ? snapshotDays : windowDays));
+  const span = Math.max(0, Math.min(windowDays, snapshotDays != null ? snapshotDays : coveredDays(windowDays)));
   const asOf = new Date(`${String(asOfDate).slice(0, 10)}T00:00:00Z`);
   const out = [];
   for (let i = span; i >= 1; i -= 1) {

@@ -27,6 +27,7 @@ import type { MultiFetchState } from "../components/hooks";
 import type { WasteEntry } from "../components/waste_total";
 import type { Dims, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { GuideHelp } from "../components/guide_links";
+import { coveredDays } from "../range_store";
 
 /** The three money units, never added together. */
 export type WasteUnit = "waste" | "saving" | "month";
@@ -175,7 +176,7 @@ function monthWord(d: string): string {
 export function WasteVerdict({ ready, wt, windowDays }: { ready: boolean; wt: WasteTotal; windowDays: number }) {
   if (!ready) return null;
   if (wt.waste.usd == null) return `Possible waste could not be assessed: ${wasteMissingReason(wt.waste)} (see Coverage & Gaps).`;
-  const bits = [`${fmtMoney(wt.waste.usd, 0)} of possible waste over the last ${windowDays} days`];
+  const bits = [`${fmtMoney(wt.waste.usd, 0)} of possible waste over the last ${coveredDays(windowDays)} days`];
   if (wt.saving.usd != null) bits.push(`${fmtMoney(wt.saving.usd, 0)} of possible saving from resizing`);
   if (wt.month.usd != null) bits.push(`${fmtMoney(wt.month.usd, 0)} a month of storage that could be freed`);
   const list = bits.length > 1 ? `${bits.slice(0, -1).join(", ")}, and ${bits[bits.length - 1]}` : bits[0];
@@ -203,7 +204,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
   // The tiles' lines depend on spend too: "…" until it settles, never an interim line.
   const ready = Object.keys(byId).length > 0 && topState.phase === "ready" && spendAgg.phase !== "loading" && storeAgg.phase !== "loading";
 
-  const sentence = ready ? WasteVerdict({ ready, wt, windowDays: filters.window }) : null;
+  const sentence = ready ? WasteVerdict({ ready, wt, windowDays: coveredDays(filters.window) }) : null;
   React.useEffect(() => { if (setVerdict) setVerdict(sentence); }, [sentence]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sections = (["waste", "saving", "month"] as WasteUnit[]).map((unit) => {
@@ -229,7 +230,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
   const wastePct = wt.waste.usd != null ? pctOf(wt.waste.usd, spend) : null;
   const savingPct = wt.saving.usd != null ? pctOf(wt.saving.usd, spend) : null;
   // Storage to free next to a month of spend: under 2% it is not worth a change on its own.
-  const monthSpend = spend && filters.window ? (spend / filters.window) * 30.4 : null;
+  const monthSpend = spend && filters.window ? (spend / coveredDays(filters.window)) * 30.4 : null;
   const storageSmall = wt.month.usd != null && monthSpend ? wt.month.usd < 0.02 * monthSpend : false;
 
   // One table for every priced check, grouped by unit; a row opens its largest objects and the fix.
@@ -260,7 +261,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
     if (ready && notRun.length > 0) {
       rows.push({ key: `${unit}-notrun`, cells: [<SevWord key="s" kind="not_assessed" />, <span key="t">{notRun.map((w) => `${w.title} (${w.notRunLabel || "did not run"})`).join("; ")}</span>, null, <span key="i" className="cx-impact"><span className="cx-impact-val">–</span></span>, null] });
     }
-    const head = `${um.title} · ${fmtInt(flagged.length)} · ${unit === "month" ? "per month" : `last ${filters.window} days`}`;
+    const head = `${um.title} · ${fmtInt(flagged.length)} · ${unit === "month" ? "per month" : `last ${coveredDays(filters.window)} days`}`;
     const total = fig.usd == null ? "–" : unit === "month" ? `${fmtMoney(fig.usd, 0)} a month` : fmtMoney(fig.usd, 0);
     return { key: unit, head, total: ready ? total : "…", rows };
   }).filter((g) => g.rows.length > 0);
@@ -300,13 +301,13 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
         <IssueTile label="Possible waste" loading={!ready} status={tileStatus(wt.waste)}
           headline={wt.waste.usd != null ? fmtMoney(wt.waste.usd, 0) : null}
           missingReason={missing(wt.waste)}
-          base={wt.waste.usd != null ? `${wastePct != null ? `${fmtShare(wastePct)} of spend · ` : ""}${filters.window} days` : null}
+          base={wt.waste.usd != null ? `${wastePct != null ? `${fmtShare(wastePct)} of spend · ` : ""}${coveredDays(filters.window)} days` : null}
           cause={wt.waste.usd != null ? <>{`${spend ? `Of ${fmtMoney(spend, 0)} spend, f` : "F"}lagged by ${checksOf(wt.waste)}.`}{shareOfTop(0, wt.waste) && <span className="cx-sub">{shareOfTop(0, wt.waste)}</span>}</> : null}
           onOpen={toList} openLabel={`${fmtInt(sections[0].flagged.length)} ${sections[0].flagged.length === 1 ? "check" : "checks"} ↓`} />
         <IssueTile label="Possible saving from resizing" loading={!ready} status={wt.saving.usd == null ? "not_assessed" : "neutral"}
           headline={wt.saving.usd != null ? fmtMoney(wt.saving.usd, 0) : null}
           missingReason={missing(wt.saving)}
-          base={wt.saving.usd != null ? `${savingPct != null ? `${fmtShare(savingPct)} of spend · ` : ""}${filters.window} days` : null}
+          base={wt.saving.usd != null ? `${savingPct != null ? `${fmtShare(savingPct)} of spend · ` : ""}${coveredDays(filters.window)} days` : null}
           cause={wt.saving.usd != null ? <>{`Flagged by ${checksOf(wt.saving)}.`}{overlapNote(wt.saving, (v) => fmtMoney(v, 0), "warehouse")
             ? <span className="cx-sub">{overlapNote(wt.saving, (v) => fmtMoney(v, 0), "warehouse")}</span>
             : topOf(1) && <span className="cx-sub">{`${topOf(1)!.affected ? `${fmtInt(topOf(1)!.affected.flagged)} of ${fmtInt(topOf(1)!.affected.total)} ${topOf(1)!.affected.noun}: ` : ""}${lowerFirstWord(topOf(1)!.title)}.`}</span>}</> : null}
@@ -321,7 +322,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
 
       {ready && wasteFlagged.length > 0 && (
         <div className="cx-row">
-          <PatternCard title="Where the possible waste is" sub={`${fmtMoney(wt.waste.usd, 0)} across ${fmtInt(wasteFlagged.length)} check${wasteFlagged.length === 1 ? "" : "s"} · last ${filters.window} days${topShare ? ` · top ${fmtInt(topK)} make ${topShare}` : ""}`}>
+          <PatternCard title="Where the possible waste is" sub={`${fmtMoney(wt.waste.usd, 0)} across ${fmtInt(wasteFlagged.length)} check${wasteFlagged.length === 1 ? "" : "s"} · last ${coveredDays(filters.window)} days${topShare ? ` · top ${fmtInt(topK)} make ${topShare}` : ""}`}>
             <LabelBars rows={whereRows} max={wasteFlagged[0].usd as number} ariaLabel="Possible waste by check" />
           </PatternCard>
           {idleRows.length > 0 && (
@@ -506,7 +507,7 @@ export function WasteMethodContent({ setVerdict, goTo, filters, allFindingsIndex
   const byUnit = (unit: WasteUnit | null) => worklist.filter((x) => x.unit === unit);
   const box = (unit: WasteUnit, fig: WasteFigure) => (
     <div className="ws-dia-box">
-      <div className="ws-dia-title">{`${UNIT_META[unit].title}${unit === "month" ? "" : ` · ${w} days`}`}</div>
+      <div className="ws-dia-title">{`${UNIT_META[unit].title}${unit === "month" ? "" : ` · ${coveredDays(w)} days`}`}</div>
       <div className="ws-dia-value">{!ready ? "…" : fig.usd == null ? "–" : fmtMoney(fig.usd, 0)}{ready && unit === "month" && fig.usd != null ? <span className="ws-dia-unit">per month</span> : null}</div>
       <div className="ws-dia-sub">{`${fmtInt(byUnit(unit).length)} checks${unit !== "month" && fig.usd != null && spend ? ` · ${fmtShare(pctOf(fig.usd, spend))} of ${fmtMoney(spend, 0)} spend` : ""}`}</div>
     </div>
@@ -516,8 +517,8 @@ export function WasteMethodContent({ setVerdict, goTo, filters, allFindingsIndex
     return <div className="ws-method-line" key={it.id}><span className="mono">{it.id}</span>{` · ${home ? home.label : it.area}: ${it.why}`}</div>;
   };
   const unitRows: { key: string; label: string; entries: WasteEntry[] }[] = [
-    { key: "waste", label: `Possible waste · ${w} days`, entries: byUnit("waste") },
-    { key: "saving", label: `Possible saving · ${w} days`, entries: byUnit("saving") },
+    { key: "waste", label: `Possible waste · ${coveredDays(w)} days`, entries: byUnit("waste") },
+    { key: "saving", label: `Possible saving · ${coveredDays(w)} days`, entries: byUnit("saving") },
     { key: "month", label: "Storage to free · per month", entries: byUnit("month") },
     { key: "none", label: "Flagged, no $ figure", entries: byUnit(null) },
   ];
@@ -558,7 +559,7 @@ export function WasteMethodContent({ setVerdict, goTo, filters, allFindingsIndex
           <div className="cx-defs">
             {DEFINITIONS.map((d) => (
               <div className="cx-def" key={d.name}>
-                <div className="cx-def-head"><b>{d.name}</b><span className="cx-muted">{d.unit(w)}</span></div>
+                <div className="cx-def-head"><b>{d.name}</b><span className="cx-muted">{d.unit(coveredDays(w))}</span></div>
                 <div className="cx-def-text">{d.text}</div>
               </div>
             ))}

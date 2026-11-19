@@ -10,6 +10,7 @@ import React from "react";
 import { AreaContent } from "../area_content";
 import { Api } from "../api";
 import { estLabel, fmtDayShort, fmtInt } from "../format";
+import { coveredDays } from "../range_store";
 import { IgnoredFilterTracker, useIgnoredFilterSummary } from "./hooks";
 import { AREA_REGISTRY, EST_SPEND_CAVEAT, countsForIds, visibleSubtabs } from "./tab_registry";
 import { getCheckLabel } from "./labels";
@@ -358,7 +359,7 @@ export function printWholePage() {
 // The page head's eyebrow: "CTO · Cost · last 30 days · <dates>", or the snapshot label instead.
 export function pageEyebrow(role: string | null | undefined, section: string, meta: Meta | null | undefined, windowDays: number, snapshot?: string | null) {
   const lens = role ? LENS_LABEL[role] || null : null;
-  const when = snapshot || [`last ${windowDays} days`, windowRangeLabel(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days)].filter(Boolean).join(" · ");
+  const when = snapshot || [`last ${coveredDays(windowDays)} days`, windowRangeLabel(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days)].filter(Boolean).join(" · ");
   return [lens, section, when].filter(Boolean).join(" · ");
 }
 
@@ -485,7 +486,7 @@ export function noDataText(meta: Meta | null | undefined, windowDays: number) {
   const range = typeof windowRangeLabel === "function"
     ? windowRangeLabel(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days)
     : null;
-  return `No data for this in ${range || `the last ${fmtInt(windowDays)} days`}`;
+  return `No data for this in ${range || `the last ${fmtInt(coveredDays(windowDays))} days`}`;
 }
 
 // The price basis words next to a $ ("Effective $2.85 per credit, from your invoice"): the API's own

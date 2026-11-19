@@ -12,7 +12,7 @@
 // from the header and only shortened, never rewritten; absent when the header has no ladder (an
 // inventory check's "actions: n/a").
 import React from "react";
-import { getAuditRange } from "../range_store";
+import { coveredDays, getAuditRange } from "../range_store";
 import { fmtInt } from "../format";
 import { numOrZero } from "./hooks";
 import { Facts, StatusPill, bandOf } from "./primitives";
@@ -310,13 +310,14 @@ export function _dayMonth(ms: number) {
 
 // The days a window covers: {first, last, days, partialDay}. `last` is the last complete day
 // (cost_cutoff.data_through, else the day before the export date); `partialDay` is today when the
-// export took it in. `snapshotDays` caps the window at what the export holds.
+// export took it in. `snapshotDays`, else the export's covered days, caps the window at what it holds.
 export function windowSpan(asOfDate: string | null | undefined, windowDays: number | null | undefined, snapshotDays?: number | null) {
   const cut: CostCutoff = _costCutoff || {};
   const lastMs = _utcDay(cut.data_through) != null ? _utcDay(cut.data_through)
     : (_utcDay(asOfDate) != null ? _utcDay(asOfDate)! - DAY_MS : null);
   if (lastMs == null || !windowDays) return null;
-  const days = snapshotDays && snapshotDays < windowDays ? snapshotDays : windowDays;
+  const cap = snapshotDays || coveredDays(windowDays);
+  const days = cap < windowDays ? cap : windowDays;
   return { first: lastMs - (days - 1) * DAY_MS, last: lastMs, days, partialDay: _utcDay(cut.partial_day), requested: windowDays };
 }
 

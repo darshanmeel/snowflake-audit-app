@@ -23,6 +23,7 @@ import {
 import type { FindingData } from "./finding_detail";
 import { RunInSnowflakeButton } from "./run_in_snowflake";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 /** What the drawer shows: a check, optionally narrowed to the rows where `col` equals `val`. */
 /** `rows`: open straight on the full-width rows sheet. */
@@ -124,7 +125,7 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
   const m = finding ? finding.money : null;
   const kind = moneyKindOf(finding);
   const a = finding ? finding.affected : null;
-  const windowWord = finding && finding.windowed === false ? "snapshot" : `last ${fmtInt(filters.window)} days`;
+  const windowWord = finding && finding.windowed === false ? "snapshot" : `last ${fmtInt(coveredDays(filters.window))} days`;
 
   // The figure boxes: one per money kind, a count beside them, never a sum of the two.
   const figs: React.ReactNode[] = [];

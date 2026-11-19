@@ -8,7 +8,7 @@
 // An account id no real account can equal: an attribute filter matching none of the currently
 // picked accounts sends this rather than [] (this app's own "no filter = every account" convention).
 import React from "react";
-import { setAuditRange } from "./range_store";
+import { setAuditRange, setWindowCoverage } from "./range_store";
 import { Api, acctId, BRAND_NAME, HOSTED } from "./api";
 import { LOCALE, fmtInt, fmtMoneyShort } from "./format";
 import { HashState } from "./components/hash_state";
@@ -1091,7 +1091,8 @@ export function App() {
   const windowOptions = (meta && meta.window_options) || [7, 30, 90];
   const windows = (meta && meta.windows) || windowOptions.map((d: number) => ({ days: d, available: true, covered_days: d, partial: false }));
 
-  // Tiles read the window's dates for their empty line; set before any child renders.
+  // Tiles read the window's dates and covered days; set before any child renders.
+  setWindowCoverage(meta && meta.windows);
   setAuditRange(windowRangeLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days));
 
   return (

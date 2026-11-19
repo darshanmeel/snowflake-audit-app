@@ -33,6 +33,7 @@ import { ApLineageExplorer } from "./area_lineage_explorer";
 import { AccDisabledUsers, AccRoleModel, AccSensitiveReach, ApAccessExplorer } from "./area_access_explorer";
 import { ApPiiTags, PiiDownloads, PiiSuggestions } from "./area_access_log";
 import { PolicyChanges, PolicyUse } from "./area_policies";
+import { coveredDays } from "../range_store";
 
 // ═══════════════════════ shared helpers ═══════════════════════
 
@@ -1823,7 +1824,7 @@ function useAggChk(p: ApPageProps, id: string, group: string[], agg: string, val
     case "error": return { ...base, why: d.error || "The check failed." };
     case "ok_empty_window": {
       const w = windowShortLabel(p.meta && p.meta.as_of_date, p.filters.window, p.meta && p.meta.snapshot_days);
-      return { ...base, empty: true, why: `No data for this in ${w || `the last ${p.filters.window} days`}` };
+      return { ...base, empty: true, why: `No data for this in ${w || `the last ${coveredDays(p.filters.window)} days`}` };
     }
     case "ok_empty_filters": return { ...base, empty: true, why: "The current filters exclude every row." };
     case "ok_rows": return { ...base, rows: d.groups || [], allRows: d.groups || [] };

@@ -22,6 +22,7 @@ import { ACTION_TEMPLATES } from "../tabs/tab_actions";
 import { navHref } from "./nav_hash";
 import { ROLES, ROLE_AREAS, ROLE_LABEL, fmtSnapshotWhen } from "../App";
 import type { Dims, Filters, Finding, Meta } from "../types";
+import { coveredDays } from "../range_store";
 
 /** One docs.snowflake.com page from config/snowflake_docs.yml. */
 interface DocEntry { title?: string; url?: string }
@@ -2626,7 +2627,7 @@ export function GuideArticle({ f, data, filters, home, area }: GuideArticleProps
       t: wasteItem ? wasteItem.why : "Credits in the window × your effective $ per credit; the label next to the $ says which price. Not your invoice line by line.",
     });
   }
-  if (f.period_kind === "days") steps.push({ h: "Window.", t: `The last ${filters.window} days, up to the export.` });
+  if (f.period_kind === "days") steps.push({ h: "Window.", t: `The last ${coveredDays(filters.window)} days, up to the export.` });
 
   const rungs: { tier: ReturnType<typeof rungTier>; text: ReturnType<typeof codeifyProse> }[] = (f.actions || [])
     .map((a: any) => String(a).trim())

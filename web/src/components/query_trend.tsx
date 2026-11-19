@@ -19,6 +19,7 @@ import { CxEmpty } from "./cx_d";
 import type { CsvColumn } from "./csv";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 const QID = "sf_qry_daily_by_warehouse";
 // The server takes at most 8 extra columns per call, so p95 comes in a second call.
@@ -185,8 +186,8 @@ export function QTrend(p: ApPageProps) {
   const missing = note && note !== "…" ? note.replace(/^– /, "") : null;
   const notInExport = !!missing && /^Not in this export/i.test(missing);
   const noteLede = missing ? (notInExport
-    ? `The day-by-day query load per warehouse is not in this export yet, so there is no trend to show for these ${fmtInt(p.filters.window)} days.`
-    : `There is no trend to show for these ${fmtInt(p.filters.window)} days: ${missing.replace(/\.$/, "")}.`) : null;
+    ? `The day-by-day query load per warehouse is not in this export yet, so there is no trend to show for these ${fmtInt(coveredDays(p.filters.window))} days.`
+    : `There is no trend to show for these ${fmtInt(coveredDays(p.filters.window))} days: ${missing.replace(/\.$/, "")}.`) : null;
   const ledeKey = loading ? "…" : ledeHead ? `${ledeHead}${busiestName}${ledeTail}` : noteLede || "";
   React.useEffect(() => {
     if (!p.setLede) return;
@@ -250,7 +251,7 @@ export function QTrend(p: ApPageProps) {
         </div>
         {note ? <div className="chart-note-oneline">{note}</div>
           : !rows ? <div className="chart-note-oneline">…</div>
-            : !rows.length ? <div className="chart-note-oneline">{`No data for this in ${range || `the last ${fmtInt(p.filters.window)} days`}`}</div>
+            : !rows.length ? <div className="chart-note-oneline">{`No data for this in ${range || `the last ${fmtInt(coveredDays(p.filters.window))} days`}`}</div>
               : grain === "month" && keys.length < 2
                 ? <div className="chart-note-oneline">{`Only ${fmtMonth(keys[keys.length - 1])} in this window: pick a longer window for a monthly trend.`}</div>
                 : (

@@ -8,6 +8,7 @@
 import React from "react";
 import { Api } from "../api";
 import { fmtCredits, fmtDuration, fmtInt, fmtMoney } from "../format";
+import { coveredDays } from "../range_store";
 import { CopyLinkButton } from "./hash_state";
 import { Names, SnowLink, TaskFocus, acctPhrase, resolveName, useNames } from "./names";
 import { fmtChangePct, numOrZero } from "./hooks";
@@ -349,7 +350,7 @@ export function TaskPanel({ accountId, taskId, windowDays, onClose }: { accountI
           <h2 className="jrp-title">{numId ? `${name} (${numId})` : name}</h2>
           <SnowLink kind="task" id={taskId} />
           <div className="jrp-sub">
-            {[acctName, fail ? `${fmtInt(fail.runs)} runs in ${windowDays}d` : null,
+            {[acctName, fail ? `${fmtInt(fail.runs)} runs in ${coveredDays(windowDays)}d` : null,
               root && root.root_task_full_name && root.root_task_full_name !== taskId ? `root task ${root.root_task_full_name}` : null]
               .filter(Boolean).join(" · ")}
           </div>
@@ -358,15 +359,15 @@ export function TaskPanel({ accountId, taskId, windowDays, onClose }: { accountI
         <div className="jrp-body">
           {!ready && <div className="loading-note">…</div>}
           {ready && !anyRow && (
-            <div className="jrp-gap-note">{`No check has a row for this task in the last ${fmtInt(windowDays)} days.`}</div>
+            <div className="jrp-gap-note">{`No check has a row for this task in the last ${fmtInt(coveredDays(windowDays))} days.`}</div>
           )}
-          {ready && <TaskPanelKpis byId={byId} windowDays={windowDays} />}
+          {ready && <TaskPanelKpis byId={byId} windowDays={coveredDays(windowDays)} />}
           {ready && <TaskPanelProblems byId={byId} />}
           {ready && (
             <div>
               <div className="jrp-section-head">
                 <h3 className="jrp-section-title">Runs and run time</h3>
-                <span className="jrp-section-hint">{`last ${windowDays} days`}</span>
+                <span className="jrp-section-hint">{`last ${coveredDays(windowDays)} days`}</span>
               </div>
               <TaskPanelRunsChart byId={byId} />
             </div>

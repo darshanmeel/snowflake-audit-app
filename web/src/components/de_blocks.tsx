@@ -8,6 +8,7 @@ import { aggTotal, numOrZero, useFindingAgg } from "./hooks";
 import { resolveName, useNames } from "./names";
 import { notAssessedText } from "./scope";
 import { windowShortLabel } from "./overview_tile";
+import { coveredDays } from "../range_store";
 import { NameId, StateBandList } from "./blocks_2";
 import { fmtDur } from "./cx_d";
 import type { StateBandRow } from "./blocks_2";
@@ -25,7 +26,7 @@ export function aggNote(s: FetchState, meta: Meta | null, windowDays: number, fo
   if (s.outcome === "error") return `– ${(s.data && s.data.error) || "The check failed."}`;
   if (s.outcome === "ok_empty_window") {
     const w = windowShortLabel(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days);
-    return `No data for this in ${w || `the last ${windowDays} days`}`;
+    return `No data for this in ${w || `the last ${coveredDays(windowDays)} days`}`;
   }
   if (s.outcome === "ok_empty_filters") return "Rows exist, but the current filters exclude all of them.";
   return "–";

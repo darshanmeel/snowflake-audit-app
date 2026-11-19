@@ -28,6 +28,7 @@ import { withoutTotalRows } from "./tab_area";
 import { DAY_KINDS, dayKindOf, fillGaps, OV_TOTAL_CREDITS, sumPick } from "./tab_overview";
 import type { ScoreRow, OverviewProps } from "./tab_overview";
 import type { FetchState, Finding, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 const okRows = (s: FetchState) => s.phase === "ready" && s.outcome === "ok_rows";
 type Sev = "critical" | "warn" | "ok" | "not_assessed" | "neutral";
@@ -75,7 +76,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
   const credits = okRows(spendState) ? sumPick(spendState.data!.rows, OV_TOTAL_CREDITS) : null;
   const movers = okRows(periodState) ? buildSpendMovers(periodState.data!.rows, periodState.data!.discount_pct) : null;
   const deltaPct = movers && movers.totalPrev > 0 ? (movers.totalDelta / movers.totalPrev) * 100 : null;
-  const windowText = windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || `last ${filters.window} days`;
+  const windowText = windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || `last ${coveredDays(filters.window)} days`;
 
   // Waste, saving, storage: three kinds, each its own tile.
   const wastePct = wt.waste.usd != null ? pctOf(wt.waste.usd, spend) : null;
@@ -102,7 +103,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
   const lede = !settled ? "…" : spend == null ? (unpricedSpend ? NO_PRICE_LEDE : "Spend could not be assessed for this export.")
     : [deltaPct != null && Math.abs(deltaPct) >= 0.5
         ? `Spend ${deltaPct >= 0 ? "rose" : "fell"} ${fmtShare(Math.abs(deltaPct))} to ${fmtMoney(spend, 0)}.`
-        : `Spend was ${fmtMoney(spend, 0)} over the last ${filters.window} days.`,
+        : `Spend was ${fmtMoney(spend, 0)} over the last ${coveredDays(filters.window)} days.`,
       wastePct != null && wt.waste.usd != null ? `${fmtMoney(wt.waste.usd, 0)} of it (${fmtShare(wastePct)}) looks like possible waste${topWaste && wt.waste.usd > 0
         ? `; the largest part is ${/^[A-Z][a-z]/.test(topWaste.title) ? topWaste.title.charAt(0).toLowerCase() + topWaste.title.slice(1) : topWaste.title}, ${fmtMoney(topWaste.usd, 0)}` : ""}.` : null,
       monCov && monCov.total ? `${fmtInt(monCov.noCap)} of ${fmtInt(monCov.total)} warehouses have no monitor that suspends them${untaggedPct != null ? `, and ${fmtShare(untaggedPct)} of the split has no cost center` : ""}.`
@@ -147,8 +148,8 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
           onOpen={() => goTo({ tab: "cost", subtab: "budgets" })} openLabel="Budgets & guardrails →" />,
       ]}>
         <IssueTile label="Spend" loading={dayKindAgg.phase === "loading"}
-          headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${filters.window} days`} missingReason={notAssessedText(dayKindAgg.data)}
-          base={[deltaPct != null ? `${fmtChangePct(deltaPct)} vs previous ${filters.window} days` : null, credits != null ? `${fmtInt(Math.round(credits))} credits` : null].filter(Boolean).join(" · ") || null}
+          headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${coveredDays(filters.window)} days`} missingReason={notAssessedText(dayKindAgg.data)}
+          base={[deltaPct != null ? `${fmtChangePct(deltaPct)} vs previous ${coveredDays(filters.window)} days` : null, credits != null ? `${fmtInt(Math.round(credits))} credits` : null].filter(Boolean).join(" · ") || null}
           spark={daily.length > 1 ? daily.map((d) => d.value) : null}
           sparkAnomalies={spikes.map((s) => daily.findIndex((d) => d.day === s.day)).filter((i) => i >= 0)}
           cause={worstSpike ? `${fmtDayShort(worstSpike.day)} spiked ${fmtChangePct(worstSpike.pct)} above the week's median.` : null}
@@ -169,7 +170,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
       </KpiRow>
 
       <div className="cj-charts-2">
-        <PatternCard title="Where the waste is" sub={wt.waste.usd != null ? `${fmtMoney(wt.waste.usd, 0)} possible waste, by check · last ${filters.window} days` : "Possible waste, by check"}
+        <PatternCard title="Where the waste is" sub={wt.waste.usd != null ? `${fmtMoney(wt.waste.usd, 0)} possible waste, by check · last ${coveredDays(filters.window)} days` : "Possible waste, by check"}
           link="Waste & savings →" onLink={() => goTo({ tab: "waste" })}>
           {!findingsReady ? <div className="chart-note-oneline">…</div>
             : wasteParts.length ? (
@@ -189,7 +190,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
       </div>
 
       <SpendMoversCard periodState={periodState} filters={filters} meta={meta} title="What moved spend"
-        sub={`Change vs the previous ${filters.window} days, by service`} link="Cost › Trend →" onLink={() => goTo({ tab: "cost", subtab: "trend" })} />
+        sub={`Change vs the previous ${coveredDays(filters.window)} days, by service`} link="Cost › Trend →" onLink={() => goTo({ tab: "cost", subtab: "trend" })} />
 
       <PatternCard title="Spend per day, by kind" sub={`${windowText}${partialDay ? " · the last day is partial" : ""}`}>
         {unpricedSpend ? <div className="chart-note-oneline">– {NO_PRICE_READING}</div> : dayRows ? (
@@ -205,7 +206,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
           <div className="ln-table" role="table" aria-label="Warehouses with idle spend">
             <div className="ln-tr ln-th" role="row">
               <span role="columnheader">Warehouse</span><span role="columnheader">Idle</span>
-              <span role="columnheader">{`Waste · ${filters.window} d`}</span><span role="columnheader">{`Spend · ${filters.window} d`}</span>
+              <span role="columnheader">{`Waste · ${coveredDays(filters.window)} d`}</span><span role="columnheader">{`Spend · ${coveredDays(filters.window)} d`}</span>
             </div>
             {idleShown.map(({ r, waste, spend: whSpend }) => {
               const w = whNameId(r.warehouse_id);
@@ -364,7 +365,7 @@ export function GovOverviewContent({ filters, meta, goTo, setVerdict, allFinding
     }
     const counts = f.status_counts || {};
     const flaggedRows = numOrZero(counts.CRITICAL) + numOrZero(counts.WARN);
-    const when = f.windowed === false ? "Snapshot at export." : `Last ${filters.window} days.`;
+    const when = f.windowed === false ? "Snapshot at export." : `Last ${coveredDays(filters.window)} days.`;
     const extra = c.id === "sf_gov_sensitive_columns_unprotected" && a && !/column/i.test(a.noun) ? `, ${fmtInt(flaggedRows)} columns in all` : "";
     // Broad grants: say who holds them, in place of a one-bar chart.
     const holder = c.id === "access_broad_grants" && grantRows && grantRows.length ? (() => {

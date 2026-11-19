@@ -12,6 +12,7 @@ import { DrawerBus } from "./drawer";
 import { upToWord } from "../tabs/tab_area";
 import type { Filters, Finding, GoToFn, Meta } from "../types";
 import { GuideHelp } from "./guide_links";
+import { coveredDays } from "../range_store";
 
 export const LIST_RANK: Record<string, number> = { CRITICAL: 0, WARN: 1, NOT_ASSESSED: 2, ERROR: 2, OK: 3, RANKED: 3, EMPTY_WINDOW: 4, EMPTY_FILTERS: 4, INVENTORY: 5 };
 
@@ -141,7 +142,7 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
   // One bar scale per group, so a change is never drawn against waste.
   const maxOf = (g: Group) => Math.max(0, ...rows.filter((r) => r.group === g).map((r) => Math.abs(r.impact || 0)));
   const max: Record<string, number> = { priced: maxOf("priced"), change: maxOf("change") };
-  const win = `${filters.window} d`;
+  const win = `${coveredDays(filters.window)} d`;
   return (
     <div className="card ck-card cx-ck">
       <div className="ck-head">

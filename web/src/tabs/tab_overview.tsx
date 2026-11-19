@@ -28,6 +28,7 @@ import { DoTheseFirst, rankActions, useActions } from "./tab_actions";
 import { wasteMissingReason } from "../components/waste_total";
 import { FinopsOverviewContent, GovOverviewContent } from "./tab_landing";
 import type { Dims, FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 /** The props the area shell passes to Overview. */
 export interface OverviewProps {
@@ -293,7 +294,7 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
   const lede = !settled ? "…" : spend == null ? (unpricedSpend ? NO_PRICE_LEDE : "Spend could not be assessed for this export.")
     : [deltaPct != null && Math.abs(deltaPct) >= 0.5
         ? `Spend ${deltaPct >= 0 ? "rose" : "fell"} ${fmtShare(Math.abs(deltaPct))} to ${fmtMoney(spend, 0)}.`
-        : `Spend was ${fmtMoney(spend, 0)} over the last ${filters.window} days.`,
+        : `Spend was ${fmtMoney(spend, 0)} over the last ${coveredDays(filters.window)} days.`,
       `${fmtInt(critAreas)} of the 4 areas ${critAreas === 1 ? "is" : "are"} critical, and ${fmtInt(ranked.week.length)} of ${fmtInt(actions.length)} actions are worth doing this week.`].join(" ");
 
   // Spend by day: weekday and weekend averages over full days only.
@@ -348,7 +349,7 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
       <div className="cj-charts-2 cx-top">
         <SpendMoversCard periodState={periodState} filters={filters} meta={meta}
           title={delta != null ? `Why spend is ${delta >= 0 ? "up" : "down"}` : "Why spend moved"}
-          sub={`Change vs the previous ${filters.window} days, by service`} link="Cost › Trend →" onLink={() => goTo({ tab: "cost", subtab: "trend" })} />
+          sub={`Change vs the previous ${coveredDays(filters.window)} days, by service`} link="Cost › Trend →" onLink={() => goTo({ tab: "cost", subtab: "trend" })} />
         <PatternCard title="Why task runs fail" sub={failed > 0 ? `${fmtInt(failed)} failed runs, by each task's last error code, then by compute` : "Failed runs, by error code and compute"}
           link="Tasks › Failures →" onLink={() => goTo({ tab: "tasks", subtab: "failures" })}>
           {fRows ? (failed > 0 ? (
@@ -366,7 +367,7 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
                 );
               })()}
             </div>
-          ) : <div className="chart-note-oneline">{`No failed task runs in ${windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || `the last ${filters.window} days`}.`}</div>)
+          ) : <div className="chart-note-oneline">{`No failed task runs in ${windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || `the last ${coveredDays(filters.window)} days`}.`}</div>)
             : <ChartNote state={failState} label="sf_task_failures" />}
         </PatternCard>
       </div>
@@ -388,7 +389,7 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
       </div>
 
       <div className="cto-spend-row">
-        <PatternCard title="Spend by day, by kind" sub={`${windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || `last ${filters.window} days`}${partialDay ? " · the last day is partial" : ""}`}>
+        <PatternCard title="Spend by day, by kind" sub={`${windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || `last ${coveredDays(filters.window)} days`}${partialDay ? " · the last day is partial" : ""}`}>
           {unpricedSpend ? <div className="chart-note-oneline">– {NO_PRICE_READING}</div> : dayRows ? (
             <div>
               <DayKindTimeline rows={dayRows} days={allDays} kinds={DAY_KINDS} partialDay={partialDay} height={180}

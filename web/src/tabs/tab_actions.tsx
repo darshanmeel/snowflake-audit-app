@@ -34,6 +34,7 @@ import { emptyLabelFor, pickLabelColumn, rowLabelOf } from "./tab_area";
 import type { WasteEntry } from "../components/waste_total";
 import type { Dims, FetchState, Filters, Finding, GoToFn, Row } from "../types";
 import { GuideHelp } from "../components/guide_links";
+import { coveredDays } from "../range_store";
 
 type ActionTitleFn = (n: string, w: string) => string;
 
@@ -279,7 +280,7 @@ export function effortBucket(effort: string | null | undefined): string | null {
 /** The kind under an impact figure: which money it is, or that it is a risk with no $. */
 export function actionKindWord(a: Action, windowDays: number): string {
   if (a.impactText) return "policy";
-  if (a.usd != null) return a.unit === "month" ? "storage · per month" : a.unit === "saving" ? `possible saving · ${windowDays} d` : `possible waste · ${windowDays} d`;
+  if (a.usd != null) return a.unit === "month" ? "storage · per month" : a.unit === "saving" ? `possible saving · ${coveredDays(windowDays)} d` : `possible waste · ${coveredDays(windowDays)} d`;
   if (a.kind === "risk") return "risk · not priced";
   return a.kind === "policy" ? "policy · not priced" : "not priced";
 }
@@ -401,7 +402,7 @@ export function ActionDrawer({ action, filters, dims, goTo, onClose }: { action:
       <div className="dr-figs">
         <FigBox eyebrow="Impact" value={priced ? imp.text : null} sub={actionKindWord(action, filters.window)} />
         {action.contextUsd != null && (
-          <FigBox eyebrow="Idle cost behind it" value={fmtMoney(action.contextUsd, 0)} sub={`possible waste · ${filters.window} d · counted on Waste & savings, not added`} />
+          <FigBox eyebrow="Idle cost behind it" value={fmtMoney(action.contextUsd, 0)} sub={`possible waste · ${coveredDays(filters.window)} d · counted on Waste & savings, not added`} />
         )}
         <FigBox eyebrow="Effort" value={action.effort} sub="per object" />
       </div>
@@ -681,7 +682,7 @@ export function ActionsPanel({ filters, dims, allFindingsIndex, goTo, roleAreas,
   const checksWord = (n: number) => `${fmtInt(n)} check${n === 1 ? "" : "s"}`;
   const wasteTile = (
     <IssueTile key="waste" label="Possible waste" loading={!ready || spendAgg.phase === "loading"}
-      headline={wt.waste.usd != null ? fmtMoney(wt.waste.usd, 0) : null} unit={`last ${filters.window} days`} missingReason={notRun(wt.waste)}
+      headline={wt.waste.usd != null ? fmtMoney(wt.waste.usd, 0) : null} unit={`last ${coveredDays(filters.window)} days`} missingReason={notRun(wt.waste)}
       base={wt.waste.usd != null ? (spend ? `${fmtShare(pctOf(wt.waste.usd, spend))} of spend, across ${checksWord(wt.waste.flagged)}.` : `Across ${checksWord(wt.waste.flagged)}.`) : null}
       onOpen={() => goTo({ tab: "waste" })} openLabel="Waste & savings →" />
   );
@@ -731,9 +732,9 @@ export function ActionsPanel({ filters, dims, allFindingsIndex, goTo, roleAreas,
   // CFO: the auto-suspend saving leads; resizing is a second estimate of the same minutes.
   const autostop = actions.find((a) => a.key === "warehouse_autostop" && a.usd != null && a.unit === "saving");
   const autostopTile = autostop ? (
-    <IssueTile key="autostop" label="Saving from auto-suspend" loading={!ready} pill={<KindChip>{`${filters.window} d`}</KindChip>}
+    <IssueTile key="autostop" label="Saving from auto-suspend" loading={!ready} pill={<KindChip>{`${coveredDays(filters.window)} d`}</KindChip>}
       headline={fmtMoney(autostop.usd, 0)}
-      base={[autostop.base ? `${fmtInt(autostop.base.flagged)} of ${fmtInt(autostop.base.total)} ${autostop.base.noun}` : null, `${filters.window} d`].filter(Boolean).join(" · ")}
+      base={[autostop.base ? `${fmtInt(autostop.base.flagged)} of ${fmtInt(autostop.base.total)} ${autostop.base.noun}` : null, `${coveredDays(filters.window)} d`].filter(Boolean).join(" · ")}
       cause={wt.saving.usd != null ? `Resizing is a second estimate, ${fmtMoney(wt.saving.usd, 0)}: the two overlap and are not added.` : null}
       onOpen={() => setSelectedKey(autostop.key)} openLabel="Open →" />
   ) : savingTile;
@@ -751,7 +752,7 @@ export function ActionsPanel({ filters, dims, allFindingsIndex, goTo, roleAreas,
     return (
       <IssueTile key={key} label={label} loading={!ready} status={a && a.flagged === 0 ? "ok" : b === "CRITICAL" ? "critical" : b === "WARN" ? "warn" : "ok"}
         headline={a ? fmtShare(pctOf(a.flagged, a.total)) : null} unit={a ? `of ${a.noun}` : undefined} missingReason="no count for this check"
-        base={a ? `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun}${f.windowed === false ? " · snapshot" : ` · ${filters.window} d`}` : null}
+        base={a ? `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun}${f.windowed === false ? " · snapshot" : ` · ${coveredDays(filters.window)} d`}` : null}
         cause={by ? `Action ${fmtInt(by.rank)}: ${by.a.label}.` : null}
         onOpen={by ? () => setSelectedKey(by.a.key) : () => goTo({ tab, subtab, focusQueryId: id })} openLabel={by ? "Open →" : link} />
     );

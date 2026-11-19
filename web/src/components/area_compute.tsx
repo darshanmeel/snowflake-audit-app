@@ -32,6 +32,7 @@ import { CxBars, CxCellBar, CxTable as CxTableD, Dot, dotOf, fmtDur } from "./cx
 import type { CxBarItem } from "./cx_d";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 // ═══════════════════════ shared plumbing ═══════════════════════
 
@@ -93,7 +94,7 @@ function noteOf(s: Src, p: ApPageProps): string | null {
   if (st.outcome === "ok_rows") return null;
   if (st.outcome === "not_assessed") return `– ${notAssessedText(st.data)}`;
   if (st.outcome === "error") return "– Failed: the check could not be read; open the check for details.";
-  if (st.outcome === "ok_empty_window") return `No data for this in ${rangeOf(p) || `the last ${p.filters.window} days`}`;
+  if (st.outcome === "ok_empty_window") return `No data for this in ${rangeOf(p) || `the last ${coveredDays(p.filters.window)} days`}`;
   if (st.outcome === "ok_empty_filters") {
     return st.data && st.data.scope && st.data.scope.none_flagged ? "Nothing flagged in this window." : "Rows exist, but the current filters exclude all of them.";
   }
@@ -327,7 +328,7 @@ function WhIdle(p: ApPageProps) {
           status={statusOf(idle.f)} onOpen={() => scrollToAnchor("ac-offenders")} openLabel="Top offenders ↓" />
         <IssueTile
           label="Shorter auto-suspend would save" loading={loading(tune)}
-          headline={tuneSaving.headline} unit={tuneSaving.headline && tuneSaving.headline !== "None" ? `possible saving · ${p.filters.window} days` : undefined}
+          headline={tuneSaving.headline} unit={tuneSaving.headline && tuneSaving.headline !== "None" ? `possible saving · ${coveredDays(p.filters.window)} days` : undefined}
           missingReason={tuneSaving.why || missingOf(tune, p)}
           base={affectedOf(tune.f) ? `${fmtInt(affectedOf(tune.f)!.flagged)} of ${fmtInt(affectedOf(tune.f)!.total)} warehouses.` : null}
           cause="Part of the idle $, not added to it. 60 s, or 5 min where the cache is reused."
@@ -344,8 +345,8 @@ function WhIdle(p: ApPageProps) {
       </Tiles>
 
       <div id="ac-offenders">
-        <WPanel p={p} src={idle} title="Top 5 offenders" subtitle={`${priced ? "By idle cost" : "By idle time"} · each bar is that warehouse's own running hours, split busy / idle · auto-suspend options are estimates over ${fmtInt(p.filters.window)} days, each on its own`}>
-          {perWh && <TopOffenders items={offenders} disc={tDisc} windowDays={p.filters.window} />}
+        <WPanel p={p} src={idle} title="Top 5 offenders" subtitle={`${priced ? "By idle cost" : "By idle time"} · each bar is that warehouse's own running hours, split busy / idle · auto-suspend options are estimates over ${fmtInt(coveredDays(p.filters.window))} days, each on its own`}>
+          {perWh && <TopOffenders items={offenders} disc={tDisc} windowDays={coveredDays(p.filters.window)} />}
           {perWh && (
             <BusyIdleBars skip={5} n={5} priced={priced}
               items={ranked.map((w) => ({
@@ -386,7 +387,7 @@ function WhIdle(p: ApPageProps) {
             </>
           )}
         </WPanel>
-        <WPanel p={p} src={tune} title="Resumes and resume time" subtitle={`Resumes in ${fmtInt(p.filters.window)} days · p95 time to resume and query wait · a shorter auto-suspend adds resumes`}>
+        <WPanel p={p} src={tune} title="Resumes and resume time" subtitle={`Resumes in ${fmtInt(coveredDays(p.filters.window))} days · p95 time to resume and query wait · a shorter auto-suspend adds resumes`}>
           {resumeItems.length === 0 ? <div className="chart-note-oneline">{`No resumes in ${rangeOf(p) || "this window"}.`}</div> : (
             <ShowMore n={8} total={resumeItems.length} noun="warehouses">{(k) => (
               <CxTable aria="Resumes by warehouse" phone={{ cols: [0, 2, 4], widths: "minmax(0, 1fr) 60px 56px" }} minWidth={460}
@@ -787,7 +788,7 @@ function WhSizing(p: ApPageProps) {
     <div className="ac-page">
       <div className="summary-tile-row compact sx-tiles-4">
         <IssueTile label="Possible saving from resizing" loading={loading(over) || loading(cons) || loading(sof)}
-          headline={saving != null ? (savingPct != null ? fmtShare(savingPct) : fmtMoney(saving, 0)) : null} unit={savingPct != null ? `of spend · ${p.filters.window} days` : `${p.filters.window} days`}
+          headline={saving != null ? (savingPct != null ? fmtShare(savingPct) : fmtMoney(saving, 0)) : null} unit={savingPct != null ? `of spend · ${coveredDays(p.filters.window)} days` : `${coveredDays(p.filters.window)} days`}
           missingReason={oM.why || cM.why || missingOf(over, p)}
           base={saving != null ? `${[`${fmtMoney(saving, 0)}${spend != null ? ` of ${fmtMoney(spend, 0)}` : ""}`, "3 checks", sizePop ? `${fmtInt(flaggedWh)} of ${fmtInt(sizePop)} warehouses` : null].filter(Boolean).join(" · ")}.` : null}
           cause={saving != null ? `${partText(cE)} from sharing, ${partText(oE)} from one size down, ${partText(sE)} from Snowpark-optimized. Kept apart from waste.` : null}
@@ -825,7 +826,7 @@ function WhSizing(p: ApPageProps) {
           </WPanel>
         </div>
         <div className="cx-stack" id="ac-resize">
-          <WPanel p={p} src={over} title="Resize candidates" subtitle={`One size down · by possible saving, ${p.filters.window} days`}>
+          <WPanel p={p} src={over} title="Resize candidates" subtitle={`One size down · by possible saving, ${coveredDays(p.filters.window)} days`}>
             {resize.length === 0 ? <div className="chart-note-oneline">{`No warehouse is too big for its queries in ${rangeOf(p) || "this window"}.`}</div> : (
               <CxTable aria="Resize candidates" phone={{ cols: [0, 1, 2], widths: "minmax(0, 1fr) 110px 56px" }} minWidth={400}
                 cols={[{ label: "Warehouse", width: "minmax(140px, 1.2fr)" }, { label: "Size now → next", width: "minmax(120px, 1fr)" }, { label: "Saving", width: "64px", num: true }, { label: "Small", width: "48px", num: true }]}
@@ -1021,9 +1022,9 @@ function WhLoad(p: ApPageProps) {
         </div>
       </div>
       {loadNote && loadNote !== "…"
-        ? <div className="cx-strip-wrap"><EmptyStrip title={`Warehouses · load over ${fmtInt(p.filters.window)} days`}>{loadNote.replace(/^– /, "")}</EmptyStrip></div>
+        ? <div className="cx-strip-wrap"><EmptyStrip title={`Warehouses · load over ${fmtInt(coveredDays(p.filters.window))} days`}>{loadNote.replace(/^– /, "")}</EmptyStrip></div>
         : (
-          <ChartCard title={`Warehouses · load over ${fmtInt(p.filters.window)} days`} subtitle="Each day split busy, busy with queries queued, idle but billed, and not running · most queued first · click a warehouse for its days" onOpenCheck={openCheck(p, "sf_wh_state_daily")} takeaway={null}>
+          <ChartCard title={`Warehouses · load over ${fmtInt(coveredDays(p.filters.window))} days`} subtitle="Each day split busy, busy with queries queued, idle but billed, and not running · most queued first · click a warehouse for its days" onOpenCheck={openCheck(p, "sf_wh_state_daily")} takeaway={null}>
             <WarehouseLoadBands load={load} meta={p.meta} filters={p.filters} n={10}
               onRow={(w) => DrawerBus.open({ id: "sf_wh_load_utilization", col: "warehouse_id", val: w.id, label: `${w.name} (${w.id})` })} />
           </ChartCard>
@@ -1085,7 +1086,7 @@ function StartsResumes({ p, src }: { p: ApPageProps; src: Src }) {
   const split = (parts: [any, string][]) => parts.filter(([v]) => numOrZero(v) > 0).map(([v, w]) => `${fmtInt(v)} ${w}`).join(" · ");
   return (
     <WPanel p={p} src={src} title="Starts and resumes"
-      subtitle={`${fmtInt(days)} days · each resume bills at least 60 s · query wait p95 is how long queries waited for it to start, not the resume itself`}>
+      subtitle={`${fmtInt(coveredDays(days))} days · each resume bills at least 60 s · query wait p95 is how long queries waited for it to start, not the resume itself`}>
       <DrillTable aria="Starts and resumes by warehouse" n={10}
         empty={`No resume, suspend or start-up wait in ${rangeOf(p) || "this window"}.`}
         cols={[{ label: "Warehouse" }, { label: "Resumes", width: "minmax(110px, 1.3fr)" }, { label: "Per day", num: true, width: "minmax(60px, 0.6fr)" },
@@ -1116,9 +1117,9 @@ function HourVolume({ p, src }: { p: ApPageProps; src: Src }) {
   const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
   return (
     <WPanel p={p} src={src} title="Query volume by hour"
-      subtitle={g && all > 0 ? `All queries, including those with no warehouse · per hour of day, all ${fmtInt(p.filters.window)} days summed · UTC · peak ${hh(peak)}, ${fmtInt(byHour[peak])} of ${fmtInt(all)} queries (${fmtShare(pctOf(byHour[peak], all))})` : "All queries, including those with no warehouse · per hour of day, all days summed · UTC"}>
+      subtitle={g && all > 0 ? `All queries, including those with no warehouse · per hour of day, all ${fmtInt(coveredDays(p.filters.window))} days summed · UTC · peak ${hh(peak)}, ${fmtInt(byHour[peak])} of ${fmtInt(all)} queries (${fmtShare(pctOf(byHour[peak], all))})` : "All queries, including those with no warehouse · per hour of day, all days summed · UTC"}>
       {g && (all > 0
-        ? <HourLine values={byHour} yLabel={`queries / hour (${fmtInt(p.filters.window)} days summed)`} valueFmt={(v) => fmtInt(v)} ariaLabel="Queries by hour of day, UTC" />
+        ? <HourLine values={byHour} yLabel={`queries / hour (${fmtInt(coveredDays(p.filters.window))} days summed)`} valueFmt={(v) => fmtInt(v)} ariaLabel="Queries by hour of day, UTC" />
         : <div className="chart-note-oneline">{`No queries in ${rangeOf(p) || "this window"}.`}</div>)}
     </WPanel>
   );
@@ -2013,7 +2014,7 @@ function QTeam(p: ApPageProps) {
           status={unk && unk.v > 0 ? "not_assessed" : statusOf(client.f)} onOpen={() => scrollToAnchor("qt-client")} openLabel="By client tool ↓" />
         <IssueTile label="Queries with no query tag" loading={loading(client)}
           headline={cRows ? fmtShare(pctOf(qUntagged, qAll)) : null} unit="of queries" missingReason={missingOf(client, p)}
-          base={cRows ? `${fmtInt(Math.round(qUntagged))} of ${fmtInt(qAll)} queries on warehouses · ${fmtInt(p.filters.window)} d` : undefined}
+          base={cRows ? `${fmtInt(Math.round(qUntagged))} of ${fmtInt(qAll)} queries on warehouses · ${fmtInt(coveredDays(p.filters.window))} d` : undefined}
           cause="A query tag lets chargeback name the team." status="neutral" pill={<KindChip>Context</KindChip>} onOpen={() => scrollToAnchor("qt-client")} openLabel="By client tool ↓" />
         <IssueTile label="Queries by source" loading={loading(prov)} pill={<KindChip>Context</KindChip>} status="neutral"
           headline={srcSorted[0] && qSrcAll > 0 ? fmtShare(pctOf(srcSorted[0].q, qSrcAll)) : null} unit={srcSorted[0] ? `of statements from ${srcSorted[0].name}` : undefined}

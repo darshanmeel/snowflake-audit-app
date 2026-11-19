@@ -28,6 +28,7 @@ import { CxBars, CxDayStack, CxGridBars, cxMoney, CxKindsNote, CxName, CxRow2, C
 import type { CxBarRow, CxStripCell } from "./cx_c";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 // ═══════════════════════ shared helpers ═══════════════════════
 
@@ -73,7 +74,7 @@ function chkOf(p: ApPageProps, id: string, f: Finding | null, state: FetchState,
     case "error": return { ...base, why: d.error || "The check failed." };
     case "ok_empty_window": {
       const w = windowShortLabel(p.meta && p.meta.as_of_date, p.filters.window, p.meta && p.meta.snapshot_days);
-      return { ...base, empty: true, why: `No data for this in ${w || `the last ${p.filters.window} days`}` };
+      return { ...base, empty: true, why: `No data for this in ${w || `the last ${coveredDays(p.filters.window)} days`}` };
     }
     case "ok_empty_filters":
       return { ...base, empty: true, why: d.scope && d.scope.none_flagged ? "Nothing flagged in this window." : "The current filters exclude every row." };
@@ -732,7 +733,7 @@ export function ApAiServing(p: ApPageProps) {
   const upAll = new Set(svRows.filter((r) => numOrZero(r.always_on_pct) >= 99.5).map(versionKey)).size;
   // Calls come from the service functions; a NULL means the export has no call count, never zero calls.
   const withCalls = svRows.filter((r) => r.invocations !== null && r.invocations !== undefined && r.invocations !== "");
-  const winHours = numOrZero(p.filters.window) * 24;
+  const winHours = coveredDays(p.filters.window) * 24;
   useLede(p, sv.loading, sv.rows && svCur > 0
     ? `Model serving cost ${svS.fmt(svCur)} in ${w || "the window"}, inside container and warehouse spend.${upAll ? ` ${fmtInt(upAll)} of ${fmtInt(versions)} model versions ${upAll === 1 ? "is" : "are"} up every hour.` : ""}`
     : null);

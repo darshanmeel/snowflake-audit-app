@@ -25,6 +25,7 @@ import type { CsvColumn } from "./csv";
 import { warehouseNameId, withoutTotalRows } from "../tabs/tab_area";
 import type { ApPageProps } from "./area_pages";
 import type { Dims, FetchState, Finding, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 // ═══════════════════════ shared plumbing ═══════════════════════
 
@@ -51,7 +52,7 @@ function readCheck(id: string, f: Finding | null, st: FetchState | undefined, p:
   if (oc === "error") return { ...base, note: `– ${d.error || "The check failed."}` };
   if (oc === "ok_empty_window") {
     const w = windowShortLabel(p.meta && p.meta.as_of_date, p.filters.window, p.meta && p.meta.snapshot_days);
-    return { ...base, note: `No data for this in ${w || `the last ${p.filters.window} days`}` };
+    return { ...base, note: `No data for this in ${w || `the last ${coveredDays(p.filters.window)} days`}` };
   }
   if (oc === "ok_empty_filters") {
     return { ...base, note: d.scope && d.scope.none_flagged ? "Nothing flagged in this window." : "Rows exist, but the current filters exclude all of them." };
@@ -355,7 +356,7 @@ export function PlTasksCost(p: ApPageProps) {
   const cost = d.sf_task_cost, noop = d.sf_task_noop_runs, skip = d.sf_task_skipped_overlaps, slow = d.sf_task_duration_regression;
   const late = d.sf_task_start_delay, rt = d.sf_task_run_times;
   const slower = (rows: Row[]) => rows.filter((r) => isFlagged(r) && numOrZero(r.p50_growth_pct) > 0);
-  const win = `${fmtInt(p.filters.window)} d`;
+  const win = `${fmtInt(coveredDays(p.filters.window))} d`;
 
   // The figures the tiles and the lede share.
   const judged = sum(noop.rows, "noop_runs") + sum(noop.rows, "changed_runs");
@@ -364,7 +365,7 @@ export function PlTasksCost(p: ApPageProps) {
   const slowList = slower(slow.rows).sort((a, b) => numOrZero(b.p50_growth_pct) - numOrZero(a.p50_growth_pct));
   const slowN = !slow.loading && !slow.note ? counts(slow, "tasks") : null;
   const lede = cost.loading || noop.loading || slow.loading ? "…" : [
-    slowN && slowList.length ? `${fmtInt(slowList.length)}${ofPop(slowN)} got slower than in the previous ${fmtInt(p.filters.window)} days` : null,
+    slowN && slowList.length ? `${fmtInt(slowList.length)}${ofPop(slowN)} got slower than in the previous ${fmtInt(coveredDays(p.filters.window))} days` : null,
     judged > 0 ? `${fmtShare(pctOf(sum(noop.rows, "noop_runs"), judged))} of judged runs changed nothing` : null,
   ].filter(Boolean).join("; ").replace(/^./, (x) => x.toUpperCase()) || null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede ? (lede === "…" ? lede : `${lede}.`) : null); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -400,7 +401,7 @@ export function PlTasksCost(p: ApPageProps) {
           if (!slowList.length) return { headline: "0", unit: ofPop(n), cause: "No task got slower in this window.", status: "ok" };
           return {
             headline: fmtInt(slowList.length), unit: ofPop(n).trim(),
-            base: `Median run vs the previous ${fmtInt(p.filters.window)} days. The slowest is up ${fmtShare(num(slowList[0].p50_growth_pct))}.`,
+            base: `Median run vs the previous ${fmtInt(coveredDays(p.filters.window))} days. The slowest is up ${fmtShare(num(slowList[0].p50_growth_pct))}.`,
             cause: `${taskLabel(slowList[0], p.dims)}: ${dur(slowList[0].prev_p50_duration_seconds)} → ${dur(slowList[0].p50_duration_seconds)}`,
             status: tileStatus(slowList),
           };
@@ -418,8 +419,8 @@ export function PlTasksCost(p: ApPageProps) {
           const top = [...c.rows].sort((a, b) => numOrZero(b.est_task_usd_list) - numOrZero(a.est_task_usd_list))[0];
           const n = counts(c, "tasks");
           return {
-            headline: usd0(total), unit: `last ${fmtInt(p.filters.window)} days · context, not waste`,
-            base: [ch === null ? null : `${signedPct(ch)} vs the previous ${fmtInt(p.filters.window)} days`, `${fmtInt(n.population ?? c.rows.length)} ${n.noun}`].filter(Boolean).join(" · ") + ".",
+            headline: usd0(total), unit: `last ${fmtInt(coveredDays(p.filters.window))} days · context, not waste`,
+            base: [ch === null ? null : `${signedPct(ch)} vs the previous ${fmtInt(coveredDays(p.filters.window))} days`, `${fmtInt(n.population ?? c.rows.length)} ${n.noun}`].filter(Boolean).join(" · ") + ".",
             cause: top ? `Most: ${taskLabel(top, p.dims)}, ${usd0(usd(c, top, "est_task_usd_list"))}${num(top.change_pct) !== null ? `, ${signedPct(num(top.change_pct))}` : ""}.` : undefined,
             status: "neutral",
           };
@@ -431,7 +432,7 @@ export function PlTasksCost(p: ApPageProps) {
           {() => {
             if (!slowList.length) return <Note>No task got slower in this window.</Note>;
             return <CxDumbbell ariaLabel="Slower tasks, median run before and now" axisLabel="median run time" tick={(v) => dur(v)}
-              beforeLabel={`Previous ${fmtInt(p.filters.window)} days`} afterLabel={`Last ${fmtInt(p.filters.window)} days`}
+              beforeLabel={`Previous ${fmtInt(coveredDays(p.filters.window))} days`} afterLabel={`Last ${fmtInt(coveredDays(p.filters.window))} days`}
               rows={slowList.map((r) => ({
                 key: `${r.account_id}|${r.task_full_name}`, name: taskName(p.dims as DimMaps, r.task_full_name || r.task_name), id: r.task_id,
                 before: numOrZero(r.prev_p50_duration_seconds), after: numOrZero(r.p50_duration_seconds), onClick: () => openTask(r),
@@ -478,7 +479,7 @@ export function PlTasksCost(p: ApPageProps) {
           const rows = c.rows.filter((r) => numOrZero(r.late_runs) > 0).map((r) => taskBar(r, p.dims, numOrZero(r.p90_delay_s), `p90 ${dur(r.p90_delay_s)}`,
             [`${pctText(r.late_pct)} of runs late`, START_CAUSE[String(r.main_cause)] || null].filter(Boolean).join(" · "))).sort((x, y) => y.value - x.value);
           return rows.length ? <CxBarRows rows={rows} ariaLabel="Late task starts by task" />
-            : <Note>{`No task started late in the last ${fmtInt(p.filters.window)} days.`}</Note>;
+            : <Note>{`No task started late in the last ${fmtInt(coveredDays(p.filters.window))} days.`}</Note>;
         }}
       </XCard>
       <XCard c={rt} open={open("sf_task_run_times")} title="Tasks by run time" subtitle={`completed runs in the last ${win} · Snowflake's own tasks left out · click a task for its panel`}>
@@ -759,7 +760,7 @@ export function PlTasksDynamic(p: ApPageProps) {
           const waste = c.priced ? usdSum(c, unreadFlag, "est_wasted_usd_list") : 0;
           return {
             headline: fmtInt(n.flagged), unit: ofPop(n).trim(),
-            base: `0 reads in ${fmtInt(p.filters.window)} days.${waste > 0 ? ` ${usd0(waste)} possible waste.` : ""}`,
+            base: `0 reads in ${fmtInt(coveredDays(p.filters.window))} days.${waste > 0 ? ` ${usd0(waste)} possible waste.` : ""}`,
             cause: unreadFlag[0] ? `${dtName(unreadFlag[0])}: ${fmtInt(unreadFlag[0].refreshes)} refreshes, no reader.` : "Every refreshed table was read.",
             status: tileStatus(unreadFlag), openLabel: unreadFlag.length ? "Open the worst →" : "Open check →",
           };
@@ -835,7 +836,7 @@ export function PlTasksDynamic(p: ApPageProps) {
         </div>
       </Grid>
       <PlCard c={dt} open={open("sf_dt_refresh_failures_and_lag")} title="Refresh state, by dynamic table"
-        subtitle={`Last ${fmtInt(p.filters.window)} days · share of refreshes that failed, fell behind target or ran in full · select a row for its panel`}>
+        subtitle={`Last ${fmtInt(coveredDays(p.filters.window))} days · share of refreshes that failed, fell behind target or ran in full · select a row for its panel`}>
         {(c) => {
           const suspBy = new Map(susp.rows.filter(isFlagged).map((r) => [`${r.account_id}|${r.dt_full_name}`, r]));
           const rows = [...c.rows].sort((a, b) => numOrZero(b.failure_pct) + numOrZero(b.lag_breach_pct) - numOrZero(a.failure_pct) - numOrZero(a.lag_breach_pct));
@@ -1038,7 +1039,7 @@ export function PlLoadingPipes(p: ApPageProps) {
         </PlCard>
       </Grid>
       <PlCard c={alerts} open={open("sf_pipe_invalid_or_unnotified")} title="Broken pipes, and failures nobody hears about"
-        subtitle={`${fmtInt(alertsN.flagged)}${ofPop(alertsN)} are invalid, or auto-ingest with no error integration · failed files in the last ${fmtInt(p.filters.window)} days`}>
+        subtitle={`${fmtInt(alertsN.flagged)}${ofPop(alertsN)} are invalid, or auto-ingest with no error integration · failed files in the last ${fmtInt(coveredDays(p.filters.window))} days`}>
         {(c) => {
           const rank = (r: Row) => (rowStatus(r) === "CRITICAL" ? 0 : 1);
           const rows = c.rows.filter(isFlagged).sort((a, b) => rank(a) - rank(b) || numOrZero(b.failed_files) - numOrZero(a.failed_files));
@@ -1323,7 +1324,7 @@ export function PlServerlessFeature(p: ApPageProps) {
   const clusFlag = clus.rows ? clus.rows.filter(isFlagged).length : null;
 
   const lede = c0.loading ? "…" : now > 0
-    ? `${fmtInt(feats.length)} per-object serverless features cost ${fmtV(now)} in the last ${fmtInt(p.filters.window)} days${ch != null ? `, ${ch >= 0 ? "up" : "down"} ${fmtShare(Math.abs(ch))}` : ""}.${feats[0] ? ` ${feats[0][0]} is the largest, at ${fmtV(feats[0][1].now)}.` : ""}`
+    ? `${fmtInt(feats.length)} per-object serverless features cost ${fmtV(now)} in the last ${fmtInt(coveredDays(p.filters.window))} days${ch != null ? `, ${ch >= 0 ? "up" : "down"} ${fmtShare(Math.abs(ch))}` : ""}.${feats[0] ? ` ${feats[0][0]} is the largest, at ${fmtV(feats[0][1].now)}.` : ""}`
     : null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1347,12 +1348,12 @@ export function PlServerlessFeature(p: ApPageProps) {
       <Tiles4>
         <PlTile c={c0} open={scrollTo("sv-feature")} label="Per-object serverless spend" make={() => now > 0 ? {
           headline: fmtV(now), status: "neutral",
-          base: `${[`Last ${fmtInt(p.filters.window)} days`, acctSpend && c0.priced ? `${fmtShare(pctOf(now, acctSpend))} of ${usd0(acctSpend)} total spend` : null, `${fmtInt(objects.length)} objects across ${fmtInt(feats.length)} features`].filter(Boolean).join(" · ")}.`,
+          base: `${[`Last ${fmtInt(coveredDays(p.filters.window))} days`, acctSpend && c0.priced ? `${fmtShare(pctOf(now, acctSpend))} of ${usd0(acctSpend)} total spend` : null, `${fmtInt(objects.length)} objects across ${fmtInt(feats.length)} features`].filter(Boolean).join(" · ")}.`,
           cause: "Features billed per object. Snowpipe Streaming, alerts, data quality and containers are not in it.", openLabel: "By feature ↓",
         } : null} />
         <PlTile c={c0} open={scrollTo("sv-movers")} label="Change" make={(c) => ch == null ? null : {
           headline: signedPct(ch), status: tileStatus(c.rows.filter(isFlagged)),
-          base: `Vs previous ${fmtInt(p.filters.window)} days: ${now - prev >= 0 ? "+" : "−"}${fmtV(Math.abs(now - prev))} · ${fmtInt(risen.length)} of ${fmtInt(cn.population ?? objects.length)} objects rose.`,
+          base: `Vs previous ${fmtInt(coveredDays(p.filters.window))} days: ${now - prev >= 0 ? "+" : "−"}${fmtV(Math.abs(now - prev))} · ${fmtInt(risen.length)} of ${fmtInt(cn.population ?? objects.length)} objects rose.`,
           cause: "A change in spend, not waste.", openLabel: "Biggest movers ↓",
         }} />
         <PlTile c={c0} open={() => p.goTo({ tab: p.area, subtab: "clustering" })} label="Auto clustering" make={() => ac && now > 0 ? {
@@ -1368,7 +1369,7 @@ export function PlServerlessFeature(p: ApPageProps) {
       </Tiles4>
       <div className="cx-row">
         <div id="sv-feature">
-          <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Spend by feature" subtitle={`${fmtV(now)} across ${fmtInt(live.length)} features · change vs previous ${fmtInt(p.filters.window)} days`}>
+          <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Spend by feature" subtitle={`${fmtV(now)} across ${fmtInt(live.length)} features · change vs previous ${fmtInt(coveredDays(p.filters.window))} days`}>
             {() => !featRows.length ? null : (
               <CxTable aria="Serverless spend by feature" phone={{ cols: [0, 2, 3, 4], widths: "minmax(0, 1fr) 64px 44px 52px" }} minWidth={420}
                 cols={[{ label: "Feature", width: "minmax(130px, 1.2fr)" }, { label: "", width: "minmax(60px, 1fr)" }, { label: "Spend", width: "72px", num: true }, { label: "Share", width: "52px", num: true }, { label: "Vs prev.", width: "64px", num: true }]}
@@ -1387,7 +1388,7 @@ export function PlServerlessFeature(p: ApPageProps) {
           </PlCard>
         </div>
         <div id="sv-movers">
-          <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Biggest movers" subtitle={`Top ${fmtInt(movers.length)} objects by change vs previous ${fmtInt(p.filters.window)} days${movers.length && movers.every((m) => m.d > 0) ? " · all rose" : ""}`}>
+          <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Biggest movers" subtitle={`Top ${fmtInt(movers.length)} objects by change vs previous ${fmtInt(coveredDays(p.filters.window))} days${movers.length && movers.every((m) => m.d > 0) ? " · all rose" : ""}`}>
             {() => !movers.length ? null : (
               <CxTable aria="Serverless spend change by object" phone={{ cols: [0, 2], widths: "minmax(0, 1fr) 64px" }} minWidth={400}
                 cols={[{ label: "Object", width: "minmax(200px, 2.2fr)" }, { label: "", width: "minmax(50px, 1fr)" }, { label: "Change", width: "72px", num: true }]}
@@ -1441,7 +1442,7 @@ export function PlServerlessClustering(p: ApPageProps) {
   const kmOff = km.rows.filter((r) => falsy(r.key_matches));
   const kmOffUsd = usdSum(km, kmOff, "est_clustering_usd_list");
   const keyOf = new Map(cv.rows.map((r) => [`${r.account_id}|${r.table_id}`, r.clustering_key]));
-  const win = `${fmtInt(p.filters.window)} d`;
+  const win = `${fmtInt(coveredDays(p.filters.window))} d`;
 
   const lede = cv.loading ? "…" : cv.priced && cvTotal > 0
     ? `${fmtShare(pctOf(usdSum(cv, cvFlag, "est_clustering_usd_list"), cvTotal))} of the ${usd0(cvTotal)} of automatic clustering lands on tables that are rarely read or clustered on the wrong key.${neverRead.length ? ` ${fmtInt(neverRead.length)} table${neverRead.length === 1 ? " was" : "s were"} re-sorted for nobody.` : ""}`
@@ -1538,7 +1539,7 @@ export function PlServerlessMvso(p: ApPageProps) {
   const d = usePlData(p, ["sf_storage_mv_value", "sf_storage_search_optimization_value"]);
   const open = opener(p);
   const mv = d.sf_storage_mv_value, so = d.sf_storage_search_optimization_value;
-  const win = `${fmtInt(p.filters.window)} d`;
+  const win = `${fmtInt(coveredDays(p.filters.window))} d`;
   const mvFlag = mv.rows.filter(isFlagged), soFlag = so.rows.filter(isFlagged);
   const mvAll = usdSum(mv, mv.rows, "est_refresh_usd_list"), soAll = usdSum(so, so.rows, "est_search_optimization_usd_list");
   const pays = so.rows.filter((r) => !isFlagged(r) && numOrZero(r.scans_helped) > 0).sort((a, b) => numOrZero(b.scans_helped) - numOrZero(a.scans_helped));

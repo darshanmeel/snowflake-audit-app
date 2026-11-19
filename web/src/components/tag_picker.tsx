@@ -12,6 +12,7 @@ import { fmtInt, fmtMoney } from "../format";
 import { normalizeTagKeyLike, tagRollupFetch, useCostCenterSettingState } from "./tag_rollup";
 import { fmtShare, pctOf } from "./blocks";
 import type { TagFilter } from "../types";
+import { coveredDays } from "../range_store";
 
 type TagGroup = TagFilter["groups"][number];
 interface TagKey { tag_key: string; display_key?: string | null; value_count?: number | null; values?: TagValue[]; values_truncated?: boolean }
@@ -231,7 +232,7 @@ export function TagPicker({ value, onChange, windowDays }: { value: TagFilter | 
         title={draft.length ? "Pick values of the chosen tag names" : "Pick a tag name first"}>
         {`Value: ${valueLabel}`} <span className="caret">{open === "value" ? "▴" : "▾"}</span>
       </button>
-      {spend && <span className="tag-chip-spend mono" title={`Priced spend this tag filter reaches, last ${windowDays} days`}>{`${fmtMoney(spend.usd, 0)} · ${fmtShare(spend.pct)}`}</span>}
+      {spend && <span className="tag-chip-spend mono" title={`Priced spend this tag filter reaches, last ${windowDays ? coveredDays(windowDays) : windowDays} days`}>{`${fmtMoney(spend.usd, 0)} · ${fmtShare(spend.pct)}`}</span>}
       {open === "name" && (
         <div className="ws-pop tag-pop">
           <TagNameList draft={draft} onToggle={toggleName} onPreset={presetNames} />

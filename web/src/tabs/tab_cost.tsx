@@ -36,6 +36,7 @@ import type { MoverBy } from "../components/movers";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import "../styles/css/p_shared_tabs.css";
 import "../styles/css/p_cost_mlai.css";
+import { coveredDays } from "../range_store";
 
 type MonthBar = ReturnType<typeof buildMonthBars>[number];
 // the invoice check's settle_days default: its last days are left out while the org views settle
@@ -284,7 +285,7 @@ export function ChangeBreakdownCard({ periodState, filters, maxCat, meta }: { pe
       ) : items ? (
         <React.Fragment>
           <CxBars ariaLabel={isSpend ? `Spend by ${lv.label.toLowerCase()}` : `Change by ${lv.label.toLowerCase()}`} items={breakdownBars(items, maxCat || 8, isSpend)} />
-          <div className="cx-moved-note">{isSpend ? `Total for the last ${filters.window} days.`
+          <div className="cx-moved-note">{isSpend ? `Total for the last ${coveredDays(filters.window)} days.`
             : "This period against the one just before it, same length. 25% up is over the warning line, 50% is critical."}</div>
         </React.Fragment>
       ) : <ChartNote state={state} label={lv.qid || "cost_period_over_period"} />}
@@ -696,7 +697,7 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
   const invoiceState = useFindingData("sf_cost_invoice_vs_metered", filters.window, acct);
   const alloc = useCostCenterAllocation(filters);
   const fById = (id: string) => (findings || []).find((f) => f.query_id === id) || null;
-  const range = (windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || "").split(",")[0] || `last ${filters.window} days`;
+  const range = (windowShortLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days) || "").split(",")[0] || `last ${coveredDays(filters.window)} days`;
 
   // Spend by day and kind, discounted once; $ when priced, else credits by kind (storage and transfer
   // have no credits). Every day of the window is in, so a day with no usage is a real 0, never skipped.
@@ -735,7 +736,7 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
   const mv = periodRows ? costMovers(periodRows, periodState.data.discount_pct) : null;
   const periodGap = periodState.phase !== "ready" ? undefined : !periodRows ? notAssessedText(periodState.data)
     : periodRows.length && periodRows.every((r: Row) => r.price_basis === "unpriced") ? NO_PRICE_READING
-    : periodRows.some((r: Row) => r.not_assessed_reason === "previous_window_not_covered") ? `The previous ${filters.window} days are not in this export.`
+    : periodRows.some((r: Row) => r.not_assessed_reason === "previous_window_not_covered") ? `The previous ${coveredDays(filters.window)} days are not in this export.`
     : "No previous period to compare.";
   const changePct = mv && mv.prev > 0 ? (mv.delta / mv.prev) * 100 : null;
   const risers = mv ? mv.all.filter((g) => g.delta > 0).sort((a, b) => b.delta - a.delta) : [];
@@ -790,7 +791,7 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
   const loadingAll = dayKindAgg.phase === "loading" || periodState.phase === "loading" || forecastState.phase === "loading";
   const lede = loadingAll ? "…" : spend == null ? (unpricedSpend ? NO_PRICE_LEDE : "Spend could not be assessed for this window.")
     : [`Spend was ${fmtMoney(spend, 0)} over the last ${daily ? daily.length : filters.window} days`,
-      changePct != null && mv ? `, ${changePct >= 0 ? "up" : "down"} ${fmtShare(Math.abs(changePct))} (${signedUsd(mv.delta)}) on the previous ${filters.window}` : "",
+      changePct != null && mv ? `, ${changePct >= 0 ? "up" : "down"} ${fmtShare(Math.abs(changePct))} (${signedUsd(mv.delta)}) on the previous ${coveredDays(filters.window)}` : "",
       ".",
       daily ? ` ${fmtInt(spikeDays.length)} of the ${fmtInt(daily.length)} days spiked` : "",
       projected != null ? `${daily ? ", and t" : " T"}he month is heading for ${fmtMoney(projected, 0)}.` : (daily ? "." : "")].join("");
@@ -817,11 +818,11 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
     <div className="sx-page">
       <KpiRow note="Spend is context. The change and the forecast are their own figures, never added to spend or waste.">
         <IssueTile label="Spend" loading={dayKindAgg.phase === "loading"}
-          headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${filters.window} days`} missingReason={notAssessedText(dayKindAgg.data)}
+          headline={spend != null ? fmtMoney(spend, 0) : null} unit={`last ${coveredDays(filters.window)} days`} missingReason={notAssessedText(dayKindAgg.data)}
           base={spend != null ? `${range}.${avg != null ? ` Daily average ${fmtMoney(avg, 0)}.` : ""}` : null}
           cause={`${mv ? `${fmtInt(mv.services)} services, metered` : "Metered"} at your effective $ per credit.${archiveLeftOut ? " Archive storage is not priced and is left out." : ""}`} onOpen={go("service")} openLabel="By service →" />
         <IssueTile label="Change" loading={periodState.phase === "loading"}
-          headline={changePct != null ? fmtChangePct(changePct) : null} unit={`vs previous ${filters.window} days`}
+          headline={changePct != null ? fmtChangePct(changePct) : null} unit={`vs previous ${coveredDays(filters.window)} days`}
           missingReason={periodGap}
           base={mv && changePct != null ? `${fmtMoney(mv.prev, 0)} → ${fmtMoney(mv.cur, 0)}, ${signedUsd(mv.delta)}.${riseShare != null ? ` ${fmtInt(topRisers.length)} services make up ${fmtShare(riseShare)} of the rise.` : ""}` : null}
           onOpen={() => scrollToAnchor("ct-movers")} openLabel="What moved spend ↓" />
@@ -842,7 +843,7 @@ export function CostTrendContent({ findings, filters, meta, maxCat, onVerdict, g
       <div className="cj-charts-2">
         <div id="ct-movers">
           <PatternCard title="What moved spend"
-            sub={`Change vs the previous ${filters.window} days, by service`}
+            sub={`Change vs the previous ${coveredDays(filters.window)} days, by service`}
             link="By service →" onLink={go("service") || null}>
             {mv && <div className="cx-moved-head"><span className="prev">{fmtMoney(mv.prev, 0)}</span><span className="prev" aria-hidden="true">→</span>
               <span className="cur">{fmtMoney(mv.cur, 0)}</span><span className={mv.delta >= 0 ? "up" : "down"}>{signedUsd(mv.delta)}</span>

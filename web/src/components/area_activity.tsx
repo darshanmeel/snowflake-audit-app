@@ -6,6 +6,7 @@
 import React from "react";
 import { ApActivityAccessLog } from "./access_log_page";
 import { fmtDayShort, fmtDuration, fmtInt, fmtMoney } from "../format";
+import { coveredDays } from "../range_store";
 import { numOrZero } from "./hooks";
 import { CsvButton } from "./csv";
 import { DrawerBus } from "./drawer";
@@ -550,7 +551,7 @@ function QueryDetail({ prof, shapes, level, name }: { prof: ReturnType<typeof us
   const list = levelRows(shapes.rows, level).filter(mine).filter((r) => r[rankCol] != null && numOrZero(r[rankCol]) <= 10)
     .sort((a, b) => numOrZero(a[rankCol]) - numOrZero(b[rankCol]));
   const cur = list.find((r) => String(r.shape_hash) === pick) || null;
-  const days = numOrZero(main.window_days) || 1;
+  const days = coveredDays(numOrZero(main.window_days)) || 1;
   const perDay = numOrZero(main.queries) / days;
   const pairWord = level === "table" ? "User" : "Table";
   return (

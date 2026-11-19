@@ -28,6 +28,7 @@ import { worstContract } from "../tabs/tab_money";
 import { dayKindOf, DAY_KINDS } from "../tabs/tab_overview";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 // ── shared: one check's rows, or the one line that says why there are none ──────────────────────
 interface CheckRows { rows: Row[] | null; disc: number; note: string | null; state: FetchState }
@@ -84,7 +85,7 @@ function useLede(p: ApPageProps, text: string | null) {
   React.useEffect(() => { if (p.setLede) p.setLede(text); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 function rangeOf(p: ApPageProps) {
-  return (windowShortLabel(p.meta && p.meta.as_of_date, p.filters.window, p.meta && p.meta.snapshot_days) || "").split(",")[0] || `the last ${p.filters.window} days`;
+  return (windowShortLabel(p.meta && p.meta.as_of_date, p.filters.window, p.meta && p.meta.snapshot_days) || "").split(",")[0] || `the last ${coveredDays(p.filters.window)} days`;
 }
 // The KPI row: max 4 cards, units on the number's baseline, never cut.
 function Tiles({ children }: { children?: React.ReactNode }) { return <KpiRow className="sx-kpi">{children}</KpiRow>; }
@@ -206,7 +207,7 @@ export function ApCostByService(p: ApPageProps) {
 
       <div className="cj-charts-2 cx-top">
         <div id="cs-where">
-          <PatternCard title="Where spend goes, by service" sub={ready ? `${usd0(total)} across ${fmtInt(live.length)} services · change vs the previous ${p.filters.window} days` : "This period"}>
+          <PatternCard title="Where spend goes, by service" sub={ready ? `${usd0(total)} across ${fmtInt(live.length)} services · change vs the previous ${coveredDays(p.filters.window)} days` : "This period"}>
             {!ready ? <Note text={svc.note || "– No priced service rows in this window."} /> : (
               <div>
                 <RankedTable ariaLabel="Spend by service, with change" head={["Service", "This period", "Spend", "Change"]} rows={serviceRows(services, acctPct, openSvc)} />

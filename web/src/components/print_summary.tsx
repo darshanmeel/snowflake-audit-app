@@ -5,6 +5,7 @@ import { BRAND_NAME } from "../api";
 import { fmtInt } from "../format";
 import type { Filters, Meta } from "../types";
 import { ranCountsOf } from "./primitives";
+import { coveredDays } from "../range_store";
 
 
 /** The Money page's printed header: account, as-of, rate and checks ran, then a four-line summary.
@@ -15,7 +16,7 @@ export function MoneyPrintHeader({ meta, filters, lines, priceText }: { meta: Me
   const nAccounts = filters.accountIdSet ? filters.accountIdSet.size : 0;
   const ran = ranCountsOf(meta);
   const partial = meta && meta.cost_cutoff && meta.cost_cutoff.partial_day;
-  const scope = [asOf ? `As of ${asOf}` : null, `last ${filters.window} days${partial ? " (today partial)" : ""}`,
+  const scope = [asOf ? `As of ${asOf}` : null, `last ${coveredDays(filters.window)} days${partial ? " (today partial)" : ""}`,
     nAccounts > 0 ? `${fmtInt(nAccounts)} account${nAccounts === 1 ? "" : "s"}` : null, priceText || null,
     ran ? `${fmtInt(ran.assessed)} of ${fmtInt(ran.total)} checks ran` : null].filter(Boolean).join(" -- ");
   return (

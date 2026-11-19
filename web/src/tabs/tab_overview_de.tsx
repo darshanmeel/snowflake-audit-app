@@ -15,6 +15,7 @@ import { CxCellBar, CxTable, fmtDur } from "../components/cx_d";
 import { withoutTotalRows } from "./tab_area";
 import { ChecksRanStrip, OV_CREDITS, OV_TOTAL_CREDITS, OV_USD, fillGaps, pickNum, sumPick } from "./tab_overview";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
+import { coveredDays } from "../range_store";
 
 type Sev = "critical" | "warn" | "ok" | "not_assessed" | "neutral";
 function sevOf(f: Finding | undefined): Sev {
@@ -35,7 +36,7 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
 }) {
   useNames();
   React.useEffect(() => { IgnoredFilterTracker.reset(); }, []);
-  const acct = filters.accountIds, win = filters.window;
+  const acct = filters.accountIds, win = filters.window, days = coveredDays(win);
   const byId: Record<string, Finding> = findingsById || {};
   const findingsReady = Object.keys(byId).length > 0;
   // Why a tile has no figure: the check is missing or did not run, its fetch says why, or it ran and found nothing.
@@ -140,18 +141,18 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
           headline={runs > 0 ? fmtShare(pctOf(failed, runs)) : null} unit="of runs"
           missingReason={why("sf_task_failures", failState, "no task ran in this window")}
           base={runs > 0 ? `${fmtInt(failed)} of ${fmtInt(runs)} runs${tfAff && tfAff.total ? `, across ${fmtInt(tfAff.flagged)} of ${fmtInt(tfAff.total)} ${tfAff.noun}` : ""}.` : null}
-          cause={runs > 0 ? `About ${fmtInt(Math.round(failed / Math.max(1, win)))} failed runs a day${fWorst && fWorst.value > 0 ? `; worst ${fmtDayShort(fWorst.day)}: ${fmtInt(fWorst.value)}` : ""}.` : null}
+          cause={runs > 0 ? `About ${fmtInt(Math.round(failed / Math.max(1, days)))} failed runs a day${fWorst && fWorst.value > 0 ? `; worst ${fmtDayShort(fWorst.day)}: ${fmtInt(fWorst.value)}` : ""}.` : null}
           {...sparkOf(fDays, fSpikes)}
           onOpen={goTasks("failures")} openLabel="Tasks › Failures →" />
         <IssueTile label="Median task duration" loading={!findingsReady || slowState.phase === "loading"} status={sevOf(byId.sf_task_duration_regression)}
-          headline={medianGrowth != null ? signed(medianGrowth) : null} unit={`vs previous ${fmtInt(win)} days`}
+          headline={medianGrowth != null ? signed(medianGrowth) : null} unit={`vs previous ${fmtInt(days)} days`}
           missingReason={why("sf_task_duration_regression", slowState, "no task ran in both periods")}
           base={taskBase ? `${fmtInt(slower.length)} of ${fmtInt(taskBase)} tasks got slower; ${fmtInt(twice)} of them by more than 2×.` : null}
           onOpen={goTasks("cost")} openLabel="Tasks › Cost & timing →" />
         <IssueTile label="Queued for a slot" loading={!findingsReady || qDay.phase === "loading"} status={sevOf(byId.query_queuing_waits)}
-          headline={qTotal != null ? fmtDur(qTotal) : null} unit={`in ${fmtInt(win)} days`}
+          headline={qTotal != null ? fmtDur(qTotal) : null} unit={`in ${fmtInt(days)} days`}
           missingReason={why("query_queuing_waits", qDay, "no queries in this window")}
-          base={qTotal != null ? `About ${fmtDur(qTotal / Math.max(1, win))} a day.` : null}
+          base={qTotal != null ? `About ${fmtDur(qTotal / Math.max(1, days))} a day.` : null}
           cause={qTop && qTotal != null && qTotal > 0 ? `${whNameId(qTop.id).name} (${qTop.id}) has ${fmtShare(pctOf(qTop.s, qTotal))} of it.` : null}
           {...sparkOf(qDays, qSpikes)}
           onOpen={() => goTo({ tab: "queries", subtab: "waiting" })} openLabel="Queries › Waiting →" />
@@ -160,23 +161,23 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
           missingReason={why(null, trendState, "no usage in this window")}
           base={perDay != null ? [credits != null ? `${fmtInt(Math.round(credits))} credits` : null,
             usd != null ? `${fmtMoney(usd, 0)}${unpricedNote ? ` (${unpricedNote})` : ""}` : null,
-            changePct != null ? `spend ${signed(changePct)} vs previous ${fmtInt(win)} days` : null].filter(Boolean).join(" · ") : null}
+            changePct != null ? `spend ${signed(changePct)} vs previous ${fmtInt(days)} days` : null].filter(Boolean).join(" · ") : null}
           cause={cSpikes.size ? `${fmtInt(cSpikes.size)} day${cSpikes.size === 1 ? "" : "s"} above the week before (dots).` : partialDay ? "Today is partial and left out." : null}
           {...sparkOf(fullDays, cSpikes)}
           onOpen={() => goTo({ tab: "cost" })} openLabel="Cost →" />
       </div>
 
-      <PatternCard title="Pipelines that fail" sub={`Share of each task's runs that failed · last ${fmtInt(win)} days · most failed first`}
+      <PatternCard title="Pipelines that fail" sub={`Share of each task's runs that failed · last ${fmtInt(days)} days · most failed first`}
         link="Tasks › Failures →" onLink={goTasks("failures")}>
         <TaskFailShares load={taskDays} meta={meta} filters={filters} n={6} onRow={goTasks("failures")} />
       </PatternCard>
 
-      <PatternCard title="Warehouses where queries queue" sub={`Time queries spent queued, idle share of billed time, compute spend · last ${fmtInt(win)} days · most queued first`}
+      <PatternCard title="Warehouses where queries queue" sub={`Time queries spent queued, idle share of billed time, compute spend · last ${fmtInt(days)} days · most queued first`}
         link="Warehouses › Load & scaling →" onLink={() => goTo({ tab: "warehouses", subtab: "load" })}>
         <WarehouseQueueTable load={load} meta={meta} filters={filters} n={6} onRow={() => goTo({ tab: "warehouses", subtab: "load" })} />
       </PatternCard>
 
-      <PatternCard title="Query patterns" sub={`Statements grouped by shape; the SQL text is never shown · most spend first · last ${fmtInt(win)} days`}
+      <PatternCard title="Query patterns" sub={`Statements grouped by shape; the SQL text is never shown · most spend first · last ${fmtInt(days)} days`}
         link={pat.shapes != null ? `All ${fmtInt(pat.shapes)} shapes →` : "Queries › Heavy →"} onLink={() => goTo({ tab: "queries", subtab: "heavy" })}>
         {pat.rows && pat.rows.length
           ? <QueryPatternTable rows={pat.rows} n={8} onOpen={() => goTo({ tab: "queries", subtab: "heavy", focusQueryId: "query_top_by_cost" })} />
@@ -208,7 +209,7 @@ function TaskFailShares({ load, meta, filters, n = 6, onRow }: {
         cells: [<NameId key="n" name={short(t.name)} id={t.id} />, <CxCellBar key="b" value={(100 * t.failed) / t.runs} max={100} />,
           <b key="p">{fmtShare(pctOf(t.failed, t.runs))}</b>, fmtInt(t.runs)],
       }))}
-      foot={<span>{`${fmtInt(failing.length)} of ${fmtInt(ran.length)} tasks that ran had a failed run. Each bar is the whole ${fmtInt(filters.window)} days, so a task that fails once a month no longer looks as bad as one that fails most runs.`}</span>} />
+      foot={<span>{`${fmtInt(failing.length)} of ${fmtInt(ran.length)} tasks that ran had a failed run. Each bar is the whole ${fmtInt(coveredDays(filters.window))} days, so a task that fails once a month no longer looks as bad as one that fails most runs.`}</span>} />
   );
 }
 
