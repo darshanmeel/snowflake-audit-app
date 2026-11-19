@@ -34,7 +34,8 @@ from app.core import reasons as app_reasons  # noqa: E402
 from app.core import registry as app_registry  # noqa: E402
 from tools.export_shared import (  # noqa: E402
     QUERY_FEED_SCANS, _item_sql, _literal, account_privileges, error_code, fallback_blocked, has_monitor_usage,
-    info_schema_db, normalise, not_assessed_rows, query_feed_gap, rate_sheet_sql, row_cap, run_query_feed,
+    info_schema_db, normalise, not_assessed_rows, query_feed_gap, rate_sheet_sql, row_cap, run_cost,
+    run_cost_lines, run_query_feed,
     run_shims, shim_gap_note, shims_in, short,
 )
 from tools.common import (  # noqa: E402
@@ -1006,6 +1007,7 @@ def _timing_lines(manifest: dict, top: int = 20) -> list[str]:
               "|---|---|---|---|"]
     for q, s, f in sorted(ran, key=lambda r: -r[1])[:top]:
         lines.append(f"| {q} | {s:.0f} | {f['status']} | {s / check_s:.0%} |")
+    lines += run_cost_lines(manifest.get("run_cost"), (manifest.get("pricing") or {}).get("credit_price_usd"))
     return lines + ["", "## Checks", ""]
 
 
@@ -1302,6 +1304,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     for f in [pool.submit(run_one, q, t) for q, t in checks.items()]:
                         f.result()
         finally:
+            session_ids = [getattr(conn, "session_id", None)] + [getattr(c, "session_id", None) for c in extra_conns]
             for c in extra_conns:
                 try:
                     c.close()
@@ -1334,6 +1337,11 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             except Exception as exc:  # noqa: BLE001 -- a missing dim falls back to the loader's stub
                 print(f"warning: dim {name} failed: {str(exc)[:200]}", file=sys.stderr)
         lap("dims")
+        # Last, so it sees every statement of this run: INFORMATION_SCHEMA has no lag.
+        step("reading what this run cost")
+        cost = run_cost(cur, ctx.get("info_schema_db") or info_schema_db(cur), now, app_config.query_source(),
+                        session_ids)
+        lap("run_cost")
     finally:
         conn.close()
 
@@ -1365,6 +1373,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "dims": {"available": dims_ok},
         "tag_sources": {"available": tag_sources_ok, "failed": tag_sources_failed, "truncated": tag_sources_cut},
         # This run only: a resumed export's kept checks keep the seconds of the run that did them.
+        "run_cost": cost,
         "timings": {"workers": workers, "wall_s": round(time.monotonic() - run_started, 1), "phases": phases,
                     "worker_sign_ins_s": round(sum(sign_ins), 1), "resumed_checks": len(kept)},
     }

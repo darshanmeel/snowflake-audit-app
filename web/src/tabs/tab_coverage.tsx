@@ -168,6 +168,7 @@ function GrantLine({ text }: { text: string }) {
 
 // What running this audit itself cost, from cost_audit_self_usage (coverage-only: that check emits
 // no status column). Spend, kept apart from the account's own figures.
+// ACCOUNT_USAGE lags, so the run that made this export is not in it: report.md has that run's cost.
 function AuditSelfCost({ filters }: { filters: Filters }) {
   const state = useFindingData("cost_audit_self_usage", filters.window, filters.accountIds);
   const rows: Row[] | null = state.phase === "ready" && state.outcome === "ok_rows" ? state.data!.rows : null;
@@ -186,7 +187,7 @@ function AuditSelfCost({ filters }: { filters: Filters }) {
   const queries = rows ? sumBy(rows, "matched_statement_count") : null;
   return (
     <div className="cv-audit">
-      <div className="cv-audit-value">{value || "–"}{value && value !== "…" && <span className="cv-audit-unit">for this export</span>}</div>
+      <div className="cv-audit-value">{value || "–"}{value && value !== "…" && <span className="cv-audit-unit">earlier audit runs in this window</span>}</div>
       {why && <div className="cv-audit-line">{why}</div>}
       {rows && rows.length > 0 && <div className="cv-audit-line">{`${fmtInt(numOrZero(queries))} quer${numOrZero(queries) === 1 ? "y" : "ies"} on ${plural(rows.length, "warehouse")}.`}</div>}
     </div>

@@ -10,8 +10,9 @@
 --   date
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: One row = one warehouse this export's own statements ran on in :period_days.
---   matched_statement_count/matched_duration_secs are this export's own statements and their
+-- read_this: One row = one warehouse the audit's own statements ran on in :period_days, from
+--   earlier runs: ACCOUNT_USAGE lags, so the run that makes this export is not in it (report.md has its cost).
+--   matched_statement_count/matched_duration_secs are those statements and their
 --   runtime; warehouse_all_duration_secs is every statement's runtime on that warehouse in the same
 --   window, so matched_share_pct shows how much of the warehouse's traffic was this audit.
 --   est_audit_usd_list apportions the warehouse's whole list-price spend by that share - a runtime-

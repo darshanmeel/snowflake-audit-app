@@ -898,6 +898,90 @@ def run_shims(cur, ctx: dict, views: list[str], shims: dict[str, tuple[dict, str
             ctx["shim_gaps"][view] = f"{lost[view]} of {len(items)} ({kinds}) could not be read: {errs[0]}"
     print(f"INFORMATION_SCHEMA stand-ins: {len(ctx['shim_ids'])} of {len(views)} ran, "
           f"{time.monotonic() - started:.1f}s", flush=True)
+
+
+# Standard credits per hour by QUERY_HISTORY's WAREHOUSE_SIZE (upper case, dashes and spaces dropped).
+_SIZE_CREDITS = {"XSMALL": 1, "SMALL": 2, "MEDIUM": 4, "LARGE": 8, "XLARGE": 16, "XXLARGE": 32,
+                 "2XLARGE": 32, "X2LARGE": 32, "XXXLARGE": 64, "3XLARGE": 64, "X3LARGE": 64,
+                 "4XLARGE": 128, "X4LARGE": 128, "5XLARGE": 256, "X5LARGE": 256, "6XLARGE": 512, "X6LARGE": 512}
+RUN_COST_LIMIT = 10000  # QUERY_HISTORY_BY_USER's most rows
+
+
+def _busy_seconds(spans: list) -> float:
+    """Seconds covered by the union of (start, end) spans: statements running side by side count once."""
+    total, end = 0.0, None
+    for s, e in sorted(spans):
+        if end is None or s > end:
+            total += (e - s).total_seconds()
+            end = e
+        elif e > end:
+            total += (e - end).total_seconds()
+            end = e
+    return total
+
+
+def run_cost(cur, db: str | None, since: dt.datetime, query_tag: str, session_ids: list) -> dict:
+    """This run's own statements, read at the end from INFORMATION_SCHEMA, which has no lag (ACCOUNT_USAGE
+    has up to 45 min, so cost_audit_self_usage never sees the run in progress). Never fails the export."""
+    if not db:
+        return {"error": "no database to call INFORMATION_SCHEMA from"}
+    ids = [int(i) for i in session_ids if i is not None]
+    sql = ("SELECT warehouse_name, warehouse_size, cluster_number, start_time, end_time, credits_used_cloud_services "
+           f"FROM TABLE({_ident(db)}.INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER("
+           f"END_TIME_RANGE_START => TO_TIMESTAMP_LTZ({_literal(since.strftime('%Y-%m-%d %H:%M:%S +0000'))}), "
+           f"RESULT_LIMIT => {RUN_COST_LIMIT})) WHERE query_tag = {_literal(query_tag)}"
+           + (f" AND session_id IN ({', '.join(map(str, ids))})" if ids else ""))
+    spans: dict = {}
+    count: dict = {}
+    cloud = 0.0
+    try:
+        cur.execute(sql)
+        rows = cur.fetchall()
+        for wh, size, cluster, start, end, cs in rows:
+            cloud += float(cs or 0)
+            if wh and start and end:
+                spans.setdefault((wh, size or "", cluster), []).append((start, end))
+                count[wh] = count.get(wh, 0) + 1
+    except Exception as exc:  # noqa: BLE001 -- the run's cost is a note, never a failed export
+        return {"error": short(exc, 200)}
+    warehouses: dict = {}
+    for (wh, size, _), sp in spans.items():
+        secs = _busy_seconds(sp)
+        rate = _SIZE_CREDITS.get(re.sub(r"[-\s]", "", str(size)).upper())
+        w = warehouses.setdefault(wh, {"warehouse": wh, "size": size, "statements": count[wh],
+                                       "busy_s": 0.0, "est_credits": 0.0})
+        w["busy_s"] = round(w["busy_s"] + secs, 1)
+        w["est_credits"] = None if rate is None or w["est_credits"] is None else w["est_credits"] + secs / 3600 * rate
+    for w in warehouses.values():
+        w["est_credits"] = None if w["est_credits"] is None else round(w["est_credits"], 4)
+    return {"statements": len(rows), "at_limit": len(rows) >= RUN_COST_LIMIT, "sessions": len(ids),
+            "no_warehouse": len(rows) - sum(count.values()), "cloud_services_credits": round(cloud, 4),
+            "warehouses": sorted(warehouses.values(), key=lambda w: -w["busy_s"])}
+
+
+def run_cost_lines(cost: dict | None, credit_price: float | None) -> list[str]:
+    """report.md: what this run itself cost, from run_cost()."""
+    lines = ["", "### This run's own cost", ""]
+    if not cost:
+        return lines + ["not read (an older export)"]
+    if cost.get("error"):
+        return lines + [f"could not read INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER: {cost['error']}"]
+    whs = cost.get("warehouses") or []
+    credits = [w["est_credits"] for w in whs]
+    total = None if None in credits else sum(credits)
+    usd = f" = ${total * credit_price:,.2f}" if total is not None and credit_price is not None else ""
+    lines += [f"statements: {'at least ' if cost.get('at_limit') else ''}{cost['statements']} in "
+              f"{cost.get('sessions') or '?'} sessions ({cost.get('no_warehouse', 0)} ran without a warehouse)",
+              "warehouse: " + (f"~{total:.2f} credits{usd}" if total is not None else "a size without a known rate")
+              + " (busy time x the size's standard rate; others on the same warehouse make it lower, "
+              "the idle time before auto-suspend higher)",
+              f"cloud services: {cost.get('cloud_services_credits', 0):.4f} credits before the 10% adjustment "
+              "(usually billed at $0)"]
+    if whs:
+        lines += ["", "| warehouse | size | statements | busy | est. credits |", "|---|---|---|---|---|"]
+        lines += [f"| {w['warehouse']} | {w['size']} | {w['statements']} | {w['busy_s'] / 60:.1f} min | "
+                  f"{'-' if w['est_credits'] is None else format(w['est_credits'], '.2f')} |" for w in whs]
+    return lines
 # ---- end of shared ----
 
 
@@ -1325,6 +1409,7 @@ def render_report(manifest: dict) -> str:
               f"timed out ({manifest.get('statement_timeout_s')} s): {len(timeouts)}" + (" -- " + ", ".join(timeouts) if timeouts else ""),
               "", "| slowest checks | seconds | status | share of check time |", "|---|---|---|---|"]
     lines += [f"| {q} | {sec:.0f} | {f['status']} | {sec / check_s:.0%} |" for q, sec, f in ran[:20]]
+    lines += run_cost_lines(manifest.get("run_cost"), pricing.get("credit_price_usd"))
     lines += ["", "## All checks", "", "| check | status | rows | seconds | error |", "|---|---|---|---|---|"]
     for qid, f in entries:
         lines.append(f"| {qid} | {f['status']} | {f.get('exported_rows')} | {f.get('duration_s')} | {_md(f.get('error'))} |")
@@ -1556,6 +1641,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             except Exception as exc:  # noqa: BLE001 -- the app falls back to a stub
                 dims_failed[name] = str(exc)[:300]
                 print(f"warning: dim {name} failed: {short(exc, 200)}", file=sys.stderr)
+        # Last, so it sees every statement of this run: INFORMATION_SCHEMA has no lag.
+        cost = None if stopped else run_cost(cur, ctx.get("info_schema_db") or info_schema_db(cur), now,
+                                             defaults["query_tag"], [getattr(conn, "session_id", None)])
     finally:
         try:
             conn.close()
@@ -1585,6 +1673,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "findings": dict(sorted(findings.items())),
         "dims": {"available": dims_ok}, "dims_failed": dims_failed, "stopped_early": stopped,
         "tag_sources": {"available": tags_ok, "failed": tags_failed, "truncated": tags_cut},
+        "run_cost": cost,
         "timings": {"workers": 1, "wall_s": round(time.monotonic() - run_started, 1)},
     }
     manifest = mask_folder(work, mask, mask_salt, manifest)
