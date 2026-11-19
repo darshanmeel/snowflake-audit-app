@@ -5,6 +5,7 @@
 // and Overview show (meta.checks_ran, read through ranCountsOf in primitives.tsx).
 import { FixCopyButton } from "../components/fixcopy_button";
 import React from "react";
+import { SplitBar } from "../components/cx_a";
 import { Api } from "../api";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { numOrZero, sumBy, useFindingData } from "../components/hooks";
@@ -446,6 +447,17 @@ export function CoverageCouldntPanel({ allFindingsIndex, goTo, meta, onVerdict }
         </SummaryTileRow>
       </div>
       {error && <div className="honest-card error"><div className="h-title">Could not read coverage</div><div className="h-note">Couldn't read the list of checks that did not run from this export.</div></div>}
+      {groups.length > 1 && (
+        <div className="card cv-card">
+          <div className="card-title">Why checks did not run</div>
+          <div className="cxd-card-sub">{`${fmtInt(notOk.length)} checks, by reason · the biggest share is the one change that brings most checks back`}</div>
+          <SplitBar ariaLabel="Checks not run, by reason" parts={[...groups.reduce((m, g) => m.set(String(g.label || "other"), (m.get(String(g.label || "other")) || 0) + g.checks.length), new Map<string, number>())]
+            .sort((x, y) => y[1] - x[1]).map(([label, n], i) => ({
+            key: label, label, value: n, sub: plural(n, "check"),
+            color: ["var(--st-na)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)"][i] || "var(--c-other)",
+          }))} />
+        </div>
+      )}
       {merged.length > 0 && (
         <div className="card cv-card">
           <div className="cxd-card-head">

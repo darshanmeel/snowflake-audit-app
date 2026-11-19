@@ -21,6 +21,7 @@ import { partialBarKeys, scrollToAnchor, windowShortLabel } from "./overview_til
 import { rowLabelOf, withoutTotalRows } from "../tabs/tab_area";
 import { DrawerBus, useDrawer } from "./drawer";
 import { IssueTile, StackedShareBar, DayKindTimeline, statusBarColor, WeekHourHeatmap, emptyWeekHourGrid, fmtShare, pctOf } from "./blocks";
+import { Columns, Scatter } from "./charts_more";
 import type { ShareItem, ShareSegment, StatusBarItem, WeekHourGrid } from "./blocks";
 import { ClusterDots } from "./blocks_2";
 import { SUSPEND_BANDS, TopOffenders, suspendText } from "./wh_idle_detail";
@@ -350,6 +351,7 @@ function WhIdle(p: ApPageProps) {
       <div id="ac-offenders">
         <WPanel p={p} src={idle} title="Top 5 offenders" subtitle={`${priced ? "By idle cost" : "By idle time"} · each bar is that warehouse's own running hours, split busy / idle · auto-suspend options are estimates over ${fmtInt(coveredDays(p.filters.window))} days, each on its own`}>
           {perWh && <TopOffenders items={offenders} disc={tDisc} windowDays={coveredDays(p.filters.window)} />}
+          <IdleDayHour p={p} />
           {perWh && (
             <BusyIdleBars skip={5} n={5} priced={priced}
               items={ranked.map((w) => ({
@@ -1576,10 +1578,13 @@ function QEfficiency(p: ApPageProps) {
         <div id="ac-eff-compile">
           <Panel p={p} src={comp} title="Compile time dominates" subtitle="Share of each warehouse's runs where compiling took longer than running">
             {compWh.length ? (
-              <CxTableD aria="Compile time dominates, by warehouse" n={8} noun="warehouses"
-                cols={[{ label: "Warehouse", width: "38%" }, { label: "Share of runs", cls: "c-bar" }, { label: "", num: true }, { label: "Runs", num: true }]}
-                rows={compWh.map((w) => ({ key: w.key, status: flagDot(w.status) || "", cells: [w.name, <CxCellBar key="b" value={w.part} max={w.whole} />, <b key="p">{fmtShare(pctOf(w.part, w.whole))}</b>, `${fmtInt(w.part)} of ${fmtInt(w.whole)}`] }))}
-                foot={<span>Many small statements: batch them, or move them off the warehouse.</span>} />
+              // Shares sit together near 100% on most accounts: the runs axis shows which warehouses matter.
+              <>
+                <Scatter ariaLabel="Compile time dominates, by warehouse" xLabel="Runs" yLabel="Compile-heavy share of runs, %"
+                  items={compWh.map((w) => ({ name: w.name, x: w.whole, y: pctOf(w.part, w.whole) ?? 0, size: w.part, category: flagDot(w.status) ? "flagged" : "ok" }))}
+                  valueFmt={(v) => fmtInt(v)} height={240} />
+                <div className="chart-note-oneline">Many small statements: batch them, or move them off the warehouse.</div>
+              </>
             ) : <div className="chart-note-oneline">{`None in ${rangeOf(p) || "this window"}.`}</div>}
           </Panel>
         </div>
@@ -1945,6 +1950,38 @@ function weekHourGrid(allGroups: { key: any[]; value: number }[], partGroups: { 
     grid[d][h] = cell(part.get(k(g)) || 0, numOrZero(g.value));
   });
   return grid;
+}
+
+/** Idle against running $ per day (steady idle is a setting, spikes are a job), then the idle share by
+ * weekday and hour (idle every night or every weekend is an auto-suspend fix). */
+function IdleDayHour({ p }: { p: ApPageProps }) {
+  const ID = "sf_cost_warehouse_idle_credits_daily";
+  const runAgg = useAgg(p, ID, ["usage_date"], "sum", "est_compute_usd_list");
+  const idleAgg = useAgg(p, ID, ["usage_date"], "sum", "est_idle_context_usd_list");
+  const allHour = useAgg(p, ID, ["day_of_week", "hour_of_day"], "sum", "compute_credits");
+  const idleHour = useAgg(p, ID, ["day_of_week", "hour_of_day"], "sum", "idle_credits");
+  const disc = runAgg.state.data ? numOrZero(runAgg.state.data.discount_pct) : 0;
+  const byDay = (s: Src) => new Map((groupsOf(s) || []).map((g) => [String(g.key[0]).slice(0, 10), numOrZero(g.value) * (1 - disc)]));
+  const run = byDay(runAgg), idl = byDay(idleAgg);
+  const days = [...run.keys()].sort();
+  const series = days.length ? [
+    { id: "busy", name: "Ran queries", values: days.map((d) => Math.max((run.get(d) || 0) - (idl.get(d) || 0), 0)) },
+    { id: "idle", name: "Idle", values: days.map((d) => idl.get(d) || 0) },
+  ] : null;
+  const ag = groupsOf(allHour), ig = groupsOf(idleHour);
+  const grid = ag ? weekHourGrid(ag, ig, (part, all) => (all > 0 ? (100 * part) / all : null)) : null;
+  return (
+    <div className="cj-charts-2 cx-top">
+      <Panel p={p} src={runAgg} title="Idle and busy warehouse spend by day"
+        subtitle="Spend per day, busy and idle by the hour's billing (short queries and resume minimums count as idle here, so it reads above the waste figure) · steady idle is a setting, a spike is a job">
+        {series && <Columns days={days} series={series} n={2} dollarAxis unitLabel="$ / day" ariaLabel="Idle and busy warehouse spend by day" />}
+      </Panel>
+      <HourPanel p={p} src={allHour} title="When warehouses sit idle" subtitle="Share of each hour's warehouse credits that ran no query · weekday × hour, UTC">
+        {grid && <WeekHourHeatmap grid={grid} max={100} ariaLabel="Idle share by weekday and hour" legendLow="busy" legendHigh="idle"
+          tip={(wd, h, v) => `${wd} ${String(h).padStart(2, "0")}:00 UTC · ${v == null ? "no billing" : `${fmtShare(v)} idle`}`} />}
+      </HourPanel>
+    </div>
+  );
 }
 
 /** A Panel whose hour columns may be missing from an older export: says so instead of the raw error. */

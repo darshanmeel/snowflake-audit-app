@@ -17,6 +17,7 @@ import { scrollToAnchor, windowShortLabel } from "./overview_tile";
 import { TaskFocus } from "./names";
 import { CauseSplitBar, IssueTile, StackedShareBar, StatusBars, fmtShare, pctOf } from "./blocks";
 import type { IssueTileProps, StatusBarItem } from "./blocks";
+import { Scatter } from "./charts_more";
 import { CxBarRows, CxCellBar, CxChip, CxDotLegend, CxDumbbell, CxEyebrow, CxMissing, CxObjName, CxRanked, CxStat, CxStrip, CxSwatches, CxTable as CxTableE, CxTrackRows, rankTally, scheduleText } from "./cx_e";
 import type { CxBarRow, CxRankItem } from "./cx_e";
 import { TaskRunGrid, useTaskRunDays } from "./run_blocks";
@@ -482,6 +483,16 @@ export function PlTasksCost(p: ApPageProps) {
             [`${pctText(r.late_pct)} of runs late`, START_CAUSE[String(r.main_cause)] || null].filter(Boolean).join(" · "))).sort((x, y) => y.value - x.value);
           return rows.length ? <CxBarRows rows={rows} ariaLabel="Late task starts by task" />
             : <Note>{`No task started late in the last ${fmtInt(coveredDays(p.filters.window))} days.`}</Note>;
+        }}
+      </XCard>
+      <XCard c={rt} open={open("sf_task_run_times")} title="Run time against runs" subtitle={`One dot per task · average run time vs completed runs in the last ${win} · top right costs most time · colour: had a failed run or not`}>
+        {(c) => {
+          const items = c.rows.filter((r) => numOrZero(r.runs) > 0 && r.avg_run_s != null).map((r) => ({
+            // the task's own name only: the database and schema crowd the plot (the table below has them)
+            name: String(r.task_name || String(r.task_full_name || "").split(".").pop() || "(no name)"), x: numOrZero(r.runs), y: numOrZero(r.avg_run_s),
+            size: numOrZero(r.total_run_s), category: numOrZero(r.failed_runs) > 0 ? "had a failed run" : "no failure",
+          }));
+          return items.length > 1 ? <Scatter items={items} xLabel="Completed runs" yLabel="Average run time, s" valueFmt={(v) => fmtInt(v)} height={240} ariaLabel="Task run time against runs" /> : null;
         }}
       </XCard>
       <XCard c={rt} open={open("sf_task_run_times")} title="Tasks by run time" subtitle={`completed runs in the last ${win} · Snowflake's own tasks left out · click a task for its panel`}>
