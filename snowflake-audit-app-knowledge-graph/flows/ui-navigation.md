@@ -31,7 +31,7 @@ flowchart TD
 - A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1028-1033`, `web/src/components/tab_registry.tsx:574-588`).
 - A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:711-715`). Changing area or sub-tab closes the drawer (`primitives.tsx:704-709`).
 - AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:659-661`).
-- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:509-512`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:26-102`, registered at `web/src/tabs/tab_area.tsx:495`). Waste, Coverage and Access log have no Summary.
+- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:509-512`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:26-108`, registered at `web/src/tabs/tab_area.tsx:495`). Waste, Coverage and Access log have no Summary.
 - Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:557-569`).
 
 ## Shell (every ready screen)
