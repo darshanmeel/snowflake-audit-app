@@ -2198,7 +2198,9 @@
       "fix_sql": null,
       "reads": [
         "SHOW SNOWFLAKE.CORE.BUDGET INSTANCES IN ACCOUNT",
-        "SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY"
+        "SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE",
+        "SNOWFLAKE.ACCOUNT_USAGE.DATA_TRANSFER_HISTORY"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; the SNOWFLAKE.BUDGET_VIEWER application role",
       "params": [
@@ -2220,7 +2222,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one ACCOUNT row plus one row per custom budget. Resource monitors only cap warehouses; budgets are Snowflake's only guard that also notifies on serverless spend (tasks, Snowpipe, clustering, Cortex, replication, ...). serverless_credits is the account's non-warehouse credits in the window (METERING_HISTORY, service types other than WAREHOUSE_METERING*). custom_budgets counts budget instances besides the account root budget.",
+      "read_this": "one ACCOUNT row plus one row per custom budget. Resource monitors only cap warehouses; budgets are Snowflake's only guard that also notifies on serverless spend (tasks, Snowpipe, clustering, Cortex, replication, ...). serverless_credits is the account's non-warehouse credits billed in the window (METERING_DAILY_HISTORY, service types other than WAREHOUSE_METERING*), each priced at its service's rate as on the Cost pages (AI credits at the AI price). custom_budgets counts budget instances besides the account root budget.",
       "healthy": "status = OK when at least one custom budget exists, or serverless spend is under warn_usd.",
       "investigate_if": "WARN when there is no custom budget and serverless spend >= warn_usd; CRITICAL when there is none and it is >= crit_usd.",
       "actions": [
