@@ -914,6 +914,10 @@ export function ApCostBudgets(p: ApPageProps) {
   });
   const hiddenV = [...hiddenKeys.values()].reduce((s, v) => s + v, 0);
   const seen = mCov.hidden ? ` the role can see` : "";
+  // The check's own count and $ (as on Summary, Actions and All findings): flagged of all warehouses, flagged $ of all spend.
+  const monA = monF && monF.affected, monM = monF && monF.money;
+  const own = monA && monM && monM.usd != null && monM.usd_flagged != null && asUsd ? { a: monA, flaggedUsd: numOrZero(monM.usd_flagged), allUsd: numOrZero(monM.usd) } : null;
+  const smallNoCap = noCap.filter((w) => w.status === "OK").length;
 
   // Monitors and their quota this cycle.
   const pRows = (proj.rows || []).filter((r) => numOrZero(r.credit_quota) > 0);
@@ -934,7 +938,7 @@ export function ApCostBudgets(p: ApPageProps) {
   const serverlessText = serverless != null ? usd0(serverless) : "– (not priced)";
 
   const lede = busy(mon) ? "…" : whList.length
-    ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)} warehouses${seen} have no monitor that suspends them; they spent ${fmt(noCapV)}, ${fmtShare(pctOf(noCapV, whTotal))} of ${mCov.hidden ? "their" : "warehouse"} compute.${mCov.hidden ? ` ${fmtInt(mCov.hidden)} more warehouses (${fmt(hiddenV)}) could not be checked.` : ""}${pRows.length ? ` ${fmtInt(early.length)} of ${fmtInt(pRows.length)} monitors will hit their quota before the reset.` : ""}`
+    ? `${own ? `${fmtInt(own.a.flagged)} of ${fmtInt(own.a.total)} warehouses spend with no monitor that suspends them: ${usd0(own.flaggedUsd)} of ${usd0(own.allUsd)}.${smallNoCap ? ` ${fmtInt(smallNoCap)} more spent too little to flag.` : ""}` : `${fmtInt(noCap.length)} of ${fmtInt(whList.length)} warehouses${seen} have no monitor that suspends them; they spent ${fmt(noCapV)}, ${fmtShare(pctOf(noCapV, whTotal))} of ${mCov.hidden ? "their" : "warehouse"} compute.`}${mCov.hidden ? ` ${fmtInt(mCov.hidden)} more warehouses (${fmt(hiddenV)}) could not be checked.` : ""}${pRows.length ? ` ${fmtInt(early.length)} of ${fmtInt(pRows.length)} monitors will hit their quota before the reset.` : ""}`
     : null;
   useLede(p, lede);
 
@@ -942,9 +946,13 @@ export function ApCostBudgets(p: ApPageProps) {
     <div className="sx-page">
       <Tiles>
         <IssueTile label="No suspending monitor" loading={busy(mon)} status={sevOf(monF)}
-          headline={whList.length ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)}` : null} unit={`warehouses${seen}`} missingReason={why(mon) || "no warehouses"}
-          base={whList.length ? `${fmt(noCapV)} of ${fmt(whTotal)} spend on ${mCov.hidden ? "the warehouses the role can see" : "warehouses"} · ${fmtShare(pctOf(noCapV, whTotal))}${mCov.hidden ? ` · ${fmtInt(mCov.hidden)} more not visible, ${fmt(hiddenV)}` : ""}` : null}
-          cause="No monitor can suspend them; a notify-only monitor stops nothing." onOpen={() => scrollToAnchor("cb-nocap")} openLabel="By warehouse ↓" />
+          headline={!whList.length ? null : own ? `${fmtInt(own.a.flagged)} of ${fmtInt(own.a.total)}` : `${fmtInt(noCap.length)} of ${fmtInt(whList.length)}`}
+          unit={own ? "warehouses" : `warehouses${seen}`} missingReason={why(mon) || "no warehouses"}
+          base={!whList.length ? null : own
+            ? `${usd0(own.flaggedUsd)} of ${usd0(own.allUsd)} spend in scope · ${fmtShare(pctOf(own.flaggedUsd, own.allUsd))}${mCov.hidden ? ` · ${fmtInt(mCov.hidden)} not visible to the role, ${fmt(hiddenV)}` : ""}`
+            : `${fmt(noCapV)} of ${fmt(whTotal)} spend on ${mCov.hidden ? "the warehouses the role can see" : "warehouses"} · ${fmtShare(pctOf(noCapV, whTotal))}${mCov.hidden ? ` · ${fmtInt(mCov.hidden)} more not visible, ${fmt(hiddenV)}` : ""}`}
+          cause={`${smallNoCap ? `${fmtInt(smallNoCap)} more ${smallNoCap === 1 ? "has" : "have"} no cap but spent too little to flag. ` : ""}A notify-only monitor stops nothing.`}
+          onOpen={() => scrollToAnchor("cb-nocap")} openLabel="By warehouse ↓" />
         <IssueTile label="Monitors over quota by the reset" loading={busy(proj)} status={sevOf(projF)}
           headline={proj.rows && pRows.length ? `${fmtInt(early.length)} of ${fmtInt(pRows.length)}` : null} unit="monitors"
           missingReason={proj.rows && !pRows.length && proj.state.outcome !== "ok_empty_filters" ? "No monitor has a credit quota." : why(proj) || "no monitor with a quota"}
@@ -988,7 +996,7 @@ export function ApCostBudgets(p: ApPageProps) {
 
       <div className="cj-charts-2 cx-top">
         <div id="cb-nocap">
-          <PatternCard title="Warehouses with no suspending monitor, by spend" sub={whList.length ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)} warehouses · ${fmt(noCapV)} in ${rangeOf(p)}` : "By spend"}>
+          <PatternCard title="Warehouses with no suspending monitor, by spend" sub={whList.length ? `${fmtInt(noCap.length)} of ${fmtInt(whList.length)} warehouses the role can see${own ? `, ${fmtInt(own.a.flagged)} flagged` : ""} · ${fmt(noCapV)} in ${rangeOf(p)}` : "By spend"}>
             {!mon.rows ? <Note text={mon.note || "–"} /> : (
               <DrillTable aria="Warehouses with no resource monitor cap" n={9} empty="Every warehouse has a monitor that can suspend it."
                 cols={[{ label: "Warehouse" }, { label: "", width: "minmax(60px, 1fr)" }, { label: "Spend", num: true, width: "auto" }, { label: "Monitor", width: "minmax(70px, auto)" }]}

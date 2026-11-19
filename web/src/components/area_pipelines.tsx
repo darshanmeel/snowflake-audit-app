@@ -225,9 +225,11 @@ export function PlTasksFailures(p: ApPageProps) {
           if (runs <= 0) return null;
           const now = c.rows.filter(failingNow).length;
           const n = counts(c, "tasks");
+          // "Had a failed run" is the Overview's count; "flagged" is the check's (and Actions'): both named.
+          const anyFail = c.rows.filter((r) => numOrZero(r.failed_runs) > 0).length;
           return {
             headline: fmtShare(pctOf(failed, runs)), unit: "of runs",
-            base: `${fmtInt(failed)} of ${fmtInt(runs)} runs. ${fmtInt(n.flagged)}${ofPop(n)}; ${fmtInt(now)} failing now.`,
+            base: `${fmtInt(failed)} of ${fmtInt(runs)} runs. ${fmtInt(anyFail)}${ofPop(n)} had a failed run; ${fmtInt(n.flagged)} flagged, ${fmtInt(now)} failing now.`,
             cause: topErr ? `Error ${topErr[0]} is ${fmtShare(pctOf(topErr[1], failed))} of failed runs.` : undefined,
             status: now > 0 ? "critical" : tileStatus(c.rows),
           };

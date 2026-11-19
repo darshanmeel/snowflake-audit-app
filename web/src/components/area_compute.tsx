@@ -259,12 +259,15 @@ function WhIdle(p: ApPageProps) {
   const tuneRows = rowsOf(tune);
   const tDisc = discOf(tune);
   const tuneBy = new Map((tuneRows || []).map((r) => [`${r.account_id ?? ""}|${r.warehouse_id}`, r]));
+  // A warehouse missing from SHOW WAREHOUSES has an unknown setting, never "off": the tile above counts only those it saw.
+  const cfgKeys = new Set((cfgAll || []).map(whKey));
   const offenders: Offender[] = ranked.map((w) => {
     const r0 = w.rows[0] || {};
     const t = tuneBy.get(`${r0.account_id ?? ""}|${r0.warehouse_id}`) || null;
     return {
       key: whKey(r0), id: r0.warehouse_id, name: w.name, size: (t && t.warehouse_size) || r0.warehouse_size || null,
       autoSuspendS: t && t.auto_suspend_s != null ? numOrZero(t.auto_suspend_s) : r0.auto_stop_minutes != null ? numOrZero(r0.auto_stop_minutes) * 60 : null,
+      suspendSeen: (t != null && t.auto_suspend_s != null) || r0.auto_stop_minutes != null || cfgKeys.has(whKey(r0)),
       busyMin: w.busy, idleMin: w.idle, spendUsd: priced ? w.spend : null,
       busyUsd: priced ? Math.max(w.spend - w.idleUsd, 0) : null, idleUsd: priced ? w.idleUsd : null, status: worstStatus(w.rows), tune: t,
     };

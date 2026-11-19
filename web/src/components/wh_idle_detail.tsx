@@ -208,7 +208,7 @@ function OptionsGrid({ t, disc, windowDays, compact, capMin, capUsd }: { t: Row;
 // ═══════════════════════ Top 5 offenders ═══════════════════════
 
 export interface Offender {
-  key: string; id: any; name: string; size: string | null; autoSuspendS: number | null;
+  key: string; id: any; name: string; size: string | null; autoSuspendS: number | null; suspendSeen?: boolean;
   busyMin: number; idleMin: number; spendUsd: number | null; busyUsd: number | null; idleUsd: number | null; status: string; tune: Row | null;
 }
 
@@ -241,7 +241,9 @@ export function TopOffenders({ items, disc, windowDays, n = 5 }: { items: Offend
               </button>
               <div className="ac-off-sub">
                 {o.size && <span className="ac-kind-chip">{o.size}</span>}
-                <span>{`Auto-suspend ${suspendText(o.autoSuspendS)}`}</span>
+                {o.suspendSeen === false
+                  ? <span title="Not in SHOW WAREHOUSES for this role, so its setting is unknown">Auto-suspend –</span>
+                  : <span>{`Auto-suspend ${suspendText(o.autoSuspendS)}`}</span>}
               </div>
             </div>
             <div className="ac-off-detail" role="cell">

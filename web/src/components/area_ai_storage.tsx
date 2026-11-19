@@ -874,7 +874,13 @@ function StorageByMonth({ p }: { p: ApPageProps }) {
   const priced = isPriced(rows);
   const usd = (r: Row | undefined) => (r && priced && r.est_storage_usd_month != null ? fmtMoney(numOrZero(r.est_storage_usd_month) * (1 - mo.disc), 0) : null);
   const first = months.find((r) => !r.is_partial_month) || months[0];
-  const sub = full ? `${fmtMonth(String(full.month_start).slice(0, 10))}: ${fmtSize(gbOf(full.total_bytes))}${usd(full) ? `, ${usd(full)}` : ""}` : null;
+  // The account's month reads the billed storage $, the same figure Waste & savings uses; a database has only the estimate.
+  const billAgg = useFindingAgg(mo.f ? "cost_monthly_actuals" : null, p.filters.window, p.filters.accountIds, ["month_start", "billing_origin_product", "partial_reason"], "sum", "net_list_cost_usd") as FetchState;
+  const fullMonth = full ? String(full.month_start).slice(0, 10) : null;
+  const billed = scope === ACCOUNT_SCOPE && fullMonth && billAgg.phase === "ready" && billAgg.outcome === "ok_rows" && billAgg.data
+    ? (billAgg.data.groups || []).find((g: Row) => g.key && String(g.key[0]).slice(0, 10) === fullMonth && g.key[1] === "STORAGE" && g.key[2] == null && g.value != null) : null;
+  const fullUsd = billed ? `${fmtMoney(numOrZero(billed.value) * (1 - numOrZero(billAgg.data.discount_pct)), 0)} billed` : usd(full) ? `${usd(full)} est.` : null;
+  const sub = full ? `${fmtMonth(fullMonth!)}: ${fmtSize(gbOf(full.total_bytes))}${fullUsd ? `, ${fullUsd}` : ""}` : null;
   return (
     <>
       <CxSlot c={mo} title="Storage by month" subtitle={<>Average TB each month, by type{sub ? ` · ${sub}` : ""} · the current month is so far</>}>
@@ -913,7 +919,9 @@ export function ApStorageGrowth(p: ApPageProps) {
   const arch = useCheck(p, "sf_storage_archive_retrieval");
   const types = useAggCheck(p, "table_inventory_type", ["table_type"], "table_count", ["table_bytes"]);
   const gStart = sumCol(gr.rows || [], "start_bytes"), gEnd = sumCol(gr.rows || [], "end_bytes");
-  const staleN = (stale.rows || []).filter(isFlagged).length;
+  // Stale by the check's own finding, flagged or under its $ floor, so the lede and the tile count the same stages.
+  const staleRows = (stale.rows || []).filter((r) => r.finding && r.finding !== "ok");
+  const staleN = staleRows.length;
   useLede(p, gr.loading || stale.loading, gr.rows && gStart > 0
     ? `Storage ${gEnd >= gStart ? "grew" : "shrank"} ${fmtShare(Math.abs(pctOf(gEnd - gStart, gStart) ?? 0))} to ${fmtSize(gbOf(gEnd))} in the window.${stale.rows ? ` ${fmtInt(staleN)} of ${fmtInt(stale.rows.length)} stages hold files nobody cleaned up.` : ""}`
     : null);
@@ -935,13 +943,17 @@ export function ApStorageGrowth(p: ApPageProps) {
           const usd = sumCol(rows, "est_storage_usd_month") * (1 - c.disc);
           return {
             headline: fmtSize(sumCol(rows, "end_stage_gb")), unit: `${fmtShare(pctOf(sumCol(rows, "end_stage_bytes"), sumCol(rows, "end_total_bytes")))} of storage`,
-            base: `${isPriced(rows) ? `${fmtMoney(usd, 0)} / month. ` : ""}${fmtInt(sumCol(rows, "stale_named_stages"))} of ${fmtInt(sumCol(rows, "internal_named_stages"))} named stages are stale.`,
+            // Stage objects not altered, a different test from the stale files tile beside it: named so.
+            base: `${isPriced(rows) ? `${fmtMoney(usd, 0)} / month. ` : ""}${fmtInt(sumCol(rows, "stale_named_stages"))} of ${fmtInt(sumCol(rows, "internal_named_stages"))} named stages not altered in ${fmtInt(numOrZero(rows[0] && rows[0].stale_days))} days.`,
             cause: "Stage files bill like tables but never show in a schema.",
           };
         }} />
         <MoneyTile c={stale} label="Stale stage files" cause={(rows) => {
           const top = [...rows].filter(isFlagged).sort((a, b) => numOrZero(b.stage_gb) - numOrZero(a.stage_gb))[0];
-          return top ? `Largest: ${nameId(top.stage_full_name, top.stage_id, "(unnamed stage)")}, ${fmtSize(numOrZero(top.stage_gb))}${top.newest_file_age_days != null ? ` untouched for ${fmtInt(top.newest_file_age_days)} days` : ""}.` : "No stale stage.";
+          if (top) return `Largest: ${nameId(top.stage_full_name, top.stage_id, "(unnamed stage)")}, ${fmtSize(numOrZero(top.stage_gb))}${top.newest_file_age_days != null ? ` untouched for ${fmtInt(top.newest_file_age_days)} days` : ""}.`;
+          // Stale but each too small to flag: say so, never "no stale stage".
+          const st = rows.filter((r) => r.finding && r.finding !== "ok");
+          return st.length ? `${fmtInt(st.length)} of ${fmtInt(rows.length)} stages stale or owner gone, none big enough to flag${isPriced(st) ? `: ${fmtMoney(sumCol(st, "est_storage_usd_month") * (1 - stale.disc), 0)} a month in all` : ""}.` : "No stale stage.";
         }} />
         <CheckTile c={arch} label="Pulled back from archive" build={(rows) => {
           const objs = rows.filter((r) => r.row_kind === "object");
@@ -1041,7 +1053,9 @@ export function ApStorageUnused(p: ApPageProps) {
       <SummaryTileRow compact>
         <MoneyTile c={unused} label="Tables nobody has read" cause={(rows) => {
           const top = [...rows].filter(isFlagged).sort((a, b) => numOrZero(b.total_gb) - numOrZero(a.total_gb))[0];
-          return top ? `Largest: ${nameId(top.table_fqn, top.table_id)}, ${fmtSize(numOrZero(top.total_gb))}.` : "Every table was read.";
+          if (top) return `Largest: ${nameId(top.table_fqn, top.table_id)}, ${fmtSize(numOrZero(top.total_gb))}.`;
+          // Every row is an unread table; OK rows are only under the $ floor, so they are never "read".
+          return rows.length ? `${fmtInt(rows.length)} unread tables, none big enough to flag${isPriced(rows) ? `: ${fmtMoney(sumCol(rows, "est_storage_usd_month") * (1 - unused.disc), 0)} a month in all` : ""}.` : "Every table was read.";
         }} />
         <MoneyTile c={{ ...churn, open: () => p.goTo({ tab: p.area, subtab: "retention", focusQueryId: "sf_storage_churn_unread" }) }} label="Rewritten, never read" cause={(rows) => {
           const fl = rows.filter(isFlagged);
@@ -1197,9 +1211,12 @@ export function ApStorageRetention(p: ApPageProps) {
           const usd = sumCol(fl, "est_history_usd_month") * (1 - c.disc);
           const hist = sumCol(fl, "time_travel_gb") + sumCol(fl, "failsafe_gb");
           const top = [...fl].sort((a, b) => numOrZero(b.est_history_usd_month) - numOrZero(a.est_history_usd_month))[0];
+          // The check's own count and money, so this tile and the Summary list read the same tables and $.
+          const f = c.f, a = f && f.affected, m = f && f.money;
+          const all = m && m.basis === "all" && m.usd != null && a && a.flagged < a.total ? ` · of ${fmtMoneyOf(m, m.usd, 0)} across all ${fmtInt(a.total)}` : "";
           return {
-            headline: priced ? fmtMoney(usd, 0) : fmtSize(hist), unit: priced ? "/ month of history" : "of history",
-            base: `${fmtInt(fl.length)} of ${fmtInt(rows.length)} tables · ${fmtSize(hist)} of history.`,
+            headline: priced ? (tileMoney(f) ?? fmtMoney(usd, 0)) : fmtSize(hist), unit: priced ? "/ month of history" : "of history",
+            base: `${fmtInt(a ? a.flagged : fl.length)} of ${fmtInt(a ? a.total : rows.length)} tables · ${fmtSize(hist)} of history${priced ? all : ""}.`,
             cause: top ? `Largest: ${nameId([top.database_name, top.schema_name, top.table_name].filter(Boolean).join("."), top.table_id)}.` : "No table rewrites itself heavily.",
           };
         }} />

@@ -232,6 +232,8 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
   // Storage to free next to a month of spend: under 2% it is not worth a change on its own.
   const monthSpend = spend && filters.window ? (spend / coveredDays(filters.window)) * 30.4 : null;
   const storageSmall = wt.month.usd != null && monthSpend ? wt.month.usd < 0.02 * monthSpend : false;
+  // Small is against the whole bill; the share of storage is named too, so the two bases never read as one.
+  const storageShare = wt.month.usd != null && storeMonth && storeMonth.usd > 0 ? pctOf(wt.month.usd, storeMonth.usd) : null;
 
   // One table for every priced check, grouped by unit; a row opens its largest objects and the fix.
   const [openId, setOpenId] = React.useState<string | null>(null);
@@ -315,7 +317,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
         <IssueTile label="Storage that could be freed" loading={!ready} status={tileStatus(wt.month)}
           headline={wt.month.usd != null ? fmtMoney(wt.month.usd, 0) : null} unit="per month" missingReason={missing(wt.month)}
           base={wt.month.usd != null && storeMonth ? `Of ${fmtMoney(storeMonth.usd, 0)} storage spend in ${monthWord(storeMonth.month)}` : null}
-          cause={wt.month.usd != null ? <>{storageSmall ? `Small: ${fmtShare(pctOf(wt.month.usd, monthSpend))} of a month's spend. ` : ""}{`Flagged by ${checksOf(wt.month)}.`}{(overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)) && <span className="cx-sub">{overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)}</span>}</> : null}
+          cause={wt.month.usd != null ? <>{storageSmall ? `${storageShare != null ? `${fmtShare(storageShare)} of storage, but ` : ""}${fmtShare(pctOf(wt.month.usd, monthSpend))} of a month's total spend. ` : ""}{`Flagged by ${checksOf(wt.month)}.`}{(overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)) && <span className="cx-sub">{overlapNote(wt.month, (v) => fmtMoney(v, 0)) || shareOfTop(2, wt.month)}</span>}</> : null}
           onOpen={toList} openLabel={`${fmtInt(sections[2].flagged.length)} ${sections[2].flagged.length === 1 ? "check" : "checks"} ↓`} />
       </div>
       <div className="cx-note"><InfoMark /><span>{`Three units, never added.${floorNote ? ` ${floorNote}` : ""}`}</span></div>
