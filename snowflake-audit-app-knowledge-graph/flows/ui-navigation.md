@@ -28,10 +28,11 @@ flowchart TD
 
 - Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:827-832`).
 - Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:1035`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:1036`).
-- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1028-1033`, `web/src/components/tab_registry.tsx:569-583`).
+- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1028-1033`, `web/src/components/tab_registry.tsx:574-588`).
 - A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:711-715`). Changing area or sub-tab closes the drawer (`primitives.tsx:704-709`).
 - AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:659-661`).
-- Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:552-564`).
+- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:509-512`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:26-102`, registered at `web/src/tabs/tab_area.tsx:495`). Waste, Coverage and Access log have no Summary.
+- Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:557-569`).
 
 ## Shell (every ready screen)
 
@@ -77,7 +78,7 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 
 ## Area tabs and sub-tabs
 
-Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:458-493`) → `AreaSubtabContent` (`tab_area.tsx:390-453`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2076-2079` or `AREA_CHART_PAGES` `area_pages.tsx:98-107`), then `ChecksList` (`primitives.tsx:785`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
+Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:459-494`) → `AreaSubtabContent` (`tab_area.tsx:391-454`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2076-2079` or `AREA_CHART_PAGES` `area_pages.tsx:98-107`), then `ChecksList` (`primitives.tsx:785`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
 
 | Area (`tab=`) | Sub-tab (`subtab=`) | Registry line | Page component | Extra endpoints |
 |---|---|---|---|---|
@@ -101,7 +102,7 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:458
 | queries | efficiency | `:216` | `QEfficiency` `area_compute.tsx:1429` | +agg |
 | queries | failures | `:225` | `QFailures` `area_compute.tsx:1611` | +agg |
 | queries | waiting | `:230` | `QWaiting` `area_compute.tsx:1802` | +agg |
-| queries | team | `:236` | `QTeam` `area_compute.tsx:1960` + `QueryTagRollup` `tab_area.tsx:466-468` | `/api/rollup`, `/api/rollup/keys` |
+| queries | team | `:236` | `QTeam` `area_compute.tsx:1960` + `QueryTagRollup` `tab_area.tsx:467-469` | `/api/rollup`, `/api/rollup/keys` |
 | queries | trend (refIds only) | `:241` | `QTrend` `query_trend.tsx:81` | +agg |
 | tasks | failures | `:250` | `PlTasksFailures` `area_pipelines.tsx:195` | +agg |
 | tasks | cost | `:255` | `PlTasksCost` `area_pipelines.tsx:352` | |
@@ -145,7 +146,7 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:458
 | coverage | limits | `:510` | `CoverageLimitsPanel` `tab_coverage.tsx:555` | `/api/coverage` |
 
 - "+agg" comes from counting `useFindingAgg`/`useAgg` in each file (`area_compute.tsx:60`, `area_ai_storage.tsx:59-61`), not from tracing each sub-tab. The edges are marked `inferred` in `graph/extra_web.jsonl`.
-- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1981`, `area_ai_storage.tsx:1399`, `area_activity.tsx:1027`, `tab_area.tsx:402-436`).
+- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1981`, `area_ai_storage.tsx:1399`, `area_activity.tsx:1027`, `tab_area.tsx:403-437`).
 
 ## Drawer and drill-down
 

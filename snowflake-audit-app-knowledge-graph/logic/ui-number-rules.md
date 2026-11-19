@@ -57,7 +57,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 - Rail: Coverage shows `"N not run"`, with title `"N of M checks did not run"`. A critical count's title says "N critical checks" (`App.tsx:534-552`). An area entry counts only the sub-tabs nested under it; a sub-tab the lens lists as its own entry carries its own count (`App.tsx:546-549`).
 - Tile: `value=flagged`, reading `"of <total> <noun> flagged"`, plus `" · N not judged"`. Rows that name no object read `"rows flagged · no single <noun>"` (`overview_tile.tsx:247-260`).
   - Example: `affected={flagged:3,total:48,noun:"warehouses"}` → `3` / `of 48 warehouses flagged`.
-- The "Also flagged on this tab" tile reads `N` plus ` of M checks` (`tab_area.tsx:430-434`). The account picker footer reads `"X shown · N of M accounts selected"` (`App.tsx:400`).
+- The "Also flagged on this tab" tile reads `N` plus ` of M checks` (`tab_area.tsx:431-435`). The account picker footer reads `"X shown · N of M accounts selected"` (`App.tsx:400`).
 - A capped chart reads `"Top N of M rows"` (`area_pages.tsx:84-88`).
 
 ### Rule 4: today is partial, with one money cut-off
@@ -66,7 +66,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 - `windowSpan`: the last day is `cost_cutoff.data_through`, else the day before the export date. The window is capped at `snapshot_days` (`overview_tile.tsx:310-320`).
 - `windowRangeLabel` → `"16 Sep - 22 Sep 2026"`, plus `" and today (23 Sep, partial)"` when today was taken in, plus `" -- partial, export covers 10d of 30d"` (`overview_tile.tsx:332-342`).
   - Example: `data_through=2026-09-22`, `partial_day=2026-09-23`, window 7 → `16 Sep - 22 Sep 2026 and today (23 Sep, partial)`.
-- `partialBarKeys` fades today's bar, and in monthly charts the current month (`overview_tile.tsx:283-296`). A daily chart's note then reads "The faded bar is today (<day>): partial." (`tab_area.tsx:201`).
+- `partialBarKeys` fades today's bar, and in monthly charts the current month (`overview_tile.tsx:283-296`). A daily chart's note then reads "The faded bar is today (<day>): partial." (`tab_area.tsx:202`).
 - The top bar's `SnapshotStatus` shows `Export <when> UTC · today partial · N of M checks ran`. Its tooltip says billing can lag a few hours (`App.tsx:239-263`).
 - A partial window shows `30d partial` on the window button (`App.tsx:343-361`) and `"30d: partial, 10 of 30 days"` under the page title (`primitives.tsx:564-574`).
 - Snapshot sub-tabs, where every check has `windowed === false`, say "snapshot at export, <day> — the N-day window does not apply" (`primitives.tsx:746-748`).
@@ -84,7 +84,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:58-91`). Page helpers do the
 - `wasteTotal` returns three separate totals (`waste`, `saving`, `month`). The flagged-only list is kept apart (`waste_total.tsx:133-194`). An entry counts only if its money `kind` matches its unit and `basis === "flagged"` (`waste_total.tsx:90-94`).
   - Example: `sf_wh_idle_minutes` (dollarCol `est_wasted_usd_list`, `tab_registry.tsx:106`) with band WARN and `money={kind:"waste", basis:"flagged", column:"est_wasted_usd_list", usd:120}` → adds 120 to `waste.usd`. `sf_wh_oversized` (savingCol, `tab_registry.tsx:119`) with `usd:80` → goes to `saving.usd`, never to waste.
 - When two storage checks name the same table, it is counted once: `usd = sum − overlap_usd` (`waste_total.tsx:156-159`).
-- Labels: `MONEY_KIND_WORD` ("possible waste", "possible saving per month", "context, not counted as waste"...) (`tab_area.tsx:38-41`). Tiles carry `KINDS_NOTE` (`overview_tile.tsx:176`).
+- Labels: `MONEY_KIND_WORD` ("possible waste", "possible saving per month", "context, not counted as waste"...) (`tab_area.tsx:39-42`). Tiles carry `KINDS_NOTE` (`overview_tile.tsx:176`).
 
 ## Inconsistencies
 
