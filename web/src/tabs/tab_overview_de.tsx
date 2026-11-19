@@ -1,5 +1,5 @@
-// web/src/tabs/tab_overview_de.tsx -- the Data engineer's Overview: four tiles (failed task runs,
-// median task duration, time queued for a slot, credits per day; a sparkline where a daily series
+// web/src/tabs/tab_overview_de.tsx -- the Data engineer's Overview: four tiles (tasks failing now,
+// idle warehouse $, time queued for a slot, credits per day; a sparkline where a daily series
 // exists), warehouse load over the window and the top query patterns. Every figure is a check's own;
 // a check that did not run reads "–" and why, "…" while loading. Spend is context, never added to waste.
 import React from "react";
@@ -53,6 +53,7 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
 
   const failState = useFindingData("sf_task_failures", win, acct, 5000);
   const slowState = useFindingData("sf_task_duration_regression", win, acct, 5000);
+  const idleState = useFindingData("sf_wh_idle_minutes", win, acct, 5000);
   const trendState = useFindingData("overview_daily_credits_trend", win, acct, 5000);
   const spendState = useFindingData("overview_spend_estimate", win, acct, 500);
   // Judged rows only, as the other pages' spend movers: a partly covered previous window is NOT_ASSESSED.
@@ -73,14 +74,21 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
   const fDays = taskDays.data ? windowDayList(meta, win, taskDays.data.seen).map((day) => ({ day, value: taskDays.data!.failedByDay.get(day) || 0 })) : null;
   const fSpikes = fDays ? new Set(totalSpikeDays(fDays).map((s) => s.day)) : new Set<string>();
   const fWorst = fDays && fDays.length ? fDays.reduce((a, b) => (b.value > a.value ? b : a)) : null;
+  // Failing now: the latest runs failed (consecutive failures), the task to fix today.
+  const nowRows = (fRows || []).filter((r) => (r.consecutive_failures !== undefined ? numOrZero(r.consecutive_failures) > 0 : String(r.last_state || "").toUpperCase() === "FAILED"));
+  const worstNow = [...nowRows].sort((a, b) => numOrZero(b.consecutive_failures) - numOrZero(a.consecutive_failures))[0];
 
-  // Median task duration: the middle task's change in median run time, of tasks that ran in both periods.
+  // Idle warehouse $: the idle check's own waste figure, the same $ Waste & savings shows.
+  const idleF = byId.sf_wh_idle_minutes;
+  const idleUsd = idleF && idleF.money && idleF.money.usd != null && idleF.money_reason !== "unpriced" ? numOrZero(idleF.money.usd) : null;
+  const idleAff = idleF && idleF.affected;
+  const iRows = okRows(idleState) ? withoutTotalRows(idleState.data!.rows) : null;
+  const whSpend = iRows ? iRows.reduce((s, r) => s + numOrZero(r.est_usd_list), 0) * (1 - numOrZero(idleState.data && idleState.data.discount_pct)) : null;
+  const unknownSetting = (iRows || []).filter((r) => isFlagged(r) && r.auto_stop_minutes == null).length;
+
+  // Tasks that got slower, for the lede.
   const sRows = okRows(slowState) ? withoutTotalRows(slowState.data!.rows).filter((r) => r.status !== "NOT_ASSESSED") : null;
-  const growth = (sRows || []).filter((r) => numOrZero(r.prev_p50_duration_seconds) > 0 && r.p50_duration_seconds != null)
-    .map((r) => (numOrZero(r.p50_duration_seconds) / numOrZero(r.prev_p50_duration_seconds) - 1) * 100).sort((a, b) => a - b);
-  const medianGrowth = growth.length ? (growth.length % 2 ? growth[(growth.length - 1) / 2] : (growth[growth.length / 2 - 1] + growth[growth.length / 2]) / 2) : null;
   const slower = (sRows || []).filter((r) => isFlagged(r) && numOrZero(r.p50_growth_pct) > 0);
-  const twice = slower.filter((r) => numOrZero(r.p50_growth_pct) >= 100).length;
   const sdAff = byId.sf_task_duration_regression && byId.sf_task_duration_regression.affected;
   const taskBase = sdAff && sdAff.total ? sdAff.total : sRows ? sRows.length : null;
 
@@ -121,10 +129,11 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
   const allSettled = findingsReady && settled(failState) && settled(slowState) && settled(qDay);
   const tasksPart = [
     runs > 0 ? `${fmtShare(pctOf(failed, runs))} of task runs failed` : null,
-    taskBase ? `${fmtInt(slower.length)} of ${fmtInt(taskBase)} tasks got slower` : null,
+    taskBase && slower.length ? `${fmtInt(slower.length)} of ${fmtInt(taskBase)} tasks got slower` : null,
   ].filter(Boolean).join(" and ");
   const queuePart = qTotal != null && qTotal > 0 ? `Queries waited ${fmtDur(qTotal)} for a warehouse slot${qTop ? `, most of it on ${whNameId(qTop.id).name}` : ""}.` : null;
-  const lede = !allSettled ? "…" : [tasksPart ? `${tasksPart.replace(/^./, (c) => c.toUpperCase())}.` : null, queuePart].filter(Boolean).join(" ")
+  const idlePart = idleUsd != null && idleUsd > 0 ? `Warehouses ran ${fmtMoney(idleUsd, 0)} with no query${whSpend ? ` (${fmtShare(pctOf(idleUsd, whSpend))} of their spend)` : ""}.` : null;
+  const lede = !allSettled ? "…" : [tasksPart ? `${tasksPart.replace(/^./, (c) => c.toUpperCase())}.` : null, idlePart, queuePart].filter(Boolean).join(" ")
     || "Pipelines and queries could not be assessed for this export.";
 
   const goTasks = (sub: string) => () => goTo({ tab: "tasks", subtab: sub });
@@ -137,18 +146,21 @@ export function DeOverview({ filters, meta, findingsById, goTo, role }: {
         scope="Task and query history from the export · credits × your effective $ per credit" />
       <FreshnessLine findingsById={byId} goTo={goTo} />
       <div className="summary-tile-row cto-tiles">
-        <IssueTile label="Failed task runs" loading={!findingsReady || failState.phase === "loading"} status={sevOf(byId.sf_task_failures)}
-          headline={runs > 0 ? fmtShare(pctOf(failed, runs)) : null} unit="of runs"
+        <IssueTile label="Tasks failing now" loading={!findingsReady || failState.phase === "loading"} status={nowRows.length ? "critical" : sevOf(byId.sf_task_failures)}
+          headline={fRows ? fmtInt(nowRows.length) : null} unit={tfAff && tfAff.total ? `of ${fmtInt(tfAff.total)} ${tfAff.noun}` : "tasks"}
           missingReason={why("sf_task_failures", failState, "no task ran in this window")}
-          base={runs > 0 ? `${fmtInt(failed)} of ${fmtInt(runs)} runs${tfAff && tfAff.total ? `, across ${fmtInt(tfAff.flagged)} of ${fmtInt(tfAff.total)} ${tfAff.noun}` : ""}.` : null}
-          cause={runs > 0 ? `About ${fmtInt(Math.round(failed / Math.max(1, days)))} failed runs a day${fWorst && fWorst.value > 0 ? `; worst ${fmtDayShort(fWorst.day)}: ${fmtInt(fWorst.value)}` : ""}.` : null}
+          base={runs > 0 ? `${fmtInt(failed)} of ${fmtInt(runs)} runs failed (${fmtShare(pctOf(failed, runs))}).` : null}
+          cause={worstNow && numOrZero(worstNow.consecutive_failures) > 0 ? `Worst: ${fmtInt(worstNow.consecutive_failures)} failed runs in a row.`
+            : runs > 0 && fWorst && fWorst.value > 0 ? `Worst day ${fmtDayShort(fWorst.day)}: ${fmtInt(fWorst.value)} failed runs.` : null}
           {...sparkOf(fDays, fSpikes)}
           onOpen={goTasks("failures")} openLabel="Tasks › Failures →" />
-        <IssueTile label="Median task duration" loading={!findingsReady || slowState.phase === "loading"} status={sevOf(byId.sf_task_duration_regression)}
-          headline={medianGrowth != null ? signed(medianGrowth) : null} unit={`vs previous ${fmtInt(days)} days`}
-          missingReason={why("sf_task_duration_regression", slowState, "no task ran in both periods")}
-          base={taskBase ? `${fmtInt(slower.length)} of ${fmtInt(taskBase)} tasks got slower; ${fmtInt(twice)} of them by more than 2×.` : null}
-          onOpen={goTasks("cost")} openLabel="Tasks › Cost & timing →" />
+        <IssueTile label="Idle warehouse spend" loading={!findingsReady || idleState.phase === "loading"} status={sevOf(idleF)}
+          headline={idleUsd != null ? fmtMoney(idleUsd, 0) : null} unit="ran no query"
+          missingReason={idleF && idleF.money_reason === "unpriced" ? "not priced: no $ price in this export" : why("sf_wh_idle_minutes", idleState, "no warehouse ran in this window")}
+          base={idleUsd != null ? [idleAff ? `${fmtInt(idleAff.flagged)} of ${fmtInt(idleAff.total)} ${idleAff.noun}` : null,
+            whSpend ? `${fmtShare(pctOf(idleUsd, whSpend))} of their ${fmtMoney(whSpend, 0)}` : null].filter(Boolean).join(" · ") + "." : null}
+          cause={unknownSetting ? `${fmtInt(unknownSetting)} of them are not in SHOW WAREHOUSES: auto-suspend unknown.` : null}
+          onOpen={() => goTo({ tab: "warehouses", subtab: "idle" })} openLabel="Warehouses › Idle →" />
         <IssueTile label="Queued for a slot" loading={!findingsReady || qDay.phase === "loading"} status={sevOf(byId.query_queuing_waits)}
           headline={qTotal != null ? fmtDur(qTotal) : null} unit={`in ${fmtInt(days)} days`}
           missingReason={why("query_queuing_waits", qDay, "no queries in this window")}

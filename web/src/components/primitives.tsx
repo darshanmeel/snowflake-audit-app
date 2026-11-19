@@ -398,10 +398,23 @@ export interface SubTabRow {
   notRun?: boolean;
 }
 
-// Just the critical count; its unit is in the title. A tab where no check ran reads "–".
-export function subtabBadge(t: SubTabRow) {
-  return t.critical > 0
-    ? { text: fmtInt(t.critical), cls: "critical", title: `${fmtInt(t.critical)} critical check${t.critical === 1 ? "" : "s"} on this tab` }
+/** Critical and warning counts side by side, each with its colour dot; a zero part is left out. */
+export function SevCounts({ critical, warn }: { critical: number; warn: number }) {
+  return (
+    <span className="sev-counts">
+      {critical > 0 && <span className="sev-n crit"><span className="sev-n-dot" aria-hidden="true" />{fmtInt(critical)}</span>}
+      {warn > 0 && <span className="sev-n warn"><span className="sev-n-dot" aria-hidden="true" />{fmtInt(warn)}</span>}
+    </span>
+  );
+}
+export function sevCountsTitle(critical: number, warn: number, where: string) {
+  return [critical ? `${fmtInt(critical)} critical` : null, warn ? `${fmtInt(warn)} warning` : null].filter(Boolean).join(", ") + ` check${critical + warn === 1 ? "" : "s"} ${where}`;
+}
+
+// Critical and warning counts; the unit is in the title. A tab where no check ran reads "–".
+export function subtabBadge(t: SubTabRow): { text: React.ReactNode; cls: string; title: string } | null {
+  return t.critical > 0 || t.warn > 0
+    ? { text: <SevCounts critical={t.critical} warn={t.warn} />, cls: t.critical > 0 ? "critical" : "warn", title: sevCountsTitle(t.critical, t.warn, "on this tab") }
     : t.noData && t.notRun ? { text: "–", cls: "", title: "No check on this tab ran" } : null;
 }
 

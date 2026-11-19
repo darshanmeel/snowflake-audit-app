@@ -178,3 +178,12 @@ table.findings > thead > tr > th, table.data th {
   body.print-full .no-print { display: block !important; }
   body.print-full .print-only { display: none !important; }
 }
+
+/* Critical and warning counts in a badge: a dot in the status colour before each number. */
+.sev-counts { display: inline-flex; gap: 7px; align-items: center; }
+.sev-n { display: inline-flex; align-items: center; gap: 3px; }
+.sev-n-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.sev-n.crit .sev-n-dot { background: var(--st-crit); }
+.sev-n.warn .sev-n-dot { background: var(--st-warn); }
+.c-rail .sev-n.crit .sev-n-dot { background: #e0675c; }
+.c-rail .sev-n.warn .sev-n-dot { background: #e0a050; }

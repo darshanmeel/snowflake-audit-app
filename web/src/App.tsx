@@ -19,7 +19,7 @@ import { AttributeFilters, DimFilters, OwnerFilter, useDimFilterKey } from "./co
 import { SettingsGearButton } from "./components/settings_panel";
 import { TagPicker, TagScopeBanner, narrowingTag } from "./components/tag_picker";
 import { AREA_ORDER, AREA_REGISTRY, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS, countsForIds, homeForQuery, visibleSubtabs } from "./components/tab_registry";
-import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, printWholePage, priceLabelOf, ranCountsOf, ranCountsText, subtabBadge, subtabRowsFor } from "./components/primitives";
+import { AreaPage, SevCounts, sevCountsTitle, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, printWholePage, priceLabelOf, ranCountsOf, ranCountsText, subtabBadge, subtabRowsFor } from "./components/primitives";
 import { LENS_LABEL, activeNavItem, lensNav, lensTabs, navItemLabel, navSubtabKeys, pageLabel } from "./components/lens_nav";
 import type { NavItem } from "./components/lens_nav";
 import { buildWasteWorklist, wasteTotal } from "./components/waste_total";
@@ -526,7 +526,7 @@ export function TopBar(props: FilterControlProps & { onOpenNavDrawer: () => void
 
 // ─────────── Left sidebar: the lens's pages in its groups (lens_nav.ts), each with one count. Sub-tabs
 // nest under the open page (NavSubtabs). Hidden below ~900px -- SideNavDrawer takes over. ───────────
-interface NavCount { text: string; crit?: boolean; title: string }
+interface NavCount { text: React.ReactNode; crit?: boolean; title: string }
 
 // The count beside an entry: critical checks in that area or sub-tab (crit colour); Waste & savings
 // its possible-waste $; Coverage the checks that did not run; All findings the checks that ran.
@@ -549,8 +549,9 @@ export function navCountFor(item: NavItem, findings: Finding[] | null, meta: Met
   // An area entry leaves out the sub-tabs the lens lists as their own entries: they carry their own count.
   const listed = role ? lensNav(role).flatMap((g) => g.items).filter((x) => x.tab === item.tab && x.subtab).map((x) => x.subtab) : [];
   const subs = item.subtab ? area.subtabs.filter((s) => s.key === item.subtab) : visibleSubtabs(item.tab, findings).filter((s) => !listed.includes(s.key));
-  const crit = subs.reduce((n, s) => n + countsForIds(findings, s.ids, s.refIds).critical, 0);
-  return crit > 0 ? { text: fmtInt(crit), crit: true, title: `${fmtInt(crit)} critical check${crit === 1 ? "" : "s"}` } : null;
+  const tallies = subs.map((s) => countsForIds(findings, s.ids, s.refIds));
+  const crit = tallies.reduce((n, t) => n + t.critical, 0), warn = tallies.reduce((n, t) => n + t.warn, 0);
+  return crit + warn > 0 ? { text: <SevCounts critical={crit} warn={warn} />, crit: crit > 0, title: sevCountsTitle(crit, warn, "here") } : null;
 }
 
 // The lit entry: AreaPage opens an area on its first visible sub-tab when the hash names none.
