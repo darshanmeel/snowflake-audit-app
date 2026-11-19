@@ -565,12 +565,14 @@ const rankAdmin = (r: string) => { const i = ADMIN_ORDER.indexOf(String(r).toUpp
 
 /** One line per enabled user: their highest admin role and whether they have MFA. */
 function adminUsers(rows: Row[]) {
-  const users = new Map<string, { name: string; role: string; mfa: boolean; defaultAdmin: boolean }>();
+  const users = new Map<string, { name: string; role: string; mfa: boolean; pwNoMfa: boolean; defaultAdmin: boolean }>();
   rows.filter((r) => !isTrue(r.is_disabled)).forEach((r) => {
     const k = String(r.user_id ?? r.user_name);
     const role = String(r.admin_role || r.granted_role || "admin role");
     const cur = users.get(k);
-    if (!cur || rankAdmin(role) < rankAdmin(cur.role)) users.set(k, { name: nameId(r.user_name, r.user_id, "(no user)"), role, mfa: isTrue(r.has_mfa), defaultAdmin: isTrue(r.default_role_is_admin) });
+    // Password and no MFA, as Access › Users counts it: an SSO or key-pair admin needs no MFA.
+    const pwNoMfa = r.password_without_mfa != null ? isTrue(r.password_without_mfa) : isTrue(r.has_password) && !isTrue(r.has_mfa) && !isTrue(r.has_duo);
+    if (!cur || rankAdmin(role) < rankAdmin(cur.role)) users.set(k, { name: nameId(r.user_name, r.user_id, "(no user)"), role, mfa: isTrue(r.has_mfa), pwNoMfa, defaultAdmin: isTrue(r.default_role_is_admin) });
   });
   return [...users.values()];
 }
@@ -580,25 +582,25 @@ export function ApAuditAdmins(p: ApPageProps) {
   const si = useCheck(p, "sf_audit_admin_signins");
   const du = useCheck(p, "sf_govx_admin_role_daily_use");
   const users = adminUsers(ah.rows || []);
-  const noMfa = users.filter((u) => !u.mfa);
+  const noMfa = users.filter((u) => u.pwNoMfa);
   const top = users.filter((u) => ["ORGADMIN", "ACCOUNTADMIN", "SECURITYADMIN"].includes(u.role.toUpperCase()));
   // The check's own "N of M" (the figure the checks list shows), else the users counted here.
   const topAff = ah.f && ah.f.affected && Number(ah.f.affected.total) > 0 ? { flagged: Number(ah.f.affected.flagged) || 0, total: Number(ah.f.affected.total), noun: String(ah.f.affected.noun || "users") } : null;
   const pwOnly = (si.rows || []).reduce((s, r) => s + numOrZero(r.password_only_logins), 0);
   const logins = (si.rows || []).reduce((s, r) => s + numOrZero(r.logins), 0);
   useLede(p, ah.loading || si.loading, [
-    ah.rows && users.length ? `${fmtInt(noMfa.length)} of ${plural(users.length, "admin")} have no MFA.` : null,
+    ah.rows && users.length ? `${fmtInt(noMfa.length)} of ${plural(users.length, "admin")} have a password and no MFA.` : null,
     si.rows && logins ? `${fmtShare(pctOf(pwOnly, logins))} of admin sign-ins used a password only.` : null,
     ah.rows && users.length ? `${topAff ? ofText(topAff) : fmtInt(top.length)} hold ACCOUNTADMIN, SECURITYADMIN or ORGADMIN.` : null,
   ].filter(Boolean).join(" ") || null);
   return (
     <div className="ais-page cx-e">
       <SummaryTileRow compact>
-        <CheckTile c={ah} label="Admins without MFA" badge build={() => {
+        <CheckTile c={ah} label="Admins with a password, no MFA" badge build={() => {
           const aa = users.filter((u) => u.role.toUpperCase() === "ACCOUNTADMIN");
           return {
             headline: fmtShare(pctOf(noMfa.length, users.length)), unit: " of admins",
-            base: `${fmtInt(noMfa.length)} of ${plural(users.length, "admin")}, including ${fmtInt(aa.filter((u) => !u.mfa).length)} of the ${fmtInt(aa.length)} ACCOUNTADMIN holders.`,
+            base: `${fmtInt(noMfa.length)} of ${plural(users.length, "admin")}, including ${fmtInt(aa.filter((u) => u.pwNoMfa).length)} of the ${fmtInt(aa.length)} ACCOUNTADMIN holders. SSO and key-pair admins are not counted.`,
             cause: "Each one is a phished password away from the account.", openLabel: "By role ↓",
           };
         }} />
@@ -627,13 +629,13 @@ export function ApAuditAdmins(p: ApPageProps) {
         }} />
       </SummaryTileRow>
       <Row2>
-        <Slot c={ah} title="Admins by highest role and MFA" subtitle={`Enabled users who can use an admin role · ${fmtInt(users.length)} in all`}>
+        <Slot c={ah} title="Admins by highest role and MFA" subtitle={`Enabled users who can use an admin role · ${fmtInt(users.length)} in all · counted: a password and no MFA`}>
           {() => {
             const by = new Map<string, { value: number; whole: number }>();
             users.forEach((u) => {
               const cur = by.get(u.role) || { value: 0, whole: 0 };
               cur.whole += 1;
-              if (!u.mfa) cur.value += 1;
+              if (u.pwNoMfa) cur.value += 1;
               by.set(u.role, cur);
             });
             const items = [...by.entries()].sort((a, b) => rankAdmin(a[0]) - rankAdmin(b[0]));

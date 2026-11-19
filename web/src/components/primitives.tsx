@@ -731,6 +731,17 @@ export function AreaPage({
 
   const subtabRows = subtabRowsFor(areaKey, findings);
 
+  // Every check on the tab found nothing (or could not run) and no reference list has rows: one line
+  // instead of empty tiles and charts; the checks list below still names each check and why.
+  const noDataBand = (f: Finding) => ["NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(bandOf(f));
+  const refRows = scopedFindings.some((f) => refIds.includes(f.query_id) && (f.row_count ?? 0) > 0);
+  const emptyN = ownedFindings.length, emptyNa = ownedFindings.filter((f) => ["NOT_ASSESSED", "ERROR"].includes(bandOf(f))).length;
+  const emptyTab = !summaryOnly && active && active.key !== "summary" && emptyN > 0 && ownedFindings.length === ownedIds.length
+    && ownedFindings.every(noDataBand) && !refRows
+    ? (emptyNa === emptyN ? `None of this tab's ${fmtInt(emptyN)} checks ran in this export; the list below says why.`
+      : `${noDataText(meta, filters.window)}: the ${fmtInt(emptyN - emptyNa)} checks that ran found nothing${emptyNa ? `, and ${fmtInt(emptyNa)} could not run` : ""}.`)
+    : null;
+
   const Content = AreaContent.get(areaKey, active ? active.key : null);
 
   // Every link a summary's own Content might offer (a chart's "Open check", a next:-chip) lands on
@@ -793,7 +804,8 @@ export function AreaPage({
       <div className={`dr-layout${drawerFinding ? " open" : ""}`}>
         <div className="dr-main">
           {!summaryOnly && ownedFindings.length > 0 && <CoverageStrip findings={ownedFindings} goTo={goTo} />}
-          {Content && <ErrorBoundary><Content {...tabProps} /></ErrorBoundary>}
+          {emptyTab ? <div className="card empty-tab-card"><span className="muted">{emptyTab}</span></div>
+            : Content && <ErrorBoundary><Content {...tabProps} /></ErrorBoundary>}
           {!summaryOnly && areaKey !== "overview" && (allIds.length > 0 ? (
             <React.Fragment>
               <ChecksList key={`${areaKey}:${active ? active.key : ""}`} findings={scopedFindings} refIds={refIds}
