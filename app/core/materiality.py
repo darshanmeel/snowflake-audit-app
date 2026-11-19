@@ -178,7 +178,7 @@ def _covered_days_sql() -> str:
     """The days a window's rows really cover: a 90-day label the export filled with its 30-day rows
     holds 30 days, so its floor is the 30-day one, not 3x it."""
     from app.core import data as app_data  # data imports this module
-    coverage = app_data.exported_window_coverage() or {}
+    coverage = app_data.window_coverage_cached() or {}
     short = {w: d for w, d in coverage.items() if d and int(d) != int(w)}
     if not short:
         return 't."window_days"'

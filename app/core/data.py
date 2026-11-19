@@ -1732,6 +1732,13 @@ def exported_window_coverage(direct: dict | None = _UNSET) -> dict[int, int] | N
     return None
 
 
+@_file_cached(lambda: _db_path())
+def window_coverage_cached() -> dict[int, int] | None:
+    """exported_window_coverage() once per db file: the status of every check reads it, and measuring
+    the windows scans the data."""
+    return exported_window_coverage()
+
+
 def window_status(choices: tuple[int, ...], direct: dict | None = _UNSET) -> list[dict]:
     """Per label in `choices`: {"days", "available", "covered_days", "partial"} -- the window
     control's own feed. A label the export never ran reads available=False rather than a silent
@@ -1754,23 +1761,30 @@ _NO_TRUNCATION = {"truncated": False, "max_rows": None}
 
 
 @_file_cached(lambda: _db_path())
+@_file_cached(lambda: _db_path())
+def _truncation_table() -> dict | None:
+    """{query_id: (truncated, max_rows, truncated_windows)} read once per db file: GET /api/findings asks
+    for every check, and a connection per check made the list slow."""
+    con = None
+    try:
+        con = _connect()
+        rows = con.execute("SELECT query_id, truncated, max_rows, truncated_windows FROM main.direct_export_findings_meta").fetchall()
+    except duckdb.Error:
+        return None
+    finally:
+        if con is not None:
+            con.close()
+    return {r[0]: (r[1], r[2], r[3]) for r in rows}
+
+
 def truncation_info(query_id: str, window_days: int | None = None) -> dict:
     """{"truncated", "max_rows"} recorded by tools/load_results.py for this query_id from the
     export's own row cap; _NO_TRUNCATION when the id was never loaded. `window_days`, when given,
     answers for that window alone against truncated_windows (e.g. only the 90d run hit the cap)."""
-    con = None
-    try:
-        con = _connect()
-        row = con.execute(
-            "SELECT truncated, max_rows, truncated_windows FROM main.direct_export_findings_meta "
-            "WHERE query_id = ?",
-            [query_id],
-        ).fetchone()
-    except duckdb.Error:
+    table = _truncation_table()
+    if table is None:
         return dict(_NO_TRUNCATION)
-    finally:
-        if con is not None:
-            con.close()
+    row = table.get(query_id)
     if not row:
         return dict(_NO_TRUNCATION)
     truncated, max_rows, windows_json = row
