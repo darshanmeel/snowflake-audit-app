@@ -92,6 +92,29 @@ REPORT_IDS_CAPPED_AT_WARN = frozenset({
     "sf_share_reader_accounts",
     "sf_task_cost",
     "sf_wh_query_acceleration_spend",
+    # Reports, reconciliations and advisories: a fact to read, not something broken this week.
+    "access_login_concentration",
+    "query_failed_queries_daily",
+    "sf_audit_object_ddl_timeline",
+    "sf_chg_allocation_reconciliation",
+    "sf_chg_idle_allocation",
+    "sf_chg_tag_coverage",
+    "sf_cost_cloud_services_billed",
+    "sf_cost_invoice_vs_metered",
+    "sf_org_cloud_services_billed_by_account",
+    "sf_perf_query_insights_by_warehouse",
+    "sf_perf_query_insights_opportunities",
+    "sf_perf_query_shape_regression",
+    "sf_query_by_client_application",
+    "sf_use_user_activity",
+    # Posture across the estate (a setting on most objects of a kind): it drowns the incidents if
+    # it reads CRITICAL, so it is a WARN at most.
+    "sf_obj_external_tables",
+    "sf_obj_udfs_procedures",
+    "sf_secx_unused_policies",
+    "sf_storage_schema_sprawl",
+    "sf_task_suspended_or_stale",
+    "sf_wh_undersized",
 })
 
 

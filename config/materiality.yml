@@ -34,3 +34,13 @@ query_cache_coldstart:
   min: 20
   unit: count
   label: "20 queries in the day+warehouse group"
+sf_use_unused_clones:
+  column: est_saving_usd_month
+  min: 1
+  unit: USD
+  label: "$1 a month to save"
+sf_storage_oldest_untouched_tables:
+  column: est_storage_usd_month
+  min: 1
+  unit: USD
+  label: "$1 a month of storage"
