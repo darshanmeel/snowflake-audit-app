@@ -151,6 +151,25 @@ def test_the_tag_tables_are_built_and_reconcile():
         con.close()
 
 
+def test_tag_cost_prices_ai_credits_at_the_ai_price():
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA tags_src")
+    con.execute("CREATE TABLE tags_src.tag_refs (window_days INT, account_id VARCHAR, domain VARCHAR, object_database VARCHAR, "
+                "object_schema VARCHAR, object_name VARCHAR, tag_name VARCHAR, tag_value VARCHAR, apply_method VARCHAR)")
+    con.execute("CREATE TABLE tags_src.warehouse_cost AS SELECT 30 AS window_days, 'w1' AS warehouse_id, 'W' AS warehouse_name, "
+                "10.0 AS compute_credits, 10.0 AS billed_credits, 6.0 AS attributed_credits, 2.0 AS idle_credits")
+    con.execute("CREATE TABLE tags_src.service_cost AS SELECT * FROM (VALUES (30, 'WAREHOUSE_METERING', 10.0), "
+                "(30, 'AI_SERVICES', 4.0), (30, 'SNOWFLAKE_COCO_SNOWSIGHT', 1.0), (30, 'SERVERLESS_TASK', 2.0)) "
+                "t(window_days, service_type, credits_billed)")
+    con.execute("CREATE TABLE tags_src.query_tag_credits (window_days INT, warehouse_id VARCHAR, query_tag VARCHAR, credits DOUBLE)")
+    build_tags.build(con, credit_price=3.0, ai_credit_price=2.0)
+    assert con.execute("SELECT SUM(usd) FROM tags.cost_unit").fetchone()[0] == pytest.approx(12 * 3.0 + 5 * 2.0)
+    assert con.execute("SELECT billing_usd, unit_usd FROM tags.cost_reconciliation").fetchone() == pytest.approx((46.0, 46.0))
+    # no AI price: AI credits are unpriced, never at the compute rate
+    build_tags.build(con, credit_price=3.0, ai_credit_price=None)
+    assert con.execute("SELECT unit_usd, unit_unpriced_quantity FROM tags.cost_reconciliation").fetchone() == pytest.approx((36.0, 5.0))
+
+
 def test_tag_filter_follows_the_warehouse_tag_and_the_account_tag_order():
     r = client.get("/api/findings", params={"window": 30, "tag_key": "costcenter", "tag_value": "ANALYTICS"}).json()
     row = next(x for x in r["findings"] if x["query_id"] == "sf_wh_idle_minutes")

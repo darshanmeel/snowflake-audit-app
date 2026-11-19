@@ -418,7 +418,8 @@ def _load_tags(con, root: Path, manifest: dict, window_aliases: dict, mask: bool
     settings = app_config.load_settings()
     pricing = manifest.get("pricing") or {}
     result = build_tags.build(
-        con, credit_price=pricing.get("credit_price_usd"), share_floor=settings["tag_share_floor"],
+        con, credit_price=pricing.get("credit_price_usd"), ai_credit_price=pricing.get("ai_credit_price_usd"),
+        share_floor=settings["tag_share_floor"],
         coverage_floor=settings["tag_coverage_floor"], tag_key_filter=_tag_key_filter(settings),
         aliases=window_aliases)
     if "tag_account" in result["built"]:

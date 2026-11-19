@@ -94,7 +94,12 @@ def _windows(con, aliases: dict[int, int]) -> dict[int, int]:
     return out
 
 
-def build(con: duckdb.DuckDBPyConnection, *, credit_price: float | None, share_floor: float = 0.6,
+# The AI services app/queries/common/cost_lines.sql prices at the AI credit price.
+AI_SERVICE_RE = r"(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)"
+
+
+def build(con: duckdb.DuckDBPyConnection, *, credit_price: float | None, ai_credit_price: float | None = None,
+          share_floor: float = 0.6,
           coverage_floor: float = 0.5, tag_key_filter: list[str] | None = None,
           aliases: dict[int, int] | None = None) -> dict:
     """Create the tags schema on con. Returns {"built": [...], "notes": [...]}; nothing is created
@@ -214,22 +219,28 @@ def build(con: duckdb.DuckDBPyConnection, *, credit_price: float | None, share_f
             CREATE OR REPLACE TEMP TABLE _units AS
             SELECT window_days, 'wh:' || warehouse_id || ':query' AS unit_id, ? AS account_id, 'warehouse' AS compute_kind,
                    warehouse_id AS compute_id, 'query' AS work_kind, CAST(NULL AS VARCHAR) AS work_id,
-                   COALESCE(attributed_credits, 0) AS credits
+                   COALESCE(attributed_credits, 0) AS credits, FALSE AS is_ai
             FROM _wc
             UNION ALL
             SELECT window_days, 'wh:' || warehouse_id || ':idle', ?, 'warehouse', warehouse_id, 'warehouse_idle', NULL,
-                   COALESCE(idle_credits, 0)
+                   COALESCE(idle_credits, 0), FALSE
             FROM _wc
             UNION ALL
             SELECT window_days, 'wh:' || warehouse_id || ':unsplit', ?, 'warehouse', warehouse_id, 'warehouse_unsplit', NULL,
-                   GREATEST(COALESCE(billed_credits, 0) - COALESCE(attributed_credits, 0) - COALESCE(idle_credits, 0), 0)
+                   GREATEST(COALESCE(billed_credits, 0) - COALESCE(attributed_credits, 0) - COALESCE(idle_credits, 0), 0),
+                   FALSE
             FROM _wc
             UNION ALL
             SELECT window_days, 'sv:' || service_type, ?, 'serverless', service_type, 'none', NULL,
-                   COALESCE(credits_billed, 0)
-            FROM _sc WHERE service_type <> 'WAREHOUSE_METERING'""", [acct, acct, acct, acct])
+                   COALESCE(credits_billed, 0), regexp_full_match(service_type, ?)
+            FROM _sc WHERE service_type <> 'WAREHOUSE_METERING'""", [acct, acct, acct, acct, AI_SERVICE_RE])
         if priced:
-            con.execute(f"INSERT INTO tags.cost_unit SELECT *, credits * {price_sql} FROM _units", price_args)
+            # Each credit at its service's rate, as the Cost pages do; AI credits with no AI price stay out
+            # as unpriced rather than at $0 or the compute rate.
+            rate_sql = "CASE WHEN is_ai THEN CAST(? AS DOUBLE) ELSE CAST(? AS DOUBLE) END"
+            rate_args = [ai_credit_price, credit_price]
+            con.execute(f"INSERT INTO tags.cost_unit SELECT * EXCLUDE (is_ai), credits * {rate_sql} FROM _units "
+                        f"WHERE {rate_sql} IS NOT NULL", rate_args * 2)
             con.execute("""
                 INSERT INTO tags.cost_unit_tag
                 SELECT u.window_days, u.unit_id, 'compute', e.tag_key, e.raw_key, e.tag_value, e.source, u.credits, u.usd
@@ -247,15 +258,22 @@ def build(con: duckdb.DuckDBPyConnection, *, credit_price: float | None, share_f
                     GROUP BY c.window_days, c.warehouse_id, p.tag_key, p.tag_value""", price_args)
             con.execute(f"""
                 INSERT INTO tags.cost_reconciliation
-                SELECT b.window_days, 'CREDITS', b.credits * {price_sql}, COALESCE(u.credits, 0) * {price_sql}, 0,
+                SELECT b.window_days, 'CREDITS', b.usd, COALESCE(u.usd, 0), COALESCE(x.credits, 0),
                        COALESCE(u.attributed, 0), 0, 0,
                        COALESCE(u.idle, 0) * {price_sql}, COALESCE(u.unsplit, 0) * {price_sql}
-                FROM (SELECT window_days, SUM(credits_billed) AS credits FROM _sc GROUP BY window_days) b
-                LEFT JOIN (SELECT window_days, SUM(credits) AS credits,
+                FROM (SELECT window_days, SUM(credits_billed * CASE WHEN regexp_full_match(service_type, ?)
+                                                                     THEN CAST(? AS DOUBLE) ELSE {price_sql} END) AS usd
+                      FROM _sc GROUP BY window_days) b
+                LEFT JOIN (SELECT window_days, SUM(credits) AS credits FROM _units u0
+                           WHERE NOT EXISTS (SELECT 1 FROM tags.cost_unit c0
+                                             WHERE c0.window_days = u0.window_days AND c0.unit_id = u0.unit_id)
+                           GROUP BY window_days) x ON x.window_days = b.window_days
+                LEFT JOIN (SELECT window_days, SUM(usd) AS usd,
                                   SUM(CASE WHEN work_kind = 'query' THEN credits ELSE 0 END) AS attributed,
                                   SUM(CASE WHEN work_kind = 'warehouse_idle' THEN credits ELSE 0 END) AS idle,
                                   SUM(CASE WHEN work_kind = 'warehouse_unsplit' THEN credits ELSE 0 END) AS unsplit
-                           FROM tags.cost_unit GROUP BY window_days) u ON u.window_days = b.window_days""", price_args * 4)
+                           FROM tags.cost_unit GROUP BY window_days) u ON u.window_days = b.window_days""",
+                [*price_args, *price_args, AI_SERVICE_RE, ai_credit_price, *price_args])
         else:
             notes.append("no credit price: the cost rollup tables are empty rather than priced at zero")
 
