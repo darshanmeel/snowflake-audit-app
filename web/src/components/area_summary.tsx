@@ -35,13 +35,17 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
     const rows = owned.map((f) => rowOf(f, refs));
     const flagged = rows.filter((r) => r.band === "CRITICAL" || r.band === "WARN").sort(worst);
     const ran = rows.filter((r) => r.band !== "NOT_ASSESSED" && r.band !== "ERROR").length;
-    return { s, rows, flagged, ran, counts: countsForIds(owned, s.ids) };
+    // Ran but found nothing in the window: "no data", never "nothing flagged".
+    const withData = rows.filter((r) => !["NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(r.band)).length;
+    return { s, rows, flagged, ran, withData, counts: countsForIds(owned, s.ids) };
   });
 
   const totalFlagged = cards.reduce((n, c) => n + c.flagged.length, 0);
   const totalChecks = cards.reduce((n, c) => n + c.s.ids.length, 0);
   const critical = cards.reduce((n, c) => n + c.counts.critical, 0);
-  const verdict = index
+  const anyRan = cards.some((c) => c.ran > 0);
+  const verdict = index && !anyRan ? `None of this area's ${fmtInt(totalChecks)} checks ran in this export.`
+    : index
     ? `${fmtInt(totalFlagged)} of ${fmtInt(totalChecks)} checks flagged across ${fmtInt(cards.length)} sub-tabs: `
       + `${fmtInt(critical)} critical, ${fmtInt(totalFlagged - critical)} warning.`
     : null;
@@ -53,7 +57,7 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
 
   return (
     <div className="cj-charts-2 as-grid">
-      {cards.map(({ s, flagged, ran, counts }) => {
+      {cards.map(({ s, flagged, ran, withData, counts }) => {
         // Critical and warning apart, so the card agrees with the sub-tab's badge (critical only).
         const split = [counts.critical ? `${fmtInt(counts.critical)} critical` : null, counts.warn ? `${fmtInt(counts.warn)} warning` : null]
           .filter(Boolean).join(" · ");
@@ -89,7 +93,9 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
                 })}
                 {flagged.length > TOP && <li className="as-more">{`+ ${fmtInt(flagged.length - TOP)} more flagged`}</li>}
               </ul>
-            ) : <div className="as-clean">{`Nothing flagged · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran`}</div>)}
+            ) : <div className="as-clean">{withData
+              ? `Nothing flagged · ${fmtInt(withData)} of ${fmtInt(s.ids.length)} checks had data`
+              : `No data in this window · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran and found nothing`}</div>)}
           </PatternCard>
         );
       })}
