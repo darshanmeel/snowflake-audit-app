@@ -10,7 +10,7 @@
 --   date
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: One row = one warehouse the audit's own statements ran on in :period_days, from
+-- read_this: One row = one warehouse the audit's own statements ran on in :period_days. These are
 --   earlier runs: ACCOUNT_USAGE lags, so the run that makes this export is not in it (report.md has its cost).
 --   matched_statement_count/matched_duration_secs are those statements and their
 --   runtime; warehouse_all_duration_secs is every statement's runtime on that warehouse in the same

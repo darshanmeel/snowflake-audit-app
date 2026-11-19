@@ -54,7 +54,9 @@ export function afVerdict(counts: Record<string, number>, total: number, windowD
     ? <>{" "}{crit ? <b>{`${fmtInt(crit)} ${crit === 1 ? "is" : "are"} critical`}</b> : null}{crit && warn ? " and " : ""}{warn ? `${fmtInt(warn)} ${warn === 1 ? "is a warning" : "are warnings"}` : ""}{" — look at those first."}</>
     : " Nothing is critical or a warning right now.";
   const ref = counts.REFERENCE || 0;
-  const tail = ` ${fmtInt(counts.COULDNT || 0)} could not run, and ${fmtInt(ref)} reference check${ref === 1 ? " is" : "s are"} kept apart.`;
+  // The whole account uses THE not-run count (ran but nothing judged included), as the top bar and Coverage do.
+  const couldnt = !lensOnly && ranMeta ? ranMeta.total - ranMeta.assessed : counts.COULDNT || 0;
+  const tail = ` ${fmtInt(couldnt)} could not run or judged nothing, and ${fmtInt(ref)} reference check${ref === 1 ? " is" : "s are"} kept apart.`;
   return <>{head}{mid}{tail}</>;
 }
 

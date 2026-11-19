@@ -239,6 +239,8 @@ def render(text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path = SQL
     sql = _PARAM_RE.sub(lambda m: _literal(values[m.group(1)]) if m.group(1) in values else m.group(0), sql)
     replacements = {
         "__AS_OF_DATE__": f"CAST('{ctx['as_of_date']}' AS DATE)",
+        # Today, when the export keeps its partial day: a period comparison leaves it out on both sides.
+        "__PARTIAL_DAY__": f"CAST('{ctx['partial_day']}' AS DATE)" if ctx.get("partial_day") else "CAST(NULL AS DATE)",
         "__ACCOUNT_ID__": _literal(ctx["account_id"]),
         "__CLOUD__": _literal(ctx["cloud"]),
         "__CREDIT_PRICE__": _literal(ctx.get("credit_price_usd")),
@@ -1138,6 +1140,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             ctx = account_context(cur, as_of=as_of, credit_price=credit_price, storage_price=storage_price,
                                   ai_credit_price=ai_credit_price)
             ctx.update(transfer_rates(params_for(EGRESS_CHECK, thresholds)))
+            ctx["partial_day"] = (as_of - dt.timedelta(days=1)).isoformat() if include_today else None
             lap("account_and_rates")
         except Exception as exc:  # noqa: BLE001 -- the first statement failing is a session problem
             if not resume:

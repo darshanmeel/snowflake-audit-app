@@ -55,8 +55,9 @@ cost_lines AS (
 ),
 by_product AS (
   SELECT billing_origin_product,
-         SUM(IFF(period = 'current', usd, 0)) AS cur_usd,
-         SUM(IFF(period = 'previous', usd, 0)) AS prev_usd,
+         -- like for like: today's partial day, when the export keeps it, and its twin a period back are left out
+         SUM(IFF(period = 'current' AND usage_date IS DISTINCT FROM __PARTIAL_DAY__, usd, 0)) AS cur_usd,
+         SUM(IFF(period = 'previous' AND usage_date IS DISTINCT FROM DATEADD(day, -:period_days, __PARTIAL_DAY__), usd, 0)) AS prev_usd,
          COUNT_IF(rate IS NULL AND period IN ('current', 'previous')) AS unpriced_rows
   FROM cost_lines
   WHERE period IN ('current', 'previous')

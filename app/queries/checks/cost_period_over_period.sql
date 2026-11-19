@@ -17,7 +17,8 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: One row = one account and service type's spend in the selected window against the
---   equal-length window immediately before it, both priced at the effective list price.
+--   equal-length window immediately before it, both priced at the effective list price. When the
+--   export keeps today's partial day, that day and the same day a period back are left out of both.
 --   est_current_usd_list and est_previous_usd_list are the two totals; est_change_usd_list and
 --   change_pct compare them. price_basis (free/priced/unpriced) discloses pricing coverage across
 --   both windows combined; not_assessed_reason explains a NOT_ASSESSED row.
@@ -50,8 +51,9 @@
 WITH __INCLUDE_cost_lines__,
 by_product AS (
   SELECT billing_origin_product,
-         SUM(IFF(period = 'current', usd, 0)) AS cur_usd,
-         SUM(IFF(period = 'previous', usd, 0)) AS prev_usd,
+         -- like for like: today's partial day, when the export keeps it, and its twin a period back are left out
+         SUM(IFF(period = 'current' AND usage_date IS DISTINCT FROM __PARTIAL_DAY__, usd, 0)) AS cur_usd,
+         SUM(IFF(period = 'previous' AND usage_date IS DISTINCT FROM DATEADD(day, -:period_days, __PARTIAL_DAY__), usd, 0)) AS prev_usd,
          COUNT_IF(rate IS NULL AND period IN ('current', 'previous')) AS unpriced_rows
   FROM cost_lines
   WHERE period IN ('current', 'previous')

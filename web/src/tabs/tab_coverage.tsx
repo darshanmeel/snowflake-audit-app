@@ -279,7 +279,7 @@ export function CoverageSourcesPanel({ goTo, filters, meta, allFindingsIndex, on
             onOpen={() => goTo({ tab: "coverage", subtab: "couldnt" })} openLabel="Which ones →" />
           <IssueTile label="Sources read" headline={entries.length ? fmtShare(pctOf(readOk, entries.length)) : null} unit={`${fmtInt(readOk)} of ${fmtInt(entries.length)}`} pill={null}
             missingReason="no source in this export"
-            base={unreadable.length ? `${fmtInt(unreadable.length)} the role cannot read: the grant is in the sources list.` : "Every usage view and SHOW command was readable."}
+            base={unreadable.length ? `${fmtInt(unreadable.length)} ${unreadable.length === 1 ? "source" : "sources"} the role cannot read: the grant is in the sources list.` : "Every usage view and SHOW command was readable."}
             cause={truncated.length ? `${plural(truncated.length, "check")} hit the export row cap.` : "None hit the export row cap."}
             onOpen={() => setShowSources(true)} openLabel="By family ↓" />
           <IssueTile label="Warehouses seen" headline={wh ? fmtShare(pctOf(wh.visible, wh.billed)) : null} unit={wh ? `${fmtInt(wh.visible)} of ${fmtInt(wh.billed)} billed` : undefined}

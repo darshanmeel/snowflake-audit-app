@@ -495,6 +495,8 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
         **{f"__TRANSFER_{k.upper()}_CLOUD_USD_TB__": _literal(egress.get(f"{k}_cloud_usd_per_tb")) for k in ("same", "other")},
         "__QUERY_SOURCE__": _literal(app_config.query_source()),
         "__WITH_SNOWFLAKE_TASKS__": _literal(bool((direct or {}).get("include_snowflake_tasks"))),
+        # a worksheet run ends before today, so no partial day to leave out
+        "__PARTIAL_DAY__": "CAST(NULL AS DATE)",
     }
 
     def fill(text: str) -> str:
