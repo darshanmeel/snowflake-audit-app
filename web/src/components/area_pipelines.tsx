@@ -4,7 +4,7 @@
 // A check that did not run reads "-" and why; a figure still loading reads "…".
 import React from "react";
 import "../styles/css/p_area_pipelines.css";
-import { fmtBytes, fmtCredits, fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtBytes, fmtCredits, fmtDayShort, fmtInt, fmtMoney, errorCode } from "../format";
 import { FLAGGED_STATUSES, aggTotal, numOrZero, taskName, useFindingAgg, useFindingData, useMultiFindingData } from "./hooks";
 import type { DimMaps } from "./hooks";
 import { ChartCard, KindChip } from "./primitives";
@@ -204,7 +204,7 @@ export function PlTasksFailures(p: ApPageProps) {
   const runs = sum(fail.rows, "runs");
   const failed = sum(fail.rows, "failed_runs");
   const byErr = new Map<string, number>();
-  fail.rows.forEach((r) => { if (r.last_error_code && numOrZero(r.failed_runs) > 0) byErr.set(String(r.last_error_code), (byErr.get(String(r.last_error_code)) || 0) + numOrZero(r.failed_runs)); });
+  fail.rows.forEach((r) => { if (r.last_error_code && numOrZero(r.failed_runs) > 0) byErr.set(errorCode(r.last_error_code), (byErr.get(errorCode(r.last_error_code)) || 0) + numOrZero(r.failed_runs)); });
   const topErr = [...byErr.entries()].sort((a, b) => b[1] - a[1])[0];
   const silentN = !silent.loading && !silent.note ? counts(silent, "root tasks") : null;
   const lede = fail.loading ? "…" : runs > 0
@@ -291,7 +291,7 @@ export function PlTasksFailures(p: ApPageProps) {
               return {
                 key: `${r.account_id}|${r.task_full_name}`, name: taskLabel(r, p.dims), value: pct, row: r,
                 status: failingNow(r) ? "CRITICAL" : isFlagged(r) ? "WARN" : "OK",
-                valueText: `${fmtShare(pct)} failed · ${fmtInt(r.failed_runs)} of ${fmtInt(r.runs)}${r.last_error_code ? ` · err ${r.last_error_code}` : ""}`,
+                valueText: `${fmtShare(pct)} failed · ${fmtInt(r.failed_runs)} of ${fmtInt(r.runs)}${r.last_error_code ? ` · err ${errorCode(r.last_error_code)}` : ""}`,
               };
             });
             if (!items.length) return null;
@@ -300,7 +300,7 @@ export function PlTasksFailures(p: ApPageProps) {
         </PlCard>}
         <PlCard c={fail} open={open("sf_task_failures")} title="Why runs fail" subtitle={`${fmtInt(failed)} failed runs, by each task's last error code, then by the compute they ran on`}>
           {(c) => {
-            const a = failedRanked(c.rows, (r) => (r.last_error_code ? `err ${r.last_error_code}` : null), "(no error code)");
+            const a = failedRanked(c.rows, (r) => (r.last_error_code ? `err ${errorCode(r.last_error_code)}` : null), "(no error code)");
             const b = failedRanked(c.rows, (r) => computeWord(r), "(no compute)");
             if (!a.length && !b.length) return null;
             return (

@@ -3,7 +3,7 @@
 // and warehouse spend by calendar month. Each reads one aggregate call; a check that did not run
 // reads "–" and why, "…" while loading, and a day or month with no usage keeps its slot.
 import React from "react";
-import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtDayShort, fmtInt, fmtMoney, errorCode } from "../format";
 import { fillDays, numOrZero, useFindingAgg } from "./hooks";
 import { aggNote, whNameId } from "./de_blocks";
 import { CompareToBaseline } from "./blocks_2";
@@ -57,7 +57,7 @@ export function useTaskRunDays(filters: Filters) {
       const cur = t.days.get(day) || { failed: 0, ok: 0, slow: 0, quiet: 0, runs: 0, err: null };
       cur.failed += failed; cur.ok += numOrZero(a.succeeded_runs); cur.slow += numOrZero(a.slow_runs);
       cur.quiet += numOrZero(a.skipped_runs) + numOrZero(a.cancelled_runs); cur.runs += runs;
-      if (failed > 0 && pk.last_error_code) cur.err = String(pk.last_error_code);
+      if (failed > 0 && pk.last_error_code) cur.err = errorCode(pk.last_error_code);
       t.days.set(day, cur);
       t.failed += failed; t.runs += runs; t.slow += numOrZero(a.slow_runs);
       failedByDay.set(day, (failedByDay.get(day) || 0) + failed);

@@ -5,7 +5,7 @@
 // "–" and why, never $0; while a figure loads it reads "…".
 import React from "react";
 import { CREDITS_COLUMNS, TOTAL_CREDITS_COLUMNS } from "../api";
-import { fmtDuration, fmtInt, fmtMoney } from "../format";
+import { fmtDuration, fmtInt, fmtMoney, errorCode } from "../format";
 import { IgnoredFilterTracker, aggTotal, numOrZero, useFindingAgg, useFindingData } from "../components/hooks";
 import { AREA_REGISTRY, COST_MONEY_COL, MONEY_SCOPE } from "../components/tab_registry";
 import {
@@ -262,7 +262,7 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
   const runs = fRows ? fRows.reduce((s, r) => s + numOrZero(r.runs), 0) : 0;
   const failed = fRows ? fRows.reduce((s, r) => s + numOrZero(r.failed_runs), 0) : 0;
   const byErr = new Map<string, number>();
-  (fRows || []).forEach((r) => { if (r.last_error_code && numOrZero(r.failed_runs) > 0) byErr.set(String(r.last_error_code), (byErr.get(String(r.last_error_code)) || 0) + numOrZero(r.failed_runs)); });
+  (fRows || []).forEach((r) => { if (r.last_error_code && numOrZero(r.failed_runs) > 0) byErr.set(errorCode(r.last_error_code), (byErr.get(errorCode(r.last_error_code)) || 0) + numOrZero(r.failed_runs)); });
   const topErr = [...byErr.entries()].sort((a, b) => b[1] - a[1])[0];
   const silent = byId.sf_task_silent_failures;
   const tfAff = tf && tf.affected;
@@ -355,7 +355,7 @@ export function CtoOverview({ filters, meta, findingsById, goTo, role, roleAreas
           {fRows ? (failed > 0 ? (
             <div className="cx-fail">
               {(() => {
-                const byCode = failedRankRows(failRows, (r) => (r.last_error_code ? `Error ${r.last_error_code}` : null), "No error code");
+                const byCode = failedRankRows(failRows, (r) => (r.last_error_code ? `Error ${errorCode(r.last_error_code)}` : null), "No error code");
                 const byCompute = failedRankRows(failRows, (r) => computeWord(r), "Unknown compute");
                 return (
                   <>

@@ -26,7 +26,9 @@
 -- caveats: message masking is a heuristic. Credits exclude queries under about 100 ms and lag up to 8
 --   hours.
 WITH qh AS (
-  SELECT query_id, error_code, warehouse_name, user_name, query_type, start_time, execution_time,
+  -- six digits, so a code logged without its leading zeros (91093) is the same row as 091093
+  SELECT query_id, IFF(TRY_TO_NUMBER(error_code) IS NULL, error_code, LPAD(TO_VARCHAR(TRY_TO_NUMBER(error_code)), 6, '0')) AS error_code,
+         warehouse_name, user_name, query_type, start_time, execution_time,
          -- mask numbers and quoted identifiers so one fault is one row
          LEFT(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(error_message, CHR(39) || '[^' || CHR(39) || ']*' || CHR(39), '<name>'),
                                               '"[^"]*"', '<name>'), '[0-9]+', 'N'), 200) AS error_pattern,

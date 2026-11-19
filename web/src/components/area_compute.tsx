@@ -4,7 +4,7 @@
 // waste and saving figures sit side by side and are never added together.
 import React from "react";
 import "../styles/css/p_area_compute.css";
-import { fmtCredits, fmtDate, fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtCredits, fmtDate, fmtDayShort, fmtInt, fmtMoney, errorCode } from "../format";
 import { GrainSwitch, GrainLines, partialMonths, fmtMonth } from "./grain";
 import type { Grain } from "./grain";
 import { FLAGGED_STATUSES, groupsToRows, aggTotal, numOrZero, useFindingAgg, useFindingData } from "./hooks";
@@ -1656,7 +1656,7 @@ function QFailures(p: ApPageProps) {
   const share = fg && ag ? pctOf(sumF, sumT) : null;
 
   const errRows = rowsOf(errs);
-  const byCode = errRows ? sumBy(errRows, (r) => String(r.error_code ?? "?"), (r) => `Error ${r.error_code ?? "?"}`, { n: (r) => r.failures }) : [];
+  const byCode = errRows ? sumBy(errRows, (r) => (r.error_code == null ? "?" : errorCode(r.error_code)), (r) => `Error ${r.error_code == null ? "?" : errorCode(r.error_code)}`, { n: (r) => r.failures }) : [];
   const codeAll = byCode.reduce((s, x) => s + x.n, 0);
   const codeItems: CxBarItem[] = byCode.map((c) => {
     const lead = [...c.rows].sort((a, b) => numOrZero(b.failures) - numOrZero(a.failures))[0];

@@ -122,6 +122,13 @@ export function fmtGb(value: any, decimals = 2, fromBytes = false) {
   })} GB`;
 }
 
+// Snowflake error codes are six digits; some rows drop the leading zeros ("91093" for "091093"):
+// one code reads one way, so it is counted once.
+export function errorCode(value: any): string {
+  const s = String(value ?? "").trim();
+  return /^\d{1,6}$/.test(s) ? s.padStart(6, "0") : s;
+}
+
 export function fmtInt(value: any) {
   if (!isNumericValue(value)) return "-";
   return Number(value).toLocaleString(LOCALE);
