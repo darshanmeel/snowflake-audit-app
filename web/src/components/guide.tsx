@@ -183,6 +183,32 @@ export const GUIDE_TABS: Record<string, GuideTabInfo> = {
       "Today is included up to the export and is partial; billing lags by hours.",
     ],
   },
+  failures: {
+    lens: "Data engineer, CTO",
+    represents: "Everything that failed in the window, on one page: task runs, queries, pipes, COPY loads and dynamic table refreshes.",
+    flags: "Open the worst check in each card, fix the cause, run the export again.",
+    wrong: "A card reads \"none ran\" when the role cannot read its view; that is not \"nothing failed\".",
+    lede: "One card per source of failure, each listing its checks worst first.",
+    questions: [
+      "What failed this week, and where?",
+      "Is a task failing right now?",
+      "Which error causes most failed queries?",
+    ],
+    screen: [
+      { t: "Cards", d: "Task runs, Queries, Snowpipe, COPY loads and Dynamic table refreshes, each with its critical and warning counts." },
+      { t: "Rows", d: "Each check in the card, worst first, with what it found and the money where it has one; a row opens the check on its own page." },
+    ],
+    measure: "Each card reads the checks it lists; the checks live on their own pages and are counted there, never twice.",
+    judge: "A card's counts are its checks' own Critical and Warn bands.",
+    price: "The $ a check carries, the same as on its own page; failed-query compute is possible waste.",
+    troubles: [
+      { see: "A card reads no data", why: "Nothing of that kind ran in the window, or the account does not use it.", doit: "Nothing to do." },
+      { see: "A card reads none ran", why: "The role cannot read the view behind it.", doit: "Coverage & gaps names the grant." },
+    ],
+    limits: [
+      "Task history keeps 365 days, query history 365 days, copy history 14 days in INFORMATION_SCHEMA and 365 in ACCOUNT_USAGE.",
+    ],
+  },
   actions: {
     lens: "Everyone",
     represents: "Flagged checks grouped into fixes: what to change, where, and what it saves.",

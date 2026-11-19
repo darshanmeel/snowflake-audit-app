@@ -21,7 +21,7 @@ export const LENS_NAV: Record<string, NavGroup[]> = {
   cto: [
     TOP,
     { label: "Cost", items: ["cost", "tags", "waste", "warehouses", "serverless", "storage"].map(area) },
-    { label: "Reliability", items: ["tasks", "loading"].map(area) },
+    { label: "Reliability", items: ["failures", "tasks", "loading"].map(area) },
     { label: "Performance", items: ["queries", "ai"].map(area) },
     { label: "Security", items: ["access", "pii", "audit", "sharing", "lineage", "activity", "accesslog"].map(area) },
     REFERENCE,
@@ -42,7 +42,7 @@ export const LENS_NAV: Record<string, NavGroup[]> = {
   ],
   data_engineer: [
     TOP,
-    { label: "Pipelines", items: [...["tasks", "loading", "activity", "accesslog"].map(area), sub("access", "explorer", "Who can access what")] },
+    { label: "Pipelines", items: [...["failures", "tasks", "loading", "activity", "accesslog"].map(area), sub("access", "explorer", "Who can access what")] },
     { label: "Queries & compute", items: ["queries", "warehouses", "serverless"].map(area) },
     { label: "Cost", items: ["cost", "waste", "storage"].map(area) },
     REFERENCE,

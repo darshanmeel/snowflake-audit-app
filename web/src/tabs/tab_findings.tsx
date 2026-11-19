@@ -19,7 +19,7 @@ import { CONTENT_AREAS } from "../App";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { coveredDays } from "../range_store";
 
-export const AF_HOME_AREAS = AREA_ORDER.filter((k) => !["overview", "waste", "findings", "coverage"].includes(k));
+export const AF_HOME_AREAS = AREA_ORDER.filter((k) => !["overview", "failures", "waste", "findings", "coverage"].includes(k));
 export const AF_REFERENCE_IDS = (function () {
   const set = new Set<string>();
   ["overview", "coverage", ...AF_HOME_AREAS].forEach((key) => {

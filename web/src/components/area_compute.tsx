@@ -2078,6 +2078,83 @@ function QTeam(p: ApPageProps) {
 (QTeam as any).ownsLede = true;
 
 /** The Warehouses and Queries sub-tabs that draw the whole top of the page themselves. */
+// ═══════════════════════ Warehouse health (Warehouses › Summary) ═══════════════════════
+
+type HealthKey = "usd" | "idle" | "queued" | "spill" | "failed";
+const HEALTH_COLS: { k: HealthKey; label: string; title: string }[] = [
+  { k: "usd", label: "Spend", title: "Warehouse spend in the window (sf_wh_idle_minutes)" },
+  { k: "idle", label: "Idle", title: "Share of billed time that ran no query (sf_wh_idle_minutes)" },
+  { k: "queued", label: "Queued", title: "Share of statement time queued at capacity (query_warehouse_pressure)" },
+  { k: "spill", label: "Spill", title: "Share of run time in queries that spilled (query_warehouse_pressure)" },
+  { k: "failed", label: "Failed", title: "Share of queries that failed (sf_qry_daily_by_warehouse)" },
+];
+
+/** One row per warehouse with the health measures from the checks that own them; "–" where a check has no figure. */
+export function WarehouseHealth(p: ApPageProps) {
+  const [sort, setSort] = React.useState<HealthKey>("usd");
+  const [all, setAll] = React.useState(false);
+  const idle = useRows(p, "sf_wh_idle_minutes"), press = useRows(p, "query_warehouse_pressure");
+  const daily = useRows(p, "sf_qry_daily_by_warehouse"), tune = useRows(p, "sf_wh_auto_suspend_tuning");
+  const disc = idle.state.data ? numOrZero(idle.state.data.discount_pct) : 0;
+  type H = { key: string; id: any; name: string; v: Record<HealthKey, number | null>; suspendS: number | null; seen: boolean; status: string };
+  const by = new Map<string, H>();
+  const rank: Record<string, number> = { CRITICAL: 3, WARN: 2, OK: 1 };
+  const get = (r: Row) => {
+    const k = whKey(r);
+    let h = by.get(k);
+    if (!h) { h = { key: k, id: r.warehouse_id, name: whLabel(r, p), v: { usd: null, idle: null, queued: null, spill: null, failed: null }, suspendS: null, seen: false, status: "OK" }; by.set(k, h); }
+    if (r.warehouse_name && h.name.startsWith("(")) h.name = whLabel(r, p);
+    if ((rank[r.status] || 0) > (rank[h.status] || 0)) h.status = r.status;
+    return h;
+  };
+  (rowsOf(idle) || []).forEach((r) => {
+    const h = get(r);
+    if (r.est_usd_list != null) h.v.usd = numOrZero(r.est_usd_list) * (1 - disc);
+    if (r.idle_share_pct != null) h.v.idle = numOrZero(r.idle_share_pct);
+    if (r.auto_stop_minutes != null) { h.suspendS = numOrZero(r.auto_stop_minutes) * 60; h.seen = true; }
+  });
+  (rowsOf(press) || []).filter((r) => numOrZero(r.query_count) > 0).forEach((r) => {
+    const h = get(r);
+    if (r.capacity_wait_pct != null) h.v.queued = numOrZero(r.capacity_wait_pct);
+    if (r.spill_time_pct != null) h.v.spill = numOrZero(r.spill_time_pct);
+  });
+  const fails = new Map<string, { q: number; f: number }>();
+  (rowsOf(daily) || []).forEach((r) => {
+    const k = whKey(r), c = fails.get(k) || { q: 0, f: 0 };
+    c.q += numOrZero(r.queries); c.f += numOrZero(r.failed_queries); fails.set(k, c);
+    if (by.has(k) && r.warehouse_name && by.get(k)!.name.startsWith("(")) by.get(k)!.name = whLabel(r, p);
+  });
+  fails.forEach((c, k) => { const h = by.get(k); if (h && c.q > 0) h.v.failed = pctOf(c.f, c.q); });
+  (rowsOf(tune) || []).forEach((r) => { const h = by.get(whKey(r)); if (h && r.auto_suspend_s != null) { h.suspendS = numOrZero(r.auto_suspend_s); h.seen = true; } });
+  const list = [...by.values()].sort((a, b) => (b.v[sort] ?? -1) - (a.v[sort] ?? -1));
+  const n = all ? list.length : 12;
+  const busy = loading(idle) || loading(press);
+  const cell = (k: HealthKey, v: number | null, src: Src) => (loading(src) ? "…" : v == null ? "–" : k === "usd" ? fmtMoney(v, 0) : fmtShare(v));
+  const srcOf: Record<HealthKey, Src> = { usd: idle, idle, queued: press, spill: press, failed: daily };
+  return (
+    <WPanel p={p} src={idle} title="Warehouse health"
+      subtitle="One row per warehouse: spend, idle share of billed time, queued and spill share of statement time, failed share of queries · click a header to sort, a row to open it">
+      {busy && !list.length ? null : list.length ? (
+        <>
+          <CxTable aria="Warehouse health" phone={{ cols: [0, 1], widths: "minmax(0, 1fr) 80px" }} minWidth={820}
+            cols={[{ label: "Warehouse", width: "minmax(200px, 1.6fr)" }, ...HEALTH_COLS.map((c) => ({
+              num: true, width: c.k === "usd" ? "96px" : "76px",
+              label: <button type="button" title={c.title} aria-sort={sort === c.k ? "descending" : undefined} className={`cx-sort${sort === c.k ? " on" : ""}`} onClick={() => setSort(c.k)}>{c.label}{sort === c.k ? " ↓" : ""}</button>,
+            })), { label: "Auto-suspend", num: true, width: "104px" }]}
+            rows={list.slice(0, n).map((h) => ({
+              key: h.key,
+              onOpen: () => DrawerBus.open({ id: "sf_wh_idle_minutes", col: "warehouse_id", val: h.id != null ? String(h.id) : null, label: h.name }),
+              cells: [<span key="n" className="cx-dotname"><span className="blk-dot" style={{ background: statusBarColor(h.status) }} aria-hidden="true" /><span><NameIdText text={h.name} /></span></span>,
+                ...HEALTH_COLS.map((c) => (c.k === "usd" ? <b key={c.k}>{cell(c.k, h.v[c.k], srcOf[c.k])}</b> : <span key={c.k}>{cell(c.k, h.v[c.k], srcOf[c.k])}</span>)),
+                <span key="s" title={h.seen ? undefined : "Not in SHOW WAREHOUSES for this role, so its setting is unknown"}>{h.seen ? suspendText(h.suspendS) : "–"}</span>],
+            }))} />
+          {list.length > 12 && <button type="button" className="cx-show-all" onClick={() => setAll(!all)}>{all ? "Show the first 12" : `Show all ${fmtInt(list.length)}`}</button>}
+        </>
+      ) : <div className="chart-note-oneline">{`No warehouse ran in ${rangeOf(p) || "this window"}.`}</div>}
+    </WPanel>
+  );
+}
+
 export const COMPUTE_PAGES: Record<string, Record<string, (p: ApPageProps) => React.JSX.Element>> = {
   warehouses: { idle: WhIdle, sizing: WhSizing, load: WhLoad },
   queries: { heavy: QHeavy, efficiency: QEfficiency, failures: QFailures, waiting: QWaiting, team: QTeam, trend: QTrend },

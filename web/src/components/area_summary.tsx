@@ -3,7 +3,7 @@
 // from the registry alone, so every area with checks on two or more sub-tabs gets one.
 import React from "react";
 import { fmtInt } from "../format";
-import { AREA_REGISTRY, countsForIds, visibleSubtabs } from "./tab_registry";
+import { AREA_REGISTRY, countsForIds, homeForQuery, visibleSubtabs } from "./tab_registry";
 import { PatternCard } from "./primitives";
 import { moneyKindOf } from "./waste_total";
 import { getCheckLabel } from "./labels";
@@ -108,3 +108,63 @@ export function summaryAreas(): string[] {
   return Object.keys(AREA_REGISTRY).filter((k) => AREA_REGISTRY[k].subtabs.some((s) => s.key === "summary"));
 }
 
+
+// ─────────── Failures: every source of failure on one page. The checks keep their own homes; each
+// card lists a source's checks worst first and links to the check on its sub-tab. ───────────
+const FAILURE_SOURCES: { title: string; ids: string[] }[] = [
+  { title: "Task runs", ids: ["sf_task_failures", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts"] },
+  { title: "Queries", ids: ["sf_query_failed_by_error", "cost_failed_statement_waste", "query_failed_queries_daily"] },
+  { title: "Snowpipe", ids: ["sf_pipe_invalid_or_unnotified", "sf_pipe_inactive"] },
+  { title: "COPY loads", ids: ["sf_load_copy_errors"] },
+  { title: "Dynamic table refreshes", ids: ["sf_dt_refresh_failures_and_lag"] },
+];
+
+export function FailuresPage({ allFindingsIndex, goTo, setVerdict }: Props) {
+  const index = allFindingsIndex || null;
+  const cards = FAILURE_SOURCES.map((src) => {
+    const owned = src.ids.map((id) => index && index[id]).filter(Boolean) as Finding[];
+    const rows = owned.map((f) => rowOf(f, new Set<string>()));
+    const ran = rows.filter((r) => r.band !== "NOT_ASSESSED" && r.band !== "ERROR");
+    const withData = ran.filter((r) => r.band !== "EMPTY_WINDOW" && r.band !== "EMPTY_FILTERS");
+    return { src, rows: [...rows].sort(worst), ran: ran.length, withData: withData.length, counts: countsForIds(owned, src.ids) };
+  });
+  const crit = cards.reduce((n, c) => n + c.counts.critical, 0), warn = cards.reduce((n, c) => n + c.counts.warn, 0);
+  const failing = cards.filter((c) => c.counts.critical + c.counts.warn > 0).map((c) => c.src.title.toLowerCase());
+  const verdict = !index ? null : failing.length
+    ? `Failures flagged in ${failing.length > 1 ? `${failing.slice(0, -1).join(", ")} and ${failing[failing.length - 1]}` : failing[0]}: ${fmtInt(crit)} critical and ${fmtInt(warn)} warning checks.`
+    : "No failure check is flagged in this window.";
+  React.useEffect(() => { if (setVerdict) setVerdict(verdict); }, [verdict]);
+  const open = (id: string) => { const h = homeForQuery({ query_id: id }); if (goTo) goTo({ tab: h.tab, subtab: h.subtab, focusQueryId: id }); };
+  return (
+    <div className="cj-charts-2 as-grid">
+      {cards.map(({ src, rows, ran, withData, counts }) => {
+        const split = [counts.critical ? `${fmtInt(counts.critical)} critical` : null, counts.warn ? `${fmtInt(counts.warn)} warning` : null].filter(Boolean).join(" · ");
+        const sub = !index ? "…" : !ran ? "– none of its checks ran in this export"
+          : !withData ? "No data in this window" : split ? `${split} of ${fmtInt(src.ids.length)} checks` : "Nothing flagged";
+        const home = homeForQuery({ query_id: src.ids[0] });
+        const homeLabel = AREA_REGISTRY[home.tab] ? `${AREA_REGISTRY[home.tab].label}${home.subtab ? ` › ${(AREA_REGISTRY[home.tab].subtabs.find((x) => x.key === home.subtab) || { label: "" }).label}` : ""}` : "";
+        return (
+          <PatternCard key={src.title} title={src.title} sub={sub} link={homeLabel ? `${homeLabel} →` : null}
+            onLink={() => goTo && goTo({ tab: home.tab, subtab: home.subtab })}>
+            {index && withData > 0 && (
+              <ul className="as-list">
+                {rows.filter((r) => !["NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(r.band)).map((r) => {
+                  const kind = String(moneyKindOf(r.f) || "");
+                  return (
+                    <li key={r.f.query_id}>
+                      <button type="button" className="as-row" onClick={() => open(r.f.query_id)}>
+                        <SevCell sev={r.sev} />
+                        <span className="as-name">{getCheckLabel(r.f.query_id, r.f.title).title}</span>
+                        <span className="as-found">{foundWithFact(r.f, r.band)}{r.impact != null && ` · ${moneyText(r.f.money, r.impact)} ${IMPACT_WORD[kind] || ""}`}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </PatternCard>
+        );
+      })}
+    </div>
+  );
+}

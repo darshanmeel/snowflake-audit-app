@@ -478,6 +478,7 @@ export const COVERAGE_REF_IDS = ["cost_audit_self_usage", "sf_cost_source_freshn
 export const AREA_REGISTRY: Record<string, AreaDef> = {
   overview: { label: "Overview", scope: MONEY_SCOPE, subtabs: [], refIds: OVERVIEW_IDS },
   actions: { label: "Actions", scope: "Flagged checks as fixes · possible waste at your effective $ per credit", subtabs: [] },
+  failures: { label: "Failures", scope: "Task runs, queries, pipes, loads and refreshes that failed · each check keeps its own page", subtabs: [] },
   cost: { label: "Cost", scope: MONEY_SCOPE, subtabs: COST_SUBTABS },
   waste: { label: "Waste & savings", scope: "Possible waste, priced where a source supports it", subtabs: [
     { key: "priced", label: "Priced", ids: [], refIds: [] },
@@ -511,7 +512,7 @@ Object.values(AREA_REGISTRY).forEach((area) => {
   if (area.subtabs.filter((s) => s.ids.length).length >= 2) area.subtabs.unshift({ key: "summary", label: "Summary", ids: [], refIds: [] });
 });
 export const AREA_ORDER = [
-  "overview", "actions", "cost", "waste", "warehouses", "serverless", "queries", "tasks", "loading", "ai",
+  "overview", "actions", "failures", "cost", "waste", "warehouses", "serverless", "queries", "tasks", "loading", "ai",
   "access", "pii", "lineage", "activity", "accesslog", "audit", "sharing", "storage", "findings", "coverage",
 ];
 

@@ -28,10 +28,10 @@ import { isSettingColumn } from "../components/columns";
 import { SummaryTile, SummaryTileRow, partialBarKeys, tileFromFinding, windowShortLabel } from "../components/overview_tile";
 import { moneyKindOf } from "../components/waste_total";
 import { AREA_CHART_PAGES } from "../components/area_pages";
-import { COMPUTE_PAGES } from "../components/area_compute";
+import { COMPUTE_PAGES, WarehouseHealth } from "../components/area_compute";
 import type { Dims, FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { GuideHelp } from "../components/guide_links";
-import { AreaSummary, summaryAreas } from "../components/area_summary";
+import { AreaSummary, FailuresPage, summaryAreas } from "../components/area_summary";
 
 /** A column as GET /api/finding lists it. */
 type Col = { name: string; [key: string]: any };
@@ -498,4 +498,16 @@ export function QueryTagRollup({ filters, meta }: { filters: Filters; meta: Meta
   const extra = area === "queries" && s === "team" ? QueryTagRollup : null;
   registerAreaContent(area, s, extra);
 }));
-summaryAreas().forEach((area) => AreaContent.register(area, "summary", (props: any) => <AreaSummary area={area} {...props} />));
+AreaContent.register("failures", null, FailuresPage);
+
+// Warehouses' Summary adds one health row per warehouse under the cards.
+const SUMMARY_EXTRA: Record<string, (p: any) => React.JSX.Element> = { warehouses: WarehouseHealth };
+summaryAreas().forEach((area) => AreaContent.register(area, "summary", (props: any) => {
+  const Extra = SUMMARY_EXTRA[area];
+  return (
+    <div>
+      <AreaSummary area={area} {...props} />
+      {Extra && <div className="as-extra"><Extra area={area} subtab="summary" {...props} /></div>}
+    </div>
+  );
+}));
