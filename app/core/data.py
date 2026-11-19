@@ -1201,8 +1201,10 @@ def finding_window_counts(
                     key_sql = _entity_key_sql(entity["columns"], "account_id" in col_names)
                     # A remainder row ("(warehouse idle)", "(untagged)") or one that names no entity (no id at all)
                     # stays in the money sum but is not an entity: it is counted as flagged_other.
+                    # A function's argument signature is written in brackets too, so the name column is tested.
+                    name_col = next((c for c in reversed(entity["columns"]) if not c.endswith("signature")), entity["columns"][-1])
                     placeholder_sql = (
-                        f"(COALESCE(regexp_matches(CAST(\"{entity['columns'][-1]}\" AS VARCHAR), '^[(].*[)]$'), FALSE)"
+                        f"(COALESCE(regexp_matches(CAST(\"{name_col}\" AS VARCHAR), '^[(].*[)]$'), FALSE)"
                         f" OR ({key_sql}) IS NULL)"
                     )
                     ent_sql = f"{parts_sql} AND NOT {placeholder_sql}"

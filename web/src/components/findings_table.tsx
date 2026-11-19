@@ -18,10 +18,10 @@ export const TAB_ORDER = ["CRITICAL", "WARN", "OK", "COULDNT", "NODATA", "REFERE
 // read as No data (the two still differ per row via GROUP_REASON).
 export function tabOf(row: Row, band: string, refIdSet: { has(id: any): boolean }): string {
   if (band === "INVENTORY") return "REFERENCE";
-  // A reference list that flags rows counts like any check: its Critical pill is a Critical.
+  // A reference list is never a finding, even when it flags rows: the badges never count it either.
+  if (refIdSet.has(row.query_id) && band !== "NOT_ASSESSED" && band !== "ERROR") return "REFERENCE";
   if (band === "CRITICAL") return "CRITICAL";
   if (band === "WARN") return "WARN";
-  if (refIdSet.has(row.query_id)) return "REFERENCE";
   if (band === "NOT_ASSESSED" || band === "ERROR") return "COULDNT";
   if (band === "EMPTY_WINDOW" || band === "EMPTY_FILTERS") return "NODATA";
   return "OK"; // OK or RANKED

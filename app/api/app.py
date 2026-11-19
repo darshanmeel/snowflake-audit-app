@@ -849,6 +849,8 @@ def _finding_json(r) -> dict:
         # True when the export ran the window but not in full; never true together with
         # not_assessed_reason.
         "partial": r.partial,
+        # The export cut this check at its row cap: its counts and $ are a floor ("at least").
+        "truncated": app_core_data.truncation_info(r.query_id, r.window_days).get("truncated", False),
         # None/[]/None (never true/false) unless `tag` was given.
         "tag_applied": r.tag_applied,
         "tag_chain": r.tag_chain,

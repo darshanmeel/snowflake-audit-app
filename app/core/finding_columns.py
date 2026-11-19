@@ -131,6 +131,11 @@ def _kind_of(name: str) -> str:
 _KIND_PRIORITY = ("waste", "saving", "saving_month", "gap", "change", "context", "balance", "spend", "spend_month")
 
 
+# A figure each row repeats (a warehouse's spend on every app that uses it): summing it counts the
+# warehouse once per row, so it is never a headline figure (web/src/components/columns.tsx NO_SUM_COLUMNS).
+REPEATED_MONEY_COLUMNS = frozenset({"est_warehouse_usd_list", "hour_usd_list", "window_usd_list"})
+
+
 def money_column(columns, declared: str | None = None) -> tuple[str, str] | None:
     """(column, kind) for this table's headline money figure, or None.
 
@@ -146,7 +151,7 @@ def money_column(columns, declared: str | None = None) -> tuple[str, str] | None
         best = min(named, key=lambda n: (_KIND_PRIORITY.index(MONEY_COLUMN_KIND[n]), cols.index(n)))
         return best, MONEY_COLUMN_KIND[best]
     for name in cols:
-        if app_pricing.is_money(name) and not name.startswith(_PRIOR_PREFIXES):
+        if app_pricing.is_money(name) and not name.startswith(_PRIOR_PREFIXES) and name not in REPEATED_MONEY_COLUMNS:
             return name, "spend"
     return None
 

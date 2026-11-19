@@ -9,7 +9,7 @@ import { getCheckLabel } from "./labels";
 import { moneyKindOf } from "./waste_total";
 import { downloadChecksCsv } from "./findings_table";
 import { DrawerBus } from "./drawer";
-import { upToWord } from "../tabs/tab_area";
+import { notJudgedNote, upToWord } from "../tabs/tab_area";
 import type { Filters, Finding, GoToFn, Meta } from "../types";
 import { GuideHelp } from "./guide_links";
 import { coveredDays } from "../range_store";
@@ -65,7 +65,8 @@ export function rowOf(f: Finding, refs: Set<string>): CkRow {
   const usd = ran && m && f.money_reason !== "unpriced" && !m.mixed_currency ? usdOf(f) : null;
   const impact = usd != null && IMPACT_WORD[kind] ? usd : null;
   const scope = usd != null && SCOPE_KINDS.has(kind) ? usd : null;
-  const isRef = !flagged && (refs.has(f.query_id) || band === "RANKED" || band === "INVENTORY");
+  // A reference list is never counted as a finding, flagged rows or not (the badges agree).
+  const isRef = refs.has(f.query_id) ? ran : !flagged && (band === "RANKED" || band === "INVENTORY");
   const sev = band === "EMPTY_WINDOW" || band === "EMPTY_FILTERS" ? "nodata"
     : isRef ? "reference" : bandPillKind(band) === "ranked" ? "reference" : bandPillKind(band);
   const group: Group = impact != null ? (kind === "change" ? "change" : "priced") : isRef ? "reference" : "unpriced";
@@ -185,6 +186,7 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
                         {g === "priced" && <span className="cx-ck-track" aria-hidden="true"><span className={`cx-ck-fill k-${kind}`} style={{ width: `${pct}%` }} /></span>}
                         <span className="cx-ck-usd">{`${upToWord(f)}${r.impact > 0 && g === "change" ? "+" : ""}${moneyText(m, r.impact)}`}</span>
                         {m && m.unpriced_rows > 0 && <span className="faint">{` · ${fmtInt(m.unpriced_rows)} without a figure`}</span>}
+                        {notJudgedNote(f) && <span className="faint">{notJudgedNote(f)}</span>}
                         <span className="cx-ck-kind">{IMPACT_WORD[kind]}</span>
                       </span>
                     ) : <span role="cell" className="cx-ck-impact none">{noImpactText(r)}</span>}

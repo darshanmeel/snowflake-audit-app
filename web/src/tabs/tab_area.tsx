@@ -49,7 +49,13 @@ export function moneyPeriodWord(col: string | null | undefined, kind?: string | 
 
 // Checks whose $ is an upper bound (the storage a backup set may hold), read "up to $X", never a plain amount.
 export const UPPER_BOUND_IDS = new Set(["sf_storage_backup_snapshot"]);
-export function upToWord(f: Finding | null | undefined) { return f && UPPER_BOUND_IDS.has(f.query_id) ? "up to " : ""; }
+export function upToWord(f: Finding | null | undefined) { return f && UPPER_BOUND_IDS.has(f.query_id) ? "up to " : f && f.truncated ? "at least " : ""; }
+
+// Objects the check could not judge are outside its $: the figure is a floor, never a clean total.
+export function notJudgedNote(f: Finding | null | undefined) {
+  const n = f && f.affected ? Number(f.affected.not_assessed) || 0 : 0;
+  return n > 0 ? ` · ${n.toLocaleString("en-US")} ${f!.affected.noun || "rows"} not judged` : "";
+}
 
 // A figure's currency word lives in format.tsx; re-exported for the pages that import it from here.
 export { fmtMoneyOf } from "../format";

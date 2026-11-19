@@ -21,7 +21,7 @@ import {
   IssueTile, StackedShareBar, fmtShare, pctOf,
 } from "./blocks";
 import type { IssueTileProps, ShareSegment } from "./blocks";
-import { MONEY_KIND_WORD, findingForId, moneyPeriodWord, upToWord, withoutTotalRows } from "../tabs/tab_area";
+import { MONEY_KIND_WORD, findingForId, moneyPeriodWord, notJudgedNote, upToWord, withoutTotalRows } from "../tabs/tab_area";
 import { moneyKindOf } from "./waste_total";
 import { CortexAgentsPanel, cortexProductCells, useCortexProducts } from "./ai_cortex_agents";
 import { CxBars, CxDayStack, CxGridBars, cxMoney, CxKindsNote, CxName, CxRow2, CxSlot, CxStrip, CxTable } from "./cx_c";
@@ -173,7 +173,7 @@ export function MoneyTile({ c, label, badge = true, cause, cur = false }: {
         ...pop,
         headline: cur && m.unit === "currency" ? `${upToWord(f)}${cxMoney(m.currency, numOrZero(part ? m.usd_flagged : m.usd))}` : tileMoney(f),
         unit: period === "per month" ? "/mo" : undefined,
-        cause: cause ? cause(rows) : (part ? `of ${cur && m.unit === "currency" ? cxMoney(m.currency, numOrZero(m.usd)) : fmtMoneyOf(m, m.usd, 0)} ${kindWord}` : kindWord),
+        cause: <>{cause ? cause(rows) : (part ? `of ${cur && m.unit === "currency" ? cxMoney(m.currency, numOrZero(m.usd)) : fmtMoneyOf(m, m.usd, 0)} ${kindWord}` : kindWord)}{notJudgedNote(f)}</>,
       };
     }} />
   );
@@ -353,6 +353,8 @@ export function ApAiCortex(p: ApPageProps) {
   const products = useCortexProducts(p);
   // The same two bill names sf_ai_services_spend_trend reads as AI services.
   const aiDays = useServiceDays(p, /^(AI_SERVICES|AI_INFERENCE)$/i, "max");
+  // AI functions and Cortex products bill on their own lines, outside AI services: the AI spend tile adds them.
+  const aiOther = useServiceDays(p, /^(AI_FUNCTIONS|CORTEX_[A-Z_]+)$/i, "sum");
   const spark = aiDays.spark;
   const [grain, setGrain] = React.useState<Grain>("day");
   const w = useWindowLabel(p);
@@ -372,6 +374,10 @@ export function ApAiCortex(p: ApPageProps) {
     if (feat.why || !feat.rows) return { ...base, value: null, missing: feat.why, status: feat.empty ? null : "not_assessed" };
     const t = featTotal;
     if (!t || t.unexplained_pct === null || t.unexplained_pct === undefined) return { ...base, value: null, missing: "No billed AI total to compare with." };
+    // Features above the bill line: they are billed under other services, so a share of it means nothing.
+    if (numOrZero(t.unexplained_credits) < 0) {
+      return { ...base, value: null, missing: `The features read ${fmtCreditsShort(numOrZero(t.current_credits))}, more than the ${fmtCreditsShort(numOrZero(t.billed_credits))} on the AI services bill line: the rest is billed under other services.` };
+    }
     return {
       ...base, value: fmtShare(numOrZero(t.unexplained_pct)), unit: "of AI bill",
       lines: [`${fmtCreditsShort(numOrZero(t.unexplained_credits))} of ${fmtCreditsShort(numOrZero(t.billed_credits))} billed.`, "Ties the feature split to the bill."],
@@ -380,7 +386,15 @@ export function ApAiCortex(p: ApPageProps) {
   return (
     <div className="ais-page cx-c">
       <SummaryTileRow compact>
-        <CheckTile c={trend} label="AI spend" build={(rows, c) => serviceShare(rows, c, "AI_SERVICES", "AI services", spark, wAi)} />
+        <CheckTile c={trend} label="AI spend" build={(rows, c) => {
+          const b = serviceShare(rows, c, "AI_SERVICES", "AI services", spark, wAi);
+          const svc = aiDays.values.reduce((a, v) => a + v, 0), oth = aiOther.values.reduce((a, v) => a + v, 0);
+          if (!(aiDays.priced || aiOther.priced) || oth <= 0) return b;
+          return {
+            headline: fmtMoney(svc + oth, 0), unit: " on AI",
+            cause: <span>{`AI functions and Cortex ${fmtMoney(oth, 0)} · AI services ${fmtMoney(svc, 0)} · ${wAi || "the window"}`}</span>,
+          };
+        }} />
         <MoneyTile c={pt} label="Idle provisioned throughput" cause={(rows) => {
           const top = [...rows].filter(isFlagged).sort((a, b) => numOrZero(b.est_idle_usd_list) - numOrZero(a.est_idle_usd_list))[0];
           return top ? `${top.throughput_name} sat idle on ${fmtInt(top.idle_days)} of its ${fmtInt(top.paid_days)} paid days.` : "No paid day went unused.";
@@ -523,7 +537,9 @@ function FeatureSplit({ rows, total, disc }: { rows: Row[]; total: Row | null; d
   if (now <= 0 && before <= 0) {
     return <div className="chart-note-oneline">No Cortex feature spend in this window yet; the billed AI total settles about 2 days after the day.</div>;
   }
-  const billed = total && numOrZero(total.billed_credits) > 0 ? numOrZero(total.billed_credits) : now;
+  // Features above the bill line are billed elsewhere: shares are then of the features, never over 100%.
+  const overBill = total != null && numOrZero(total.unexplained_credits) < 0;
+  const billed = total && numOrZero(total.billed_credits) > 0 && !overBill ? numOrZero(total.billed_credits) : now;
   const priced = isPriced(feats);
   const row = (key: string, name: string, cur: number, prev: number | null, usd: number | null, extra?: Partial<CxBarRow>): CxBarRow => {
     const ch = prev == null ? "-" : fmtChange(cur, prev, false);
@@ -543,7 +559,8 @@ function FeatureSplit({ rows, total, disc }: { rows: Row[]; total: Row | null; d
       <CxGridBars aria="AI credits by feature" n={12} nameWidth="minmax(120px, 1.2fr)" legend={false}
         cols={[{ label: "Share" }, { label: "$" }, { label: "Credits" }, { label: "Before" }, { label: "Change" }]}
         rows={list} />
-      <div className="metric-note">{`${fmtCreditsShort(now)} this period${total ? " billed" : ""} vs ${fmtCreditsShort(before)} before (features only).`}
+      <div className="metric-note">{`${fmtCreditsShort(now)} this period${total && !overBill ? " billed" : ""} vs ${fmtCreditsShort(before)} before (features only).`}
+        {overBill ? ` The AI services bill line holds ${fmtCreditsShort(numOrZero(total!.billed_credits))}; the rest is billed under other services, so shares are of the features.` : ""}
         {prov && numOrZero(prov.current_credits) - ptuInBill > 0.005 ? ` Provisioned throughput outside the AI bill: ${fmtCreditsShort(numOrZero(prov.current_credits) - ptuInBill)}.` : ""}</div>
     </>
   );
@@ -579,10 +596,13 @@ export function ApAiApps(p: ApPageProps) {
   const poolS = pools.rows ? spendOf(pools.rows, pools.disc, "est_current_usd_list", "current_credits") : null;
   const poolCur = pools.rows && poolS ? pools.rows.reduce((a, r) => a + poolS.val(r), 0) : 0;
   const idleFlag = (idle.rows || []).filter(isFlagged);
-  const codeFlag = (code.rows || []).filter(isFlagged);
+  // The page reads at most 5,000 rows: counts come from the check's own totals when it has them.
+  const codeA = code.f && code.f.affected;
+  const codeFlagN = codeA ? numOrZero(codeA.flagged) + numOrZero(codeA.flagged_other) : (code.rows || []).filter(isFlagged).length;
+  const codeAllN = codeA ? numOrZero(codeA.total) + numOrZero(codeA.flagged_other) : (code.rows || []).length;
   const poolName = (r: Row) => nameId(r.compute_pool_name, r.compute_pool_id, "(no compute pool)");
   useLede(p, pools.loading || idle.loading, pools.rows && poolS && poolCur > 0
-    ? `Compute pools cost ${poolS.fmt(poolCur)} in ${w || "the window"}${idle.rows ? `; ${fmtInt(idleFlag.length)} of ${fmtInt(idle.rows.length)} billed with nothing running on them` : ""}.${code.rows ? ` ${fmtInt(codeFlag.length)} of ${fmtInt(code.rows.length)} functions and procedures are flagged.` : ""}`
+    ? `Compute pools cost ${poolS.fmt(poolCur)} in ${w || "the window"}${idle.rows ? `; ${fmtInt(idleFlag.length)} of ${fmtInt(idle.rows.length)} billed with nothing running on them` : ""}.${code.rows ? ` ${fmtInt(codeFlagN)} of ${fmtInt(codeAllN)} functions and procedures are flagged.` : ""}`
     : null);
   return (
     <div className="ais-page cx-c">
@@ -619,9 +639,9 @@ export function ApAiApps(p: ApPageProps) {
           flagged.forEach((r) => codeCauses(r).split(";").filter(Boolean).forEach((k) => counts.set(k, (counts.get(k) || 0) + 1)));
           const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
           return {
-            headline: `${fmtInt(flagged.length)} of ${fmtInt(rows.length)}`, unit: "flagged",
-            base: `${fmtShare(pctOf(flagged.length, rows.length) ?? 0)} of functions and procedures.`,
-            cause: top ? `${top[0]}: ${fmtInt(top[1])} of them.` : "None flagged.",
+            headline: `${fmtInt(codeFlagN)} of ${fmtInt(codeAllN)}`, unit: "flagged",
+            base: `${fmtShare(pctOf(codeFlagN, codeAllN) ?? 0)} of functions and procedures.`,
+            cause: top ? `${top[0]}: ${fmtInt(top[1])} of the first ${fmtInt(flagged.length)} flagged.` : "None flagged.",
           };
         }} />
       </SummaryTileRow>
