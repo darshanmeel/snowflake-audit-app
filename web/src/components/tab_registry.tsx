@@ -511,6 +511,15 @@ export const AREA_REGISTRY: Record<string, AreaDef> = {
 Object.values(AREA_REGISTRY).forEach((area) => {
   if (area.subtabs.filter((s) => s.ids.length).length >= 2) area.subtabs.unshift({ key: "summary", label: "Summary", ids: [], refIds: [] });
 });
+// The Failures page's cards: each check keeps its own home; the page and its badge read these.
+export const FAILURE_SOURCES: { title: string; ids: string[] }[] = [
+  { title: "Task runs", ids: ["sf_task_failures", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts"] },
+  { title: "Queries", ids: ["sf_query_failed_by_error", "cost_failed_statement_waste", "query_failed_queries_daily"] },
+  { title: "Snowpipe", ids: ["sf_pipe_invalid_or_unnotified", "sf_pipe_inactive"] },
+  { title: "COPY loads", ids: ["sf_load_copy_errors"] },
+  { title: "Dynamic table refreshes", ids: ["sf_dt_refresh_failures_and_lag"] },
+];
+
 export const AREA_ORDER = [
   "overview", "actions", "failures", "cost", "waste", "warehouses", "serverless", "queries", "tasks", "loading", "ai",
   "access", "pii", "lineage", "activity", "accesslog", "audit", "sharing", "storage", "findings", "coverage",

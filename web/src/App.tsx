@@ -18,7 +18,7 @@ import { FirstRunScreen } from "./components/first_run";
 import { AttributeFilters, DimFilters, OwnerFilter, useDimFilterKey } from "./components/filters";
 import { SettingsGearButton } from "./components/settings_panel";
 import { TagPicker, TagScopeBanner, narrowingTag } from "./components/tag_picker";
-import { AREA_ORDER, AREA_REGISTRY, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS, countsForIds, homeForQuery, visibleSubtabs } from "./components/tab_registry";
+import { AREA_ORDER, AREA_REGISTRY, FAILURE_SOURCES, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS, countsForIds, homeForQuery, visibleSubtabs } from "./components/tab_registry";
 import { AreaPage, SevCounts, sevCountsTitle, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, printWholePage, priceLabelOf, ranCountsOf, ranCountsText, subtabBadge, subtabRowsFor } from "./components/primitives";
 import { LENS_LABEL, activeNavItem, lensNav, lensTabs, navItemLabel, navSubtabKeys, pageLabel } from "./components/lens_nav";
 import type { NavItem } from "./components/lens_nav";
@@ -543,6 +543,11 @@ export function navCountFor(item: NavItem, findings: Finding[] | null, meta: Met
     return wasteUsd != null
       ? { text: fmtMoneyShort(wasteUsd), title: "Possible waste over the window, the same figure as on Waste & savings" }
       : { text: "–", title: "No possible-waste figure: no waste check ran, or the flagged ones carry no $" };
+  }
+  if (item.tab === "failures") {
+    const t = FAILURE_SOURCES.map((s) => countsForIds(findings, s.ids));
+    const crit = t.reduce((n, x) => n + x.critical, 0), warn = t.reduce((n, x) => n + x.warn, 0);
+    return crit + warn > 0 ? { text: <SevCounts critical={crit} warn={warn} />, crit: crit > 0, title: sevCountsTitle(crit, warn, "here") } : null;
   }
   const area = AREA_REGISTRY[item.tab];
   if (!area || !area.subtabs.length) return null;

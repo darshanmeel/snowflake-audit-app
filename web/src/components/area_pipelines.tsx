@@ -17,7 +17,6 @@ import { scrollToAnchor, windowShortLabel } from "./overview_tile";
 import { TaskFocus } from "./names";
 import { CauseSplitBar, IssueTile, StackedShareBar, StatusBars, fmtShare, pctOf } from "./blocks";
 import type { IssueTileProps, StatusBarItem } from "./blocks";
-import { Scatter } from "./charts_more";
 import { CxBarRows, CxCellBar, CxChip, CxDotLegend, CxDumbbell, CxEyebrow, CxMissing, CxObjName, CxRanked, CxStat, CxStrip, CxSwatches, CxTable as CxTableE, CxTrackRows, rankTally, scheduleText } from "./cx_e";
 import type { CxBarRow, CxRankItem } from "./cx_e";
 import { TaskRunGrid, useTaskRunDays } from "./run_blocks";
@@ -369,7 +368,8 @@ export function PlTasksCost(p: ApPageProps) {
   const slowN = !slow.loading && !slow.note ? counts(slow, "tasks") : null;
   const lede = cost.loading || noop.loading || slow.loading ? "…" : [
     slowN && slowList.length ? `${fmtInt(slowList.length)}${ofPop(slowN)} got slower than in the previous ${fmtInt(coveredDays(p.filters.window))} days` : null,
-    judged > 0 ? `${fmtShare(pctOf(sum(noop.rows, "noop_runs"), judged))} of judged runs changed nothing` : null,
+    // A no-op run with a WHEN condition never woke a warehouse: only flagged tasks are news.
+    judged > 0 ? (noopFlagged.length ? `${fmtInt(noopFlagged.length)} tasks woke a warehouse for runs that changed nothing` : "no task woke a warehouse for runs that changed nothing") : null,
   ].filter(Boolean).join("; ").replace(/^./, (x) => x.toUpperCase()) || null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede ? (lede === "…" ? lede : `${lede}.`) : null); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -382,8 +382,8 @@ export function PlTasksCost(p: ApPageProps) {
           const withWhen = noopFlagged.filter((r) => numOrZero(r.runs_with_when) > 0).length;
           const waste = c.priced ? usdSum(c, noopFlagged, "est_wasted_usd_list") : 0;
           return {
-            headline: fmtShare(pctOf(sum(c.rows, "noop_runs"), judged)), unit: "of runs",
-            base: `${fmtInt(n.flagged)}${ofPop(n)}${noopFlagged.length ? `; only ${fmtInt(withWhen)} of the ${fmtInt(noopFlagged.length)} have a WHEN condition` : ""}.${waste > 0 ? ` ${usd0(waste)} possible waste.` : ""}`,
+            headline: fmtInt(n.flagged), unit: n.population ? `of ${fmtInt(n.population)} tasks` : "tasks",
+            base: `${fmtShare(pctOf(sum(c.rows, "noop_runs"), judged))} of judged runs changed nothing${noopFlagged.length ? `; only ${fmtInt(withWhen)} of the ${fmtInt(noopFlagged.length)} have a WHEN condition` : ""}.${waste > 0 ? ` ${usd0(waste)} possible waste.` : ""}`,
             cause: "A WHEN SYSTEM$STREAM_HAS_DATA skips the run without waking the warehouse.",
             status: tileStatus(noopFlagged),
           };
@@ -483,16 +483,6 @@ export function PlTasksCost(p: ApPageProps) {
             [`${pctText(r.late_pct)} of runs late`, START_CAUSE[String(r.main_cause)] || null].filter(Boolean).join(" · "))).sort((x, y) => y.value - x.value);
           return rows.length ? <CxBarRows rows={rows} ariaLabel="Late task starts by task" />
             : <Note>{`No task started late in the last ${fmtInt(coveredDays(p.filters.window))} days.`}</Note>;
-        }}
-      </XCard>
-      <XCard c={rt} open={open("sf_task_run_times")} title="Run time against runs" subtitle={`One dot per task · average run time vs completed runs in the last ${win} · top right costs most time · colour: had a failed run or not`}>
-        {(c) => {
-          const items = c.rows.filter((r) => numOrZero(r.runs) > 0 && r.avg_run_s != null).map((r) => ({
-            // the task's own name only: the database and schema crowd the plot (the table below has them)
-            name: String(r.task_name || String(r.task_full_name || "").split(".").pop() || "(no name)"), x: numOrZero(r.runs), y: numOrZero(r.avg_run_s),
-            size: numOrZero(r.total_run_s), category: numOrZero(r.failed_runs) > 0 ? "had a failed run" : "no failure",
-          }));
-          return items.length > 1 ? <Scatter items={items} xLabel="Completed runs" yLabel="Average run time, s" valueFmt={(v) => fmtInt(v)} height={240} ariaLabel="Task run time against runs" /> : null;
         }}
       </XCard>
       <XCard c={rt} open={open("sf_task_run_times")} title="Tasks by run time" subtitle={`completed runs in the last ${win} · Snowflake's own tasks left out · click a task for its panel`}>

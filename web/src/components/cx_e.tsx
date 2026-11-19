@@ -186,6 +186,8 @@ export function CxBarRows({ rows, max, n = 8, ariaLabel, legend = true }: {
 }) {
   const [all, setAll] = React.useState(false);
   if (!rows.length) return null;
+  const flat = flatNote(rows.map((r) => ({ key: r.key, label: r.name, value: r.value, valueText: r.strong })));
+  if (flat) return <>{flat}</>;
   const top = max ?? Math.max(1, ...rows.map((r) => r.value));
   const shown = all ? rows : rows.slice(0, n);
   return (

@@ -17,9 +17,7 @@ export function flatNote(items: FlatItem[]): React.ReactNode | null {
   const more = items.length - head.length;
   return (
     <div className="chart-note-oneline flat-note">
-      {items.length === 1 ? null : <b>{`All ${items.length} at `}</b>}
-      {items.length === 1 ? null : <b>{items[0].valueText ?? items[0].value}</b>}
-      {items.length === 1 ? null : ": "}
+      {items.length === 1 ? null : <>{`Each of these ${items.length} reads `}<b>{items[0].valueText ?? items[0].value}</b>{": "}</>}
       {head.map((it, i) => (
         <React.Fragment key={it.key}>
           {i > 0 && (i === head.length - 1 && !more ? " and " : ", ")}

@@ -3,18 +3,22 @@
 // from the registry alone, so every area with checks on two or more sub-tabs gets one.
 import React from "react";
 import { fmtInt } from "../format";
-import { AREA_REGISTRY, countsForIds, homeForQuery, visibleSubtabs } from "./tab_registry";
+import { AREA_REGISTRY, FAILURE_SOURCES, countsForIds, homeForQuery, visibleSubtabs } from "./tab_registry";
 import { PatternCard } from "./primitives";
 import { moneyKindOf } from "./waste_total";
 import { getCheckLabel } from "./labels";
 import { IMPACT_WORD, LIST_RANK, SevCell, foundWithFact, moneyText, rowOf } from "./checks_list";
 import type { CkRow } from "./checks_list";
-import type { Finding, GoToFn } from "../types";
+import type { Filters, Finding, GoToFn, Row } from "../types";
+import { numOrZero, taskName, useFindingData } from "./hooks";
+import { errorCode } from "../format";
 
 const TOP = 3;
 
 interface Props {
   area: string;
+  filters?: Filters;
+  dims?: any;
   allFindingsIndex?: Record<string, Finding> | null;
   goTo?: GoToFn | null;
   canDrill?: boolean;
@@ -111,16 +115,24 @@ export function summaryAreas(): string[] {
 
 // ─────────── Failures: every source of failure on one page. The checks keep their own homes; each
 // card lists a source's checks worst first and links to the check on its sub-tab. ───────────
-const FAILURE_SOURCES: { title: string; ids: string[] }[] = [
-  { title: "Task runs", ids: ["sf_task_failures", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts"] },
-  { title: "Queries", ids: ["sf_query_failed_by_error", "cost_failed_statement_waste", "query_failed_queries_daily"] },
-  { title: "Snowpipe", ids: ["sf_pipe_invalid_or_unnotified", "sf_pipe_inactive"] },
-  { title: "COPY loads", ids: ["sf_load_copy_errors"] },
-  { title: "Dynamic table refreshes", ids: ["sf_dt_refresh_failures_and_lag"] },
-];
 
-export function FailuresPage({ allFindingsIndex, goTo, setVerdict }: Props) {
+export function FailuresPage({ allFindingsIndex, goTo, setVerdict, filters, dims }: Props) {
   const index = allFindingsIndex || null;
+  // The things to fix, not just the checks: tasks failing now and the errors behind failed queries.
+  const win = filters ? filters.window : 30, acct = filters ? filters.accountIds : null;
+  const tf = useFindingData(index && index.sf_task_failures ? "sf_task_failures" : null, win, acct, 2000);
+  const qe = useFindingData(index && index.sf_query_failed_by_error ? "sf_query_failed_by_error" : null, win, acct, 2000);
+  const tRows: Row[] = tf.phase === "ready" && tf.data && tf.data.rows ? tf.data.rows : [];
+  const failingNow = tRows.filter((r) => numOrZero(r.consecutive_failures) > 0).sort((a, b) => numOrZero(b.consecutive_failures) - numOrZero(a.consecutive_failures));
+  const qRows: Row[] = qe.phase === "ready" && qe.data && qe.data.rows ? qe.data.rows : [];
+  const byCode = new Map<string, number>();
+  qRows.forEach((r) => { const k = r.error_code == null ? "?" : errorCode(r.error_code); byCode.set(k, (byCode.get(k) || 0) + numOrZero(r.failures)); });
+  const qTotal = [...byCode.values()].reduce((a, v) => a + v, 0);
+  const topCodes = [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const detail: Record<string, React.ReactNode> = {
+    "Task runs": failingNow.length ? <div className="as-detail">{`Failing now: ${failingNow.slice(0, 3).map((r) => `${String(taskName(dims, r.task_full_name || r.task_name)).split(".").pop()} (${fmtInt(r.consecutive_failures)} in a row${r.last_error_code ? `, error ${errorCode(r.last_error_code)}` : ""})`).join("; ")}${failingNow.length > 3 ? `; ${fmtInt(failingNow.length - 3)} more` : ""}.`}</div> : null,
+    Queries: qTotal > 0 ? <div className="as-detail">{`${fmtInt(qTotal)} failed statements; top errors: ${topCodes.map(([c, n]) => `${c} ${Math.round((100 * n) / qTotal)}%`).join(", ")}.`}</div> : null,
+  };
   const cards = FAILURE_SOURCES.map((src) => {
     const owned = src.ids.map((id) => index && index[id]).filter(Boolean) as Finding[];
     const rows = owned.map((f) => rowOf(f, new Set<string>()));
@@ -146,6 +158,7 @@ export function FailuresPage({ allFindingsIndex, goTo, setVerdict }: Props) {
         return (
           <PatternCard key={src.title} title={src.title} sub={sub} link={homeLabel ? `${homeLabel} →` : null}
             onLink={() => goTo && goTo({ tab: home.tab, subtab: home.subtab })}>
+            {detail[src.title]}
             {index && withData > 0 && (
               <ul className="as-list">
                 {rows.filter((r) => !["NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(r.band)).map((r) => {

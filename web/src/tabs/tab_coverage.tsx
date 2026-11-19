@@ -392,6 +392,8 @@ export function CoverageCouldntPanel({ allFindingsIndex, goTo, meta, onVerdict }
   const total = ran ? ran.total : all.length;
   const notOk = (cov && cov.checks_not_ok) || [];
   const groups = groupChecksNotOk(notOk);
+  // Reasons by their words: two fixes for the same reason are one reason on the tile and the chart.
+  const reasonN = new Set(groups.map((g) => String(g.label || "other"))).size;
   const grants = [...new Set(notOk.flatMap((c) => (c.grants || []).map((g) => String(g).split("--")[0].trim())))].filter(Boolean);
   useCvLede(onVerdict, !cov ? "…" : notOk.length
     ? `${fmtInt(notOk.length)} of ${fmtInt(total)} checks are not in this export${groups.length === 1 && groups[0].label ? `: ${groups[0].label}` : ""}. Their panels show "–": the check could not look, which is never a verified zero.`
@@ -439,7 +441,7 @@ export function CoverageCouldntPanel({ allFindingsIndex, goTo, meta, onVerdict }
         <SummaryTileRow compact>
           <IssueTile label="Not in this export" loading={!cov} headline={cov ? fmtInt(notOk.length) : null} unit={` of ${fmtInt(total)} checks · ${fmtShare(pctOf(notOk.length, total))}`}
             status={notOk.length ? "not_assessed" : "neutral"} pill={notOk.length ? undefined : null}
-            base={notOk.length ? `${groups.length === 1 ? "One reason" : `${fmtInt(groups.length)} reasons`}${grants.length ? `, fixed by ${grants.length === 1 ? "one grant" : `${fmtInt(grants.length)} grants`}` : ""}.` : "Every check ran."}
+            base={notOk.length ? `${reasonN === 1 ? "One reason" : `${fmtInt(reasonN)} reasons`}${grants.length ? `, fixed by ${grants.length === 1 ? "one grant" : `${fmtInt(grants.length)} grants`}` : ""}.` : "Every check ran."}
             onOpen={grants.length ? () => { const el = document.getElementById("cv-grants"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } : undefined} openLabel="What to grant ↓" />
           <IssueTile label="Could judge nothing this window" headline={fmtInt(gaps.length)} unit={` of ${fmtInt(all.length)} checks`} pill={null}
             base={`${fmtInt(counts.NOT_ASSESSED)} not assessed · ${fmtInt(counts.ERROR)} read errors · ${fmtInt(counts.EMPTY_WINDOW)} nothing in window · ${fmtInt(counts.EMPTY_FILTERS)} excluded by filters.`}
@@ -447,14 +449,14 @@ export function CoverageCouldntPanel({ allFindingsIndex, goTo, meta, onVerdict }
         </SummaryTileRow>
       </div>
       {error && <div className="honest-card error"><div className="h-title">Could not read coverage</div><div className="h-note">Couldn't read the list of checks that did not run from this export.</div></div>}
-      {groups.length > 1 && (
+      {reasonN > 1 && (
         <div className="card cv-card">
           <div className="card-title">Why checks did not run</div>
           <div className="cxd-card-sub">{`${fmtInt(notOk.length)} checks, by reason · the biggest share is the one change that brings most checks back`}</div>
           <SplitBar ariaLabel="Checks not run, by reason" parts={[...groups.reduce((m, g) => m.set(String(g.label || "other"), (m.get(String(g.label || "other")) || 0) + g.checks.length), new Map<string, number>())]
             .sort((x, y) => y[1] - x[1]).map(([label, n], i) => ({
             key: label, label, value: n, sub: plural(n, "check"),
-            color: ["var(--st-na)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)"][i] || "var(--c-other)",
+            color: ["var(--st-na)", "var(--c2)", "var(--c3)", "var(--c5)", "var(--c1)"][i] || "var(--c-other)",
           }))} />
         </div>
       )}

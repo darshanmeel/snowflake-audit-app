@@ -1093,7 +1093,8 @@ export function ApStorageUnused(p: ApPageProps) {
         }} />
         <MoneyTile c={dropped} label="Dropped, can be freed" cause={(rows) => {
           const next = rows.map((r) => (r.purge_by ? String(r.purge_by).slice(0, 10) : null)).filter((d): d is string => !!d && (!asOf || d >= asOf)).sort()[0];
-          const billed = isPriced(rows) ? `${fmtMoney(sumCol(rows, "est_storage_usd_month") * (1 - dropped.disc), 0)} a month still billed. ` : "";
+          // The headline is what can be freed; the bill also holds Fail-safe, which cannot be freed early.
+          const billed = isPriced(rows) ? `Of ${fmtMoney(sumCol(rows, "est_storage_usd_month") * (1 - dropped.disc), 0)} a month still billed, the rest is Fail-safe. ` : "";
           return `${billed}${next ? `Fail-safe cannot be freed early; the next one leaves the bill ${fmtDayShort(next)}.` : "Fail-safe end dates unknown."}`;
         }} />
         <MoneyTile c={clones} label="Clones nobody reads" cause={(rows) => {

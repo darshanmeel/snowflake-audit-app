@@ -21,7 +21,7 @@ import { partialBarKeys, scrollToAnchor, windowShortLabel } from "./overview_til
 import { rowLabelOf, withoutTotalRows } from "../tabs/tab_area";
 import { DrawerBus, useDrawer } from "./drawer";
 import { IssueTile, StackedShareBar, DayKindTimeline, statusBarColor, WeekHourHeatmap, emptyWeekHourGrid, fmtShare, pctOf } from "./blocks";
-import { Columns, Scatter } from "./charts_more";
+import { Columns } from "./charts_more";
 import type { ShareItem, ShareSegment, StatusBarItem, WeekHourGrid } from "./blocks";
 import { ClusterDots } from "./blocks_2";
 import { SUSPEND_BANDS, TopOffenders, suspendText } from "./wh_idle_detail";
@@ -1580,12 +1580,12 @@ function QEfficiency(p: ApPageProps) {
         <div id="ac-eff-compile">
           <Panel p={p} src={comp} title="Compile time dominates" subtitle="Share of each warehouse's runs where compiling took longer than running">
             {compWh.length ? (
-              // Shares sit together near 100% on most accounts: the runs axis shows which warehouses matter.
+              // Shares sit together near 100% on most accounts: one sentence, then the warehouses with the most such runs.
               <>
-                <Scatter ariaLabel="Compile time dominates, by warehouse" xLabel="Runs" yLabel="Compile-heavy share of runs, %"
-                  items={compWh.map((w) => ({ name: w.name, x: w.whole, y: pctOf(w.part, w.whole) ?? 0, size: w.part, category: flagDot(w.status) ? "flagged" : "ok" }))}
-                  valueFmt={(v) => fmtInt(v)} height={240} />
-                <div className="chart-note-oneline">Many small statements: batch them, or move them off the warehouse.</div>
+                <div className="chart-note-oneline">{`${fmtInt(compWh.filter((w) => pctOf(w.part, w.whole)! >= 50).length)} of ${fmtInt(compWh.length)} warehouses spend more time compiling than running in most runs · many small statements: batch them, or move them off the warehouse.`}</div>
+                <CxTableD aria="Compile-heavy runs, by warehouse" n={5} noun="warehouses"
+                  cols={[{ label: "Warehouse", width: "50%" }, { label: "Compile-heavy runs", num: true }, { label: "Share", num: true }]}
+                  rows={[...compWh].sort((a, b) => b.part - a.part).map((w) => ({ key: w.key, status: flagDot(w.status) || "", cells: [w.name, fmtInt(w.part), fmtShare(pctOf(w.part, w.whole))] }))} />
               </>
             ) : <div className="chart-note-oneline">{`None in ${rangeOf(p) || "this window"}.`}</div>}
           </Panel>

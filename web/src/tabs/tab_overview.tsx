@@ -195,7 +195,7 @@ export function ChecksRanStrip({ meta, byId, goTo }: { meta: Meta | null; byId: 
   return (
     <div className="nj-strip">
       <span className="nj-count">{ran ? `${fmtInt(ran.assessed)} of ${fmtInt(ran.total)} ${ran.unit} ran` : "…"}</span>
-      {all.length > 0 && <span className="nj-count">{`${fmtInt(n(["CRITICAL"]))} critical · ${fmtInt(n(["WARN"]))} warning · ${fmtInt(n(["OK"]))} ok · ${fmtInt(n(["RANKED", "INVENTORY"]))} reference`}</span>}
+      {all.length > 0 && <span className="nj-count">{`${fmtInt(n(["CRITICAL"]))} critical · ${fmtInt(n(["WARN"]))} warning · ${fmtInt(n(["OK"]))} ok · ${fmtInt(n(["RANKED", "INVENTORY"]))} reference · whole account`}</span>}
       {notRun.length > 0 && top && <span className="nj-pill">{`– ${fmtInt(notRun.length)} not assessed${top[1] === notRun.length ? `: ${top[0]}` : `, most: ${top[0]}`}`}</span>}
       <span className="nj-spacer" />
       <button type="button" className="ck-link" onClick={() => goTo({ tab: "coverage" })}>{"Coverage & gaps →"}</button>
