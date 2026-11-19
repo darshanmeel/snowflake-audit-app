@@ -336,21 +336,23 @@ function RefreshButton({ meta }: { meta: Meta | null }) {
   );
 }
 
-// ─────────── Window control: one segmented button per available GET /api/meta `windows` entry.
-// A window this database never exported is HIDDEN (never a dead disabled button); a partially
-// exported one is labelled "partial", so "30d" never silently reads as a full 30 days of money when
-// the export only ran 10. ───────────
+// ─────────── Window control: one segmented button per GET /api/meta `windows` entry.
+// A window this database never exported is disabled with the reason, never a page of "not run";
+// a partially exported one is labelled "partial", so "30d" never silently reads as a full 30 days
+// of money when the export only ran 10. ───────────
 export function WindowControl({ windows, value, onChange }: { windows: WindowOpt[] | null; value: number; onChange: (days: number) => void }) {
   const list: WindowOpt[] = windows && windows.length ? windows : [7, 30, 90].map((d) => ({ days: d, available: true, covered_days: d, partial: false }));
-  const shown = list.filter((w) => w.available);
+  const held = Math.max(0, ...list.filter((w) => w.available).map((w) => w.covered_days || 0));
   return (
     <div className="seg window-seg">
-      {shown.map((w) => (
+      {list.map((w) => (
         <button
           key={w.days}
           type="button"
           className={value === w.days ? "active" : ""}
-          title={w.partial ? `Partial: ${fmtInt(w.covered_days)} of ${w.days} days exported` : `${w.days} days`}
+          disabled={!w.available}
+          title={!w.available ? (held ? `This export holds ${fmtInt(held)} days` : "Not in this export")
+            : w.partial ? `Partial: ${fmtInt(w.covered_days)} of ${w.days} days exported` : `${w.days} days`}
           onClick={() => onChange(w.days)}
         >
           {w.days}d{w.partial ? " partial" : ""}
@@ -818,6 +820,8 @@ export function App() {
   const [accountIdSet, setAccountIdSet] = React.useState<Set<string> | null>(null);
   const accountsRef = React.useRef<Row[]>([]);
   accountsRef.current = accounts;
+  const metaRef = React.useRef<Meta | null>(null);
+  metaRef.current = meta;
   const dimKey = useDimFilterKey();
   const [attrFilters, setAttrFilters] = React.useState(initFilters.attr);
   const [tagFilter, setTagFilterState] = React.useState(initFilters.tag);
@@ -864,7 +868,9 @@ export function App() {
       if (!n) return;
       setNav((prev) => ({ ...prev, tab: n.tab, subtab: n.subtab, domain: n.domain, focusQueryId: n.focusQueryId }));
       const f = filtersFromHash(HashState.get());
-      if (f.window) setWindow_(f.window);
+      // A hand-edited w= the export never ran is ignored, as the window control disables it.
+      const ws = metaRef.current && metaRef.current.windows;
+      if (f.window && (!ws || ws.some((w: WindowOpt) => w.days === f.window && w.available))) setWindow_(f.window);
       setAttrFilters((prev) => (attrFiltersKey(prev) === attrFiltersKey(f.attr) ? prev : f.attr));
       setTagFilterState((prev) => (tagFilterStateKey(prev) === tagFilterStateKey(f.tag) ? prev : f.tag));
       const hOwner = (HashState.get().get("owner") || "").trim();
@@ -903,7 +909,9 @@ export function App() {
       setCostCutoff(m.cost_cutoff);
       // The app opens on the window GET /api/meta says this db actually has (open_window), never a
       // fixed default the db might not have, unless the hash already named one.
-      if (!initHashWindow) setWindow_(m.open_window != null ? m.open_window : m.default_window);
+      // A link to a window the export never ran (w=7 on a 30-day export) opens on open_window too.
+      const linked = initHashWindow && (m.windows || []).some((w: WindowOpt) => w.days === initHashWindow && w.available);
+      if (!linked) setWindow_(m.open_window != null ? m.open_window : m.default_window);
       if (m.brand && m.brand.name) document.title = m.brand.name;
     }).catch((e) => setLoadError(String(e)));
     Api.accounts().then((list: Row[]) => {

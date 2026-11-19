@@ -196,7 +196,8 @@ button { font-family: inherit; }
 }
 .seg button:last-child { border-right: none; }
 .seg button.active { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
-.seg button:hover:not(.active) { background: var(--panel-2); color: var(--text); }
+.seg button:hover:not(.active):not(:disabled) { background: var(--panel-2); color: var(--text); }
+.seg button:disabled { color: var(--text-faint); cursor: not-allowed; opacity: 0.6; }
 /* The "10 of 30 days" line WindowCoverageNote (primitives.tsx) puts under a partial window's page
    title. */
 .window-coverage-note { font-size: 11.5px; color: var(--text-3); margin: -10px 0 14px; }
