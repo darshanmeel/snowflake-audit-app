@@ -1,6 +1,6 @@
 # manifest.json — two different files with one name
 
-One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (307 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1348-1380; tools/load_results.py:461-467).
+One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (307 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1351-1383; tools/load_results.py:462-468).
 
 ```mermaid
 flowchart LR
@@ -35,17 +35,17 @@ flowchart LR
 
 ## B. Export run manifest: results/<stamp>/manifest.json
 
-- Written once per export (tools/export_results.py:1348-1380). Keys the loader uses:
+- Written once per export (tools/export_results.py:1351-1383). Keys the loader uses:
 
 | Key | Loader use | Evidence |
 |---|---|---|
-| `findings{qid: {status, error, error_code, cause, unreadable, exported_rows, not_assessed_rows, truncated, truncated_windows, source, source_reads, source_note}}` | what to load / mark failed | tools/load_results.py:539-597 |
-| `dims.available` | which dim files are this run's | tools/load_results.py:477-478 |
-| `tag_sources.available`, `.truncated` | which tag sources load; `tag_sources_cut` | tools/load_results.py:396-401, 659 |
-| `window_aliases` | copy windows | tools/load_results.py:482-489 |
-| `max_rows`, `findings[qid].max_rows` | truncation note; a check's own cap wins over the run's | tools/load_results.py:471-473 |
-| `as_of, as_of_date, includes_today, last_complete_day, lag_hours, windows, window_coverage, account, pricing, visibility, edition, masked, git_commit, tool_version` | `direct_export_meta` | tools/load_results.py:653-666 |
-| `pricing.credit_price_usd` | tag cost tables priced or empty | tools/load_results.py:419-423 |
+| `findings{qid: {status, error, error_code, cause, unreadable, exported_rows, not_assessed_rows, truncated, truncated_windows, source, source_reads, source_note}}` | what to load / mark failed | tools/load_results.py:540-598 |
+| `dims.available` | which dim files are this run's | tools/load_results.py:478-479 |
+| `tag_sources.available`, `.truncated` | which tag sources load; `tag_sources_cut` | tools/load_results.py:396-401, 660 |
+| `window_aliases` | copy windows | tools/load_results.py:483-490 |
+| `max_rows`, `findings[qid].max_rows` | truncation note; a check's own cap wins over the run's | tools/load_results.py:472-474 |
+| `as_of, as_of_date, includes_today, last_complete_day, lag_hours, windows, window_coverage, account, pricing, visibility, edition, masked, git_commit, tool_version` | `direct_export_meta` | tools/load_results.py:654-667 |
+| `pricing.credit_price_usd` | tag cost tables priced or empty | tools/load_results.py:419-424 |
 
-- No manifest -> import mode; nothing is truncated or failed (tools/load_results.py:491-500).
-- Export also writes `sources`, `monitor_usage`, `manage_grants`, `days`, `mode`, `export_date`, `statement_timeout_s`, `include_snowflake_tasks`, `timings` (workers, wall_s, phases, worker_sign_ins_s, resumed_checks; read only by report.md), `run_cost` (statements, sessions, no_warehouse, cloud_services_credits, warehouses[] with type, rate_multiplier, rate_basis, busy_s and est_credits, or `error`; read only by report.md) that the loader does not store (tools/export_results.py:1348-1380 vs tools/load_results.py:642-666).
+- No manifest -> import mode; nothing is truncated or failed (tools/load_results.py:492-501).
+- Export also writes `sources`, `monitor_usage`, `manage_grants`, `days`, `mode`, `export_date`, `statement_timeout_s`, `include_snowflake_tasks`, `timings` (workers, wall_s, phases, worker_sign_ins_s, resumed_checks; read only by report.md), `run_cost` (statements, sessions, no_warehouse, cloud_services_credits, warehouses[] with type, rate_multiplier, rate_basis, busy_s and est_credits, or `error`; read only by report.md) that the loader does not store (tools/export_results.py:1351-1383 vs tools/load_results.py:643-667).

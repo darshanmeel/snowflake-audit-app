@@ -1,6 +1,6 @@
 # tags_src.* (temporary) and tags.* (built)
 
-One-line summary: the export runs five `app/queries/tag_sources/*.sql` into `tags_src/*.parquet`; the loader loads them into a temporary `tags_src` schema, `tools/build_tags.build` derives eight `tags.*` tables, the account tag is copied onto `dims.dim_account`, and `tags_src` is dropped (tools/export_results.py:1314-1328; tools/load_results.py:387-427; tools/build_tags.py:1-14).
+One-line summary: the export runs five `app/queries/tag_sources/*.sql` into `tags_src/*.parquet`; the loader loads them into a temporary `tags_src` schema, `tools/build_tags.build` derives eight `tags.*` tables, the account tag is copied onto `dims.dim_account`, and `tags_src` is dropped (tools/export_results.py:1317-1331; tools/load_results.py:387-428; tools/build_tags.py:1-14).
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
   T -->|tag_account| DA[dims.dim_account key columns]
 ```
 
-## tags_src (dropped at load end, tools/load_results.py:426)
+## tags_src (dropped at load end, tools/load_results.py:427)
 
 | Source | Grain | Notes | Evidence |
 |---|---|---|---|
@@ -32,11 +32,12 @@ flowchart LR
 - **Idle credits.** compute 10, attributed 7 (both in hours older than 8 h) -> `idle_credits = 3`; attributed > compute -> 0 (GREATEST, app/queries/tag_sources/warehouse_cost.sql:10-13, 27). Inferred example.
 - **Query tag parsing.** `{"team":"bi"}` -> `[(team, bi)]`; `team=bi;env=prod` -> two pairs; `team:bi` -> one pair; free text or `https:...` -> none (tools/build_tags.py:38-66).
 - **Too many values.** A query-tag key with more than 500 values is an id, left out (tools/build_tags.py:24-26).
-- **No price -> empty cost tables**, never $0 (tools/build_tags.py:190-193, 254).
+- **No price -> empty cost tables**, never $0 (tools/build_tags.py:195-198, 265).
+- **AI at the AI price:** services matching `AI_SERVICE_RE` (AI, CORTEX, ...) are priced at the AI credit price, the rest at the compute price, as `cost_lines.sql` does, so tag totals reconcile with the Cost pages (tools/build_tags.py:97-98).
 - **Tag key filter.** `export_tag_keys` set -> also keeps cost-center, required and canonical keys and their spellings (tools/load_results.py:205-215; tests/test_load_results.py:541).
-- **No tag_refs -> no tags schema**; note "the export wrote no tag sources" (tools/build_tags.py:102-103).
+- **No tag_refs -> no tags schema**; note "the export wrote no tag sources" (tools/build_tags.py:107-108).
 
 ## Issues
 
-- `app/core/tag_spend.py:18-21` is a stub: `available()` always False, `origins()` None; `data.tag_spend_ready()` docstring refers to `tags.cost_day`, which nothing builds (app/core/data.py:1583-1589; tools/build_tags.py:360-361).
+- `app/core/tag_spend.py:18-21` is a stub: `available()` always False, `origins()` None; `data.tag_spend_ready()` docstring refers to `tags.cost_day`, which nothing builds (app/core/data.py:1585-1591; tools/build_tags.py:378-379).
 - `warehouse_cost.sql` cuts attribution by `CURRENT_TIMESTAMP() - 8 h` while the window ends at `__AS_OF_DATE__` (app/queries/tag_sources/warehouse_cost.sql:10-16). Fine for the lag (real now), but a second "today" in one query; inferred, not a bug.

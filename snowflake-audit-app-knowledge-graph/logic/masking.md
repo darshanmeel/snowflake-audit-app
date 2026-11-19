@@ -37,7 +37,7 @@ flowchart LR
 - Where it runs:
   - finding rows (`service.records`, service.py:1025);
   - CSV (`service.rows_csv`, service.py:1067);
-  - aggregate group keys and `pick` values (service.py:547; app.py:1251);
+  - aggregate group keys and `pick` values (service.py:547; app.py:1253);
   - Access explorer user names (explorer.py:107-116, 197, 212);
   - missing-tag user examples (tag_compliance.py:220-221).
 - The explorer accepts a masked name back: `_real_user` maps a masked name to the real user so links still work (explorer.py:111-116).

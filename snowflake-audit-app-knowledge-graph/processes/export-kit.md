@@ -36,18 +36,18 @@ sequenceDiagram
    - A kit folder elsewhere must be outside the repo (tools/make_export_kit.py:171-172).
 3. **Zip to send.** `--zip DIR` (outside the repo) copies the kit without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` and writes `DIR/export_kit.zip` (tools/make_export_kit.py:247-259). Test: tests/test_export_kit.py:59-64.
 4. **Customer grants.** `grants.sql` creates placeholder `AUDIT_ROLE`, service `AUDIT_USER` with a public key, XS `AUDIT_WH`; grants `IMPORTED PRIVILEGES` (or four `SNOWFLAKE.*_VIEWER` database roles: 249 of 298 checks), `MONITOR USAGE`, `MONITOR EXECUTION`, Trust Center / Budget / Data quality application roles, optional `APPLY AUTHENTICATION|PASSWORD POLICY` (commented out: they let the role change those policies); per-warehouse `MONITOR` and org billing roles are commented (tools/export_kit/grants.sql:1-57). What each grant opens: README.md:275-299.
-5. **Customer sign-in.** `.env` next to `run_export.py` or environment: the same 8 `SNOWFLAKE_*` keys; key file > password > browser (tools/export_kit/run_export.py:39-43, 1127-1162).
-6. **Run.** `python run_export.py` (tools/export_kit/run_export.py:1731-1778). Flags: `--out` (default `sf-audit-out`), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--only`, `--max-rows`, `--statement-timeout` (900), `--no-zip`, `--mask`, `--mask-salt`, `--source VIEW=COPY` (repeatable) (tools/export_kit/run_export.py:1733-1753).
-7. **Same decisions as the full export**, on one session: account context, probe, edition, fallback prerequisites, query feed, shims, then per check edition / fallback / not assessed / run (tools/export_kit/run_export.py:1524-1653). Prices default to `index.json` defaults instead of settings (tools/export_kit/run_export.py:1266-1320, 1526-1527).
-8. **Ctrl+C** keeps what ran, marks the rest `failed` "not run: the export was stopped ...", skips remaining tag sources and dims, and still writes `manifest.json` (`stopped_early: true`) and `report.md` (tools/export_kit/run_export.py:1556-1561, 1598-1604, 1635-1641, 1656, 1666-1667, 1680-1681, 1717; report line 1252-1253). Test: tests/test_export_kit.py:125-163.
-9. **Timings.** `manifest.timings` holds the wall time (one worker); report.md's Timings section lists the timeouts and the 20 slowest checks (tools/export_kit/run_export.py:1444-1453, 1483, 1720). The same `run_cost()` (from the shared block) runs last unless the export was stopped, into `manifest.run_cost` and report.md (tools/export_kit/run_export.py:1686-1688, 1719, 1454).
-10. **Output.** Same folder layout and manifest keys as `export_results.py`, masked before the manifest is written, renamed from `.tmp`, then zipped to `<out>.zip` unless `--no-zip` (tools/export_kit/run_export.py:1696-1728, 1775-1777). Test that both write the same: tests/test_export_kit.py:67-88.
-11. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:890; tools/load_results.py:717-735).
+5. **Customer sign-in.** `.env` next to `run_export.py` or environment: the same 8 `SNOWFLAKE_*` keys; key file > password > browser (tools/export_kit/run_export.py:39-43, 1129-1164).
+6. **Run.** `python run_export.py` (tools/export_kit/run_export.py:1734-1781). Flags: `--out` (default `sf-audit-out`), `--windows` (30), `--credit-price`, `--ai-credit-price`, `--storage-price`, `--use-fallbacks`, `--only`, `--max-rows`, `--statement-timeout` (900), `--no-zip`, `--mask`, `--mask-salt`, `--source VIEW=COPY` (repeatable) (tools/export_kit/run_export.py:1736-1756).
+7. **Same decisions as the full export**, on one session: account context, probe, edition, fallback prerequisites, query feed, shims, then per check edition / fallback / not assessed / run (tools/export_kit/run_export.py:1526-1656). Prices default to `index.json` defaults instead of settings (tools/export_kit/run_export.py:1268-1322, 1528-1529).
+8. **Ctrl+C** keeps what ran, marks the rest `failed` "not run: the export was stopped ...", skips remaining tag sources and dims, and still writes `manifest.json` (`stopped_early: true`) and `report.md` (tools/export_kit/run_export.py:1559-1564, 1601-1607, 1638-1644, 1659, 1669-1670, 1683-1684, 1720; report line 1252-1253). Test: tests/test_export_kit.py:125-163.
+9. **Timings.** `manifest.timings` holds the wall time (one worker); report.md's Timings section lists the timeouts and the 20 slowest checks (tools/export_kit/run_export.py:1446-1455, 1485, 1723). The same `run_cost()` (from the shared block) runs last unless the export was stopped, into `manifest.run_cost` and report.md (tools/export_kit/run_export.py:1689-1691, 1722, 1456).
+10. **Output.** Same folder layout and manifest keys as `export_results.py`, masked before the manifest is written, renamed from `.tmp`, then zipped to `<out>.zip` unless `--no-zip` (tools/export_kit/run_export.py:1699-1731, 1778-1780). Test that both write the same: tests/test_export_kit.py:67-88.
+11. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:890; tools/load_results.py:718-736).
 
 ## Business rules
 
-- **Read-only, refused before sending:** anything but one SELECT/WITH/SHOW raises `StopExport` (tools/export_kit/run_export.py:1093-1098). Test: tests/test_export_kit.py:90-106.
-- **One failure never stops the run:** errors are recorded per check (tools/export_kit/run_export.py:1642-1646). Test: tests/test_export_kit.py:108-123.
+- **Read-only, refused before sending:** anything but one SELECT/WITH/SHOW raises `StopExport` (tools/export_kit/run_export.py:1095-1100). Test: tests/test_export_kit.py:90-106.
+- **One failure never stops the run:** errors are recorded per check (tools/export_kit/run_export.py:1645-1649). Test: tests/test_export_kit.py:108-123.
 - **A role that reads nothing still finishes**, every check `not_assessed` (tests/test_export_kit.py:165).
 - **One Python file, no repo imports** (tests/test_export_kit.py:45-56).
 
@@ -55,12 +55,12 @@ sequenceDiagram
 
 | Topic | Full export | Kit | Cite |
 |---|---|---|---|
-| Copies of views | settings `sources:` | `--source` flag | tools/export_results.py:963-975; tools/export_kit/run_export.py:1751-1765 |
-| Sessions | `--workers` (4, or 1 with browser) | one session | tools/export_results.py:1177-1191 |
+| Copies of views | settings `sources:` | `--source` flag | tools/export_results.py:965-977; tools/export_kit/run_export.py:1754-1768 |
+| Sessions | `--workers` (4, or 1 with browser) | one session | tools/export_results.py:1180-1194 |
 | `--validate` | yes | no | tools/make_export_kit.py:117-124 |
-| Zip | no | `<out>.zip` | tools/export_kit/run_export.py:1775-1777 |
-| Ctrl+C | not caught | report still written | tools/export_kit/run_export.py:1598-1604 |
+| Zip | no | `<out>.zip` | tools/export_kit/run_export.py:1778-1780 |
+| Ctrl+C | not caught | report still written | tools/export_kit/run_export.py:1601-1607 |
 | Default prices | settings at run time | settings at kit build time (`index.json`) | tools/make_export_kit.py:222-226 |
-| `include_snowflake_tasks` | from settings | from `index.json` defaults (kit build time) | tools/make_export_kit.py:227; tools/export_kit/run_export.py:1528 |
-| `git_commit` in manifest | `git rev-parse HEAD` | null; `queries_sha256` (digest of the kit's `queries/*.sql`) names the SQL version instead | tools/common.py:92-97; tools/export_kit/run_export.py:1697; tools/make_export_kit.py:234 |
-| Sign-in error | one line + fix (`explain_connection_error`) | "could not sign in: ..." plus a fix hint; the `.tmp` work folder is removed | tools/export_results.py:455-485; tools/export_kit/run_export.py:1519-1523 |
+| `include_snowflake_tasks` | from settings | from `index.json` defaults (kit build time) | tools/make_export_kit.py:227; tools/export_kit/run_export.py:1531 |
+| `git_commit` in manifest | `git rev-parse HEAD` | null; `queries_sha256` (digest of the kit's `queries/*.sql`) names the SQL version instead | tools/common.py:92-97; tools/export_kit/run_export.py:1700; tools/make_export_kit.py:234 |
+| Sign-in error | one line + fix (`explain_connection_error`) | "could not sign in: ..." plus a fix hint; the `.tmp` work folder is removed | tools/export_results.py:457-487; tools/export_kit/run_export.py:1521-1525 |

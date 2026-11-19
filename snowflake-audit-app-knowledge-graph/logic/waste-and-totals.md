@@ -6,7 +6,7 @@ How the backend computes each check's dollar figure, keeps spend / change / poss
 
 ```mermaid
 flowchart TD
-  T[findings.f_check table] --> MC{money_column<br/>finding_columns.py:134-151}
+  T[findings.f_check table] --> MC{money_column<br/>finding_columns.py:139-156}
   MC -->|none| NOM[money = null]
   MC -->|column, kind| B{kind in FLAGGED_KINDS?<br/>finding_columns.py:55}
   B -->|waste, saving, saving_month, gap| F[SUM over rows whose EFFECTIVE status is CRITICAL or WARN]
@@ -25,7 +25,7 @@ flowchart TD
 ## Rules
 
 ### 1. One column, one kind per check
-- Plain words: a check's headline $ is one column; its kind comes from a fixed map, else "spend" (finding_columns.py:15-51, 127-151).
+- Plain words: a check's headline $ is one column; its kind comes from a fixed map, else "spend" (finding_columns.py:15-51, 127-156).
 - Kind priority when several named columns exist: waste, saving, saving_month, gap, change, context, balance, spend, spend_month (finding_columns.py:131).
 - Examples (tests/test_waste_contract.py:77-86):
   - `["usd_list"]` -> `("usd_list", "spend")`
@@ -60,7 +60,7 @@ flowchart TD
 ### 6. Discount what-if
 - `effective_discount_pct` = configured `discount_pct`, except 0 when the credit price came from the invoice/rate sheet (already discounted) (data.py:2237-2242).
 - Examples (tests/test_api_features.py:239-251): source `usage_in_currency_daily`, configured 0.2 -> effective 0.0, `ignored: true`; source `cli` -> 0.2.
-- `/api/findings` money is discounted; `/aggregate` returns raw `total_value` plus `discount_pct` for the caller (app.py:1183-1185). Example: discount 0.25 on a CLI price -> list usd = round(raw x 0.75, 2), aggregate total unchanged (tests/test_totals_agree.py:131-148).
+- `/api/findings` money is discounted; `/aggregate` returns raw `total_value` plus `discount_pct` for the caller (app.py:1185-1187). Example: discount 0.25 on a CLI price -> list usd = round(raw x 0.75, 2), aggregate total unchanged (tests/test_totals_agree.py:131-148).
 
 ### 7. The same $ on every page
 - Five cuts of total spend must be the same number at 7/30/90 days: chargeback by account, by service, period-over-period current, daily spikes (tests/test_totals_agree.py:21-55).

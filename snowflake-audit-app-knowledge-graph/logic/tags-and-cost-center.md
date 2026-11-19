@@ -28,8 +28,8 @@ flowchart TD
   - `tag_value` without `tag_key`, or a key that normalises to empty -> 422 (app.py:229-242).
   - Example: `tag=Cost-Center:ANALYTICS&tag=cost_center:DATA_SCIENCE&tag=team` -> groups `[costcenter: (ANALYTICS, DATA_SCIENCE)] AND [team: All]`.
 - Chain order, most specific first (tags.py:408-437): query tag -> object tags (task, or table -> schema -> database) -> warehouse tag -> user tag -> role tag -> account tag (no account column: the warehouse's account from dims.dim_warehouse).
-  - Example (tests/test_core_changes.py:154-165): columns `query_tag, table_name, database_name, schema_name, warehouse_id, user_name, role_name, account_id` -> `chain_words = ["query","object","object","object","compute","user","role","account"]`.
-  - Example: `sf_wh_idle_minutes` under `tag_key=costcenter&tag_value=ANALYTICS` -> `ok_rows`, chain starts `compute`, ends `account`, at least one warehouse flagged (tests/test_core_changes.py:154-158).
+  - Example (tests/test_core_changes.py:173-184): columns `query_tag, table_name, database_name, schema_name, warehouse_id, user_name, role_name, account_id` -> `chain_words = ["query","object","object","object","compute","user","role","account"]`.
+  - Example: `sf_wh_idle_minutes` under `tag_key=costcenter&tag_value=ANALYTICS` -> `ok_rows`, chain starts `compute`, ends `account`, at least one warehouse flagged (tests/test_core_changes.py:173-177).
 - Matching (tags.py:460-568): the first non-NULL allocating `tags.tag_entity.tag_value` along the chain wins; no match = `__untagged__`. Value None -> `<> '__untagged__'`; `__untagged__` -> `= '__untagged__'`.
 - Never half-applied:
   - row_tags with `__untagged__`, or with more than one tag name -> not applicable, finding unfiltered, reason given (tags.py:645-652; data.py:642-652);
@@ -56,7 +56,7 @@ flowchart TD
 - A unit with no real value at any level is attributed to `__untagged__` at level account (rollup.py:200-210); `untagged` bubbles to every ancestor (rollup.py:809-816).
 - Filters: account/env/attributes through `dims.dim_account` (rollup.py:372-400); the tag filter on other keys narrows by unit, on the rollup's own key per path (rollup.py:414-478, 519-530).
 - Outcome: `not_assessed` when any of the six tags.* tables is missing (rollup.py:60-66, 509-510); `ok_empty_filters` / `ok_empty_window` / `ok_rows` (rollup.py:565-567).
-- Example (test DB, `tag_key=cost_center`, 30 days): resolves to `costcenter`, display `COST_CENTER`; by_value DATA_PLATFORM $24,185, ANALYTICS $2,696, DATA_SCIENCE $696; `total.usd 27,577.18`; `reconciliation.billing_usd = rollup_usd = 27,577.18`, `reconciled: true` (observed; tests/test_core_changes.py:167-173 asserts reconciled).
+- Example (test DB, `tag_key=cost_center`, 30 days): resolves to `costcenter`, display `COST_CENTER`; by_value DATA_PLATFORM $24,185, ANALYTICS $2,696, DATA_SCIENCE $696; `total.usd 27,577.18`; `reconciliation.billing_usd = rollup_usd = 27,577.18`, `reconciled: true` (observed; tests/test_core_changes.py:186-192 asserts reconciled).
 
 ## 3. Which key means "cost center" (cost_center.py)
 
@@ -68,7 +68,7 @@ flowchart TD
   - the `cost_center=` filter (SQL ROW_NUMBER over the configured key order, cost_center.py:158-182; used at data.py:543-551 and data.py:888-893);
   - `/api/accounts` columns (`apply_alias`, data.py:1576);
   - the rollup when asked for `cost_center` (rollup.py:72-92).
-- Example (test DB): `/api/accounts[0].cost_center == "DATA_PLATFORM"` (tests/test_core_changes.py:167-169).
+- Example (test DB): `/api/accounts[0].cost_center == "DATA_PLATFORM"` (tests/test_core_changes.py:186-188).
 - `suggestions` lists tag keys from tags.tag_index by credits then object count (cost_center.py:185-220).
 - An attribute key's filter is offered only if at least one account has a real value or `mixed` (not `not_tagged`/`no_usage`) (app.py:318-338).
 

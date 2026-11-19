@@ -34,7 +34,7 @@ flowchart LR
 
 ## Rules with examples
 
-- **Row cap per check.** A check that declares `:row_cap` gets that cap instead of the export's 50,000; an explicit `--max-rows` wins over it (tools/export_shared.py `row_cap`). The manifest keeps each check's cap in `findings[qid].max_rows`, so the loader's truncation note names the cap that applied (tools/load_results.py:471-473; test: tests/test_row_cap.py).
+- **Row cap per check.** A check that declares `:row_cap` gets that cap instead of the export's 50,000; an explicit `--max-rows` wins over it (tools/export_shared.py `row_cap`). The manifest keeps each check's cap in `findings[qid].max_rows`, so the loader's truncation note names the cap that applied (tools/load_results.py:472-474; test: tests/test_row_cap.py).
 - **Window.** The log is exported once; the API cuts it to `[as_of_date - window, as_of_date)` (app/api/access_log.py `_range`), and a missing as-of date is a 503, never today.
 - **Row cap reached.** The export keeps the newest buckets; the API returns `truncated` and `complete_from` (`_cut`, `_complete_from`): the first bucket after the oldest kept one, since that one may be partial. `sf_use_access_hours` gets the same cut (`hours_truncated`, `hours_complete_from`, shown with the hour in UTC), and so does `sf_gov_policy_hits` on the policies pages.
 - **SESSIONS bound.** Sessions are read from `lookback_days + 7` days back, so the export never scans a year of them.

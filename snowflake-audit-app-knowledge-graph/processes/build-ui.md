@@ -40,8 +40,8 @@ From `web/` with Node 20+ (README.md:1031-1038; web/package.json scripts):
 
 ## Serving
 
-- FastAPI mounts `app/web/dist` last at `/` so it never shadows `/api/*`; a path with no extension gets `index.html`; `index.html` is served `no-cache` with the settings brand put in `<title>`, the author and copyright meta and `window.APP_BRAND` (app/api/app.py:1434-1484).
-- No `dist` → `GET /` returns 404 text "The UI is not built. Run: cd web && npm ci && npm run build" (app/api/app.py:1480-1484; README.md:965).
+- FastAPI mounts `app/web/dist` last at `/` so it never shadows `/api/*`; a path with no extension gets `index.html`; `index.html` is served `no-cache` with the settings brand put in `<title>`, the author and copyright meta and `window.APP_BRAND` (app/api/app.py:1436-1486).
+- No `dist` → `GET /` returns 404 text "The UI is not built. Run: cd web && npm ci && npm run build" (app/api/app.py:1482-1486; README.md:965).
 - Streamlit deploy reuses the same `dist/assets` (tools/streamlit_deploy/deploy.py:22, 68-80; tools/streamlit_deploy/streamlit_app.py:176-183).
 
 ## Gate

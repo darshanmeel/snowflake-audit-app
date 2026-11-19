@@ -27,14 +27,14 @@ sequenceDiagram
 sequenceDiagram
   participant UI as Browser
   participant MW as cache middleware<br/>app.py:149-180
-  participant R as get_findings<br/>app.py:881-919
+  participant R as get_findings<br/>app.py:883-921
   participant S as service.list_findings<br/>service.py:626-809
   participant D as data.py
   participant DB as DuckDB (read-only)
   UI->>MW: GET /api/findings?window=30
   Note over MW: not a cached prefix -> pass through
   MW->>R: request
-  R->>R: _resolve_window, _read_attribute_filters,<br/>_parse_tag_filter (app.py:897-902)
+  R->>R: _resolve_window, _read_attribute_filters,<br/>_parse_tag_filter (app.py:899-904)
   R->>S: list_findings(30, accounts, env, attributes, tag, owner, dims)
   alt same data_stamp + args seen before
     S-->>R: deep copy from _LIST_CACHE (service.py:629-640)
@@ -50,7 +50,7 @@ sequenceDiagram
     S->>S: _mark_storage_overlap (service.py:808, 870-926)
   end
   S-->>R: list[FindingRow]
-  R->>D: checks_ran_summary(), price_basis(), discount_info() (app.py:915-917)
+  R->>D: checks_ran_summary(), price_basis(), discount_info() (app.py:917-919)
   R-->>UI: JSON {window_days, count, checks_ran, price_basis, discount, findings[]}
 ```
 
@@ -60,7 +60,7 @@ sequenceDiagram
 sequenceDiagram
   participant UI as Browser
   participant MW as cache middleware
-  participant R as get_finding<br/>app.py:937-1082
+  participant R as get_finding<br/>app.py:939-1084
   participant S as service.load_outcome<br/>service.py:280-428
   participant D as data.py
   participant DB as DuckDB
@@ -82,14 +82,14 @@ sequenceDiagram
       S-->>R: ok_empty_filters or ok_rows (+ window_coverage)
     end
   end
-  R->>R: header params substituted (service.py:172-208), prose cleaned (app.py:927-934)
-  R->>R: ok_rows: pricing.apply(df, effective discount) -> *_disc columns,<br/>page slice, classify_columns, records (masking) (app.py:1041-1048)
+  R->>R: header params substituted (service.py:172-208), prose cleaned (app.py:929-936)
+  R->>R: ok_rows: pricing.apply(df, effective discount) -> *_disc columns,<br/>page slice, classify_columns, records (masking) (app.py:1043-1050)
   R-->>MW: 200 JSON
   MW->>MW: store if body <= cap (app.py:172-178)
   MW-->>UI: JSON
 ```
 
-- The API layer never builds finding SQL; paging is a Python slice of the already capped frame (app.py:1038-1043).
+- The API layer never builds finding SQL; paging is a Python slice of the already capped frame (app.py:1040-1045).
 - Filters a check cannot apply are ignored and reported (`scope.*_applied`, `dim_applied`), never an empty result (data.py:408-421, 572-599).
 
 ## Real example (tests/db_audit_test.duckdb, fake account, as of 2026-09-21)

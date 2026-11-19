@@ -104,8 +104,8 @@ flowchart TD
 ## finding_columns.py (money column and entity)
 
 - `MONEY_COLUMN_KIND` finding_columns.py:25-51; `FLAGGED_KINDS = {waste, saving, saving_month, gap}` finding_columns.py:55.
-- `money_column` finding_columns.py:134-151: declared `-- money:` wins; else a named column by kind priority (finding_columns.py:131); else first money-shaped column (not `prev_*`) as "spend".
-- `entity_spec` finding_columns.py:168-189; `row_noun` finding_columns.py:118-124; `TOTAL_ROW_COLUMN` / `ALT_BASIS_COLUMN` finding_columns.py:62, 67.
+- `money_column` finding_columns.py:139-156: declared `-- money:` wins; else a named column by kind priority (finding_columns.py:131); else first money-shaped column (not `prev_*`) as "spend".
+- `entity_spec` finding_columns.py:173-194; `row_noun` finding_columns.py:118-124; `TOTAL_ROW_COLUMN` / `ALT_BASIS_COLUMN` finding_columns.py:62, 67.
 - Called by: data.py (`finding_window_counts`, `aggregate_finding`), guide.py (`_money_column`).
 
 ## identity.py (on-screen user masking)
@@ -156,7 +156,7 @@ flowchart TD
 ## snowflake_docs.py (docs links)
 
 - `parse_docs` snowflake_docs.py:29-45 (only `https://docs.snowflake.com/` URLs, unique keys); `load_docs` snowflake_docs.py:51-64 (cached on mtime/size).
-- Called by: guide.py:520, registry.py:252.
+- Called by: guide.py:522, registry.py:252.
 
 ## config/*.yml read by these modules
 
