@@ -6,46 +6,48 @@ How a reader moves from first load through Overview and an area's sub-tabs to th
 
 ```mermaid
 flowchart TD
-  L[Load page] --> S{GET /api/status<br/>App.tsx:895-897}
-  S -->|null, loading| Dots["…" App.tsx:1076-1085]
+  L[Load page] --> S{GET /api/status<br/>App.tsx:896-898}
+  S -->|null, loading| Dots["…" App.tsx:1077-1086]
   S -->|settings_invalid / no_database / build_incomplete| FR[FirstRunScreen<br/>first_run.tsx:132-146]
-  FR -->|"How this app works ->"| G0[GuideTab, no shell<br/>App.tsx:1061-1072]
-  S -->|ready| M[GET /api/meta + /api/accounts<br/>App.tsx:901-918]
-  M --> F[GET /api/findings<br/>App.tsx:950-961]
+  FR -->|"How this app works ->"| G0[GuideTab, no shell<br/>App.tsx:1062-1073]
+  S -->|ready| M[GET /api/meta + /api/accounts<br/>App.tsx:902-919]
+  M --> F[GET /api/findings<br/>App.tsx:951-962]
   F --> H{role home<br/>App.tsx:126-128}
   H -->|cfo| MON[Money<br/>tab_money.tsx:334]
   H -->|cto| CTO[CtoOverview<br/>tab_overview.tsx:227]
   H -->|data_engineer| DE[DeOverview<br/>tab_overview_de.tsx:34]
   H -->|finops / governance| OV[AreaPage overview -> OverviewContent<br/>tab_overview.tsx:422-424]
-  OV & CTO & DE & MON -->|rail item / tile / chip<br/>goTo App.tsx:1027-1034| AREA[AreaPage area<br/>primitives.tsx:643-803]
-  AREA -->|rail sub-tab, or SubTabs on phone/print<br/>App.tsx:562-591, primitives.tsx:663-666| SUB[sub-tab Content + ChecksList]
+  OV & CTO & DE & MON -->|rail item / tile / chip<br/>goTo App.tsx:1028-1035| AREA[AreaPage area<br/>primitives.tsx:656-816]
+  AREA -->|rail sub-tab, or SubTabs on phone/print<br/>App.tsx:563-592, primitives.tsx:676-679| SUB[sub-tab Content + ChecksList]
   SUB -->|Open check / row<br/>DrawerBus.open| DRW[CheckDrawer<br/>drawer.tsx:90]
   DRW -->|FindingDetail, CSV| CSV[GET /api/finding/id/rows.csv]
   SUB -->|"?" GuideHelp<br/>guide_links.tsx:40-45| GC[Guide check page focus=id]
-  AREA -->|"How it's worked out ->"<br/>PageFooter primitives.tsx:531-543| GA[Guide tab page focus=how-area-key]
+  AREA -->|"How it's worked out ->"<br/>PageFooter primitives.tsx:544-556| GA[Guide tab page focus=how-area-key]
   SUB -->|task name Ref| TP[TaskPanel<br/>task_panel.tsx:400]
 ```
 
-- Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:831-836`).
-- Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:1043`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:1044`).
-- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1036-1041`, `web/src/components/tab_registry.tsx:574-588`).
-- A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:712-716`). Changing area or sub-tab closes the drawer (`primitives.tsx:705-710`).
-- AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:660-662`).
-- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:509-512`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:26-108`, registered at `web/src/tabs/tab_area.tsx:501`). Waste, Coverage and Access log have no Summary.
-- Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:557-569`).
+- Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:832-837`).
+- Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:1044`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:1045`).
+- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1037-1042`, `web/src/components/tab_registry.tsx:575-589`).
+- A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:725-729`). Changing area or sub-tab closes the drawer (`primitives.tsx:718-723`).
+- AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:673-675`).
+- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:510-513`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:26-108`, registered at `web/src/tabs/tab_area.tsx:501`). Waste, Coverage and Access log have no Summary.
+- Warehouses' Summary adds `WarehouseHealth` under the cards: one row per warehouse with spend and idle % (sf_wh_idle_minutes), queued and spill % (query_warehouse_pressure), failed % (sf_qry_daily_by_warehouse) and auto-suspend (sf_wh_auto_suspend_tuning) (`web/src/components/area_compute.tsx:2093`, `web/src/tabs/tab_area.tsx:504`).
+- **Failures** (`tab=failures`, data engineer and CTO lenses) lists task runs, queries, Snowpipe, COPY loads and dynamic table refreshes, one card per source; each row opens the check on its own sub-tab, so no check gets a second home (`FailuresPage`, `web/src/components/area_summary.tsx:122`).
+- Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:558-570`).
 
 ## Shell (every ready screen)
 
 | Element | Component | Endpoints |
 |---|---|---|
-| Rail: brand, Lens, grouped pages with one count each, theme | `Rail` `App.tsx:628-646`, `SideNav` `App.tsx:593-625`, `navCountFor` `App.tsx:533-552` | (uses findings and meta) |
-| Open page's sub-tabs nested under its rail entry, each with its critical count; none when the lit entry is itself a sub-tab, and never one the lens lists as its own entry. The page's own sub-tab bar then hides above 900px; print keeps only the open sub-tab | `NavSubtabs` `App.tsx:562-591`, `navSubtabKeys` `lens_nav.ts:84-95`, `subtabRowsFor` `primitives.tsx:408-420`, CSS `c_shell.css:118-120` | (uses findings) |
+| Rail: brand, Lens, grouped pages with one count each, theme | `Rail` `App.tsx:629-647`, `SideNav` `App.tsx:594-626`, `navCountFor` `App.tsx:533-552` | (uses findings and meta) |
+| Open page's sub-tabs nested under its rail entry, each with its critical count; none when the lit entry is itself a sub-tab, and never one the lens lists as its own entry. The page's own sub-tab bar then hides above 900px; print keeps only the open sub-tab | `NavSubtabs` `App.tsx:563-592`, `navSubtabKeys` `lens_nav.ts:84-95`, `subtabRowsFor` `primitives.tsx:421-433`, CSS `c_shell.css:118-120` | (uses findings) |
 | Top bar: window, export status, Filters, Copy link, Save as PDF | `TopBar` `App.tsx:496-525` | `/api/meta` |
 | Filters popover: attributes, tag, owner, warehouse/db/schema, accounts | `FiltersControl` `App.tsx:443-493` | `/api/tags` (`api.ts:235`), `/api/rollup` (`tag_picker.tsx:172`), `/api/warehouses`, `/api/databases` (`api.ts:227-228`) |
 | Refresh | `RefreshButton` `App.tsx:280-337` | `GET /api/refresh` (polled every 3 s while running), `POST /api/refresh?days=` (`App.tsx:285-293`, `334`) |
 | Settings gear (not when HOSTED) | `SettingsGearButton` `settings_panel.tsx:112` | `GET/PUT /api/settings/cost-center`, `GET/PUT /api/settings/privacy` (`api.ts:201-208`) |
-| Hide the rail on a wide screen: « in the rail hides it, ☰ in the top bar brings it back; the page goes full width, the sub-tab bar shows again, and the choice is kept in localStorage `rail` | `railOpen`, `openNav` `App.tsx:803-816`, button `App.tsx:637`, CSS `c_shell.css:127-132` | (none) |
-| Phone drawer below ~900px | `SideNavDrawer` `App.tsx:650-688` | same as above |
+| Hide the rail on a wide screen: « in the rail hides it, ☰ in the top bar brings it back; the page goes full width, the sub-tab bar shows again, and the choice is kept in localStorage `rail` | `railOpen`, `openNav` `App.tsx:804-817`, button `App.tsx:638`, CSS `c_shell.css:127-132` | (none) |
+| Phone drawer below ~900px | `SideNavDrawer` `App.tsx:651-689` | same as above |
 | Tag banner (Cost) | `TagScopeBanner` `tag_picker.tsx:257` | - |
 | Task panel | `TaskPanelOverlay` `task_panel.tsx:400` | `/api/finding/{id}?job_id=` |
 | Names | `useDims` `hooks.tsx:230-245`, `names.tsx:1-14` | `/api/dims`, `/api/accounts`, `/api/meta` |
@@ -63,22 +65,22 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 | `money` | CFO home; linkable from any lens | `MoneyTab` `tab_money.tsx:334` | finding/aggregate: `cost_dollarized_by_service_day`, `cost_monthly_actuals`, `sf_cost_month_end_forecast`, `sf_cost_contract_balance_burn`, `sf_cost_invoice_vs_metered`... ; `/api/rollup` |
 | `actions` ("Fix these first" / CFO "What to do") | all lenses | `AreaPage` → `ActionsPanel` `tab_actions.tsx:639`, registered `tab_actions.tsx:856` | aggregate `cost_dollarized_by_service_day` (`tab_actions.tsx:647`), finding `sf_cost_contract_balance_burn`; `/api/rollup` (`useActions` `tab_actions.tsx:309`). |
 | `findings` (All findings) | all lenses | `AreaPage` → `AllFindingsPanel` `tab_findings.tsx:136`, registered `:277` | none of its own: reads `allFindingsIndex` |
-| `tags` | finops, cto | `TagsRoute` `App.tsx:774-790` → `TagsPage` `tab_tags.tsx:285` | `GET /api/tags/compliance`, `GET/PUT /api/settings/required-tags` (`api.ts:230-233`) |
-| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2798-2844` | `GET /api/guide` (`guide.tsx:2804`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2456`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:46-58`, with the page's window) |
+| `tags` | finops, cto | `TagsRoute` `App.tsx:775-791` → `TagsPage` `tab_tags.tsx:285` | `GET /api/tags/compliance`, `GET/PUT /api/settings/required-tags` (`api.ts:230-233`) |
+| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2824-2870` | `GET /api/guide` (`guide.tsx:2830`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2482`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:46-58`, with the page's window) |
 
 ### Guide routing (`focus=`)
 
 | `focus` | Page | Evidence |
 |---|---|---|
-| `how-area-<key>` | tab page | `guide.tsx:2829-2831`, `guide_links.tsx:35-37` |
-| `how-troubleshooting`, `how-glossary`, `how-checks` | fixed pages | `guide.tsx:2832-2834` |
-| `how-<slug>` in `GUIDE_SECTIONS` | topic page | `guide.tsx:2835-2837` |
-| `<query_id>` | check page | `guide.tsx:2838-2841` |
-| none | Guide home | `guide.tsx:2843` |
+| `how-area-<key>` | tab page | `guide.tsx:2855-2857`, `guide_links.tsx:35-37` |
+| `how-troubleshooting`, `how-glossary`, `how-checks` | fixed pages | `guide.tsx:2858-2860` |
+| `how-<slug>` in `GUIDE_SECTIONS` | topic page | `guide.tsx:2861-2863` |
+| `<query_id>` | check page | `guide.tsx:2864-2867` |
+| none | Guide home | `guide.tsx:2869` |
 
 ## Area tabs and sub-tabs
 
-Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465-500`) → `AreaSubtabContent` (`tab_area.tsx:397-460`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2080-2083` or `AREA_CHART_PAGES` `area_pages.tsx:99-108`), then `ChecksList` (`primitives.tsx:786`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
+Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465-500`) → `AreaSubtabContent` (`tab_area.tsx:397-460`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2080-2160` or `AREA_CHART_PAGES` `area_pages.tsx:99-108`), then `ChecksList` (`primitives.tsx:799`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
 
 | Area (`tab=`) | Sub-tab (`subtab=`) | Registry line | Page component | Extra endpoints |
 |---|---|---|---|---|
@@ -166,4 +168,4 @@ flowchart LR
 
 ## Issues
 
-- `view=` is read (`nav_hash.tsx:13-17`) but `App` never writes it (`App.tsx:963-968`), and the only writer, `writeNavHash`, is unused.
+- `view=` is read (`nav_hash.tsx:13-17`) but `App` never writes it (`App.tsx:964-969`), and the only writer, `writeNavHash`, is unused.

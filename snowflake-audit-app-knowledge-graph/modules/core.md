@@ -90,7 +90,7 @@ flowchart TD
 ## materiality.py (floors and severity cap)
 
 - Purpose: a CRITICAL/WARN row under its floor reads OK; trend/chargeback reports never read CRITICAL (materiality.py:1-29).
-- Key functions: `severity_cap` materiality.py:98-99 (ids at materiality.py:48-95); `_floors` cache materiality.py:114-124; `applicable_floor` materiality.py:133-140; `_min_sql` (USD scales by window/30) materiality.py:143-151; `status_expr` materiality.py:166-189; `below_floor_expr` materiality.py:192-187.
+- Key functions: `severity_cap` materiality.py:121-122 (ids at materiality.py:48-118); `_floors` cache materiality.py:137-147; `applicable_floor` materiality.py:156-163; `_min_sql` (USD scales by window/30) materiality.py:166-174; `status_expr` materiality.py:189-212; `below_floor_expr` materiality.py:215-187.
 - Config: config/materiality.yml:17-36 (4 floors).
 - Called by: data.py (`_select_list`, `_build_filters`, `_order_by_clause`, counts, aggregate), service.py (`floor_json`), app.py (`severity_cap` in `_finding_json`). See logic/materiality.md.
 
