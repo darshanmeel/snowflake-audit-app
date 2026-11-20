@@ -34,6 +34,8 @@ flowchart TD
 - An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:510-513`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:30-112`, registered at `web/src/tabs/tab_area.tsx:501`). Waste, Coverage and Access log have no Summary.
 - Warehouses' Summary adds `WarehouseHealth` under the cards: one row per warehouse with spend and idle % (sf_wh_idle_minutes), queued and spill % (query_warehouse_pressure), failed % (sf_qry_daily_by_warehouse) and auto-suspend (sf_wh_auto_suspend_tuning) (`web/src/components/area_compute.tsx:2132`, `web/src/tabs/tab_area.tsx:504`).
 - **Failures** (`tab=failures`, data engineer and CTO lenses) lists task runs, queries, Snowpipe, COPY loads and dynamic table refreshes, one card per source; each row opens the check on its own sub-tab, so no check gets a second home (`FailuresPage`, `web/src/components/area_summary.tsx:119`).
+- Activity › Tables takes a database, schema and table-name filter that narrows every list; Activity › Schemas a database and schema filter. A row on Storage › Unused, or in the unread-table writes card, opens Activity › Tables on that table (`openTableActivity`, web/src/components/area_activity.tsx), with a "This table" card from sf_use_table_activity.
+- Activity › Databases ends with unused databases and schemas: no read in the window, with compute from sf_chg_by_database_schema and storage a month. Storage › Growth splits today's live table storage into active, Time Travel, Fail-safe and clone bytes under the monthly chart; Time Travel & Fail-safe names the clones keeping storage alive (sf_storage_clone_retained_bytes).
 - Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:567-579`).
 
 ## Shell (every ready screen)
@@ -112,9 +114,9 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465
 | tasks | dynamic | `:265` | `PlTasksDynamic` `area_pipelines.tsx:713` | |
 | loading | pipes | `:274` | `PlLoadingPipes` `area_pipelines.tsx:911` | |
 | loading | copy | `:279` | `PlLoadingCopy` `area_pipelines.tsx:1076` | |
-| ai (AI & apps) | cortex | `:288` | `ApAiCortex` `area_ai_storage.tsx:344` | +agg |
-| ai | apps | `:298` | `ApAiApps` `area_ai_storage.tsx:585` | |
-| ai | serving | `:307` | `ApAiServing` `area_ai_storage.tsx:745` | |
+| ai (AI & apps) | cortex | `:288` | `ApAiCortex` `area_ai_storage.tsx:346` | +agg |
+| ai | apps | `:298` | `ApAiApps` `area_ai_storage.tsx:587` | |
+| ai | serving | `:307` | `ApAiServing` `area_ai_storage.tsx:747` | |
 | access | roles | `:316` | `ApAccessRoles` `area_governance.tsx:181` | |
 | access | users | `:326` | `ApAccessUsers` `area_governance.tsx:375` | |
 | access | perimeter | `:336` | `ApAccessPerimeter` `area_governance.tsx:491` | |
@@ -128,27 +130,27 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465
 | pii | quality | `:385` | `ApPiiQuality` `area_governance.tsx:1130` | |
 | lineage | dependencies | `:394` | `ApLineageDeps` `area_governance.tsx:1206` | |
 | lineage | explorer | `:399` | `ApLineageExplorer` `area_lineage_explorer.tsx:77` | |
-| activity | databases | `:410` | `ApActivityDatabases` `area_activity.tsx:79` | |
-| activity | schemas (no own ids) | `:412` | `ApActivitySchemas` `area_activity.tsx:153` | |
-| activity | tables | `:413` | `ApActivityTables` `area_activity.tsx:264` | |
-| activity | lastactive | `:414` | `ApActivityLastActive` `area_activity.tsx:991` | |
+| activity | databases | `:410` | `ApActivityDatabases` `area_activity.tsx:97` | |
+| activity | schemas (no own ids) | `:412` | `ApActivitySchemas` `area_activity.tsx:205` | |
+| activity | tables | `:413` | `ApActivityTables` `area_activity.tsx:326` | |
+| activity | lastactive | `:414` | `ApActivityLastActive` `area_activity.tsx:1091` | |
 | accesslog | log | `ACCESSLOG_SUBTABS` | `ApActivityAccessLog` `access_log_page.tsx` | its own tab: left panel (Overview with Look into first `/api/access/flags`, One object by type incl. Streamlit apps with owner and who can grant, One user or role), UTC-offset slider; old `activity/accesslog` links redirect (`App.tsx` `applyOldKeyRedirects`) |
-| activity | users | `:415` | `ApActivityUsers` `area_activity.tsx:624` | |
-| activity | objects | `:416` | `ApActivityObjects` `area_activity.tsx:773` | |
+| activity | users | `:415` | `ApActivityUsers` `area_activity.tsx:724` | |
+| activity | objects | `:416` | `ApActivityObjects` `area_activity.tsx:873` | |
 | sharing (Sharing & org) | shares | `:423` | `ApSharingShares` `area_governance.tsx:1271` | |
 | sharing | accounts (org) | `:428` | `ApSharingAccounts` `area_governance.tsx:1387` | |
 | sharing | spend (org) | `:433` | `ApSharingSpend` `area_governance.tsx:1497` | |
 | sharing | replication | `:442` | `ApSharingReplication` `area_governance.tsx:1596` | |
-| storage | growth | `:451` | `ApStorageGrowth` `area_ai_storage.tsx:935` | |
-| storage | unused | `:456` | `ApStorageUnused` `area_ai_storage.tsx:1058` | |
-| storage | retention | `:461` | `ApStorageRetention` `area_ai_storage.tsx:1233` | |
-| storage | backups | `:466` | `ApStorageBackups` `area_ai_storage.tsx:1409` | |
+| storage | growth | `:451` | `ApStorageGrowth` `area_ai_storage.tsx:949` | |
+| storage | unused | `:456` | `ApStorageUnused` `area_ai_storage.tsx:1072` | |
+| storage | retention | `:461` | `ApStorageRetention` `area_ai_storage.tsx:1249` | |
+| storage | backups | `:466` | `ApStorageBackups` `area_ai_storage.tsx:1425` | |
 | coverage (Coverage & gaps) | sources | `:508` | `CoverageSourcesPanel` `tab_coverage.tsx:234` | `GET /api/coverage` (`tab_coverage.tsx:88-100`), finding `cost_audit_self_usage`, `sf_cost_source_freshness` |
 | coverage | couldnt | `:509` | `CoverageCouldntPanel` `tab_coverage.tsx:385` | `/api/coverage` |
 | coverage | limits | `:510` | `CoverageLimitsPanel` `tab_coverage.tsx:569` | `/api/coverage` |
 
-- "+agg" comes from counting `useFindingAgg`/`useAgg` in each file (`area_compute.tsx:62`, `area_ai_storage.tsx:60-62`), not from tracing each sub-tab. The edges are marked `inferred` in `graph/extra_web.jsonl`.
-- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1984`, `area_ai_storage.tsx:1500`, `area_activity.tsx:1028`, `tab_area.tsx:409-443`).
+- "+agg" comes from counting `useFindingAgg`/`useAgg` in each file (`area_compute.tsx:62`, `area_ai_storage.tsx:62-64`), not from tracing each sub-tab. The edges are marked `inferred` in `graph/extra_web.jsonl`.
+- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1984`, `area_ai_storage.tsx:1516`, `area_activity.tsx:1128`, `tab_area.tsx:409-443`).
 
 ## Drawer and drill-down
 
