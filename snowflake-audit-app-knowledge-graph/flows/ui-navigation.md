@@ -28,15 +28,16 @@ flowchart TD
 
 - Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:837-842`).
 - Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:1049`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:1050`).
-- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1042-1047`, `web/src/components/tab_registry.tsx:584-598`).
+- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1042-1047`, `web/src/components/tab_registry.tsx:589-603`).
 - A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:725-729`). Changing area or sub-tab closes the drawer (`primitives.tsx:718-723`).
 - AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:673-675`).
-- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:510-513`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:30-112`, registered at `web/src/tabs/tab_area.tsx:501`). Waste, Coverage and Access log have no Summary.
+- An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:515-518`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:30-112`, registered at `web/src/tabs/tab_area.tsx:501`). Waste, Coverage and Access log have no Summary.
 - Warehouses' Summary adds `WarehouseHealth` under the cards: one row per warehouse with spend and idle % (sf_wh_idle_minutes), queued and spill % (query_warehouse_pressure), failed % (sf_qry_daily_by_warehouse) and auto-suspend (sf_wh_auto_suspend_tuning) (`web/src/components/area_compute.tsx:2132`, `web/src/tabs/tab_area.tsx:504`).
 - **Failures** (`tab=failures`, data engineer and CTO lenses) lists task runs, queries, Snowpipe, COPY loads and dynamic table refreshes, one card per source; each row opens the check on its own sub-tab, so no check gets a second home (`FailuresPage`, `web/src/components/area_summary.tsx:119`).
 - Activity › Tables takes a database, schema and table-name filter that narrows every list; Activity › Schemas a database and schema filter. A row on Storage › Unused, or in the unread-table writes card, opens Activity › Tables on that table (`openTableActivity`, web/src/components/area_activity.tsx), with a "This table" card from sf_use_table_activity.
 - Activity › Databases ends with unused databases and schemas: no read in the window, with compute from sf_chg_by_database_schema and storage a month. Storage › Growth splits today's live table storage into active, Time Travel, Fail-safe and clone bytes under the monthly chart; Time Travel & Fail-safe names the clones keeping storage alive (sf_storage_clone_retained_bytes).
-- Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:567-579`).
+- Cost › By database & schema (`ApCostObjects`, web/src/components/cost_objects.tsx): sf_storage_table_compute_cost's read and write compute per table, split over the tables each statement touched (levels add up; schema and database rows are is_total_row), the whole-statement cost beside it (overlaps, never added) and storage a month; database → schema → table, a table opening Activity › Tables on it.
+- Org sub-tabs (`org: true`) are hidden when none of their checks ran (`web/src/components/tab_registry.tsx:572-584`).
 
 ## Shell (every ready screen)
 
@@ -82,7 +83,7 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 
 ## Area tabs and sub-tabs
 
-Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465-500`) → `AreaSubtabContent` (`tab_area.tsx:397-460`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2119-2199` or `AREA_CHART_PAGES` `area_pages.tsx:99-108`), then `ChecksList` (`primitives.tsx:811`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
+Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465-500`) → `AreaSubtabContent` (`tab_area.tsx:397-460`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2119-2199` or `AREA_CHART_PAGES` `area_pages.tsx:100-109`), then `ChecksList` (`primitives.tsx:811`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
 
 | Area (`tab=`) | Sub-tab (`subtab=`) | Registry line | Page component | Extra endpoints |
 |---|---|---|---|---|

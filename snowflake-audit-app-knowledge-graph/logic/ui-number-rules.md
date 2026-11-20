@@ -18,11 +18,11 @@ flowchart TD
   O -->|ok_rows| C[draw chart / figure]
 ```
 
-Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the same through `chkOf` (`web/src/components/area_ai_storage.tsx:67-84`), and tiles through `tileFromFinding` (`web/src/components/overview_tile.tsx:232-269`).
+Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the same through `chkOf` (`web/src/components/area_ai_storage.tsx:67-84`), and tiles through `tileFromFinding` (`web/src/components/overview_tile.tsx:232-269`).
 
 ### Rule 1: a check that did not run reads "–" and why, never $0
 
-- `ApPanel` writes `– ` plus the reason for a missing finding, a fetch error, `not_assessed` and `error` (`area_pages.tsx:71-76`).
+- `ApPanel` writes `– ` plus the reason for a missing finding, a fetch error, `not_assessed` and `error` (`area_pages.tsx:72-77`).
 - The reason text comes from `notAssessedText`, in this order: not built → the API's `not_assessed.label` (+ `Needs: requires`) → a blocking source ("not readable by the audit role" / "not in this export") → failed or edition/role messages → unpriced aggregate → "Not in this export." (`web/src/components/scope.tsx:21-61`).
 - Tiles: a `NOT_ASSESSED`/`ERROR` band gives value `"-"`, reading `"Not assessed: <why>"` and a Why fact (`overview_tile.tsx:235-244`). `SummaryTile` turns `"-"` into an en dash and hides the unit (`overview_tile.tsx:138-140`, `156`).
 - The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:67-75`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:688-710`).
@@ -44,7 +44,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 
 ### Rule 2: "…" while loading, never interim values
 
-- `ApPanel` shows `…` while `state.phase === "loading"` (`area_pages.tsx:72`). Test: a fetch that never resolves shows `…` (`honesty.test.tsx:51-55`).
+- `ApPanel` shows `…` while `state.phase === "loading"` (`area_pages.tsx:73`). Test: a fetch that never resolves shows `…` (`honesty.test.tsx:51-55`).
 - Tiles show `…` while loading or while the finding is missing (`overview_tile.tsx:233`). Page ledes show `…` while their checks load (`area_ai_storage.tsx:330-334`).
 - The checks-ran count shows `…` until `/api/meta` answers. It is never worked out from findings (`primitives.tsx:238-250`, `App.tsx:239-247`).
 - Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1082-1091`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2847-2849`).
@@ -58,7 +58,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 - Tile: `value=flagged`, reading `"of <total> <noun> flagged"`, plus `" · N not judged"`. Rows that name no object read `"rows flagged · no single <noun>"` (`overview_tile.tsx:247-260`).
   - Example: `affected={flagged:3,total:48,noun:"warehouses"}` → `3` / `of 48 warehouses flagged`.
 - The "Also flagged on this tab" tile reads `N` plus ` of M checks` (`tab_area.tsx:437-441`). The account picker footer reads `"X shown · N of M accounts selected"` (`App.tsx:402`).
-- A capped chart reads `"Top N of M rows"` (`area_pages.tsx:85-89`).
+- A capped chart reads `"Top N of M rows"` (`area_pages.tsx:86-90`).
 
 ### Rule 4: today is partial, with one money cut-off
 
@@ -80,7 +80,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 ### Rule 5: empty-state text
 
 - `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:495-501`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1096-1097`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:245`).
-- `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:77-80`, `overview_tile.tsx:323-331`, `area_ai_storage.tsx:77-80`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
+- `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:78-81`, `overview_tile.tsx:323-331`, `area_ai_storage.tsx:77-80`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
 - An empty window is "Not a verified zero", with "A longer window may have rows" on windowed checks (`finding_detail.tsx:747-785`).
 - A fallback source says so in one line: checks read from INFORMATION_SCHEMA (`primitives.tsx:592-601`).
 - Filters that don't apply are named: "Not narrowed by your Account filter…" (`primitives.tsx:619-627`) and "The Account filter doesn't apply to N of these M checks" (`scope.tsx:69-87`).
@@ -88,7 +88,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:59-92`). Page helpers do the
 ### Rule 6: kinds are never added
 
 - `wasteTotal` returns three separate totals (`waste`, `saving`, `month`). The flagged-only list is kept apart (`waste_total.tsx:133-194`). An entry counts only if its money `kind` matches its unit and `basis === "flagged"` (`waste_total.tsx:90-94`).
-  - Example: `sf_wh_idle_minutes` (dollarCol `est_wasted_usd_list`, `tab_registry.tsx:106`) with band WARN and `money={kind:"waste", basis:"flagged", column:"est_wasted_usd_list", usd:120}` → adds 120 to `waste.usd`. `sf_wh_oversized` (savingCol, `tab_registry.tsx:119`) with `usd:80` → goes to `saving.usd`, never to waste.
+  - Example: `sf_wh_idle_minutes` (dollarCol `est_wasted_usd_list`, `tab_registry.tsx:111`) with band WARN and `money={kind:"waste", basis:"flagged", column:"est_wasted_usd_list", usd:120}` → adds 120 to `waste.usd`. `sf_wh_oversized` (savingCol, `tab_registry.tsx:124`) with `usd:80` → goes to `saving.usd`, never to waste.
 - When two storage checks name the same table, it is counted once: `usd = sum − overlap_usd` (`waste_total.tsx:156-159`).
 - Labels: `MONEY_KIND_WORD` ("possible waste", "possible saving per month", "context, not counted as waste"...) (`tab_area.tsx:39-42`). Tiles carry `KINDS_NOTE` (`overview_tile.tsx:176`).
 
