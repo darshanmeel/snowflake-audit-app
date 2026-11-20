@@ -1063,6 +1063,7 @@ export function ApStorageUnused(p: ApPageProps) {
   // Homed on Time Travel & Fail-safe; shown here because rewritten-but-unread is unused storage too.
   const churn = useCheck(p, "sf_storage_churn_unread");
   const oldest = useCheck(p, "sf_storage_oldest_untouched_tables");
+  const writes = useCheck(p, "sf_storage_unread_table_writes");
   const [writeView, setWriteView] = React.useState<"written" | "idle">("written");
   const w = useWindowLabel(p);
   const asOf = p.meta && p.meta.as_of_date ? String(p.meta.as_of_date).slice(0, 10) : null;
@@ -1132,6 +1133,32 @@ export function ApStorageUnused(p: ApPageProps) {
                     cells: [...(priced ? [fmtMoney(usdOf(r), 0)] : []), fmtSize(numOrZero(r.total_gb))],
                   }))} />
               ) : <div className="chart-note-oneline">{`None of the ${fmtInt(rows.length)} unread tables was ${writeView === "written" ? "written" : "left unwritten"} in ${w || "this window"}.`}</div>}
+            </>
+          );
+        }}
+      </CxSlot>
+      <CxSlot c={writes} title="What writes the tables nobody reads" subtitle={`The statements that kept each unread table up to date in ${w || "the window"}, who ran them and the compute they used · spend, not added to waste or storage`}>
+        {(rows, c) => {
+          const priced = isPriced(rows);
+          const usdOf = (r: Row) => numOrZero(r.est_write_usd_list) * (1 - c.disc);
+          const list = rows.filter((r) => r.table_id != null).sort((x, y) => (priced ? usdOf(y) - usdOf(x) : numOrZero(y.writes) - numOrZero(x.writes)));
+          if (!list.length) return null;
+          const total = list.reduce((a, r) => a + usdOf(r), 0);
+          return (
+            <>
+              <div className="chart-note-oneline">{`${fmtInt(list.length)} unread tables were written ${fmtInt(list.reduce((a, r) => a + numOrZero(r.writes), 0))} times${priced ? `, for ${fmtMoney(total, 0)} of compute` : ""}; ${fmtInt(list.filter((r) => r.written_by_task).length)} of them by a task.`}</div>
+              <CxGridBars aria="What writes the tables nobody reads" n={8} nameWidth="minmax(200px, 1.4fr)"
+                cols={[...(priced ? [{ label: "Write $" }] : []), { label: "Writes" }, { label: "Written by", width: "minmax(140px, 1.2fr)" }, { label: "Type" }, ...(priced ? [{ label: "Storage / mo" }] : [])]}
+                rows={list.map((r) => ({
+                  key: `${r.account_id}|${r.table_id}`, status: r.status, onOpen: c.open,
+                  name: `${nameId([r.database_name, r.schema_name, r.table_name].filter(Boolean).join("."), r.table_id, "(unnamed table)")}${r.table_dropped ? " - dropped" : ""}`,
+                  value: priced ? usdOf(r) : numOrZero(r.writes),
+                  cells: [...(priced ? [fmtMoney(usdOf(r), 0)] : []),
+                    `${fmtInt(r.writes)} on ${fmtInt(r.write_days)} ${numOrZero(r.write_days) === 1 ? "day" : "days"}`,
+                    <span key="w" className="cx-wrap">{`${r.written_by_task && r.main_writer !== "SYSTEM" ? "task " : ""}${r.main_writer === "SYSTEM" ? "a task (SYSTEM)" : r.main_writer || "–"}${numOrZero(r.writers) > 1 ? ` +${fmtInt(numOrZero(r.writers) - 1)}` : ""}`}{r.warehouse_name && <span className="cx-sub">{r.warehouse_name}</span>}</span>,
+                    `${r.main_query_type || "–"}${numOrZero(r.query_types) > 1 ? ` +${fmtInt(numOrZero(r.query_types) - 1)}` : ""}`,
+                    ...(priced ? [r.est_storage_usd_month == null ? "–" : fmtMoney(numOrZero(r.est_storage_usd_month) * (1 - c.disc), 0)] : [])],
+                }))} />
             </>
           );
         }}
@@ -1209,6 +1236,7 @@ export function ApStorageRetention(p: ApPageProps) {
   const stg = useCheck(p, "sf_storage_failsafe_on_staging");
   const heavy = useCheck(p, "sf_use_table_churn");
   const slp = useCheck(p, "sf_storage_lifecycle_policy_failures");
+  const clones = useCheck(p, "sf_storage_clone_retained_bytes");
   const sums = (rows: Row[]) => ({ a: sumCol(rows, "active_bytes"), t: sumCol(rows, "time_travel_bytes"), f: sumCol(rows, "failsafe_bytes") });
   const ts = sums(tt.rows || []);
   useLede(p, tt.loading, tt.rows && ts.a + ts.t + ts.f > 0
@@ -1252,6 +1280,30 @@ export function ApStorageRetention(p: ApPageProps) {
           };
         }} />
       </SummaryTileRow>
+      <CxSlot c={clones} title="Storage kept alive by clones" subtitle="Deleted or overwritten data still billed because a clone shares it · the clones holding it, per table · $ a month">
+        {(rows, c) => {
+          const priced = isPriced(rows);
+          const usdOf = (r: Row) => numOrZero(r.est_storage_usd_month) * (1 - c.disc);
+          const list = [...rows].filter((r) => numOrZero(r.retained_gb) > 0).sort((a, b) => numOrZero(b.retained_gb) - numOrZero(a.retained_gb));
+          if (!list.length) return null;
+          // The clones that share the table's data: dropping them, or the table if nothing needs it, frees the bytes.
+          const keptBy = (r: Row) => {
+            const all = String(r.clone_group_live_tables || "").split(",").map((x) => x.trim()).filter((x) => x && x !== r.table_fqn);
+            // A clone keeps the schema and table name; its database is what tells them apart.
+            const own = String(r.table_fqn || "").split(".").slice(1).join(".");
+            const short = all.map((x) => (own && x.endsWith(`.${own}`) ? x.slice(0, -own.length - 1) : x));
+            return all.length ? `${fmtInt(all.length)} ${all.length === 1 ? "clone" : "clones"}${own && short.some((x, i) => x !== all[i]) ? ` of ${own.split(".").pop()} in` : ":"} ${short.slice(0, 3).join(", ")}${all.length > 3 ? ` +${fmtInt(all.length - 3)} more` : ""}` : "no live clone left: the group is ending";
+          };
+          return <CxGridBars aria="Storage kept alive by clones" n={8} nameWidth="minmax(200px, 1.2fr)"
+            cols={[...(priced ? [{ label: "Per month" }] : []), { label: "Held" }, { label: "Kept alive by", width: "minmax(220px, 1.6fr)" }]}
+            rows={list.map((r) => ({
+              key: `${r.account_id}|${r.table_id}`, status: r.status, onOpen: c.open,
+              name: `${nameId(r.table_fqn, r.table_id, "(unnamed table)")}${r.is_dropped ? " - dropped" : ""}`,
+              value: priced ? usdOf(r) : numOrZero(r.retained_gb),
+              cells: [...(priced ? [fmtMoney(usdOf(r), 0)] : []), fmtSize(numOrZero(r.retained_gb)), <span key="k" className="cx-wrap">{keptBy(r)}</span>],
+            }))} />;
+        }}
+      </CxSlot>
       <CxRow2>
         <CxSlot c={tt} title="Active vs history, by database" subtitle="Bytes on the tables listed · bar = history's share of each database's bytes">
           {(rows) => {

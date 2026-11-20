@@ -4883,6 +4883,25 @@
    },
    "needs_enterprise": false
   },
+  "sf_storage_unread_table_writes": {
+   "domain": "storage",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+    "ACCOUNT_USAGE.TASK_HISTORY",
+    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {
+    "warn_usd": 10,
+    "crit_usd": 200
+   },
+   "needs_enterprise": true
+  },
   "sf_storage_unused_tables": {
    "domain": "storage",
    "tier": "standard",
@@ -6178,5 +6197,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "fe42b6368f5e3cde3c13a975855d5b28259671025b6182ce4170bda02c51df57"
+ "queries_sha256": "dd1e8f9d1006dc00efee859eeb3fd889a55ae53f67a971c24b2834bb19272360"
 }

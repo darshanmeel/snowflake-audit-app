@@ -448,7 +448,7 @@ export const STORAGE_SUBTABS: SubtabDef[] = [
   },
   {
     key: "unused", label: "Unused & sprawl",
-    ids: ["sf_storage_oldest_untouched_tables", "sf_storage_unused_tables", "sf_storage_schema_sprawl", "sf_use_unused_clones", "sf_storage_dropped_not_purged"],
+    ids: ["sf_storage_oldest_untouched_tables", "sf_storage_unused_tables", "sf_storage_unread_table_writes", "sf_storage_schema_sprawl", "sf_use_unused_clones", "sf_storage_dropped_not_purged"],
     refIds: [],
   },
   {

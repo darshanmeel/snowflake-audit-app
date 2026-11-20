@@ -155,3 +155,6 @@ button.cx-days-btn:hover .cx-days-stack { filter: brightness(1.1); }
   .cx-cell { border-left: 0; border-top: 1px solid var(--border-subtle); margin-left: 0; margin-top: -1px; }
   .cx-row2 > * { flex-basis: 100%; }
 }
+/* a grid cell that holds a name and a second line: wraps instead of running into the next column */
+.cx-wrap { display: flex; flex-direction: column; min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.cx-wrap .cx-sub { color: var(--text-3); font-size: 11.5px; }

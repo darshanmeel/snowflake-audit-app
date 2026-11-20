@@ -31,6 +31,8 @@ def manifest_ids() -> set[str]:
 def registry_ids(text: str) -> Counter:
     """Every id inside an ids/refIds/*_IDS list, outside the WASTE_ITEMS block."""
     text = re.sub(r"const WASTE_ITEMS(?::[^=]+)? = \[.*?\n\];", "", text, flags=re.DOTALL)
+    # The Failures page links checks homed elsewhere; its list is not a home.
+    text = re.sub(r"const FAILURE_SOURCES(?::[^=]+)? = \[.*?\n\];", "", text, flags=re.DOTALL)
     counts: Counter = Counter()
     for m in _LIST_RE.finditer(text):
         counts.update(_ID_RE.findall(m.group("body")))
