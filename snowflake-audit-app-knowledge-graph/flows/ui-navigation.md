@@ -141,14 +141,14 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465
 | sharing | replication | `:442` | `ApSharingReplication` `area_governance.tsx:1596` | |
 | storage | growth | `:451` | `ApStorageGrowth` `area_ai_storage.tsx:935` | |
 | storage | unused | `:456` | `ApStorageUnused` `area_ai_storage.tsx:1058` | |
-| storage | retention | `:461` | `ApStorageRetention` `area_ai_storage.tsx:1206` | |
-| storage | backups | `:466` | `ApStorageBackups` `area_ai_storage.tsx:1357` | |
+| storage | retention | `:461` | `ApStorageRetention` `area_ai_storage.tsx:1233` | |
+| storage | backups | `:466` | `ApStorageBackups` `area_ai_storage.tsx:1409` | |
 | coverage (Coverage & gaps) | sources | `:508` | `CoverageSourcesPanel` `tab_coverage.tsx:234` | `GET /api/coverage` (`tab_coverage.tsx:88-100`), finding `cost_audit_self_usage`, `sf_cost_source_freshness` |
 | coverage | couldnt | `:509` | `CoverageCouldntPanel` `tab_coverage.tsx:385` | `/api/coverage` |
 | coverage | limits | `:510` | `CoverageLimitsPanel` `tab_coverage.tsx:569` | `/api/coverage` |
 
 - "+agg" comes from counting `useFindingAgg`/`useAgg` in each file (`area_compute.tsx:62`, `area_ai_storage.tsx:60-62`), not from tracing each sub-tab. The edges are marked `inferred` in `graph/extra_web.jsonl`.
-- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1984`, `area_ai_storage.tsx:1448`, `area_activity.tsx:1028`, `tab_area.tsx:409-443`).
+- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1984`, `area_ai_storage.tsx:1500`, `area_activity.tsx:1028`, `tab_area.tsx:409-443`).
 
 ## Drawer and drill-down
 
