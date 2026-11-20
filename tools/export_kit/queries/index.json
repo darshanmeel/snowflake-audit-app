@@ -4866,6 +4866,22 @@
    },
    "needs_enterprise": false
   },
+  "sf_storage_table_compute_cost": {
+   "domain": "storage",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {
+    "max_tables": 5000
+   },
+   "needs_enterprise": true
+  },
   "sf_storage_time_travel_heavy": {
    "domain": "storage",
    "tier": "standard",
@@ -6197,5 +6213,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "dd1e8f9d1006dc00efee859eeb3fd889a55ae53f67a971c24b2834bb19272360"
+ "queries_sha256": "9a0c89ca58b5b250378b6a66d43cbf9214411009a3529fdfa4d2e17a4a107941"
 }

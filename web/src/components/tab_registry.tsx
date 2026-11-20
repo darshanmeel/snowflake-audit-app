@@ -63,6 +63,11 @@ export const COST_SUBTABS: SubtabDef[] = [
     refIds: [],
   },
   {
+    key: "objects", label: "By database & schema",
+    ids: [],
+    refIds: ["sf_storage_table_compute_cost"],
+  },
+  {
     key: "who", label: "Who spent it",
     ids: ["sf_cost_query_attribution_by_user", "sf_chg_by_role", "sf_chg_by_warehouse_and_user_daily", "sf_chg_bi_dashboards", "sf_chg_dbt_models"],
     refIds: [],

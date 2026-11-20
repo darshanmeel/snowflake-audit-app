@@ -15,6 +15,7 @@ import { withoutTotalRows } from "../tabs/tab_area";
 import type { Dims, FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { ApCostBudgets, ApCostByService, ApCostChargeback, ApCostContract, ApCostWho } from "./ap_cost";
 import { ApCostBeforeAfter } from "./cost_before_after";
+import { ApCostObjects } from "./cost_objects";
 import { AI_STORAGE_PAGES } from "./area_ai_storage";
 import { GOV_CHART_PAGES } from "./area_governance";
 import { ACTIVITY_CHART_PAGES } from "./area_activity";
@@ -98,7 +99,7 @@ export function ApRow({ children }: { children?: React.ReactNode }) {
 
 export const AREA_CHART_PAGES: Record<string, Record<string, (p: ApPageProps) => React.JSX.Element>> = {
   // Warehouses and Queries draw their whole page in area_compute.tsx.
-  cost: { service: ApCostByService, who: ApCostWho, chargeback: ApCostChargeback, before: ApCostBeforeAfter, contract: ApCostContract, budgets: ApCostBudgets },
+  cost: { service: ApCostByService, objects: ApCostObjects, who: ApCostWho, chargeback: ApCostChargeback, before: ApCostBeforeAfter, contract: ApCostContract, budgets: ApCostBudgets },
   tasks: { failures: PlTasksFailures, cost: PlTasksCost, hygiene: PlTasksHygiene, dynamic: PlTasksDynamic },
   loading: { pipes: PlLoadingPipes, copy: PlLoadingCopy },
   serverless: { feature: PlServerlessFeature, clustering: PlServerlessClustering, mvso: PlServerlessMvso },

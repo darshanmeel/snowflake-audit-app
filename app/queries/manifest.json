@@ -16957,6 +16957,61 @@
       "sql_url": "app/queries/checks/sf_storage_stale_stage_files.sql"
     },
     {
+      "query_id": "sf_storage_table_compute_cost",
+      "title": "What each table, schema and database costs: read compute, write compute and storage",
+      "domain": "storage",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": "est_compute_usd_list",
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "max_tables",
+          "default": 5000,
+          "meaning": "tables listed one by one, costliest first"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. A statement that touches several tables has its credits split evenly between them, an estimate.",
+      "read_this": "one row = one table, schema or database (row_level), with its read and write compute and storage. Schema and database rows are marked is_total_row, so they are never added to the tables. read_credits and write_credits are the warehouse compute of the statements that read or wrote the table in the window (QUERY_ATTRIBUTION_HISTORY), each statement split evenly over the tables it touched; a statement that writes a table counts as a write for it and as a read for the tables it only read. est_read_usd_list and est_write_usd_list price them; est_compute_usd_list is the two together, in the window. full_read_usd_list and full_write_usd_list are the whole cost of the statements that touched the table, not split: a join's cost sits in full on each table, so they overlap and are never added up. est_storage_usd_month is what the table costs to store (active, Time Travel and Fail-safe), a monthly figure kept apart from the compute.",
+      "healthy": "n/a - inventory: the cost of each table, never a finding by itself.",
+      "investigate_if": "n/a - inventory. Tables with write compute and no read compute are the unread-table check's (sf_storage_unread_table_writes).",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_storage_unread_table_writes",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_storage_table_compute_cost.sql"
+    },
+    {
       "query_id": "sf_storage_time_travel_heavy",
       "title": "Tables paying for a lot of Time Travel",
       "domain": "storage",

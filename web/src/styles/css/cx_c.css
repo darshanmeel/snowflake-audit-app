@@ -158,3 +158,7 @@ button.cx-days-btn:hover .cx-days-stack { filter: brightness(1.1); }
 /* a grid cell that holds a name and a second line: wraps instead of running into the next column */
 .cx-wrap { display: flex; flex-direction: column; min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .cx-wrap .cx-sub { color: var(--text-3); font-size: 11.5px; }
+
+/* Cost > By database & schema: where you are, a click back up */
+.cxd-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; font-size: 13px; color: var(--text-3); }
+.cxd-crumbs .ck-link:disabled { color: var(--text); cursor: default; text-decoration: none; }

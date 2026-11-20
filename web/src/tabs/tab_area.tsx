@@ -478,7 +478,7 @@ export function QueryTagRollup({ filters, meta }: { filters: Filters; meta: Meta
 // Every drill-down sub-tab without a bespoke page. Cost > Trend, Waste, Actions, Overview and
 // Coverage register their own.
 ([
-  ["cost", ["service", "who", "chargeback", "before", "contract", "budgets"]],
+  ["cost", ["service", "objects", "who", "chargeback", "before", "contract", "budgets"]],
   ["warehouses", ["idle", "sizing", "load"]],
   ["serverless", ["feature", "clustering", "mvso"]],
   ["queries", ["heavy", "efficiency", "failures", "waiting", "team", "trend"]],
