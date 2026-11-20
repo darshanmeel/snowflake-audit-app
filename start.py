@@ -191,7 +191,12 @@ def check_sign_in(env: dict[str, str]) -> str | None:
     finally:
         conn.close()
     if not warehouse:
-        return "No warehouse: the user has no default warehouse, or the role can't use the one given. Give a warehouse."
+        wh = env.get("SNOWFLAKE_WAREHOUSE")
+        # A warehouse that is named but not in use: its name is wrong, or the role has no USAGE on it.
+        if wh:
+            return (f"signed in as role {role}, but the warehouse {wh} from {DOTENV.name} is not in use: check its name, "
+                    f"and that the role can use it (GRANT USAGE ON WAREHOUSE {wh} TO ROLE {role};).")
+        return f"signed in as role {role}, but no warehouse is in use: set SNOWFLAKE_WAREHOUSE in {DOTENV.name}."
     print(f"Signed in: role {role}, warehouse {warehouse}.", flush=True)
     return None
 
@@ -350,8 +355,9 @@ def export(args: argparse.Namespace) -> int:
         if not problem:
             break
         print(f"\nSign-in failed: {problem}", file=sys.stderr)
-        if input("Enter the sign-in details again? [Y/n]: ").strip().lower() in ("n", "no"):
-            raise Stop(f"Edit {DOTENV}, or delete it to be asked again, then run python start.py.")
+        # Fixing the one wrong line in .env is the usual answer: typing every detail again is opt-in.
+        if input("Type all the sign-in details again? [y/N]: ").strip().lower() not in ("y", "yes"):
+            raise Stop(f"Fix that line in {DOTENV} and run again. python tools/first_run.py reads the same file and never asks.")
         env = ask_env(force=True)
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
     if args.rerun is not None:

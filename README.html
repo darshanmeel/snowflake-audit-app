@@ -32,7 +32,7 @@ a{color:var(--link)}
 .step{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;position:relative}
 .step::before{counter-increment:s;content:counter(s);position:absolute;top:16px;right:18px;font-family:Georgia,serif;font-size:26px;color:var(--line)}
 code,pre{font-family:"Geist Mono",ui-monospace,Consolas,monospace;font-size:13px}
-pre{background:var(--rail);color:#ece8df;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:10px 0}
+pre{background:var(--rail);color:#ece8df;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:10px 0;white-space:pre-wrap;word-break:break-word}
 table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px;font-size:14px}
 th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
 th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:500}
@@ -46,7 +46,8 @@ tr:last-child td{border-bottom:0}
 .tab .q{font-size:13px;color:var(--mute);margin-top:8px}
 .shot{display:block;border-bottom:1px solid var(--line);aspect-ratio:1208/560;overflow:hidden;background:var(--bg)}
 .shot img{object-fit:cover;object-position:top left;height:100%}
-.rules li{margin:6px 0}
+.rules{list-style:none;padding-left:0}
+.rules li{margin:8px 0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
 footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
 @media (max-width:600px){h1{font-size:34px}.lead{font-size:19px}h2{font-size:25px}.tabs,.grid{grid-template-columns:1fr}}
@@ -65,6 +66,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
   <span class="chip"><b>Zero config</b>: any Snowflake account</span>
   <span class="chip"><b>5 views</b>: FinOps, data engineer, governance, CTO, CFO</span>
 </div>
+<p class="sub" style="margin-top:14px"><b>Every screen on this page shows fake data</b>: the demo account that ships with the app. No real account, warehouse, user or figure appears here.</p>
 <div class="hero"><img src="docs/img/overview.jpg" alt="Overview: spend, possible waste, possible saving, storage to free, untagged spend and warehouses with no monitor"></div>
 
 <h2 id="why">Why teams use it</h2>
@@ -96,7 +98,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 </table>
 
 <h2 id="tabs">What each tab tells you</h2>
-<p class="sub">Every tab opens on a summary; tables are there to drill down. Screens below are from the demo account that ships with the app.</p>
+<p class="sub">Every tab opens on a summary; tables are there to drill down. The screens are from the demo account: fake data, made to show every kind of finding.</p>
 
 <div class="group"><span class="eyebrow">Start here</span>
 <div class="tabs">
@@ -163,10 +165,14 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 </ul>
 
 <h2 id="start">Get started</h2>
-<p class="sub">Python 3.11+, a Snowflake user with a read-only role (<code>IMPORTED PRIVILEGES</code> on the <code>SNOWFLAKE</code> database, or the four read-only database roles), and a warehouse it can use. Key-pair or browser sign-in, set in <code>.env</code>.</p>
-<pre>python -m pip install -r requirements.txt
-python start.py --refresh --windows 30 --workers 4</pre>
-<p class="sub">The export runs, loads and opens the app at <code>http://127.0.0.1:8000</code>. Add <code>--deep</code> for the role hierarchy, tags, lineage and who-reads-what. No Snowflake access to hand? The demo account opens without one: <code>python tools/build_demo_db.py</code>, then start the app on it. The full setup, grants and options are in <a href="README.md">README.md</a>.</p>
+<p class="sub">You need Python 3.11+, a Snowflake user with a read-only role (<code>IMPORTED PRIVILEGES</code> on the <code>SNOWFLAKE</code> database, or the four read-only database roles) and a warehouse that role can use.</p>
+<div class="steps">
+  <div class="step"><h3>Write <code>.env</code></h3><p>Copy <code>.env.example</code> to <code>.env</code> in the app's folder and fill in <code>SNOWFLAKE_ACCOUNT</code>, <code>SNOWFLAKE_USER</code>, <code>SNOWFLAKE_ROLE</code>, <code>SNOWFLAKE_WAREHOUSE</code> and either <code>SNOWFLAKE_PRIVATE_KEY_FILE</code> (key pair) or nothing (browser sign-in). Behind PrivateLink, add <code>SNOWFLAKE_HOST</code>.</p></div>
+  <div class="step"><h3>Export and load</h3><p>Reads <code>.env</code> and never asks a question. Under an hour on a large account.</p><pre>python -m pip install -r requirements.txt
+python tools/first_run.py --windows 30 --workers 4</pre></div>
+  <div class="step"><h3>Open the app</h3><pre>python -m app.api</pre><p>Then open <code>http://127.0.0.1:8000</code>. Add <code>--deep</code> to step 2 for the role hierarchy, tags, lineage and who reads what.</p></div>
+</div>
+<p class="sub">No Snowflake access to hand? <code>python tools/build_demo_db.py</code> builds the demo account these screens come from. The full setup, the grants and every option are in <a href="README.md">README.md</a>.</p>
 
 <footer>Read-only on Snowflake: SELECT, WITH and SHOW only. Results stay on your machine. Masking of names is available for sharing an export. · <a href="docs/overview.html">Overview</a> · <a href="docs/technical.html">Technical guide</a></footer>
 </main>
