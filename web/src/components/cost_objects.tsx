@@ -16,8 +16,11 @@ const money = (v: number | null) => (v == null ? "–" : fmtMoney(v, v < 10 ? 2 
 
 export function ApCostObjects(p: ApPageProps) {
   const c = useCheck(p, "sf_storage_table_compute_cost", true);
-  const [db, setDb] = React.useState<string | null>(null);
-  const [sc, setSc] = React.useState<string | null>(null);
+  // Which level is listed, and the filters that narrow it (database, schema, a piece of the name).
+  const [view, setView] = React.useState<"database" | "schema" | "table">("database");
+  const [db, setDb] = React.useState("");
+  const [sc, setSc] = React.useState("");
+  const [q, setQ] = React.useState("");
   const all = c.allRows || [];
   const disc = c.disc;
   const usd = (r: Row, col: string) => (r[col] == null ? null : numOrZero(r[col]) * (1 - disc));
@@ -27,22 +30,47 @@ export function ApCostObjects(p: ApPageProps) {
   useLede(p, c.loading, dbs.length && total > 0
     ? `${fmtMoney(total, 0)} of warehouse compute touched tables in the window; ${top.database_name} took ${fmtShare(pctOf(numOrZero(usd(top, "est_compute_usd_list")), total))} of it.`
     : null);
-  const level = sc ? "table" : db ? "schema" : "database";
-  const rows = level === "database" ? dbs
-    : level === "schema" ? all.filter((r) => r.row_level === "schema" && r.database_name === db)
-    : all.filter((r) => r.row_level === "table" && r.database_name === db && r.schema_name === sc);
+  const level = view;
+  const dbNames = dbs.map((r) => String(r.database_name)).filter((d) => d !== "(other tables)");
+  const scNames = [...new Set(all.filter((r) => r.row_level === "schema" && (!db || r.database_name === db)).map((r) => String(r.schema_name)))].sort();
+  const needle = q.trim().toLowerCase();
+  const rows = all.filter((r) => r.row_level === level && (!db || r.database_name === db) && (level === "database" || !sc || r.schema_name === sc)
+    && (!needle || String(level === "database" ? r.database_name : level === "schema" ? r.schema_name : r.table_name || "").toLowerCase().includes(needle)));
   const list = [...rows].sort((a, b) => numOrZero(b.est_compute_usd_list) - numOrZero(a.est_compute_usd_list) || numOrZero(b.est_storage_usd_month) - numOrZero(a.est_storage_usd_month));
-  const nameOf = (r: Row) => (level === "database" ? String(r.database_name) : level === "schema" ? String(r.schema_name) : String(r.table_name || "(table)"));
+  // Names carry their parents when the list is not narrowed to one database or schema.
+  const nameOf = (r: Row) => (level === "database" ? String(r.database_name)
+    : level === "schema" ? (db ? String(r.schema_name) : `${r.database_name}.${r.schema_name}`)
+    : db && sc ? String(r.table_name || "(table)") : [r.database_name, r.schema_name, r.table_name].filter(Boolean).join("."));
+  // A database or schema row goes one level down, filtered to it; a table opens its activity.
   const open = (r: Row) => () => {
-    if (level === "database") { setDb(String(r.database_name)); setSc(null); }
-    else if (level === "schema") setSc(String(r.schema_name));
+    if (level === "database") { setDb(String(r.database_name)); setSc(""); setQ(""); setView("schema"); }
+    else if (level === "schema") { setDb(String(r.database_name)); setSc(String(r.schema_name)); setQ(""); setView("table"); }
     else openTableActivity(p.goTo, [r.database_name, r.schema_name, r.table_name].join("."));
   };
   const crumbs = (
-    <div className="cxd-crumbs">
-      <button type="button" className="ck-link" onClick={() => { setDb(null); setSc(null); }} disabled={!db}>All databases</button>
-      {db && <>{" › "}<button type="button" className="ck-link" onClick={() => setSc(null)} disabled={!sc}>{db}</button></>}
-      {sc && <>{` › ${sc}`}</>}
+    <div className="act-db-pick">
+      <div className="ws-actions" role="group" aria-label="List by">
+        {(["database", "schema", "table"] as const).map((v) => (
+          <button key={v} type="button" className={view === v ? "on" : ""} onClick={() => setView(v)}>{v === "database" ? "Databases" : v === "schema" ? "Schemas" : "Tables"}</button>
+        ))}
+      </div>
+      <label className="cx-muted">{"Database "}
+        <select value={db} onChange={(e) => { setDb(e.target.value); setSc(""); }} aria-label="Database">
+          <option value="">{`All ${fmtInt(dbNames.length)}`}</option>
+          {dbNames.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
+      </label>
+      {view !== "database" && (
+        <label className="cx-muted">{"Schema "}
+          <select value={sc} onChange={(e) => setSc(e.target.value)} aria-label="Schema">
+            <option value="">{`All ${fmtInt(scNames.length)}`}</option>
+            {scNames.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="cx-muted">{"Name "}
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="contains…" aria-label="Name contains" />
+      </label>
     </div>
   );
   return (
