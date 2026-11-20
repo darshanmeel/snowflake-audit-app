@@ -44,7 +44,7 @@ flowchart TD
 
 1. Download the new zip, or `git pull` (README.md:659).
 2. Keep `.env` and `config/settings.local.yml` (not in the zip). `settings.yml`, `tag_aliases.yml`, `thresholds.yml`, `materiality.yml` are replaced, so keep a copy of any edit (README.md:660-663).
-3. `python -m pip install -r requirements.txt` again; in a new folder, make the venv first (README.md:664-665). `start.py` does this when `requirements.txt` changed (start.py:87-94).
+3. `python -m pip install -r requirements.txt` again; in a new folder, make the venv first (README.md:664-665). `start.py` does this when `requirements.txt` changed (start.py:88-95).
 4. `python tools/first_run.py`: new or changed checks appear only after a new export (README.md:666).
 
 - The data folder is outside the repo, so an update never touches it (README.md:668).

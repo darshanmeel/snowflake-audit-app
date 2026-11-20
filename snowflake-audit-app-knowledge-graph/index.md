@@ -27,7 +27,7 @@ flowchart LR
 
 | What | Where |
 |---|---|
-| One command: venv, sign-in, 7-day export, load, open app | start.py:339 (`main`), args start.py:51-65 |
+| One command: venv, sign-in, 7-day export, load, open app | start.py:343 (`main`), args start.py:52-66 |
 | First run (export + load, 30 days) | tools/first_run.py:207 |
 | Export CLI | tools/export_results.py:1535 (`build_parser`), 1463 (`main`) |
 | Load CLI | tools/load_results.py:718 (`build_parser`), 727 (`main`) |
