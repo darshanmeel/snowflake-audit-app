@@ -108,5 +108,5 @@ sequenceDiagram
 
 ## Start-up
 
-- `python start.py` (start.py:1-14): makes `.venv`, installs requirements when their sha256 changes (start.py:81-95), asks for account/user/role/warehouse/key into `.env` (start.py:38-45), checks sign-in (start.py:180-194), runs `tools/first_run.py --windows N` (default 7, start.py:54, 309-320), then `python -m app.api` on the first free port from 8000 (start.py:223-232, 338-343).
+- `python start.py` (start.py:1-14): makes `.venv`, installs requirements when their sha256 changes (start.py:81-95), asks for account/user/role/warehouse/key into `.env` (start.py:38-45), checks sign-in (start.py:180-194), runs `tools/first_run.py --windows N` (default 7, start.py:54, 314-325), then `python -m app.api` on the first free port from 8000 (start.py:228-237, 343-348).
 - `python -m app.api` (app/api/__main__.py:27-35): prints the db path, sets `data.share_connection = True` (one shared read-only connection per db file), warms `list_findings` for the default window and every exported window in a thread (__main__.py:14-24), runs uvicorn on `AUDIT_API_HOST`/`AUDIT_API_PORT` (default 127.0.0.1:8000).

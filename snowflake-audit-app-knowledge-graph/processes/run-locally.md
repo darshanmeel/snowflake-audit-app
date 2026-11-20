@@ -34,7 +34,7 @@ flowchart TD
 ## 1. Install
 
 - Python 3.11+ (tested on 3.12); pandas 3 does not install on 3.10 (README.md:76).
-- `start.py` is stdlib only, runs on the system Python, refuses < 3.11 with exit 2 (start.py:13, 363-365, 368-370).
+- `start.py` is stdlib only, runs on the system Python, refuses < 3.11 with exit 2 (start.py:13, 369-371, 374-376).
 - It makes `.venv` (rebuilt if pip is missing or Python < 3.11) and installs `requirements.txt` only when the file's sha256 differs from `.venv/requirements.sha256` (start.py:72-95).
   - Example: edit `requirements.txt` → next `python start.py` prints "Installing packages (a few minutes the first time) ..." again; unchanged → skipped (start.py:88-91).
 - By hand: `py -3.12 -m venv .venv`, activate, `python -m pip install -r requirements.txt`, `copy .env.example .env` (README.md:339-364).
@@ -56,7 +56,7 @@ flowchart TD
   - Account cleanup: `https://myorg-myacct.snowflakecomputing.com/` → `myorg-myacct` (start.py:124-127).
   - A key path that is not a file is asked again (start.py:140-142).
   - An encrypted key (text `ENCRYPTED` in the first 200 chars) → passphrase asked each run, kept in memory only (start.py:167-177).
-- Sign-in check: connects and runs `SELECT CURRENT_ROLE(), CURRENT_WAREHOUSE()`; no warehouse → error; ok prints `Signed in: role R, warehouse W.` (start.py:180-194). On failure it asks "Enter the sign-in details again? [Y/n]" (start.py:302-308).
+- Sign-in check: connects and runs `SELECT CURRENT_ROLE(), CURRENT_WAREHOUSE()`; no warehouse → error; ok prints `Signed in: role R, warehouse W.` (start.py:180-194). On failure it asks "Enter the sign-in details again? [Y/n]" (start.py:307-313).
 - `tools/first_run.py` never takes a credential flag; it asserts no option contains token/password/secret/credential (tools/first_run.py:15-19, 53-55, 108-114; tests/test_first_run.py:192-217).
 
 ## 3. Grants (read-only role)
@@ -101,28 +101,28 @@ flowchart LR
 - Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:764-767; app/core/datasource.py:73-97).
 - It builds the `tags.*` tables from `tags_src/*.parquet` via `tools/build_tags.py` (tools/load_results.py:387-429; tools/build_tags.py:1-13).
 - Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:769-813).
-- On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" only when opening the file fails on a lock. A file this DuckDB cannot read (another version, cut short) is renamed to `audit.duckdb.unreadable` and the load builds a new one (README.md:421-422; start.py:197-216).
-- `python start.py --resume` resumes the latest stopped export (`results/<stamp>.tmp` with a `run.json`) and lists the others; `--resume <stamp>` names one. `first_run.py --resume <stamp>` passes `--resume` to the export, which finishes into `results/<stamp>` and loads it (start.py:256-287, 311; tools/first_run.py:212-218). Stopped exports are removed only after an export finishes.
-- `python start.py --rerun` copies the latest finished export into a new `<stamp>.tmp`, keeps its finished checks, and reruns the failed, timed-out and missing ones with that export's window, deep setting and cut-off; `--rerun ID ...` reruns the named checks instead (start.py:62, 288-336, 358).
+- On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" only when opening the file fails on a lock. A file this DuckDB cannot read (another version, cut short) is renamed to `audit.duckdb.unreadable` and the load builds a new one (README.md:421-422; start.py:202-221).
+- `python start.py --resume` resumes the latest stopped export (`results/<stamp>.tmp` with a `run.json`) and lists the others; `--resume <stamp>` names one. `first_run.py --resume <stamp>` passes `--resume` to the export, which finishes into `results/<stamp>` and loads it (start.py:261-292, 316; tools/first_run.py:212-218). Stopped exports are removed only after an export finishes.
+- `python start.py --rerun` copies the latest finished export into a new `<stamp>.tmp`, keeps its finished checks, and reruns the failed, timed-out and missing ones with that export's window, deep setting and cut-off; `--rerun ID ...` reruns the named checks instead (start.py:62, 293-341, 364).
 
 ## 6. Start the app
 
 - `python -m app.api` binds `AUDIT_API_HOST` (127.0.0.1) and `AUDIT_API_PORT` (8000), prints `database: <path>` then `open http://127.0.0.1:8000`, warms the findings list for each window in a thread (app/api/__main__.py:14-35).
 - Which DB opens, first match wins: `AUDIT_DB` → `current_db.txt` pointer → `<data dir>/audit.duckdb` (app/core/data.py:103-112).
   - Example: after `load_results.py` into the data dir and no `AUDIT_DB`, the pointer names that file.
-- `start.py` picks 8000 or the next free of 50 ports by binding, and opens the browser when the port answers (start.py:223-242, 338-343).
+- `start.py` picks 8000 or the next free of 50 ports by binding, and opens the browser when the port answers (start.py:228-247, 343-348).
 - `GET /` serves `app/web/dist/index.html` with the brand injected; any non-file path falls back to index.html; no build → 404 "The UI is not built. Run: cd web && npm ci && npm run build" (app/api/app.py:1436-1486).
 
 ## 7. Later runs
 
-- `python start.py` with data present opens the app without exporting (start.py:330-337).
+- `python start.py` with data present opens the app without exporting (start.py:335-342).
 - `python start.py --refresh` exports again; `--windows 30|90` for more days (README.md:54-55; start.py:54-55).
 - Refresh in the app (`POST /api/refresh`): export + load into a new `audit-<stamp>.duckdb`, switch `AUDIT_DB` and the pointer, delete older DB files and keep the newest two results folders (app/api/refresh.py:32-103).
   - It re-passes only CLI-typed prices from the newest manifest; invoice prices are read again (app/api/refresh.py:49-66).
   - Example (test): three old result stamps + one new → 2 folders remain, the oldest is gone (tests/test_refresh.py:21-55).
-- After a successful `start.py` export, the same keep-two rule runs and `*.tmp` folders are dropped (start.py:245-253, 321-322).
+- After a successful `start.py` export, the same keep-two rule runs and `*.tmp` folders are dropped (start.py:250-258, 326-327).
 
 ## Not defined
 
-- No automated install for Windows services, Docker or a hosted server: the app is a local process only (inferred from start.py:342-343 and app/api/__main__.py:28-35; no Dockerfile in the repo).
+- No automated install for Windows services, Docker or a hosted server: the app is a local process only (inferred from start.py:347-348 and app/api/__main__.py:28-35; no Dockerfile in the repo).
 - No test covers `start.py` itself (no test file imports it; checked tests/*.py).
