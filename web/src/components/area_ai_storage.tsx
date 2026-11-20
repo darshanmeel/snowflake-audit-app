@@ -11,6 +11,7 @@ import { DrawerBus } from "./drawer";
 import { notAssessedText } from "./scope";
 import { SummaryTileRow, SummaryTileSpark, partialBarKeys, windowShortLabel } from "./overview_tile";
 import { MultiLine } from "./charts";
+import { SplitBar } from "./cx_a";
 import { openTableActivity } from "./area_activity";
 import { Columns } from "./charts_more";
 import { windowDayList } from "./run_blocks";
@@ -912,8 +913,20 @@ function StorageByMonth({ p }: { p: ApPageProps }) {
               <ScopePicker options={options} value={scope} onChange={setScope} />
               <CxDayStack rows={stack} days={keys} unit="TB, monthly average" word="TB" valueFmt={(v) => (v >= 10 ? fmtInt(Math.round(v)) : v.toFixed(1))} xFmt={fmtMonth} aria="Storage by month and type" onOpen={mo.open} />
               {first && last && first !== last && (
-                <div className="metric-note">{`${fmtSize(gbOf(first.total_bytes))} in ${fmtMonth(String(first.month_start).slice(0, 10))} → ${fmtSize(gbOf(last.total_bytes))} in ${fmtMonth(String(last.month_start).slice(0, 10))}${last.is_partial_month ? " (so far)" : ""}. Time Travel sits inside Tables: the history views do not split it.`}</div>
+                <div className="metric-note">{`${fmtSize(gbOf(first.total_bytes))} in ${fmtMonth(String(first.month_start).slice(0, 10))} → ${fmtSize(gbOf(last.total_bytes))} in ${fmtMonth(String(last.month_start).slice(0, 10))}${last.is_partial_month ? " (so far)" : ""}. Time Travel sits inside Tables: the history views do not split it, so the split today is below.`}</div>
               )}
+              {schemas.length > 0 && (() => {
+                // Today's live tables split by kind (TABLE_STORAGE_METRICS): how much of Tables is Time Travel.
+                const sum = (col: string) => schemas.reduce((a, r) => a + numOrZero(r[col]), 0);
+                const parts = [["active_bytes", "Active", "var(--c1)"], ["time_travel_bytes", "Time Travel", "var(--c4)"], ["failsafe_bytes", "Fail-safe", "var(--c2)"], ["retained_for_clone_bytes", "Kept for clones", "var(--c3)"]]
+                  .map(([col, label, color]) => ({ key: col, label, value: sum(col), sub: fmtSize(gbOf(sum(col))), color }));
+                return parts.some((x) => x.value > 0) ? (
+                  <div className="cx-top">
+                    <div className="metric-note"><b>Today, live tables</b>{` · ${fmtSize(gbOf(parts.reduce((a, x) => a + x.value, 0)))} · snapshot at export`}</div>
+                    <SplitBar ariaLabel="Live table storage today, by kind" parts={parts} />
+                  </div>
+                ) : null;
+              })()}
             </>
           );
         }}
