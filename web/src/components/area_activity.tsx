@@ -370,6 +370,9 @@ export function ApActivityTables(p: ApPageProps) {
   }, [td.rows, tp.rows, db]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = React.useState<string | null>(() => { const t = pendingTable; pendingTable = null; return t; });
   const linked = React.useRef(sel);
+  // The table the "This table" card shows: the linked one, then any table clicked on this page.
+  const [focus, setFocus] = React.useState<string | null>(sel);
+  const uw = useCheck(p, "sf_storage_unread_table_writes");
   // Opened from a link: scroll to the day-by-day panel once it is drawn.
   React.useEffect(() => {
     if (!linked.current) return;
@@ -378,8 +381,12 @@ export function ApActivityTables(p: ApPageProps) {
   }, []);
   const [rankBy, setRankBy] = React.useState("all");
   const cur = sel && dailyTables.includes(sel) ? sel : dailyTables[0] || null;
-  const pick = (fqn: string) => (dailyTables.includes(fqn) ? () => { setSel(fqn); document.getElementById("act-table-day")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
-    : drawerBy("sf_use_table_activity", "table_fqn", fqn, fqn));
+  // Any table clicked here opens its card (and its day by day when the export has it).
+  const pick = (fqn: string) => () => {
+    setFocus(fqn);
+    if (dailyTables.includes(fqn)) setSel(fqn);
+    window.setTimeout(() => document.getElementById("act-table-one")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   const nRead = numOrZero(cls("active")?.tables) + numOrZero(cls("cooling")?.tables);
   useLede(p, ta.loading, classes.length ? `${db ? `In ${db}, ` : ""}${fmtInt(nRead)} of ${plural(nTables, "table")} were read in the window; ${fmtInt(numOrZero(cls("written_never_read")?.tables))} were written but never read.` : null);
   const classTile = (k: string, label: string, cause: string) => (
@@ -443,7 +450,7 @@ export function ApActivityTables(p: ApPageProps) {
               .sort((a, b) => numOrZero(a[rankCol]) - numOrZero(b[rankCol])).map((r) => ({
                 key: String(r.table_fqn), label: <CxObjName full={String(r.table_fqn)} id={r.table_id} />, value: val(r),
                 strong: text(r), rest: `${plural(numOrZero(r.queries), "query", "queries")} · ${fmtDuration(r.avg_exec_s)} each`,
-                onClick: dailyTables.includes(String(r.table_fqn)) ? pick(String(r.table_fqn)) : drawerBy("sf_use_table_heaviest", "table_fqn", r.table_fqn, String(r.table_fqn)),
+                onClick: pick(String(r.table_fqn)),
               }));
             return (
               <div>
@@ -459,11 +466,11 @@ export function ApActivityTables(p: ApPageProps) {
           }}
         </Slot>
       </>
-      {linked.current && (
+      {focus && (
         <div id="act-table-one">
-          <Slot c={ta} title={`This table: ${linked.current}`} subtitle="Reads, writes and DDL in the window, who did them and when last · from the tables the export listed">
+          <Slot c={ta} title={`This table: ${focus}`} subtitle="Reads, writes and DDL in the window, who did them and when last, and what it costs · from the tables the export listed">
             {(_rows, c) => {
-              const r = (c.allRows || []).find((x) => x.row_level === "table" && String(x.table_fqn) === linked.current);
+              const r = (c.allRows || []).find((x) => x.row_level === "table" && String(x.table_fqn) === focus);
               if (!r) return okNote("Not among the tables this export listed (the most active and the largest), so its activity is not in it.");
               const line = (label: string, n: any, who: any, last: any) => `${label}: ${fmtInt(numOrZero(n))}${numOrZero(who) ? ` by ${plural(numOrZero(who), label === "Reads" ? "reader" : "writer")}` : ""}${last ? `, last ${lastDay(last)}` : ""}`;
               return (
@@ -473,6 +480,16 @@ export function ApActivityTables(p: ApPageProps) {
                   <div className="chart-note-oneline">{`${line("Writes", r.write_queries, r.writers, r.last_write_at)}${numOrZero(r.dml_rows) ? ` · ${fmtInt(numOrZero(r.dml_rows))} rows changed` : ""}`}</div>
                   <div className="chart-note-oneline">{`DDL: ${fmtInt(numOrZero(r.ddl_queries))}${r.last_ddl_at ? `, last ${lastDay(r.last_ddl_at)}${r.last_ddl ? ` (${r.last_ddl}${r.last_ddl_user_name ? ` by ${r.last_ddl_user_name}` : ""})` : ""}` : ""}`}</div>
                   <div className="chart-note-oneline">{`Active on ${plural(numOrZero(r.active_days), "day")} · created ${lastDay(r.created)}.${td.f && td.why ? " The day by day below needs a deep export." : ""}`}</div>
+                  {(() => {
+                    // Cost: storage a month at the export's price; writing compute from the unread-writes check when it has the table.
+                    const price = c.f && c.f.export_price ? c.f.export_price.storage_price_usd_tb_month : null;
+                    const stor = price != null ? (numOrZero(r.storage_gb) / 1024) * Number(price) * (1 - c.disc) : null;
+                    const w = (uw.rows || []).find((x) => [x.database_name, x.schema_name, x.table_name].filter(Boolean).join(".") === focus);
+                    const wUsd = w && w.est_write_usd_list != null ? numOrZero(w.est_write_usd_list) * (1 - uw.disc) : null;
+                    const parts = [stor != null ? `storage ${fmtMoney(stor, stor < 10 ? 2 : 0)} a month` : null,
+                      wUsd != null ? `writing ${fmtMoney(wUsd, 0)} of compute in the window (${w!.written_by_task ? "a task" : String(w!.main_writer || "–")}, ${String(w!.main_query_type || "")})` : null].filter(Boolean);
+                    return parts.length ? <div className="chart-note-oneline"><b>Cost: </b>{parts.join(" · ")}</div> : null;
+                  })()}
                 </div>
               );
             }}
@@ -536,7 +553,7 @@ export function ApActivityTables(p: ApPageProps) {
             <CxTable ariaLabel="Unread tables" foot={list.length > 10 ? `Top 10 of ${plural(list.length, "table")}.` : undefined}
               cols={[{ label: "Table" }, { label: "Use" }, { label: "Owner" }, { label: "Storage", num: true }, { label: "Last write", num: true }, { label: "Last DDL", num: true }]}
               rows={list.slice(0, 10).map((r) => ({
-                key: String(r.table_id ?? r.table_fqn), onClick: drawerBy("sf_use_table_activity", "table_fqn", r.table_fqn, String(r.table_fqn)),
+                key: String(r.table_id ?? r.table_fqn), onClick: pick(String(r.table_fqn)),
                 cells: [<CxObjName full={String(r.table_fqn)} id={r.table_id} />, CLASS_WORD[String(r.usage_class)] || String(r.usage_class), String(r.table_owner || "–"),
                   fmtSize(numOrZero(r.storage_gb)), r.last_write_at ? dayYear(r.last_write_at, p) : "–", r.last_ddl ? dayYear(r.last_ddl, p) : "–"],
               }))} />
