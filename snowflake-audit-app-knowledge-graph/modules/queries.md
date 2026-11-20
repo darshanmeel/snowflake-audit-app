@@ -26,12 +26,12 @@ flowchart LR
 
 | Folder | What it holds | Evidence |
 |---|---|---|
-| `checks/<query_id>.sql` | One check; file name = `query_id` (export refuses a mismatch). `sf_*` = Snowflake-only; other names are ports of the Databricks app's checks with the same columns. | `README.md:7-8`, `tools/export_results.py:103-112` |
-| `dims/` | `dim_account`, `dim_database`, `dim_task`, `dim_user`, `dim_warehouse` name lookups | `README.md:9`, `ls app/queries/dims` |
-| `common/<name>.sql` | Shared CTE fragments pasted in with `__INCLUDE_<name>__` | `README.md:10` |
-| `fallback/<query_id>.sql` | Same check from INFORMATION_SCHEMA, same columns; run when the role cannot read AU (or `--use-fallbacks`). 80 are `-- shim: yes` stubs, 5 are hand-written (`access_login_concentration`, `query_failed_queries_daily`, `query_queuing_waits`, `sf_qry_daily_by_warehouse`, `sf_storage_growth_by_database`). | `README.md:11-15`, `tools/export_results.py:115-123` |
-| `shims/<VIEW>.sql` | An AU view rebuilt from IS table functions / views / SHOW, with the view's columns (NULL where missing). Header: `reads`, `needs`, `note`, optional `each`, `show`, `columns`. | `README.md:16-22`, `shims/WAREHOUSE_METERING_HISTORY.sql:1-9`, `shims/TABLES.sql:1-5` |
-| `tag_sources/` | 5 aggregates written to `tags_src/` for the tag filters | `README.md:82-87` |
+| `checks/<query_id>.sql` | One check; file name = `query_id` (export refuses a mismatch). `sf_*` = Snowflake-only; other names are ports of the Databricks app's checks with the same columns. | `README.md:9-10`, `tools/export_results.py:103-112` |
+| `dims/` | `dim_account`, `dim_database`, `dim_task`, `dim_user`, `dim_warehouse` name lookups | `README.md:11`, `ls app/queries/dims` |
+| `common/<name>.sql` | Shared CTE fragments pasted in with `__INCLUDE_<name>__` | `README.md:12` |
+| `fallback/<query_id>.sql` | Same check from INFORMATION_SCHEMA, same columns; run when the role cannot read AU (or `--use-fallbacks`). 80 are `-- shim: yes` stubs, 5 are hand-written (`access_login_concentration`, `query_failed_queries_daily`, `query_queuing_waits`, `sf_qry_daily_by_warehouse`, `sf_storage_growth_by_database`). | `README.md:13-17`, `tools/export_results.py:115-123` |
+| `shims/<VIEW>.sql` | An AU view rebuilt from IS table functions / views / SHOW, with the view's columns (NULL where missing). Header: `reads`, `needs`, `note`, optional `each`, `show`, `columns`. | `README.md:18-24`, `shims/WAREHOUSE_METERING_HISTORY.sql:1-9`, `shims/TABLES.sql:1-5` |
+| `tag_sources/` | 5 aggregates written to `tags_src/` for the tag filters | `README.md:84-89` |
 | `verify/<section>.sql` | Paste-into-worksheet queries that recompute app figures by hand (ai, cost, governance, pipelines, queries, storage, warehouses) | `verify/cost.sql:1-5`, `STATUS.md:45` |
 | `manifest.json` | Domain-keyed list of every check's parsed header; never hand-edited | `tools/build_manifest.py:2-8, 85-100` |
 
@@ -118,7 +118,7 @@ flowchart LR
 
 - `WINDOW_LABELS = (7, 30, 90)`; `window_plan(30)` -> `[(7,7),(30,30),(90,30)]`; `window_sources` runs each distinct day count once at its smallest label (`tools/common.py:19, 22-38`).
 - Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1538-1542`, `tools/common.py:27-30`). `--deep` also runs the deep-tier checks; without it they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1089-1091, 1203-1211`; `app/core/data.py:1875`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1199`).
-- Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:51-52`). The export overwrites `window_days` with the label (`tools/export_results.py:850-852`).
+- Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:53-54`). The export overwrites `window_days` with the label (`tools/export_results.py:850-852`).
 - 220 of 307 checks are `windowed: yes` (manifest.json).
 
 ## Money and entity fields drive the app
@@ -140,7 +140,7 @@ flowchart LR
 - `is_total_row` rows are left out of sums and entity counts; `is_alt_basis` rows are left out of the money sum only (`app/core/finding_columns.py:60-67`; `app/core/data.py:1134-1138, 1149-1150`). 10 checks set `is_total_row`, 3 set `is_alt_basis` (grep).
 - `entity:` gives the "N of M" count; with no header the most specific id column wins (task before warehouse, table before schema) (`app/core/finding_columns.py:71-99, 173-194`). Rows named `(...)` (remainders such as `(unallocated idle)`) stay in money but are not entities (`app/core/data.py:1214-1220`). When a check lists only flagged rows, M comes from the dim table (`app/core/data.py:1233-1245`).
   - Example: `sf_secx_password_policy_posture` declares `entity: password policies = policy_name` (`checks/sf_secx_password_policy_posture.sql:4`).
-- `status` in OK / WARN / CRITICAL / NOT_ASSESSED, with `not_assessed_reason` (`README.md:60`).
+- `status` in OK / WARN / CRITICAL / NOT_ASSESSED, with `not_assessed_reason` (`README.md:62`).
 
 ## Tooling
 

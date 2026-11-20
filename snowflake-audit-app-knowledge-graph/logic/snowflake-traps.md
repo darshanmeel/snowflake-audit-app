@@ -81,7 +81,7 @@ flowchart LR
 - **Rule:** every window ends at one `__AS_OF_DATE__`, which is exclusive.
 - **How:**
   - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:929-932, 1079`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
-  - `render` turns `__AS_OF_DATE__` into `CAST('<as_of>' AS DATE)` (`tools/export_results.py:241`). The window filter is `>= DATEADD(day, -:period_days, __AS_OF_DATE__) AND < __AS_OF_DATE__` (`README.md:52`).
+  - `render` turns `__AS_OF_DATE__` into `CAST('<as_of>' AS DATE)` (`tools/export_results.py:241`). The window filter is `>= DATEADD(day, -:period_days, __AS_OF_DATE__) AND < __AS_OF_DATE__` (`README.md:54`).
 - **Deliberate uses of "now" in the checks** (inferred safe):
   - `DATEADD(hour, -8, CURRENT_TIMESTAMP())` as the attribution-lag guard, e.g. `checks/sf_cost_warehouse_idle_credits_daily.sql:34-35`.
   - `LEAST(CURRENT_TIMESTAMP(), CAST(__AS_OF_DATE__ AS TIMESTAMP))` for ages, e.g. `checks/sf_repl_group_health.sql:91`.
@@ -97,7 +97,7 @@ flowchart LR
   - Daily billed ratio for `WAREHOUSE_METERING`: `GREATEST(SUM(cs + adj), 0) / NULLIF(SUM(cs), 0)` (`common/sf_cs_billed_ratio.sql:4-12`). Warehouse rows are priced as `credits_used_compute + credits_used_cloud_services * billed_ratio` (`checks/cost_daily_by_resource.sql:38-41`). 12 checks include it.
   - Window-level ratio for per-query cloud services: `common/sf_cs_window_ratio.sql:1-9` (2 checks).
   - Service totals use `METERING_DAILY_HISTORY.CREDITS_BILLED` directly (`common/cost_lines.sql:15`). 8 checks include `cost_lines`.
-  - README rule: "Cloud services are priced billed only ... never as `credits_used_cloud_services` alone" (`README.md:77-78`).
+  - README rule: "Cloud services are priced billed only ... never as `credits_used_cloud_services` alone" (`README.md:79-80`).
   - Hand check: `verify/cost.sql:44-60`.
 - **Example:**
   - The fake data sets `adj = -min(cs, 0.1 * compute)` for `WAREHOUSE_METERING` (`tests/fake_snowflake/data.py:938-942`).
@@ -109,7 +109,7 @@ flowchart LR
 - **Rule:** `QUERY_ATTRIBUTION_HISTORY` leaves out idle time and queries under about 100 ms, is NULL on adaptive warehouses, and lags 8 h. It is never treated as the warehouse bill, and a NULL split never reads as idle.
 - **How:**
   - Idle = compute minus attributed, only for hours older than 8 h with a non-NULL `credits_attributed_compute_queries` (`checks/sf_cost_warehouse_idle_credits_daily.sql:29-42`). A day with no attributed hours reads `NOT_ASSESSED`, `no_query_attribution` (`checks/sf_cost_warehouse_idle_credits_daily.sql:62-66`). 6 checks emit `no_query_attribution` and 17 read `credits_attributed_compute_queries` (grep).
-  - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:73-74`).
+  - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:75-76`).
   - The per-query credit include keeps every attributed query with an OUTER join to QUERY_HISTORY, and labels the missing context `(no query history row)` (`common/sf_chg_query_credits.sql:1-30`).
   - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1201-1211`).
   - The INFORMATION_SCHEMA stand-in returns NULL attribution, which reads "not assessed", never idle (`shims/WAREHOUSE_METERING_HISTORY.sql:5-8`).

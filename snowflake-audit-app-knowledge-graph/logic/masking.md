@@ -66,4 +66,4 @@ flowchart LR
 
 - With on-screen masking on, tag coverage matches users by their masked token too, because the loader masks user names in the tag rows (app/core/tag_compliance.py:78). Test: tests/test_access_explorer.py, tests/test_masking.py.
 - The person-column regex is duplicated in `masking._PERSON_RE` (masking.py:91-95) and `identity._PERSON_COLUMN_RE` (identity.py:23-27); a test keeps them equal (tests/test_masking.py:36-38) because the export kit carries its own copy of masking.py (masking.py:5-6).
-- Settings that name objects (env words, cost-center tags) cannot match a token after export masking (README.md:937-938).
+- Settings that name objects (env words, cost-center tags) cannot match a token after export masking (README.md:939-940).

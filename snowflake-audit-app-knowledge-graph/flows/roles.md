@@ -49,7 +49,7 @@ flowchart LR
 | Old links | Old tab keys are still accepted | `roles.test.ts:46-48` | `OLD_TAB_REDIRECTS` `tab_registry.tsx:560-563` |
 
 - `money` and `tags` are accepted in the hash for every lens (`App.tsx:100-104`). The clamp still sends them home in any lens that doesn't list them, so a CFO `money` link pasted under FinOps lands on Overview (`App.tsx:146-148`, `lens_nav.ts:37-42`). The comment "still a real, linkable tab" (`App.tsx:100-101`) only holds within lenses that list it.
-- README's lens table matches `LENS_NAV` (`README.md:720-726`).
+- README's lens table matches `LENS_NAV` (`README.md:722-728`).
 
 ## Issues
 

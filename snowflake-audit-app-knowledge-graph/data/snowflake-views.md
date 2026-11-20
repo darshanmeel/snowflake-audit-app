@@ -50,7 +50,7 @@ flowchart LR
 
 ## Notes on specific views
 
-- **QUERY_HISTORY** has the most readers (77), then WAREHOUSE_METERING_HISTORY (45). The checks never select `QUERY_TEXT` (`README.md:494`; `references/traps.md:114`).
+- **QUERY_HISTORY** has the most readers (77), then WAREHOUSE_METERING_HISTORY (45). The checks never select `QUERY_TEXT` (`README.md:496`; `references/traps.md:114`).
 - **CORTEX_FUNCTIONS_USAGE_HISTORY** is still in `SOURCE_CONTRACT` (`app/core/registry.py:44`), but no check reads it; the counts below show it is absent.
 - **OU.REPLICATION_USAGE_HISTORY** is read by `sf_org_replication_cost` (`checks/sf_org_replication_cost.sql:6, 39`). `traps.md:190` lists REPLICATION_USAGE_HISTORY as deprecated, without saying which schema.
 - **Views not in the skill catalog.** Rows marked "not in catalog" below are views the checks read that have no row in `views.md`. The skill says to look a view up there first, and add a row if it is missing (`SKILL.md:12-14`). Some of these are listed in `traps.md:201-205` as still to verify.

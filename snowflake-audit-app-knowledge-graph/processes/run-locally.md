@@ -33,18 +33,18 @@ flowchart TD
 
 ## 1. Install
 
-- Python 3.11+ (tested on 3.12); pandas 3 does not install on 3.10 (README.md:74).
+- Python 3.11+ (tested on 3.12); pandas 3 does not install on 3.10 (README.md:76).
 - `start.py` is stdlib only, runs on the system Python, refuses < 3.11 with exit 2 (start.py:13, 363-365, 368-370).
 - It makes `.venv` (rebuilt if pip is missing or Python < 3.11) and installs `requirements.txt` only when the file's sha256 differs from `.venv/requirements.sha256` (start.py:72-95).
   - Example: edit `requirements.txt` → next `python start.py` prints "Installing packages (a few minutes the first time) ..." again; unchanged → skipped (start.py:88-91).
-- By hand: `py -3.12 -m venv .venv`, activate, `python -m pip install -r requirements.txt`, `copy .env.example .env` (README.md:337-362).
+- By hand: `py -3.12 -m venv .venv`, activate, `python -m pip install -r requirements.txt`, `copy .env.example .env` (README.md:339-364).
 - Runtime packages: duckdb 1.5.1, snowflake-connector-python >=3.12,<5, sqlglot, pyarrow, pyyaml, pandas 3.0.3, fastapi, uvicorn, httpx (requirements.txt:1-9).
-- Node is not needed: the built UI is committed in `app/web/dist` (README.md:89; app/api/app.py:1479-1486).
+- Node is not needed: the built UI is committed in `app/web/dist` (README.md:91; app/api/app.py:1479-1486).
 
 ## 2. Key pair and sign-in
 
-- Make the key: `openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt` then `openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub` (README.md:96-99). Encrypted variant `-v2 des3` + `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` (README.md:101-107).
-- Paste the public key (no BEGIN/END lines, no line breaks) into `CREATE USER ... RSA_PUBLIC_KEY` or `ALTER USER ... SET RSA_PUBLIC_KEY` (README.md:111-113).
+- Make the key: `openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt` then `openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub` (README.md:98-101). Encrypted variant `-v2 des3` + `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` (README.md:103-109).
+- Paste the public key (no BEGIN/END lines, no line breaks) into `CREATE USER ... RSA_PUBLIC_KEY` or `ALTER USER ... SET RSA_PUBLIC_KEY` (README.md:113-115).
 - Sign-in choice, first match wins (tools/export_results.py:309-334):
   1. `SNOWFLAKE_PRIVATE_KEY_FILE` (+ passphrase) → key pair.
   2. `SNOWFLAKE_PASSWORD` → password.
@@ -72,27 +72,27 @@ flowchart LR
   O[optional: ORGANIZATION_BILLING_VIEWER,<br/>ORGANIZATION_USAGE_VIEWER] -.-> R
 ```
 
-- The script lives once, in README "The grant script" (README.md:201-273); `tools/make_export_kit.py` copies it into `tools/export_kit/grants.sql` so the two never differ (tools/make_export_kit.py:112-132).
-- Who runs what: `USERADMIN` creates role/user, `SECURITYADMIN` grants the role, `ACCOUNTADMIN` grants `IMPORTED PRIVILEGES` and the viewer roles, `SYSADMIN` the warehouse (README.md:163-171).
-- Any role works; what it cannot read shows as "the role can't see it", never zero (README.md:50-51, 277-279).
-- Without `IMPORTED PRIVILEGES`, the four database roles open 258 of 307 checks (278 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:217-218, 286, 291).
-- No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:318-321).
-- Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:186-192).
-- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:449-459; tools/export_results.py:1594-1618).
+- The script lives once, in README "The grant script" (README.md:203-275); `tools/make_export_kit.py` copies it into `tools/export_kit/grants.sql` so the two never differ (tools/make_export_kit.py:112-132).
+- Who runs what: `USERADMIN` creates role/user, `SECURITYADMIN` grants the role, `ACCOUNTADMIN` grants `IMPORTED PRIVILEGES` and the viewer roles, `SYSADMIN` the warehouse (README.md:165-173).
+- Any role works; what it cannot read shows as "the role can't see it", never zero (README.md:52-53, 279-281).
+- Without `IMPORTED PRIVILEGES`, the four database roles open 258 of 307 checks (278 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:219-220, 288, 293).
+- No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:320-323).
+- Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:188-194).
+- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:451-461; tools/export_results.py:1594-1618).
   - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1608-1613).
 
 ## 4. Export
 
 - `first_run.py` makes `<data dir>/results/<UTC stamp>` such as `results/20260929T101500Z` (tools/first_run.py:122-129; app/core/datasource.py:45-49).
-- Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:601-607).
+- Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:603-609).
 - An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:1080-1081, 1417; app/core/datasource.py:36-38).
 - Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:280-285).
 - Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 300 default (5 minutes; `--statement-timeout SECONDS` on the export, `--timeout-minutes` on start.py and first_run.py) (tools/export_results.py:61, 319-320, 1550).
-- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:444; tools/export_results.py:1568-1577), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1641-1648).
+- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:446; tools/export_results.py:1568-1577), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1641-1648).
 - Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1635-1649); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 225-230).
-- Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:501-509).
-  - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:511-513).
-- Main options: `--windows`, `--deep`, `--all-windows`, `--max-rows` (50,000), `--statement-timeout` (code default 300; README's table still says 900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:465-476).
+- Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:503-511).
+  - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:513-515).
+- Main options: `--windows`, `--deep`, `--all-windows`, `--max-rows` (50,000), `--statement-timeout` (code default 300; README's table still says 900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:467-478).
 
 ## 5. Load
 
@@ -101,7 +101,7 @@ flowchart LR
 - Loading into the data dir writes the `current_db.txt` pointer so `python -m app.api` opens it (tools/load_results.py:764-767; app/core/datasource.py:73-97).
 - It builds the `tags.*` tables from `tags_src/*.parquet` via `tools/build_tags.py` (tools/load_results.py:387-429; tools/build_tags.py:1-13).
 - Expected output: `loaded N finding(s) into <db>`, lists of failed / not run / capped checks, then `Run the app against this data:  python -m app.api` (tools/load_results.py:769-813).
-- On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" only when opening the file fails on a lock. A file this DuckDB cannot read (another version, cut short) is renamed to `audit.duckdb.unreadable` and the load builds a new one (README.md:419-420; start.py:197-216).
+- On Windows the load cannot replace `audit.duckdb` while the app holds it; `start.py` stops early with "The app is still open on the loaded data" only when opening the file fails on a lock. A file this DuckDB cannot read (another version, cut short) is renamed to `audit.duckdb.unreadable` and the load builds a new one (README.md:421-422; start.py:197-216).
 - `python start.py --resume` resumes the latest stopped export (`results/<stamp>.tmp` with a `run.json`) and lists the others; `--resume <stamp>` names one. `first_run.py --resume <stamp>` passes `--resume` to the export, which finishes into `results/<stamp>` and loads it (start.py:256-287, 311; tools/first_run.py:212-218). Stopped exports are removed only after an export finishes.
 - `python start.py --rerun` copies the latest finished export into a new `<stamp>.tmp`, keeps its finished checks, and reruns the failed, timed-out and missing ones with that export's window, deep setting and cut-off; `--rerun ID ...` reruns the named checks instead (start.py:62, 288-336, 358).
 
@@ -116,7 +116,7 @@ flowchart LR
 ## 7. Later runs
 
 - `python start.py` with data present opens the app without exporting (start.py:330-337).
-- `python start.py --refresh` exports again; `--windows 30|90` for more days (README.md:52-53; start.py:54-55).
+- `python start.py --refresh` exports again; `--windows 30|90` for more days (README.md:54-55; start.py:54-55).
 - Refresh in the app (`POST /api/refresh`): export + load into a new `audit-<stamp>.duckdb`, switch `AUDIT_DB` and the pointer, delete older DB files and keep the newest two results folders (app/api/refresh.py:32-103).
   - It re-passes only CLI-typed prices from the newest manifest; invoice prices are read again (app/api/refresh.py:49-66).
   - Example (test): three old result stamps + one new → 2 folders remain, the oldest is gone (tests/test_refresh.py:21-55).
