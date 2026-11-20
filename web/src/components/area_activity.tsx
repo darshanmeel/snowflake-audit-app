@@ -37,16 +37,34 @@ const schemaDrawer = (r: Row) => (r.schema_id != null ? drawerBy("sf_use_databas
   : drawerBy("sf_use_database_activity", "schema_name", r.schema_name, `${r.database_name}.${r.schema_name}`));
 
 /** A database picker over the rows' databases; "" = all. */
-function DbPick({ dbs, db, setDb, note }: { dbs: string[]; db: string; setDb: (d: string) => void; note?: string | null }) {
-  if (dbs.length < 2) return null;
+function DbPick({ dbs, db, setDb, note, schemas, schema, setSchema, text, setText, textWhat = "table" }: {
+  dbs: string[]; db: string; setDb: (d: string) => void; note?: string | null;
+  schemas?: string[]; schema?: string; setSchema?: (s: string) => void; text?: string; setText?: (t: string) => void; textWhat?: string;
+}) {
+  if (dbs.length < 2 && !setText) return null;
   return (
     <div className="act-db-pick">
-      <label className="cx-muted">{"Database "}
-        <select value={db} onChange={(e) => setDb(e.target.value)} aria-label="Database">
-          <option value="">{`All ${plural(dbs.length, "database")}`}</option>
-          {dbs.map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
-      </label>
+      {dbs.length > 1 && (
+        <label className="cx-muted">{"Database "}
+          <select value={db} onChange={(e) => { setDb(e.target.value); if (setSchema) setSchema(""); }} aria-label="Database">
+            <option value="">{`All ${plural(dbs.length, "database")}`}</option>
+            {dbs.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
+      )}
+      {setSchema && schemas && schemas.length > 1 && (
+        <label className="cx-muted">{"Schema "}
+          <select value={schema || ""} onChange={(e) => setSchema(e.target.value)} aria-label="Schema">
+            <option value="">{`All ${plural(schemas.length, "schema")}`}</option>
+            {schemas.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+      )}
+      {setText && (
+        <label className="cx-muted">{`${textWhat.charAt(0).toUpperCase()}${textWhat.slice(1)} name `}
+          <input type="search" value={text || ""} onChange={(e) => setText(e.target.value)} placeholder="contains…" aria-label={`${textWhat} name contains`} />
+        </label>
+      )}
       {note && <span className="cx-muted">{` ${note}`}</span>}
     </div>
   );
@@ -78,6 +96,8 @@ const TOUCH_FOOT = "Bar = reads + writes + DDL, in distinct queries; a query tha
 
 export function ApActivityDatabases(p: ApPageProps) {
   const da = useCheck(p, "sf_use_database_activity");
+  // Compute by database and schema, from the cost check (homed on Cost): put next to the unused ones.
+  const cost = useCheck(p, "sf_chg_by_database_schema");
   const dbs = levelRows(da.allRows, "database");
   const active = dbs.filter((r) => touches(r) > 0);
   const all = dbs.reduce((s, r) => s + touches(r), 0);
@@ -144,6 +164,38 @@ export function ApActivityDatabases(p: ApPageProps) {
             }))} />
         ) : null}
       </Slot>
+      <Slot c={da} title="Unused databases and schemas, and what they cost"
+        subtitle="Nobody read them in the window · compute in the window (queries run in them and serverless work on their objects) and storage a month, never added">
+        {(rows, c) => {
+          const cRows = cost.rows || [];
+          const cOf = (db: any, sc: any) => cRows.find((x) => String(x.database_name) === String(db) && (sc == null ? x.row_kind === "database" : x.row_kind === "schema" && String(x.schema_name) === String(sc)));
+          // Database rows are the check's roll-up rows: read from all rows, not only the detail ones.
+          const unused = (c.allRows || rows).filter((r) => (r.row_level === "database" || r.row_level === "schema") && numOrZero(r.read_queries) === 0).map((r) => {
+            const isDb = r.row_level === "database";
+            const cr = cOf(r.database_name, isDb ? null : r.schema_name);
+            const compute = cost.rows && cr ? (numOrZero(cr.est_query_usd_list) + (isDb ? numOrZero(cr.est_serverless_usd_list) : 0)) * (1 - cost.disc) : null;
+            const storage = r.est_storage_usd_month != null ? numOrZero(r.est_storage_usd_month) * (1 - c.disc) : null;
+            return { r, isDb, compute, storage };
+          }).sort((x, y) => (y.compute ?? 0) - (x.compute ?? 0) || (y.storage ?? 0) - (x.storage ?? 0));
+          if (!unused.length) return <div className="chart-note-oneline">Every database and schema was read in the window.</div>;
+          const dbsN = unused.filter((u) => u.isDb).length, scN = unused.length - dbsN;
+          const comp = unused.reduce((a, u) => a + (u.compute ?? 0), 0), stor = unused.reduce((a, u) => a + (u.storage ?? 0), 0);
+          return (
+            <>
+              <div className="chart-note-oneline">{`${plural(dbsN, "database")} and ${plural(scN, "schema")} with no read: ${cost.rows ? `${fmtMoney(comp, 0)} of compute in the window` : "compute not in this export"} and ${fmtMoney(stor, 0)} a month of storage. Schema compute counts queries run in the schema only.`}</div>
+              <CxTable ariaLabel="Unused databases and schemas" n={12}
+                cols={[{ label: "Database or schema" }, { label: "Writes", num: true }, { label: "Last activity", num: true }, { label: "Compute", num: true }, { label: "Storage / mo", num: true }]}
+                rows={unused.map((u) => ({
+                  key: `${u.r.database_name}|${u.isDb ? "" : u.r.schema_name}`,
+                  onClick: drawerBy("sf_use_database_activity", "database_name", u.r.database_name, String(u.r.database_name)),
+                  cells: [u.isDb ? <b key="n">{String(u.r.database_name)}</b> : <span key="n">{`${u.r.database_name}.${u.r.schema_name}`}</span>,
+                    fmtInt(numOrZero(u.r.write_queries)), lastDay(u.r.last_activity_at),
+                    u.compute == null ? "–" : fmtMoney(u.compute, 0), u.storage == null ? "–" : fmtMoney(u.storage, 0)],
+                }))} />
+            </>
+          );
+        }}
+      </Slot>
     </div>
   );
 }
@@ -155,7 +207,9 @@ export function ApActivitySchemas(p: ApPageProps) {
   const allSchemas = levelRows(da.rows, "schema");
   const dbs = React.useMemo(() => [...new Set(allSchemas.map((r) => String(r.database_name || "")))].filter(Boolean).sort(), [da.rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const [db, setDb] = React.useState("");
-  const schemas = db ? allSchemas.filter((r) => r.database_name === db) : allSchemas;
+  const [sc, setSc] = React.useState("");
+  const scNames = React.useMemo(() => [...new Set(allSchemas.filter((r) => !db || r.database_name === db).map((r) => String(r.schema_name || "")))].filter(Boolean).sort(), [da.rows, db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const schemas = allSchemas.filter((r) => (!db || r.database_name === db) && (!sc || r.schema_name === sc));
   const never = schemas.filter((r) => isTrue(r.never_used));
   const usd = (r: Row) => numOrZero(r.est_storage_usd_month) * (1 - da.disc);
   const live = schemas.reduce((s, r) => s + numOrZero(r.live_tables), 0);
@@ -163,7 +217,7 @@ export function ApActivitySchemas(p: ApPageProps) {
   useLede(p, da.loading, schemas.length ? `${db ? `In ${db}, ` : ""}${fmtInt(never.length)} of ${plural(schemas.length, "schema")} were never used; ${fmtInt(read)} of ${plural(live, "live table")} were read.` : null);
   return (
     <div className="ais-page cx-e">
-      <DbPick dbs={dbs} db={db} setDb={setDb} />
+      <DbPick dbs={dbs} db={db} setDb={setDb} schemas={scNames} schema={sc} setSchema={setSc} />
       <SummaryTileRow compact>
         <CheckTile c={da} label="Schemas nobody uses" badge build={(rows) => {
           const priced = rows.some((r) => r.price_basis === "priced");
@@ -261,6 +315,14 @@ const HEAVY_FOOT: Record<string, string> = {
   spill: "Spill of the queries that read the table, by statement shape (QUERY_HISTORY). A join counts in full on each table it reads.",
 };
 
+// A table another page links to (a storage row, an unread table): Activity › Tables opens on it.
+let pendingTable: string | null = null;
+export function openTableActivity(goTo: ApPageProps["goTo"], tableFqn: string | null | undefined) {
+  if (!tableFqn) return;
+  pendingTable = String(tableFqn);
+  goTo({ tab: "activity", subtab: "tables", focusQueryId: null });
+}
+
 export function ApActivityTables(p: ApPageProps) {
   const ta = useCheck(p, "sf_use_table_activity");
   const td = useCheck(p, "sf_use_table_daily");
@@ -276,16 +338,24 @@ export function ApActivityTables(p: ApPageProps) {
   const dbOf = (fqn: any) => String(fqn || "").split(".")[0];
   const dbs = React.useMemo(() => [...new Set(allTables.map((r) => String(r.database_name || dbOf(r.table_fqn))))].filter(Boolean).sort(), [ta.rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const [db, setDb] = React.useState("");
-  const inDb = (fqn: any) => !db || dbOf(fqn) === db;
+  const [sc, setSc] = React.useState("");
+  const [q, setQ] = React.useState("");
+  const scNames = React.useMemo(() => [...new Set(allTables.filter((r) => !db || dbOf(r.table_fqn) === db).map((r) => String(r.table_fqn || "").split(".")[1] || ""))].filter(Boolean).sort(), [ta.rows, db]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Database, schema and a piece of the table name narrow every list on the page alike.
+  const inDb = (fqn: any) => {
+    const [d, s, ...t] = String(fqn || "").split(".");
+    return (!db || d === db) && (!sc || s === sc) && (!q || t.join(".").toLowerCase().includes(q.trim().toLowerCase()));
+  };
+  const narrowed = !!(db || sc || q.trim());
   const tables = allTables.filter((r) => inDb(r.table_fqn));
   // One database: its classes are counted from its table rows; the account keeps the uncapped class rows.
-  const classes = db ? CLASSES.map(([k]) => {
+  const classes = narrowed ? CLASSES.map(([k]) => {
     const rs = tables.filter((r) => r.usage_class === k);
     return { usage_class: k, tables: rs.length, storage_gb: rs.reduce((s, r) => s + numOrZero(r.storage_gb), 0) } as Row;
   }) : levelRows(ta.allRows, "class");
   const cls = (k: string) => classes.find((r) => r.usage_class === k);
   // Table rows are capped (most active and largest), so a database's counts can miss quiet small tables.
-  const capped = !!db && allTables.length < levelRows(ta.allRows, "class").reduce((s, r) => s + numOrZero(r.tables), 0);
+  const capped = narrowed && allTables.length < levelRows(ta.allRows, "class").reduce((s, r) => s + numOrZero(r.tables), 0);
   const nTables = classes.reduce((s, r) => s + numOrZero(r.tables), 0);
   const gb = classes.reduce((s, r) => s + numOrZero(r.storage_gb), 0);
   // The tables the daily check kept, busiest first: the picker for the day-by-day view. Tables kept only
@@ -298,7 +368,14 @@ export function ApActivityTables(p: ApPageProps) {
     (tp.rows || []).forEach((r) => { const k = String(r.table_fqn); if (r.rank_basis === "clustering" && inDb(k) && !m.has(k) && !more.has(k)) more.set(k, numOrZero(r.table_rank)); });
     return [...busy, ...[...more.entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k)];
   }, [td.rows, tp.rows, db]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [sel, setSel] = React.useState<string | null>(null);
+  const [sel, setSel] = React.useState<string | null>(() => { const t = pendingTable; pendingTable = null; return t; });
+  const linked = React.useRef(sel);
+  // Opened from a link: scroll to the day-by-day panel once it is drawn.
+  React.useEffect(() => {
+    if (!linked.current) return;
+    const t = window.setTimeout(() => (document.getElementById("act-table-one") || document.getElementById("act-table-day"))?.scrollIntoView({ behavior: "smooth", block: "start" }), 600);
+    return () => window.clearTimeout(t);
+  }, []);
   const [rankBy, setRankBy] = React.useState("all");
   const cur = sel && dailyTables.includes(sel) ? sel : dailyTables[0] || null;
   const pick = (fqn: string) => (dailyTables.includes(fqn) ? () => { setSel(fqn); document.getElementById("act-table-day")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -316,7 +393,8 @@ export function ApActivityTables(p: ApPageProps) {
   );
   return (
     <div className="ais-page cx-e">
-      <DbPick dbs={dbs} db={db} setDb={setDb} note={capped ? "Counts for one database come from the tables the export listed (the most active and the largest)." : null} />
+      <DbPick dbs={dbs} db={db} setDb={setDb} schemas={scNames} schema={sc} setSchema={setSc} text={q} setText={setQ}
+        note={capped ? "Counts for a database, schema or name come from the tables the export listed (the most active and the largest)." : null} />
       <SummaryTileRow compact>
         {classTile("active", "Active tables", "Read in the newer half of the window.")}
         {classTile("cooling", "Cooling", "Read only in the older half of the window.")}
@@ -381,9 +459,31 @@ export function ApActivityTables(p: ApPageProps) {
           }}
         </Slot>
       </>
+      {linked.current && (
+        <div id="act-table-one">
+          <Slot c={ta} title={`This table: ${linked.current}`} subtitle="Reads, writes and DDL in the window, who did them and when last · from the tables the export listed">
+            {(_rows, c) => {
+              const r = (c.allRows || []).find((x) => x.row_level === "table" && String(x.table_fqn) === linked.current);
+              if (!r) return okNote("Not among the tables this export listed (the most active and the largest), so its activity is not in it.");
+              const line = (label: string, n: any, who: any, last: any) => `${label}: ${fmtInt(numOrZero(n))}${numOrZero(who) ? ` by ${plural(numOrZero(who), label === "Reads" ? "reader" : "writer")}` : ""}${last ? `, last ${lastDay(last)}` : ""}`;
+              return (
+                <div className="act-one">
+                  <CxStat>{<b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>}{` · ${fmtSize(numOrZero(r.storage_gb))} · owner ${r.table_owner || "–"}`}</CxStat>
+                  <div className="chart-note-oneline">{line("Reads", r.read_queries, r.readers, r.last_read_at)}</div>
+                  <div className="chart-note-oneline">{`${line("Writes", r.write_queries, r.writers, r.last_write_at)}${numOrZero(r.dml_rows) ? ` · ${fmtInt(numOrZero(r.dml_rows))} rows changed` : ""}`}</div>
+                  <div className="chart-note-oneline">{`DDL: ${fmtInt(numOrZero(r.ddl_queries))}${r.last_ddl_at ? `, last ${lastDay(r.last_ddl_at)}${r.last_ddl ? ` (${r.last_ddl}${r.last_ddl_user_name ? ` by ${r.last_ddl_user_name}` : ""})` : ""}` : ""}`}</div>
+                  <div className="chart-note-oneline">{`Active on ${plural(numOrZero(r.active_days), "day")} · created ${lastDay(r.created)}.${td.f && td.why ? " The day by day below needs a deep export." : ""}`}</div>
+                </div>
+              );
+            }}
+          </Slot>
+        </div>
+      )}
       <div id="act-table-day">
         <Slot c={td} title="One table, day by day" subtitle="What happened to it each day and how it ran: reads, writes, DDL, rows changed, query time, waiting, partitions skipped and clustering credits">
           {(rows) => {
+            // A linked table with no day rows says so, never shows another table in its place.
+            if (sel && !dailyTables.includes(sel) && linked.current === sel) return okNote(`${sel}: no reads, writes or DDL in the window.`);
             if (!cur) return okNote("No table had activity in the window.");
             const mine = sumByDay(rows.filter((r) => String(r.table_fqn) === cur), ["read_queries", "write_queries", "ddl_queries", "dml_rows"]);
             const days = mine.map((r) => String(day(r.usage_date)));

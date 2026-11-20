@@ -11,6 +11,7 @@ import { DrawerBus } from "./drawer";
 import { notAssessedText } from "./scope";
 import { SummaryTileRow, SummaryTileSpark, partialBarKeys, windowShortLabel } from "./overview_tile";
 import { MultiLine } from "./charts";
+import { openTableActivity } from "./area_activity";
 import { Columns } from "./charts_more";
 import { windowDayList } from "./run_blocks";
 import { DAY_ROWS_MAX, GrainSwitch, fmtMonth, partialMonths, rollUpMonths } from "./grain";
@@ -1129,7 +1130,8 @@ export function ApStorageUnused(p: ApPageProps) {
                     ? `${fmtInt(inGroup.length)} of ${fmtInt(rows.length)} unread tables${unknown ? `; ${fmtInt(unknown)} with write history unknown sit in neither group` : ""}.`
                     : "This export predates the written-or-not split; export again to see it."}</span>}
                   rows={list.map((r) => ({
-                    key: `${r.account_id}|${r.table_id}`, name: nameId(r.table_fqn, r.table_id, "(unnamed table)"), value: priced ? usdOf(r) : numOrZero(r.total_gb), status: r.status, onOpen: c.open,
+                    key: `${r.account_id}|${r.table_id}`, name: nameId(r.table_fqn, r.table_id, "(unnamed table)"), value: priced ? usdOf(r) : numOrZero(r.total_gb), status: r.status,
+                    onOpen: () => openTableActivity(p.goTo, r.table_fqn),
                     cells: [...(priced ? [fmtMoney(usdOf(r), 0)] : []), fmtSize(numOrZero(r.total_gb))],
                   }))} />
               ) : <div className="chart-note-oneline">{`None of the ${fmtInt(rows.length)} unread tables was ${writeView === "written" ? "written" : "left unwritten"} in ${w || "this window"}.`}</div>}
@@ -1150,7 +1152,8 @@ export function ApStorageUnused(p: ApPageProps) {
               <CxGridBars aria="What writes the tables nobody reads" n={8} nameWidth="minmax(200px, 1.4fr)"
                 cols={[...(priced ? [{ label: "Write $" }] : []), { label: "Writes" }, { label: "Written by", width: "minmax(140px, 1.2fr)" }, { label: "Type" }, ...(priced ? [{ label: "Storage / mo" }] : [])]}
                 rows={list.map((r) => ({
-                  key: `${r.account_id}|${r.table_id}`, status: r.status, onOpen: c.open,
+                  key: `${r.account_id}|${r.table_id}`, status: r.status,
+                  onOpen: () => openTableActivity(p.goTo, [r.database_name, r.schema_name, r.table_name].filter(Boolean).join(".")),
                   name: `${nameId([r.database_name, r.schema_name, r.table_name].filter(Boolean).join("."), r.table_id, "(unnamed table)")}${r.table_dropped ? " - dropped" : ""}`,
                   value: priced ? usdOf(r) : numOrZero(r.writes),
                   cells: [...(priced ? [fmtMoney(usdOf(r), 0)] : []),
