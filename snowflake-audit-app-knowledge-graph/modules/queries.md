@@ -2,7 +2,7 @@
 
 307 read-only SQL checks over `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, each one file with a comment header that drives the export, the manifest and every number the app shows.
 
-Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:61-298, 756-880, 1033-1256`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1115-1253`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-520`, `tools/check_registry_ids.py:1-70`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
+Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:61-298, 756-880, 1033-1256`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1115-1253`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-526`, `tools/check_registry_ids.py:1-70`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
 
 ## Folder layout
 
@@ -147,7 +147,7 @@ flowchart LR
 | Tool | What it checks | Evidence |
 |---|---|---|
 | `tools/check_queries.py` | Renders every check, dim, fallback and shim with sample values, runs `assert_read_only` and `sqlglot.parse_one(read="snowflake")`; exit 1 on any failure | `tools/check_queries.py:20-68` |
-| `tools/sql_smoke.py` | Runs every check through `export_results.run_export` against fake Snowflake data in DuckDB (sqlglot transpile + macros for FLATTEN, OBJECT_CONSTRUCT(*), RESULT_SCAN); writes `data/sql_smoke.md` with ok / empty / failed and a failure hint | `tools/sql_smoke.py:1-10, 44-96, 373-447, 490-513` |
+| `tools/sql_smoke.py` | Runs every check through `export_results.run_export` against fake Snowflake data in DuckDB (sqlglot transpile + macros for FLATTEN, OBJECT_CONSTRUCT(*), RESULT_SCAN); writes `data/sql_smoke.md` with ok / empty / failed and a failure hint | `tools/sql_smoke.py:1-10, 44-96, 373-453, 496-519` |
 | `tools/check_registry_ids.py` | Every manifest id sits in exactly one `ids`/`refIds` list of `web/src/components/tab_registry.tsx`; every `WASTE_ITEMS` id has a home | `tools/check_registry_ids.py:1-65` |
 | `tools/build_manifest.py --check` | manifest.json in sync with headers | `tools/build_manifest.py:107-124` |
 

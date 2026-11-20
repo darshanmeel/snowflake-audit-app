@@ -51,7 +51,7 @@ flowchart TD
 
 `python tools/build_demo_db.py [--scenario NAME|all] [--list] [--report] [--jobs N] [--windows 90]` (tools/build_demo_db.py:1-15, 126-161).
 
-| Scenario | What it is (tests/fake_snowflake/demo_scenarios.py:40-58) |
+| Scenario | What it is (tests/fake_snowflake/demo_scenarios.py:43-64) |
 |---|---|
 | full | Enterprise, every source readable, a year of history |
 | no_org_access | no ORGANIZATION_USAGE: no invoice, rate sheet or other accounts |
@@ -62,6 +62,7 @@ flowchart TD
 | unused_account | every view empty |
 | worst_case | CRITICAL/WARN results no other account reaches |
 | failing_checks | QUERY_ATTRIBUTION_HISTORY and ACCESS_HISTORY time out; TABLE_STORAGE_METRICS and LOGIN_HISTORY error |
+| real_shapes | patterns a real export showed: STARTED-only warehouse events, an error code with and without leading zeros, AI billed as AI_FUNCTIONS, SSO admins, part of SHOW WAREHOUSES, exported with today partial and one 30-day window (tests/fake_snowflake/demo_real_shapes.py; tests/test_real_shapes.py pins each) |
 
 - Output: `data/demo/db_audit_demo.duckdb` (full) or `data/demo/<scenario>/db_audit_demo.duckdb`, each with `.coverage.json` (rows and statuses per check) (tools/build_demo_db.py:36, 43-44, 93-107).
 - `--scenario all` builds one process per scenario (`--jobs` 1 by default, each needs several GB) and writes `data/demo/coverage_report.md`: per-scenario counts and "Statuses a check's SQL can give that no built scenario reaches" (tools/build_demo_db.py:62-90, 110-123).

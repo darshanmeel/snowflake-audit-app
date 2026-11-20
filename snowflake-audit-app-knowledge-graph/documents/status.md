@@ -27,7 +27,7 @@ flowchart LR
 | Streamlit in Snowflake | ships API + build + DuckDB; refuses demo/test data by contents; warehouse runtime default (v1 frame, may not be allowed), container fallback; checked with local Streamlit 1.52.2 and 1.56 on Python 3.11; **not run in Snowflake** | 22 | tools/streamlit_deploy/deploy.py:51-65, 83-108, 137-148 |
 | Export kit | refresh with `make_export_kit.py` after any SQL, check or README Roles change | 23 | tests/test_export_kit.py:38-42 |
 | Not verified | error 100038 not reproduced; `sf_lin_copied_links` not run live; full suite passed at 485 tests (~25 min); newer tests pass on their own | 24 | – |
-| Fake data | base files `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py` (don't change); demo `demo_*.py`; demo DB ~4 min, ~2.3 GB; nine scenarios; `worst_case` | 25-28 | tests/fake_snowflake/demo_scenarios.py:40-58 (nine entries) |
+| Fake data | base files `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py` (don't change); demo `demo_*.py`; demo DB ~4 min, ~2.3 GB; nine scenarios; `worst_case` | 25-28 | tests/fake_snowflake/demo_scenarios.py:43-64 (nine entries) |
 | History | squashed to one commit on 15 Oct 2026 | 29 | `git log` now shows 91 commits since |
 
 ## Working preferences (STATUS.md:55-60)

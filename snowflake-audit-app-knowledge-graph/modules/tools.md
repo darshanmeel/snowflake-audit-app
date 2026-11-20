@@ -87,7 +87,7 @@ flowchart LR
 
 ### sql_smoke.py — run every check on fake Snowflake data in DuckDB
 - Renders with export_results, answers `pre:` SHOWs from fake tables, transpiles with sqlglot (tools/sql_smoke.py:1-10). Main: `run_smoke` (414), `build_fake_db` (373), `to_duckdb` (274).
-- Flags (tools/sql_smoke.py:495-502): `--out` (`data/sql_smoke.md`), `--export DIR`, `--only`, `--lenient`, `--show ID`, `--windows` (90).
+- Flags (tools/sql_smoke.py:501-508): `--out` (`data/sql_smoke.md`), `--export DIR`, `--only`, `--lenient`, `--show ID`, `--windows` (90).
 
 ### Fake data follows Snowflake's rules — rules.py and derive.py
 - `tests/fake_snowflake/derive.py` `finalize` (22) runs last in the fake account's `build()` (tests/fake_snowflake/data.py:165). It builds the dependent views from the base rows: query time parts, metered hours that cover query time, serverless daily, storage views, credit totals, attribution held within metering (95%), invoice compute and storage (storage usage = TB ÷ 30.4).
