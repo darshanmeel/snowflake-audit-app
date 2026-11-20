@@ -9,7 +9,7 @@ import dataclasses
 import datetime as dt
 import re
 
-from tests.fake_snowflake import demo_worst_case
+from tests.fake_snowflake import demo_real_shapes, demo_worst_case
 from tests.fake_snowflake import schema as fake_schema
 
 _ENTERPRISE_ONLY = ("ACCESS_HISTORY", "POLICY_REFERENCES", "MASKING_POLICIES", "ROW_ACCESS_POLICIES", "TAG_REFERENCES",
@@ -35,6 +35,9 @@ class Scenario:
     nothing: bool = False                 # an account nobody has used yet
     partial_warehouses: bool = False      # SHOW WAREHOUSES lists only some
     in_trouble: bool = False              # past the thresholds: see demo_worst_case
+    real_shapes: bool = False             # the patterns a real export showed: see demo_real_shapes
+    include_today: bool = False           # the export keeps today's partial day
+    one_window: bool = False              # the export ran the 30-day window only, as a standard export does
 
 
 SCENARIOS = {
@@ -54,6 +57,9 @@ SCENARIOS = {
     "failing_checks": Scenario("Sources that open but fail when read: timeouts and a SQL error", failing={
         r"ACCOUNT_USAGE\.QUERY_ATTRIBUTION_HISTORY\b": _TIMED_OUT, r"ACCOUNT_USAGE\.ACCESS_HISTORY\b": _TIMED_OUT,
         r"ACCOUNT_USAGE\.TABLE_STORAGE_METRICS\b": _BROKE, r"ACCOUNT_USAGE\.LOGIN_HISTORY\b": _BROKE}),
+    "real_shapes": Scenario("Shaped like a real export: STARTED-only warehouse events, an error code two ways, AI billed "
+                            "outside AI services, SSO admins, part of the warehouses in SHOW, today partial, 30 days only",
+                            real_shapes=True, partial_warehouses=True, include_today=True, one_window=True),
 }
 
 
@@ -105,6 +111,8 @@ def apply(con, name: str, as_of: dt.date) -> None:
         _shorten_history(con, s.history_days, as_of)
     if s.in_trouble:
         demo_worst_case.apply(con, as_of)
+    if s.real_shapes:
+        demo_real_shapes.apply(con, as_of)
     if s.partial_warehouses:
         con.execute(f'DELETE FROM {db}.{fake_schema.SHOW_SCHEMA}.warehouses WHERE hash("name") % 2 = 0')
 

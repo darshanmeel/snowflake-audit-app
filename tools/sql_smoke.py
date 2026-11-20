@@ -423,16 +423,22 @@ def run_smoke(*, windows: int = 90, only: list[str] | None = None,
     now = fake_data.NOW
     con = build_fake_db(now.date(), lenient, demo)
     connect = lambda: FakeConnection(con, not lenient)  # noqa: E731
+    include_today, all_windows = False, True
     if scenario:
         from tests.fake_snowflake import demo_scenarios
         demo_scenarios.apply(con, scenario, now.date())
         connect = lambda: demo_scenarios.wrap(FakeConnection(con, not lenient), scenario)  # noqa: E731
+        # a scenario can export the way a real run does: today partial, one window
+        spec = demo_scenarios.SCENARIOS[scenario]
+        include_today, all_windows = spec.include_today, not spec.one_window
+        if spec.one_window:
+            windows = 30
     work = Path(tempfile.mkdtemp(prefix="sql_smoke_"))
     out = work / "export"
     try:
         # every window, so the demo and the test fixtures fill each window button
-        manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect, all_windows=True, deep=True,
-                                 include_today=False, now=now)
+        manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect, all_windows=all_windows, deep=True,
+                                 include_today=include_today, now=now)
         counts = {qid: _status_counts(out / "findings" / f"{qid}.parquet")
                   for qid, f in manifest["findings"].items() if f["status"] != "failed"}
         if export_to is not None:

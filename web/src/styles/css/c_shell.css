@@ -201,4 +201,11 @@ table.findings > thead > tr > th, table.data th {
   .cx-days-x:last-child { transform: translateX(-100%); }
   /* a wide table scrolls inside its box instead of widening the card around it */
   .c-main .cx-table-box, .c-main .cx-table-wrap { contain: inline-size; max-width: 100%; }
+  /* a long button row scrolls inside itself */
+  .c-main .al-head-right { min-width: 0; max-width: 100%; }
+  .c-main .cx-seg { max-width: 100%; overflow-x: auto; }
 }
+
+/* object names are long unbroken words: let a note break inside them rather than widen the page */
+.c-main .chart-note-oneline, .c-main .as-detail, .c-main .cx-muted, .c-main .page-intro-verdict { overflow-wrap: anywhere; }
+.c-main { overflow-wrap: break-word; }
