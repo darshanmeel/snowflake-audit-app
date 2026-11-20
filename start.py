@@ -37,6 +37,7 @@ INNER = "--_in-venv"
 # Asked in this order; a blank answer leaves the key out of .env.
 PROMPTS = (
     ("SNOWFLAKE_ACCOUNT", "Account (orgname-account_name, or locator.region; behind PrivateLink paste its privatelink address)", True),
+    ("SNOWFLAKE_HOST", "Host (only if the account needs one, e.g. behind PrivateLink; blank: keep the current one, or none)", False),
     ("SNOWFLAKE_USER", "User", True),
     ("SNOWFLAKE_ROLE", "Role (blank: the user's default role)", False),
     ("SNOWFLAKE_WAREHOUSE", "Warehouse (blank: the user's default warehouse)", False),
@@ -151,10 +152,13 @@ def ask_env(force: bool = False) -> dict[str, str]:
                 value = value[: -len(".privatelink")]
         if key == "SNOWFLAKE_PRIVATE_KEY_FILE" and value:
             value = str(Path(value).expanduser().resolve())
+        if key == "SNOWFLAKE_HOST":
+            # a blank answer keeps the host the account line set, or the one .env already had
+            value = re.sub(r"^https?://", "", value, flags=re.I).split("/")[0] or new.get("SNOWFLAKE_HOST") or env.get("SNOWFLAKE_HOST", "")
         if value:
             new[key] = value
     # Every asked key is replaced, so a blank answer drops an old or placeholder line too.
-    asked = {k for k, _, _ in PROMPTS} | {"SNOWFLAKE_HOST"}
+    asked = {k for k, _, _ in PROMPTS}
     lines = [x for x in env_lines() if env_key(x) not in asked]
     DOTENV.write_text("\n".join(lines + [f"{k}={v}" for k, v in new.items()]) + "\n", encoding="utf-8")
     for k in asked:
