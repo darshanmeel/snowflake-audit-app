@@ -407,7 +407,7 @@ The same flags work on `start.py` and `tools/first_run.py`:
 | `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
 | `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |
 | `--resume [STAMP]` | Carry on an export that was stopped (Ctrl+C, sleep, network): the checks it finished are kept and the rest run, with its own window, deep setting and cut-off. Alone it takes the latest stopped export; `--resume 20261117T162742Z` names another. A failed or timed-out check runs again. |
-| `--rerun [CHECK ...]` | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. |
+| `--rerun [CHECK ...]` | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. `--rerun --deep` adds the deep checks to a standard export the same way, without running the rest again. |
 
 `tools/first_run.py` also takes `--all-windows` (run the 7- and 30-day windows too, so every window
 button is filled; slower) and the price flags. `start.py` also takes `--refresh` (export again),

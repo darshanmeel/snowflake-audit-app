@@ -60,7 +60,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--resume", nargs="?", const="", default=None, metavar="STAMP",
                     help="carry on a stopped export: the latest, or the one named")
     ap.add_argument("--rerun", nargs="*", default=None, metavar="CHECK",
-                    help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest")
+                    help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest; with --deep, also the deep checks a standard export left out")
     ap.add_argument("--deep", action="store_true",
                     help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
     ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
@@ -285,10 +285,11 @@ def pick_resume(wanted: str) -> str:
     return stamp
 
 
-def prepare_rerun(ids: list[str]) -> str:
+def prepare_rerun(ids: list[str], deep: bool = False) -> str:
     """A new stopped export made from the latest finished one: every check is kept except the ones to
     run again (the named ones, else those that failed or timed out, plus checks it never had), so
-    --resume runs just those, with that export's window, deep setting and cut-off."""
+    --resume runs just those, with that export's window, deep setting and cut-off. With deep, the deep
+    checks a standard export left out run too, so a standard export becomes a deep one."""
     import datetime as dt
     import json
     import shutil
@@ -308,6 +309,8 @@ def prepare_rerun(ids: list[str]) -> str:
     if unknown:
         raise Stop(f"No check called {', '.join(unknown)}.")
     again = set(ids) if ids else {q for q, e in findings.items() if e.get("status") == "failed"} | (known - set(findings))
+    if deep:
+        again |= {q for q, e in findings.items() if e.get("cause") == "deep_check"}
     if not again:
         raise Stop(f"Nothing to rerun: no check failed or timed out in {src.name}. Name checks to rerun: --rerun ID ...")
     stamp = datasource.results_stamp(dt.datetime.now(dt.timezone.utc))
@@ -321,7 +324,7 @@ def prepare_rerun(ids: list[str]) -> str:
     days = int(manifest.get("days") or 30)
     labels = manifest.get("window_coverage") or {}
     ex.write_run_info(work, now=dt.datetime.fromisoformat(str(manifest["as_of"]).replace("Z", "+00:00")), windows=days,
-                      deep=bool(manifest.get("deep")), all_windows=days > 7 and "7" in labels, total=len(known))
+                      deep=bool(manifest.get("deep")) or deep, all_windows=days > 7 and "7" in labels, total=len(known))
     with open(work / ex.PROGRESS_FILE, "w", encoding="utf-8") as fh:
         for q, e in findings.items():
             if q not in again:
@@ -352,7 +355,7 @@ def export(args: argparse.Namespace) -> int:
         env = ask_env(force=True)
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
     if args.rerun is not None:
-        cmd += ["--resume", prepare_rerun(args.rerun)]  # its window and deep setting come from that export
+        cmd += ["--resume", prepare_rerun(args.rerun, args.deep)]  # its window and cut-off come from that export
     elif args.resume is not None:
         cmd += ["--resume", pick_resume(args.resume)]
     if args.workers:
