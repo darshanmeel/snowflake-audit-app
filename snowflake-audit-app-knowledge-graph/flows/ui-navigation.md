@@ -133,10 +133,10 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465
 | activity | databases | `:410` | `ApActivityDatabases` `area_activity.tsx:97` | |
 | activity | schemas (no own ids) | `:412` | `ApActivitySchemas` `area_activity.tsx:205` | |
 | activity | tables | `:413` | `ApActivityTables` `area_activity.tsx:326` | |
-| activity | lastactive | `:414` | `ApActivityLastActive` `area_activity.tsx:1091` | |
+| activity | lastactive | `:414` | `ApActivityLastActive` `area_activity.tsx:1108` | |
 | accesslog | log | `ACCESSLOG_SUBTABS` | `ApActivityAccessLog` `access_log_page.tsx` | its own tab: left panel (Overview with Look into first `/api/access/flags`, One object by type incl. Streamlit apps with owner and who can grant, One user or role), UTC-offset slider; old `activity/accesslog` links redirect (`App.tsx` `applyOldKeyRedirects`) |
-| activity | users | `:415` | `ApActivityUsers` `area_activity.tsx:724` | |
-| activity | objects | `:416` | `ApActivityObjects` `area_activity.tsx:873` | |
+| activity | users | `:415` | `ApActivityUsers` `area_activity.tsx:741` | |
+| activity | objects | `:416` | `ApActivityObjects` `area_activity.tsx:890` | |
 | sharing (Sharing & org) | shares | `:423` | `ApSharingShares` `area_governance.tsx:1271` | |
 | sharing | accounts (org) | `:428` | `ApSharingAccounts` `area_governance.tsx:1387` | |
 | sharing | spend (org) | `:433` | `ApSharingSpend` `area_governance.tsx:1497` | |
@@ -150,7 +150,7 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:465
 | coverage | limits | `:510` | `CoverageLimitsPanel` `tab_coverage.tsx:569` | `/api/coverage` |
 
 - "+agg" comes from counting `useFindingAgg`/`useAgg` in each file (`area_compute.tsx:62`, `area_ai_storage.tsx:62-64`), not from tracing each sub-tab. The edges are marked `inferred` in `graph/extra_web.jsonl`.
-- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1984`, `area_ai_storage.tsx:1516`, `area_activity.tsx:1128`, `tab_area.tsx:409-443`).
+- Pages with their own tiles set `ownsTiles`/`ownsLede`, so the generic tile row is skipped (`area_governance.tsx:1984`, `area_ai_storage.tsx:1516`, `area_activity.tsx:1145`, `tab_area.tsx:409-443`).
 
 ## Drawer and drill-down
 
