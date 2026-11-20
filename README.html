@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowflake Audit</title>
+<style>
+:root{--bg:#f3efe6;--surface:#fff;--ink:#1c1b18;--ink2:#4a463e;--mute:#5f5b52;--line:#e5dfd1;--link:#2356a0;--tint:#e3ecf8;--crit:#a8261d;--warn:#c2610c;--ok:#2f6b4b;--rail:#1e1d1b}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#171614;--surface:#211f1c;--ink:#ece8df;--ink2:#cfc9bc;--mute:#a29d92;--line:#3a3833;--link:#8fb3ec;--tint:#24324a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:40px 16px 64px}
+h1,h2,h3{font-family:"Newsreader","Source Serif 4",Georgia,serif;font-weight:500;line-height:1.15;margin:0}
+h1{font-size:44px;letter-spacing:-.01em}
+h2{font-size:30px;margin:56px 0 6px}
+h3{font-size:20px;margin:0 0 4px}
+p{margin:6px 0}
+a{color:var(--link)}
+.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.lead{font-family:"Newsreader",Georgia,serif;font-size:22px;line-height:1.35;color:var(--ink);max-width:760px;margin:14px 0 0}
+.sub{color:var(--mute);max-width:760px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
+.chip b{font-weight:600}
+.hero{margin:28px 0 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(28,27,24,.08)}
+.hero img,.shot img{display:block;width:100%;height:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card p{color:var(--ink2);font-size:14px}
+.num{font-family:"Newsreader",Georgia,serif;font-size:30px;line-height:1;margin-bottom:6px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px;counter-reset:s}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;position:relative}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:16px;right:18px;font-family:Georgia,serif;font-size:26px;color:var(--line)}
+code,pre{font-family:"Geist Mono",ui-monospace,Consolas,monospace;font-size:13px}
+pre{background:var(--rail);color:#ece8df;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:10px 0}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:500}
+tr:last-child td{border-bottom:0}
+.group{margin-top:34px}
+.group > .eyebrow{display:block;margin-bottom:2px}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;margin-top:12px}
+.tab{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.tab .txt{padding:14px 18px 16px}
+.tab .txt p{color:var(--ink2);font-size:14px;margin:4px 0 0}
+.tab .q{font-size:13px;color:var(--mute);margin-top:8px}
+.shot{display:block;border-bottom:1px solid var(--line);aspect-ratio:1208/560;overflow:hidden;background:var(--bg)}
+.shot img{object-fit:cover;object-position:top left;height:100%}
+.rules li{margin:6px 0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+@media (max-width:600px){h1{font-size:34px}.lead{font-size:19px}h2{font-size:25px}.tabs,.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+
+<div class="eyebrow">Snowflake audit · read-only · runs on your machine</div>
+<h1>See where every Snowflake credit goes, and what to fix first.</h1>
+<p class="lead">One export reads your account's own usage views. A local app turns them into the bill, the waste, the failures and the risks, priced at your rate, with the object to change and the fix next to each finding.</p>
+<div class="chips">
+  <span class="chip"><b>309</b> checks</span>
+  <span class="chip"><b>Read-only</b>: SELECT and SHOW, nothing else</span>
+  <span class="chip"><b>Local</b>: your data never leaves your laptop</span>
+  <span class="chip"><b>Zero config</b>: any Snowflake account</span>
+  <span class="chip"><b>5 views</b>: FinOps, data engineer, governance, CTO, CFO</span>
+</div>
+<div class="hero"><img src="docs/img/overview.jpg" alt="Overview: spend, possible waste, possible saving, storage to free, untagged spend and warehouses with no monitor"></div>
+
+<h2 id="why">Why teams use it</h2>
+<p class="sub">Snowsight shows what happened. This shows what it cost, what was wasted, and what to change, for the whole account in one sitting.</p>
+<div class="grid">
+  <div class="card"><div class="num">$ at your rate</div><h3>Money, not just credits</h3><p>Every figure is priced at your effective $ per credit, read from your organization rate sheet when the role can see it. Spend, waste and savings are kept apart, never added into one flattering total.</p></div>
+  <div class="card"><div class="num">What to fix</div><h3>A list of fixes, not a wall of charts</h3><p>Flagged checks become fixes: the object, the statement to run, the saving and the effort. "Fix these first" ranks them across cost, reliability and security.</p></div>
+  <div class="card"><div class="num">Honest</div><h3>A check that could not look says so</h3><p>A missing grant, a lower edition or a timeout reads "–" and why, never $0 or "all clear". Coverage lists every gap and the one GRANT that closes it.</p></div>
+  <div class="card"><div class="num">Safe</div><h3>Read-only and local</h3><p>The export runs SELECT and SHOW only and never stores query text, literals, secrets or policy bodies. Results sit in a DuckDB file on your machine. Names can be masked before anything is shared.</p></div>
+  <div class="card"><div class="num">Fast</div><h3>An afternoon, not a project</h3><p>No agent, no warehouse objects, no SaaS. A 30-day export of a large account takes under an hour on an X-Small warehouse, and the report states what the run itself cost.</p></div>
+  <div class="card"><div class="num">For everyone</div><h3>One app, five views</h3><p>The same numbers seen by the FinOps analyst, the data engineer, the governance lead, the CTO and the CFO, each with the pages that matter to them.</p></div>
+</div>
+
+<h2 id="how">How it works</h2>
+<div class="steps">
+  <div class="step"><h3>Export</h3><p>A read-only role runs 309 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
+  <div class="step"><h3>Load</h3><p>The results load into a local DuckDB file. Nothing is sent anywhere. A zip of the export can be moved to another machine and loaded there.</p></div>
+  <div class="step"><h3>Explore</h3><p>Open the app in a browser. Start on Overview, then Fix these first, then drill into any area, warehouse, task, table or user.</p></div>
+</div>
+
+<h2 id="who">Who it is for</h2>
+<table>
+  <tr><th>View</th><th>Starts on</th><th>Answers</th></tr>
+  <tr><td><b>FinOps</b></td><td>The bill</td><td>What we spend, by service, warehouse, database, team and tag; what is wasted; where the contract stands.</td></tr>
+  <tr><td><b>Data engineer</b></td><td>What is failing</td><td>Which task is failing now, which query errors most, which warehouse idles or queues, which tables are written but never read.</td></tr>
+  <tr><td><b>Governance</b></td><td>Who can do what</td><td>Admins without MFA, broad grants, unprotected sensitive columns, unused policies, who reads what.</td></tr>
+  <tr><td><b>CTO</b></td><td>Four numbers</td><td>Cost, reliability, performance and security on one page, and the three fixes worth doing this week.</td></tr>
+  <tr><td><b>CFO</b></td><td>Money</td><td>Spend against the previous period, the contract runway, possible waste and what to approve.</td></tr>
+</table>
+
+<h2 id="tabs">What each tab tells you</h2>
+<p class="sub">Every tab opens on a summary; tables are there to drill down. Screens below are from the demo account that ships with the app.</p>
+
+<div class="group"><span class="eyebrow">Start here</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/overview.jpg"><img src="docs/img/overview.jpg" alt="Overview"></a><div class="txt"><h3>Overview</h3><p>The bill on one page: spend and its trend, possible waste, possible saving, storage to free, untagged spend and warehouses with no cap.</p><div class="q">Is spend moving, and how much of it is waste?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/fix-first.jpg"><img src="docs/img/fix-first.jpg" alt="Fix these first"></a><div class="txt"><h3>Fix these first</h3><p>Flagged checks turned into fixes: what to change, where, what it saves and how long it takes, with the statement to run.</p><div class="q">What should we do this week?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/cto.jpg"><img src="docs/img/cto.jpg" alt="CTO overview"></a><div class="txt"><h3>Executive overview</h3><p>Cost, reliability, performance and security as four numbers, then the three actions worth doing first.</p><div class="q">Where do we stand, in one minute?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/failures.jpg"><img src="docs/img/failures.jpg" alt="Failures"></a><div class="txt"><h3>Failures</h3><p>Everything that failed on one page: tasks failing now and how many runs in a row, the top query errors, Snowpipe, COPY loads and dynamic table refreshes.</p><div class="q">What is broken right now?</div></div></div>
+</div></div>
+
+<div class="group"><span class="eyebrow">Cost</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/cost-trend.jpg"><img src="docs/img/cost-trend.jpg" alt="Cost trend"></a><div class="txt"><h3>Cost › Trend</h3><p>Spend by day and month, spikes, the period-over-period change, the busiest hours and the month-end forecast.</p><div class="q">Why did the bill move?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/cost-objects.jpg"><img src="docs/img/cost-objects.jpg" alt="Cost by database and schema"></a><div class="txt"><h3>Cost › By database &amp; schema</h3><p>Read and write compute per database, schema and table, split fairly so the levels add up, the whole-statement cost beside it, and storage a month.</p><div class="q">Which data costs us most to keep and to use?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/cost-who.jpg"><img src="docs/img/cost-who.jpg" alt="Who spent it"></a><div class="txt"><h3>Cost › Who spent it</h3><p>Spend by user, role, warehouse, query tag, BI dashboard and dbt model.</p><div class="q">Who is driving the spend?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/cost-chargeback.jpg"><img src="docs/img/cost-chargeback.jpg" alt="Chargeback and tags"></a><div class="txt"><h3>Cost › Chargeback &amp; tags</h3><p>Spend by cost center from your tags, how much no tag reaches, and the reconciliation back to the bill.</p><div class="q">Can we charge this back to teams?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/budgets.jpg"><img src="docs/img/budgets.jpg" alt="Budgets and guardrails"></a><div class="txt"><h3>Budgets &amp; guardrails</h3><p>Warehouses that spend with no resource monitor that suspends them, monitors heading over quota, budgets and account limits.</p><div class="q">What stops a runaway warehouse?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/waste.jpg"><img src="docs/img/waste.jpg" alt="Waste and savings"></a><div class="txt"><h3>Waste &amp; savings</h3><p>Possible waste, possible saving and storage to free, each counted once and kept apart, with the checks behind every dollar.</p><div class="q">How much could we stop paying for?</div></div></div>
+</div></div>
+
+<div class="group"><span class="eyebrow">Compute</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/warehouses.jpg"><img src="docs/img/warehouses.jpg" alt="Warehouses"></a><div class="txt"><h3>Warehouses</h3><p>One health row per warehouse: spend, idle, queued, spill, failed and auto-suspend; then idle, sizing and load in depth.</p><div class="q">Which warehouse is wrong, and how?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/warehouse-idle.jpg"><img src="docs/img/warehouse-idle.jpg" alt="Warehouse idle"></a><div class="txt"><h3>Warehouses › Idle &amp; settings</h3><p>Idle $ by day and by weekday and hour, the top offenders, and the auto-suspend setting that would save the most.</p><div class="q">How much do we pay for warehouses doing nothing?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/queries.jpg"><img src="docs/img/queries.jpg" alt="Queries"></a><div class="txt"><h3>Queries</h3><p>The heaviest statement shapes, compile and spill problems, failures by error, waiting for a slot, spend by source and team.</p><div class="q">Which queries cost most, and why?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/serverless.jpg"><img src="docs/img/serverless.jpg" alt="Serverless features"></a><div class="txt"><h3>Serverless features</h3><p>Clustering, materialized views, search optimization and the other serverless services: what each costs and whether it earns it.</p><div class="q">Are background services paying their way?</div></div></div>
+</div></div>
+
+<div class="group"><span class="eyebrow">Pipelines and data</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/tasks.jpg"><img src="docs/img/tasks.jpg" alt="Tasks and pipelines"></a><div class="txt"><h3>Tasks &amp; pipelines</h3><p>Runs by task and day, failures by error, silent failures with no alert, cost and timing, stale tasks, dynamic tables and streams.</p><div class="q">Are our pipelines healthy?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/loading.jpg"><img src="docs/img/loading.jpg" alt="Data loading"></a><div class="txt"><h3>Data loading</h3><p>Snowpipe and streaming cost and latency, broken pipes, COPY errors, small files and Iceberg.</p><div class="q">Is data arriving, and at what cost?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/storage.jpg"><img src="docs/img/storage.jpg" alt="Storage"></a><div class="txt"><h3>Storage</h3><p>Twelve months of storage by type, today's split into active, Time Travel, Fail-safe and clones, growth by database and stale stages.</p><div class="q">Why is storage growing?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/storage-unused.jpg"><img src="docs/img/storage-unused.jpg" alt="Unused storage"></a><div class="txt"><h3>Storage › Unused &amp; sprawl</h3><p>Tables nobody reads, what keeps writing them and what that costs, clones nobody uses, dropped tables still billed.</p><div class="q">What are we storing and loading for nobody?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/activity.jpg"><img src="docs/img/activity.jpg" alt="Activity"></a><div class="txt"><h3>Activity</h3><p>Every database, schema and table: reads, writes, DDL and who did them; filter by name and open any table's card with its cost.</p><div class="q">Is this table used, and by whom?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/lineage.jpg"><img src="docs/img/lineage.jpg" alt="Lineage"></a><div class="txt"><h3>Lineage</h3><p>What feeds what, and what breaks if a table changes or goes.</p><div class="q">What depends on this?</div></div></div>
+</div></div>
+
+<div class="group"><span class="eyebrow">AI and sharing</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/ai.jpg"><img src="docs/img/ai.jpg" alt="AI and apps"></a><div class="txt"><h3>AI &amp; apps</h3><p>Cortex spend by feature and user, provisioned throughput sat idle, AI credits on failed queries, containers, apps and functions at risk.</p><div class="q">What does AI cost us, and who uses it?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/sharing.jpg"><img src="docs/img/sharing.jpg" alt="Sharing and org"></a><div class="txt"><h3>Sharing &amp; org</h3><p>Shares and listings, reader accounts, replication and data transfer, and spend across the organization's accounts.</p><div class="q">What leaves the account, and what does it cost?</div></div></div>
+</div></div>
+
+<div class="group"><span class="eyebrow">Security and governance</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/access.jpg"><img src="docs/img/access.jpg" alt="Access"></a><div class="txt"><h3>Access</h3><p>Roles and grants, users and sign-ins, password-only logins, stale users and the account perimeter, with an explorer for who can reach what.</p><div class="q">Who can get in, and with what?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/pii.jpg"><img src="docs/img/pii.jpg" alt="PII and policies"></a><div class="txt"><h3>PII &amp; policies</h3><p>Sensitive columns with no masking, policies attached to nothing, who reads sensitive data and where it goes, tags and data quality.</p><div class="q">Is sensitive data protected?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/audit.jpg"><img src="docs/img/audit.jpg" alt="Audit"></a><div class="txt"><h3>Audit</h3><p>Admins and their sign-ins, privileged grant changes and the DDL timeline.</p><div class="q">What changed, and who changed it?</div></div></div>
+</div></div>
+
+<div class="group"><span class="eyebrow">Trust the numbers</span>
+<div class="tabs">
+  <div class="tab"><a class="shot" href="docs/img/coverage.jpg"><img src="docs/img/coverage.jpg" alt="Coverage and gaps"></a><div class="txt"><h3>Coverage &amp; gaps</h3><p>Which checks ran, which could not and why, the grant that fixes each gap, how fresh each view is, and what the audit itself cost.</p><div class="q">Can I trust what I am looking at?</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/findings.jpg"><img src="docs/img/findings.jpg" alt="All findings"></a><div class="txt"><h3>All findings</h3><p>Every check in one list: critical, warning, OK, no data and could not run, searchable, with a CSV.</p><div class="q">Show me everything.</div></div></div>
+  <div class="tab"><a class="shot" href="docs/img/guide.jpg"><img src="docs/img/guide.jpg" alt="How it works"></a><div class="txt"><h3>How it works</h3><p>For every tab and check: what it shows, the views it reads, how the numbers are worked out and why they can look wrong, with Snowflake documentation links.</p><div class="q">Where does this number come from?</div></div></div>
+</div></div>
+
+<h2 id="rules">Numbers you can defend</h2>
+<ul class="rules">
+  <li><span class="dot" style="background:var(--ok)"></span><b>One price.</b> Credits × your effective $ per credit; cloud services after Snowflake's 10% adjustment; storage at your $ per TB.</li>
+  <li><span class="dot" style="background:var(--warn)"></span><b>Never added together.</b> Spend, change, waste, saving and storage are separate kinds; a figure counted on one page is the same on every page.</li>
+  <li><span class="dot" style="background:var(--crit)"></span><b>No false all-clear.</b> A check that did not run reads "–" and why. An empty result reads "no data for this in &lt;dates&gt;", never $0.</li>
+  <li><span class="dot" style="background:var(--link)"></span><b>Critical means act.</b> Critical is kept for things broken, wasting money or exposing data; reports and estate-wide settings read Warning at most.</li>
+</ul>
+
+<h2 id="start">Get started</h2>
+<p class="sub">Python 3.11+, a Snowflake user with a read-only role (<code>IMPORTED PRIVILEGES</code> on the <code>SNOWFLAKE</code> database, or the four read-only database roles), and a warehouse it can use. Key-pair or browser sign-in, set in <code>.env</code>.</p>
+<pre>python -m pip install -r requirements.txt
+python start.py --refresh --windows 30 --workers 4</pre>
+<p class="sub">The export runs, loads and opens the app at <code>http://127.0.0.1:8000</code>. Add <code>--deep</code> for the role hierarchy, tags, lineage and who-reads-what. No Snowflake access to hand? The demo account opens without one: <code>python tools/build_demo_db.py</code>, then start the app on it. The full setup, grants and options are in <a href="README.md">README.md</a>.</p>
+
+<footer>Read-only on Snowflake: SELECT, WITH and SHOW only. Results stay on your machine. Masking of names is available for sharing an export. · <a href="docs/overview.html">Overview</a> · <a href="docs/technical.html">Technical guide</a></footer>
+</main>
+</body>
+</html>
