@@ -17,7 +17,7 @@ import { dimNotApplied } from "./filters";
 import { cellRefKind } from "./finding_detail";
 import { resolveName, useNames } from "./names";
 import { PROFILE_COLS } from "./profile";
-import { shapeNameOf } from "./shapes";
+import { shapeNameOf, useShapeCache } from "./shapes";
 
 export const LIST_RANK: Record<string, number> = { CRITICAL: 0, WARN: 1, NOT_ASSESSED: 2, ERROR: 2, OK: 3, RANKED: 3, EMPTY_WINDOW: 4, EMPTY_FILTERS: 4, INVENTORY: 5 };
 
@@ -133,6 +133,7 @@ export function checksSummary(rows: { sev: string; group: string }[]): string {
 /** The worst flagged object a check names, and its $ when the check prices objects. */
 function WorstLine({ f }: { f: Finding }) {
   useNames();
+  useShapeCache();  // a shape's name arrives after the first render
   const w = f.affected && f.affected.worst;
   if (!w) return null;
   const col = f.affected.column;

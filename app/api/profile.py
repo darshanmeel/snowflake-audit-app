@@ -141,7 +141,7 @@ def tables() -> dict:
 
 
 @router.get("/api/profile/top")
-def top(window: int = Query(default=30), n: int = Query(default=10, ge=1, le=50)) -> dict:
+def top(window: int = Query(default=30), n: int = Query(default=15, ge=1, le=50)) -> dict:
     """The costliest tables, for the profile before an object is picked: by compute that read or wrote them
     in the window, and by what they cost to store a month. Two lists, never added together."""
     d = app_core_data.discount_info(app_config.load_settings()["discount_pct"])["effective"]
@@ -160,6 +160,28 @@ def top(window: int = Query(default=30), n: int = Query(default=10, ge=1, le=50)
                 out[key] = None  # the check is not in this export
                 continue
             out[key] = [{"fqn": r[0], "usd": r[1], "read_queries": r[2], "write_queries": r[3], "storage_gb": r[4]} for r in rows]
+        # Tables by how they were used in the history the export has (up to a year): the biggest of each kind.
+        try:  # the export's own $ per TB a month, as the compute-cost check priced storage
+            price = con.execute("SELECT SUM(est_storage_usd_month) / NULLIF(SUM(storage_gb), 0) * 1024 "
+                                "FROM findings.f_sf_storage_table_compute_cost WHERE row_level = 'table'").fetchone()[0]
+        except duckdb.Error:
+            price = None
+        try:
+            groups = con.execute(
+                "SELECT use_pattern, COUNT(*), SUM(storage_gb) FROM findings.f_sf_use_last_active "
+                "WHERE row_level = 'object' AND object_kind = 'TABLE' AND use_pattern IS NOT NULL GROUP BY 1").fetchall()
+            out["patterns"] = []
+            for pat, cnt, gb in groups:
+                rows = con.execute(
+                    "SELECT object_fqn, storage_gb, last_read_at, last_write_at, days_since_active FROM findings.f_sf_use_last_active "
+                    "WHERE row_level = 'object' AND object_kind = 'TABLE' AND use_pattern = ? ORDER BY storage_gb DESC NULLS LAST, object_fqn LIMIT ?",
+                    [pat, n]).fetchall()
+                out["patterns"].append({"pattern": pat, "tables": cnt, "storage_gb": gb,
+                                        "usd_month": gb / 1024 * price * (1 - d) if gb is not None and price else None,
+                                        "top": [{"fqn": r[0], "storage_gb": r[1], "last_read_at": r[2], "last_write_at": r[3],
+                                                 "days_since_active": r[4]} for r in rows]})
+        except duckdb.Error:
+            out["patterns"] = None
     finally:
         con.close()
     return out

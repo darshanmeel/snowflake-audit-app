@@ -163,3 +163,22 @@ button.lm-node:hover, button.lm-node:focus-visible { border-color: var(--link); 
 .s-fs { background: var(--c3); }
 .s-cl { background: var(--c5); }
 .pf-split-note { margin-top: 6px; font-size: 12px; color: var(--st-warn-ink); }
+/* Profile header as bullets; the flagged-checks count as a coloured link. */
+.pf-lede { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; }
+.pf-flag { font: inherit; border: 0; background: none; padding: 0; }
+button.pf-flag { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.pf-flag.crit { color: var(--st-crit-ink); }
+.pf-flag.warn { color: var(--st-warn-ink); }
+.pf-flag.ok { color: var(--st-ok-ink); }
+.pf-more-link { margin-right: 16px; font-size: 13px; }
+/* Tables by use: one tile per group, each opening its rows. */
+.pf-pats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.pf-pat { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--c1); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.pf-pat:hover, .pf-pat:focus-visible { border-color: var(--link); }
+.pf-pat b { font-size: 24px; font-weight: 600; }
+.pf-pat-k { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+.pf-pat-s { font-size: 12.5px; color: var(--text-2); }
+.pf-pat-go { font-size: 12.5px; color: var(--link); margin-top: 4px; }
+.pf-pat.p-read_not_written { border-left-color: var(--c3); }
+.pf-pat.p-written_not_read { border-left-color: var(--st-warn); }
+.pf-pat.p-no_read_no_write { border-left-color: var(--st-crit); }

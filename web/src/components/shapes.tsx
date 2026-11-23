@@ -1,7 +1,8 @@
 // web/src/components/shapes.tsx -- names a query shape the way people know it, never as a bare hash:
 // its query tag (a dbt model, a dashboard, a DAG), else the task that runs it, else the table it writes or
 // reads, else a description ("MERGE by SYSTEM on WH_ETL, 80 runs a day"). The hash stays as grey sub-text.
-// The names come from two deep checks, loaded once per window and filter set and shared by every page.
+// The names come from two deep checks, fetched only for the shapes on screen (by hash, in batches) and kept
+// per window and filter set, shared by every page; a busy account has far more shapes than any page shows.
 import React from "react";
 import { Api } from "../api";
 import { fmtInt } from "../format";
@@ -20,92 +21,103 @@ export interface ShapeName { name: string; sub: string; source: ShapeSource; kin
 
 const NAMES = "sf_query_shape_names";
 const OBJECTS = "sf_query_shape_objects";
-const MAX = 50000;
+const BATCH = 100;
 
 let cacheKey = "";
-let cache: Map<string, ShapeInfo> | null = null;
-let pending: Promise<Map<string, ShapeInfo>> | null = null;
+let args: [number, string[] | null] = [30, null];
+const cache = new Map<string, ShapeInfo>();
+const asked = new Set<string>();
+let queued = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | null = null;
 const subs = new Set<() => void>();
 
-async function allRows(id: string, windowDays: number, accountIds: string[] | null): Promise<Row[]> {
-  try {
-    let d = await Api.finding(id, windowDays, accountIds, 5000, 0);
-    if (d.outcome !== "ok_rows") return [];
-    let rows: Row[] = d.rows || [];
-    while (d.rows_total > rows.length && rows.length < MAX) {
-      d = await Api.finding(id, windowDays, accountIds, 5000, rows.length);
-      if (!d.rows || !d.rows.length) break;
-      rows = rows.concat(d.rows);
-    }
-    return rows;
-  } catch (e) {
-    return [];
+function merge(n: Row[], o: Row[]) {
+  for (const r of n) {
+    if (!r.query_parameterized_hash) continue;
+    const h = String(r.query_parameterized_hash);
+    cache.set(h, { ...(cache.get(h) || {}), ...(r as ShapeInfo), hash: h });
+  }
+  for (const r of o) {
+    if (!r.query_parameterized_hash) continue;
+    const h = String(r.query_parameterized_hash);
+    cache.set(h, { ...(cache.get(h) || { hash: h }), main_written_object: r.main_written_object, main_read_object: r.main_read_object });
   }
 }
 
-// The bulk load stops at MAX rows (a busy account has more shapes); a shape on screen that it missed is
-// fetched by hash, in batches, and merged in.
-let lastArgs: [number, string[] | null] = [30, null];
-let queued = new Set<string>();
-const asked = new Set<string>();
-const extra = new Map<string, ShapeInfo>();
-let timer: ReturnType<typeof setTimeout> | null = null;
+const rowsOf = (id: string, match: string[]) => Api.finding(id, args[0], args[1], 1000, 0, null, null, match)
+  .then((d: Row) => (d.outcome === "ok_rows" ? (d.rows || []) as Row[] : [])).catch(() => [] as Row[]);
+
+/** Start fetching a shape's name; every subscriber re-renders when it arrives. */
 function ask(hash: string) {
-  if (asked.has(hash) || (cache && cache.has(hash))) return;
+  if (!hash || asked.has(hash) || cache.has(hash)) return;
   asked.add(hash); queued.add(hash);
   if (timer) return;
   timer = setTimeout(() => {
     timer = null;
     const hs = Array.from(queued); queued = new Set();
     const key = cacheKey;
-    for (let i = 0; i < hs.length; i += 100) {
-      const m = hs.slice(i, i + 100).map((h) => `query_parameterized_hash:${h}`);
-      Promise.all([NAMES, OBJECTS].map((id) => Api.finding(id, lastArgs[0], lastArgs[1], 500, 0, null, null, m).then((d: Row) => (d.outcome === "ok_rows" ? d.rows || [] : [])).catch(() => [])))
-        .then(([n, o]) => { if (key === cacheKey) { merge(extra, n, o); if (cache) merge(cache, n, o); subs.forEach((f) => f()); } });
+    for (let i = 0; i < hs.length; i += BATCH) {
+      const m = hs.slice(i, i + BATCH).map((h) => `query_parameterized_hash:${h}`);
+      Promise.all([rowsOf(NAMES, m), rowsOf(OBJECTS, m)]).then(([n, o]) => {
+        if (key !== cacheKey) return;
+        merge(n, o);
+        subs.forEach((f) => f());
+      });
     }
   }, 30);
 }
 
-function merge(m: Map<string, ShapeInfo>, n: Row[], o: Row[]) {
-  for (const r of n) if (r.query_parameterized_hash) m.set(String(r.query_parameterized_hash), { ...(m.get(String(r.query_parameterized_hash)) || {}), ...(r as ShapeInfo), hash: String(r.query_parameterized_hash) });
-  for (const r of o) {
-    if (!r.query_parameterized_hash) continue;
-    const h = String(r.query_parameterized_hash);
-    m.set(h, { ...(m.get(h) || { hash: h }), main_written_object: r.main_written_object, main_read_object: r.main_read_object });
-  }
-}
-
-function load(windowDays: number, accountIds: string[] | null) {
+function setScope(windowDays: number, accountIds: string[] | null) {
   const key = `${windowDays}|${JSON.stringify(accountIds)}|${Api.dimFilterKey()}`;
-  if (key === cacheKey && (cache || pending)) return;
-  cacheKey = key; cache = null; lastArgs = [windowDays, accountIds]; asked.clear(); extra.clear();
-  const p = Promise.all([allRows(NAMES, windowDays, accountIds), allRows(OBJECTS, windowDays, accountIds)]).then(([n, o]) => {
-    const m = new Map<string, ShapeInfo>();
-    merge(m, n, o);
-    return m;
-  });
-  pending = p;
-  p.then((m) => { if (pending === p) { cache = m; pending = null; subs.forEach((f) => f()); } });
+  if (key === cacheKey) return;
+  cacheKey = key; args = [windowDays, accountIds];
+  cache.clear(); asked.clear(); queued = new Set();
 }
 
-/** The names loaded last, without starting a load: for a table inside a page that called useShapeNames. */
-export function useShapeCache(): Map<string, ShapeInfo> | null {
+function useTick() {
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { subs.add(tick); return () => { subs.delete(tick); }; }, []);
+}
+
+/** The names fetched so far, re-rendering as more arrive: for a table inside a page that called useShapeNames. */
+export function useShapeCache(): Map<string, ShapeInfo> {
+  useTick();
   return cache;
 }
 
-/** A shape's name from the loaded names (or a description from the row while they load). */
+/** A shape's name (fetched on first use; a description from the row until it arrives). */
 export function shapeNameOf(hash: string | null | undefined, row?: Row | null, days?: number): ShapeName {
-  return shapeName(hash, cache && hash ? cache.get(String(hash)) : null, row, days);
+  const h = String(hash || "");
+  if (h) ask(h);
+  return shapeName(hash, h ? cache.get(h) : null, row, days);
 }
 
-/** Every named shape for this window, or null while loading. Both checks missing reads as an empty map. */
-export function useShapeNames(windowDays: number, accountIds: string[] | null): Map<string, ShapeInfo> | null {
-  const [, tick] = React.useReducer((x: number) => x + 1, 0);
-  React.useEffect(() => { subs.add(tick); return () => { subs.delete(tick); }; }, []);
-  load(windowDays, accountIds);
+/** Sets the window and filters names are fetched for, and re-renders as names arrive. */
+export function useShapeNames(windowDays: number, accountIds: string[] | null): Map<string, ShapeInfo> {
+  setScope(windowDays, accountIds);
+  useTick();
   return cache;
+}
+
+/** Every shape whose main query tag is `tag` (null while loading), for a query tag's profile. */
+export function useTagShapes(tag: string | null, windowDays: number, accountIds: string[] | null): ShapeInfo[] | null {
+  setScope(windowDays, accountIds);
+  const [st, setSt] = React.useState<{ key: string; list: ShapeInfo[] } | null>(null);
+  const key = `${cacheKey}|${tag}`;
+  React.useEffect(() => {
+    if (!tag) return undefined;
+    let gone = false;
+    rowsOf(NAMES, [`main_query_tag:${tag}`]).then((n) => {
+      if (gone) return;
+      merge(n, []);
+      const list = n.filter((r) => r.query_parameterized_hash).map((r) => cache.get(String(r.query_parameterized_hash))!);
+      list.forEach((x) => ask(x.hash));  // their tables, for the names
+      setSt({ key, list });
+    });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return st && st.key === key ? st.list : null;
 }
 
 const TOOLS: Record<string, string> = { tableau: "Tableau", looker: "Looker", powerbi: "Power BI", sigma: "Sigma", metabase: "Metabase", mode: "Mode", hex: "Hex", airflow: "Airflow", dagster: "Dagster", prefect: "Prefect", dbt: "dbt", fivetran: "Fivetran", streamlit: "Streamlit" };
@@ -185,9 +197,8 @@ export function shapeName(hash: string | null | undefined, info: ShapeInfo | nul
 }
 
 /** A shape's name with its hash underneath; a button to the profile page when `onOpen` is given. */
-export function ShapeLabel({ hash, names, row, days, onOpen }: { hash: string | null | undefined; names: Map<string, ShapeInfo> | null; row?: Row | null; days?: number; onOpen?: ((n: ShapeName) => void) | null }) {
-  const m = names || cache;
-  const info = (m && m.get(String(hash || ""))) || extra.get(String(hash || "")) || null;
+export function ShapeLabel({ hash, names, row, days, onOpen }: { hash: string | null | undefined; names?: Map<string, ShapeInfo> | null; row?: Row | null; days?: number; onOpen?: ((n: ShapeName) => void) | null }) {
+  const info = (names && names.get(String(hash || ""))) || cache.get(String(hash || "")) || null;
   if (!info && hash) ask(String(hash));
   const n = shapeName(hash, info, row, days);
   const body = <><span className="shape-nm">{n.name}</span><span className="shape-sub">{n.sub}</span></>;

@@ -13,7 +13,7 @@ import { getCheckLabel } from "./labels";
 import { QUERY_HOME } from "./tab_registry";
 import { TaskFocus } from "./names";
 import { RunInSnowflakeButton } from "./run_in_snowflake";
-import { ShapeLabel, shapeName, tagName, useShapeNames } from "./shapes";
+import { ShapeLabel, shapeName, shapeNameOf, tagName, useShapeNames, useTagShapes } from "./shapes";
 import type { ShapeInfo } from "./shapes";
 import { coveredDays } from "../range_store";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
@@ -95,9 +95,9 @@ export function fixesOf(actions: (string | null | undefined)[]): { tag: string; 
 const KIND_WORD: Record<string, string> = { waste: "Possible waste", saving: "Possible saving", saving_month: "Saving / month", spend: "Spend", spend_month: "Storage / month", change: "Change", context: "Context" };
 
 // ── blocks ──────────────────────────────────────────────────────────────────────────────────────
-function Block({ title, sub, ids, days, span, children, more }: { title: string; sub?: React.ReactNode; ids?: string[]; days?: number; span?: boolean; children: React.ReactNode; more?: React.ReactNode }) {
+function Block({ id, title, sub, ids, days, span, children, more }: { id?: string; title: string; sub?: React.ReactNode; ids?: string[]; days?: number; span?: boolean; children: React.ReactNode; more?: React.ReactNode }) {
   return (
-    <section className={`card pf-block${span ? " span2" : ""}`} aria-label={title}>
+    <section id={id} className={`card pf-block${span ? " span2" : ""}`} aria-label={title}>
       <div className="pf-block-head">
         <div><div className="card-title">{title}</div>{sub && <div className="pf-sub">{sub}</div>}</div>
         {ids && ids.length > 0 && <RunInSnowflakeButton ids={ids} title={title} pageDays={days} />}
@@ -179,11 +179,11 @@ function useProfileRows(match: string[] | null, windowDays: number): { by: Recor
   return st.key === key ? st : { by: null, error: null };
 }
 
-function matchFor(t: Target, shapes: Map<string, ShapeInfo> | null): string[] | null {
+function matchFor(t: Target, tagShapes: ShapeInfo[] | null): string[] | null {
   if (t.kind === "shape") return ["query_parameterized_hash", "group_id", "query_hash", "shape_hash"].map((c) => `${c}:${t.id}`);
   if (t.kind === "tag") {
-    if (!shapes) return null;
-    const hs = Array.from(shapes.values()).filter((s) => s.main_query_tag === t.id).map((s) => `query_parameterized_hash:${s.hash}`);
+    if (!tagShapes) return null;
+    const hs = tagShapes.map((s) => `query_parameterized_hash:${s.hash}`);
     return hs.length ? hs.slice(0, 100) : [`main_query_tag:${t.id}`];
   }
   const id = t.id;
@@ -228,7 +228,8 @@ export interface ProfilePageProps { filters: Filters; meta: Meta | null; finding
 export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePageProps) {
   const t = useTarget();
   const shapes = useShapeNames(filters.window, filters.accountIds);
-  const match = t ? matchFor(t, shapes) : null;
+  const tagShapes = useTagShapes(t && t.kind === "tag" ? t.id : null, filters.window, filters.accountIds);
+  const match = t ? matchFor(t, tagShapes) : null;
   const { by, error } = useProfileRows(match, filters.window);
   const days = coveredDays(filters.window);
   const pick = (x: Target) => setTarget(x);
@@ -251,14 +252,14 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
   const B = by || {};
   const rowsOf = (id: string) => (B[id] ? B[id].rows.filter((r) => !r.is_total_row) : []);
   const has = (id: string) => !!B[id] && B[id].rows.length > 0;
-  const name = t.kind === "shape" ? shapeName(t.id, shapes && shapes.get(t.id), null, days).name : t.kind === "tag" ? tagName(t.id) : t.id;
+  const name = t.kind === "shape" ? shapeNameOf(t.id, null, days).name : t.kind === "tag" ? tagName(t.id) : t.id;
   const overline = `Object profile · ${t.kind === "shape" ? "query shape" : t.kind === "tag" ? "query tag" : t.kind} · last ${days} days`;
 
   let body: React.ReactNode = null, lede: React.ReactNode = null;
   if (!loading && !error) {
     const r = t.kind === "table" || t.kind === "object" ? objectParts(t, B, rowsOf, has, days, findingsById, meta, goTo, open, shapes)
       : t.kind === "shape" ? shapeParts(t, B, rowsOf, days, shapes, open)
-        : tagParts(t, rowsOf, days, shapes, open);
+        : tagParts(t, rowsOf, days, tagShapes, shapes, open);
     body = r.body; lede = r.lede;
   }
   // Every check with rows for it, flagged first, then by $: the ones the blocks above read are listed too.
@@ -303,7 +304,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
               <ol className="pf-fixes">{fixes.map((x, i) => <li key={i}>{x.tag && <span className={`pf-tag t-${x.tag.toLowerCase()}`}>{x.tag}</span>}{x.text}</li>)}</ol>
             </Block>
           )}
-          <Block title="Checks that name it" sub={`${plural(checks.length, "check")} · ${fmtInt(flagged.length)} flag it · they describe the same object, so never add their $`} span>
+          <Block id="pf-checks" title="Checks that name it" sub={`${plural(checks.length, "check")} · ${fmtInt(flagged.length)} flag it · they describe the same object, so never add their $`} span>
             <Grid head={["Status", "Check", "Rows", "$ in these rows"]} cols="minmax(96px, .6fr) minmax(200px, 2fr) minmax(60px, .5fr) minmax(120px, 1fr)"
               rows={checks.map((x) => {
                 const home = QUERY_HOME[x.c.query_id];
@@ -368,31 +369,57 @@ function StorageSplit({ parts }: { parts: Part[] }) {
   );
 }
 
-/** Before anything is picked: the ten costliest tables to query and to store, each opening its profile. */
+/** Before anything is picked: the costliest tables to query and to store, then every table by how it is used;
+ * each name opens its profile, and each group opens all its rows (CSV) in the check window. */
 function TopTables({ window, days, onPick }: { window: number; days: number; onPick: (x: Target) => void }) {
   const [d, setD] = React.useState<Row | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   React.useEffect(() => {
     let gone = false;
     setD(null);
-    getJson("/api/profile/top", { window, n: 10 }).then((x: Row) => { if (!gone) setD(x); }).catch((e: Error) => { if (!gone) setErr(e.message); });
+    getJson("/api/profile/top", { window, n: 15 }).then((x: Row) => { if (!gone) setD(x); }).catch((e: Error) => { if (!gone) setErr(e.message); });
     return () => { gone = true; };
   }, [window]);
   const list = (rows: Row[] | null | undefined, sub: (r: Row) => string): React.ReactNode => {
     if (!d) return <div className="muted">{err ? `– ${err}` : "…"}</div>;
     if (rows == null) return <div className="muted">– Not in this export (sf_storage_table_compute_cost).</div>;
     if (!rows.length) return <div className="muted">{`No priced table in the last ${days} days.`}</div>;
-    return <Bars aria="Costliest tables" n={10} rows={rows.map((r) => ({ key: String(r.fqn), label: short(String(r.fqn)), value: num(r.usd), text: money(num(r.usd)),
+    return <Bars aria="Costliest tables" n={15} rows={rows.map((r) => ({ key: String(r.fqn), label: short(String(r.fqn)), value: num(r.usd), text: money(num(r.usd)),
       sub: `${String(r.fqn).split(".").slice(0, -1).join(".")} · ${sub(r)}`, onClick: () => onPick({ kind: "table", id: String(r.fqn) }) }))} />;
   };
+  const pats: Row[] = (d && d.patterns) || [];
+  const order = ["read_and_written", "read_not_written", "written_not_read", "no_read_no_write"];
   return (
     <div className="pf-blocks">
+      {d && d.patterns === null && <div className="muted span2">– Tables by use: not in this export (sf_use_last_active).</div>}
+      {pats.length > 0 && (
+        <Block title="Tables by use" sub="Reads and writes over all the history the export holds (up to a year) · storage at your price a month" ids={["sf_use_last_active"]} span>
+          <div className="pf-pats">
+            {order.map((k) => pats.find((x) => x.pattern === k)).filter(Boolean).map((x) => (
+              <button key={x!.pattern} type="button" className={`pf-pat p-${x!.pattern}`} onClick={() => DrawerBus.open({ id: "sf_use_last_active", col: "use_pattern", val: x!.pattern, label: PATTERN[x!.pattern] })}
+                title="Every table in this group, as rows you can download">
+                <span className="pf-pat-k">{PATTERN[x!.pattern]}</span>
+                <b>{fmtInt(num(x!.tables))}</b>
+                <span className="pf-pat-s">{`${gbText(num(x!.storage_gb))}${x!.usd_month != null ? ` · ${money(num(x!.usd_month))} a month` : ""}`}</span>
+                <span className="pf-pat-go">All as rows →</span>
+              </button>
+            ))}
+          </div>
+        </Block>
+      )}
       <Block title="Costliest to query" sub={`Compute that read or wrote each table, last ${days} days · query attribution, so idle time is not in it`} ids={["sf_storage_table_compute_cost"]} days={days}>
         {list(d && d.compute, (r) => `${fmtInt(num(r.read_queries))} reads · ${fmtInt(num(r.write_queries))} writes`)}
       </Block>
       <Block title="Costliest to store" sub="A month, at your storage price: live, Time Travel and Fail-safe bytes" ids={["sf_storage_table_compute_cost"]}>
         {list(d && d.storage, (r) => `${num(r.storage_gb) >= 1024 ? `${(num(r.storage_gb) / 1024).toFixed(1)} TB` : `${num(r.storage_gb).toFixed(1)} GB`}`)}
       </Block>
+      {order.map((k) => pats.find((x) => x.pattern === k)).filter(Boolean).map((x) => (
+        <Block key={x!.pattern} title={`${PATTERN[x!.pattern]}: the biggest`} sub={`${fmtInt(num(x!.tables))} tables · the ${Math.min(15, num(x!.tables))} largest by storage`} ids={["sf_use_last_active"]}
+          more={<button type="button" className="pf-link" onClick={() => DrawerBus.open({ id: "sf_use_last_active", col: "use_pattern", val: x!.pattern, label: PATTERN[x!.pattern] })}>{`All ${fmtInt(num(x!.tables))} as rows (CSV) →`}</button>}>
+          <Bars aria={PATTERN[x!.pattern]} n={15} rows={(x!.top as Row[]).map((r) => ({ key: String(r.fqn), label: short(String(r.fqn)), value: num(r.storage_gb), text: gbText(num(r.storage_gb)),
+            sub: `${String(r.fqn).split(".").slice(0, -1).join(".")} · read ${day(r.last_read_at)} · written ${day(r.last_write_at)}`, onClick: () => onPick({ kind: "table", id: String(r.fqn) }) }))} />
+        </Block>
+      ))}
     </div>
   );
 }
@@ -402,22 +429,29 @@ type RowsOf = (id: string) => Row[];
 
 function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty?: string | null) {
   const id = t.id.toUpperCase();
-  const links: Row[] = [...rowsOf("sf_lin_declared_links").map((r) => ({ ...r, how: "declared" })), ...rowsOf("sf_lin_copied_links").map((r) => ({ ...r, how: "written" })),
-    ...rowsOf("sf_lin_table_flows").map((r) => ({ ...r, how: "written" }))];
+  // Declared dependencies and the table-to-table copies queries made; sf_lin_table_flows holds only counts
+  // per table (its fan-in and fan-out), shown under the map.
+  const links: Row[] = [...rowsOf("sf_lin_declared_links").map((r) => ({ ...r, how: "declared" })), ...rowsOf("sf_lin_copied_links").map((r) => ({ ...r, how: "written" }))];
+  const flow = rowsOf("sf_lin_table_flows").find((r) => String(r.table_fqn || "").toUpperCase() === id);
   const up = new Map<string, string>(), down = new Map<string, string>();
   links.forEach((l) => {
     const s = String(l.source_fqn || "").toUpperCase(), g = String(l.target_fqn || "").toUpperCase();
     if (g === id && s) up.set(s, l.how); else if (s === id && g) down.set(g, l.how);
   });
-  if (!up.size && !down.size) {
+  if (!up.size && !down.size && !flow) {
     return empty ? <Block title="Upstream and downstream" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}><div className="muted">{empty}</div></Block> : null;
   }
   return (
-    <Block title="Upstream and downstream" sub="Solid: declared (a view or dynamic table on it) · dashed: data written from one table into another" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span>
+    <Block title="Upstream and downstream" sub="Solid: declared (a view or dynamic table on it) · dashed: data written from one table into another" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span
+      more={<>{[["sf_lin_declared_links", "Declared"], ["sf_lin_copied_links", "Written"]].flatMap(([q, w]) => [["target_fqn", "upstream"], ["source_fqn", "downstream"]].map(([c, side]) => (
+        <button key={q + c} type="button" className="pf-link pf-more-link" onClick={() => DrawerBus.open({ id: q, col: c, val: t.id, label: `${w} ${side} of ${short(t.id)}` })}>{`${w} ${side} as rows →`}</button>)))}</>}>
       <LineageMap id={t.id} up={up} down={down} open={open} />
+      {flow && <div className="pf-basis">{`Queries in the last ${days} days wrote into it from ${plural(num(flow.fed_by_tables), "table")} and from it into ${plural(num(flow.feeds_tables), "table")}, moving ${fmtInt(num(flow.columns_in) + num(flow.columns_out))} columns`}</div>}
     </Block>
   );
 }
+
+const PATTERN: Record<string, string> = { read_and_written: "Read and written", read_not_written: "Read, not written", written_not_read: "Written, never read", no_read_no_write: "No read, no write" };
 
 const LIN_SHOWN = 8;
 const LIN_ROW = 46;
@@ -448,11 +482,11 @@ function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string
         {R.shown.map(([f, how], i) => <path key={f} d={curve(62, mid, 69, y(i, nR))} className={how === "declared" ? "" : "lm-dash"} vectorEffect="non-scaling-stroke" />)}
       </svg>
       {L.shown.map(([f, how], i) => node(f, how, y(i, nL), "lm-left"))}
-      {L.more > 0 && <span className="lm-node lm-left lm-more" style={{ top: y(L.shown.length, nL) - 19 }}>{`+${fmtInt(L.more)} more`}</span>}
+      {L.more > 0 && <button type="button" className="lm-node lm-left lm-more" style={{ top: y(L.shown.length, nL) - 19 }} onClick={() => DrawerBus.open({ id: "sf_lin_declared_links", col: "target_fqn", val: id, label: `Upstream of ${short(id)}` })}>{`+${fmtInt(L.more)} more, as rows →`}</button>}
       {!up.size && <span className="lm-node lm-left lm-none" style={{ top: mid - 19 }}>Nothing upstream</span>}
       <span className="lm-node lm-self" style={{ top: mid - 19 }} title={id}><span className="lm-name">{short(id)}</span><span className="lm-db">{id.split(".").slice(0, -1).join(".")}</span></span>
       {R.shown.map(([f, how], i) => node(f, how, y(i, nR), "lm-right"))}
-      {R.more > 0 && <span className="lm-node lm-right lm-more" style={{ top: y(R.shown.length, nR) - 19 }}>{`+${fmtInt(R.more)} more`}</span>}
+      {R.more > 0 && <button type="button" className="lm-node lm-right lm-more" style={{ top: y(R.shown.length, nR) - 19 }} onClick={() => DrawerBus.open({ id: "sf_lin_declared_links", col: "source_fqn", val: id, label: `Downstream of ${short(id)}` })}>{`+${fmtInt(R.more)} more, as rows →`}</button>}
       {!down.size && <span className="lm-node lm-right lm-none" style={{ top: mid - 19 }}>Nothing downstream</span>}
     </div>
   );
@@ -538,15 +572,18 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const people = Array.from(new Set(readers.map((r) => String(r.user_name))));
   const flaggedN = Object.values(B).filter((c) => !!(c.status_counts && (c.status_counts.CRITICAL || c.status_counts.WARN))).length;
 
+  const crit = Object.values(B).some((c) => !!(c.status_counts && c.status_counts.CRITICAL));
+  const toChecks = () => { const el = document.getElementById("pf-checks"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const lede = (
-    <>
-      {`${short(t.id)} is a ${kindWord}${owner ? ` owned by ${owner}` : ""}. `}
-      {isTable || oa ? `${plural(reads, "read")} and ${plural(writes, "write")} in the last ${days} days` : "No reads or writes are recorded for it"}
-      {lastAt ? `, last active ${day(lastAt)}` : ""}
-      {people.length ? `, by ${plural(people.length, "user")}` : ""}.
-      {asProc.length ? ` As a procedure it touched ${plural(new Set(asProc.map((r) => r.table_fqn)).size, "table")}.` : ""}
-      {flaggedN ? ` ${plural(flaggedN, "check")} flag it.` : " No check flags it."}
-    </>
+    <ul className="pf-lede">
+      <li>{`A ${kindWord}${owner ? `, owned by ${owner}` : ""}`}</li>
+      <li>{isTable || oa ? `${plural(reads, "read")} and ${plural(writes, "write")} in the last ${days} days${people.length ? `, by ${plural(people.length, "user")}` : ""}` : "No reads or writes recorded for it"}</li>
+      {lastAt && <li>{`Last active ${day(lastAt)}`}</li>}
+      {asProc.length > 0 && <li>{`As a procedure it touched ${plural(new Set(asProc.map((r) => r.table_fqn)).size, "table")}`}</li>}
+      <li>{flaggedN
+        ? <button type="button" className={`pf-flag ${crit ? "crit" : "warn"}`} onClick={toChecks}>{`${plural(flaggedN, "check")} flag it ↓`}</button>
+        : <span className="pf-flag ok">No check flags it</span>}</li>
+    </ul>
   );
   // Active, Time Travel, Fail-safe and clone bytes (from this export on): what the storage is made of.
   const split: Part[] | null = act && act.active_gb != null && act.time_travel_gb != null
@@ -745,8 +782,8 @@ function shapeParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, day
   return { lede, body };
 }
 
-function tagParts(t: Target, rowsOf: RowsOf, days: number, shapes: Map<string, ShapeInfo> | null, open: Open) {
-  const list = shapes ? Array.from(shapes.values()).filter((s) => s.main_query_tag === t.id) : [];
+function tagParts(t: Target, rowsOf: RowsOf, days: number, tagShapes: ShapeInfo[] | null, shapes: Map<string, ShapeInfo> | null, open: Open) {
+  const list = tagShapes || [];
   const usd = list.reduce((s, x) => s + num((x as Row).est_usd_list_disc ?? x.est_usd_list), 0);
   const runs = list.reduce((s, x) => s + num(x.runs), 0);
   const daily = new Map<string, number>();
