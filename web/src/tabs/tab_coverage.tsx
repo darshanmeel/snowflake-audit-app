@@ -366,7 +366,7 @@ export const CV_CAUSE: Record<string, string> = {
   view_missing: "not available in this account",
   timeout: "timed out",
   edition_too_low: "needs a higher Snowflake edition",
-  deep_check: "a deep check (export with --deep)",
+  deep_check: "a deep check (export without --standard)",
   unknown: "failed",
 };
 

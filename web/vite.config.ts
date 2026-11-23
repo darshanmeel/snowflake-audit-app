@@ -42,6 +42,6 @@ export default defineConfig({
   plugins: [react(), sourceHashFile()],
   base: "/",
   build: { outDir: "../app/web/dist", emptyOutDir: true, sourcemap: false, chunkSizeWarningLimit: 2000 },
-  server: { proxy: { "/api": "http://127.0.0.1:8000" } },
+  server: { proxy: { "/api": "http://127.0.0.1:8010" } },
   test: { environment: "jsdom", globals: true, setupFiles: ["./src/test/setup.ts"] },
 });

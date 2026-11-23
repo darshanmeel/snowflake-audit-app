@@ -60,10 +60,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--resume", nargs="?", const="", default=None, metavar="STAMP",
                     help="carry on a stopped export: the latest, or the one named")
     ap.add_argument("--rerun", nargs="*", default=None, metavar="CHECK",
-                    help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest; with --deep, also the deep checks a standard export left out")
-    ap.add_argument("--deep", action="store_true",
-                    help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
-    ap.add_argument("--port", type=int, default=None, help="app port (8000, or the next free one)")
+                    help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest; with deep (the default), also the deep checks a standard export left out")
+    ap.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
+    ap.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    ap.add_argument("--port", type=int, default=None, help="app port (8010, or the next free one)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser")
     ap.add_argument(INNER, action="store_true", help=argparse.SUPPRESS)
     return ap.parse_args(argv)
@@ -366,8 +366,7 @@ def export(args: argparse.Namespace) -> int:
         cmd += ["--resume", pick_resume(args.resume)]
     if args.workers:
         cmd += ["--workers", str(args.workers)]
-    if args.deep:
-        cmd.append("--deep")
+    cmd.append("--deep" if args.deep else "--standard")
     if args.timeout_minutes:
         cmd += ["--timeout-minutes", str(args.timeout_minutes)]
     rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "AUDIT_FROM_START": "1"}).returncode
@@ -388,7 +387,7 @@ def run_inside(args: argparse.Namespace) -> int:
             return rc
     else:
         key_passphrase(read_env())  # so Refresh in the app can sign in with an encrypted key
-    port = args.port or int(os.environ.get("AUDIT_API_PORT") or 0) or free_port(8000)
+    port = args.port or int(os.environ.get("AUDIT_API_PORT") or 0) or free_port(8010)
     print(f"\nThe app is at http://127.0.0.1:{port}/  (Ctrl+C stops it)", flush=True)
     if not args.no_browser:
         threading.Thread(target=open_when_up, args=(port,), daemon=True).start()

@@ -1093,7 +1093,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             raise ExportConfigError(f"no Snowflake check for: {unknown}")
         checks = {q: checks[q] for q in only}
     # A standard export leaves the deep checks out (role hierarchy, tags and sensitive data, lineage,
-    # who reads what); --deep, or naming checks with --only, runs them.
+    # who reads what); --standard leaves them out, and naming checks with --only, runs them.
     skip_deep = not deep and not only
     thresholds = app_config.load_thresholds()
     plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
@@ -1213,7 +1213,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 entry = {"status": "not_assessed", "exported_rows": None, "truncated": False,
                          "truncated_windows": [], "columns": None, "not_assessed_rows": None,
                          "not_assessed_reason": "deep_check", "cause": "deep_check", "unreadable": [],
-                         "error": "deep_check: a deep check; export with --deep to run it",
+                         "error": "deep_check: a deep check; this export ran with --standard",
                          "duration_s": 0.0, "domain": _domain(qid, text)}
             elif too_low:
                 # Not run: the account's edition lacks the feature, and a grant changes nothing.
@@ -1542,8 +1542,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", required=True, type=Path, help="results folder, outside the repo")
     p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
-    p.add_argument("--deep", action="store_true",
-                   help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
+    p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
+    p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
     p.add_argument("--all-windows", action="store_true",
                    help="also run the shorter windows (7 and 30 days), one run each: slower, every window button filled")
     p.add_argument("--credit-price", type=float, help="USD per credit when the org billing view is not readable")

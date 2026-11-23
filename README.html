@@ -60,7 +60,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 <h1>See where every Snowflake credit goes, and what to fix first.</h1>
 <p class="lead">One export reads your account's own usage views. A local app turns them into the bill, the waste, the failures and the risks, priced at your rate, with the object to change and the fix next to each finding.</p>
 <div class="chips">
-  <span class="chip"><b>310</b> checks</span>
+  <span class="chip"><b>313</b> checks</span>
   <span class="chip"><b>Read-only</b>: SELECT and SHOW, nothing else</span>
   <span class="chip"><b>Local</b>: your data never leaves your laptop</span>
   <span class="chip"><b>Zero config</b>: any Snowflake account</span>
@@ -82,7 +82,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 
 <h2 id="how">How it works</h2>
 <div class="steps">
-  <div class="step"><h3>Export</h3><p>A read-only role runs 310 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
+  <div class="step"><h3>Export</h3><p>A read-only role runs 313 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
   <div class="step"><h3>Load</h3><p>The results load into a local DuckDB file. Nothing is sent anywhere. A zip of the export can be moved to another machine and loaded there.</p></div>
   <div class="step"><h3>Explore</h3><p>Open the app in a browser. Start on Overview, then Fix these first, then drill into any area, warehouse, task, table or user.</p></div>
 </div>
@@ -170,7 +170,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
   <div class="step"><h3>Write <code>.env</code></h3><p>Copy <code>.env.example</code> to <code>.env</code> in the app's folder and fill in <code>SNOWFLAKE_ACCOUNT</code>, <code>SNOWFLAKE_USER</code>, <code>SNOWFLAKE_ROLE</code>, <code>SNOWFLAKE_WAREHOUSE</code> and either <code>SNOWFLAKE_PRIVATE_KEY_FILE</code> (key pair) or nothing (browser sign-in). Behind PrivateLink, add <code>SNOWFLAKE_HOST</code>.</p></div>
   <div class="step"><h3>Export and load</h3><p>Reads <code>.env</code> and never asks a question. Under an hour on a large account.</p><pre>python -m pip install -r requirements.txt
 python tools/first_run.py --windows 30 --workers 4</pre></div>
-  <div class="step"><h3>Open the app</h3><pre>python -m app.api</pre><p>Then open <code>http://127.0.0.1:8000</code>. Add <code>--deep</code> to step 2 for the role hierarchy, tags, lineage and who reads what.</p></div>
+  <div class="step"><h3>Open the app</h3><pre>python -m app.api</pre><p>Then open <code>http://127.0.0.1:8010</code> (<code>--port N</code> for another). Step 2 runs the deep checks too (role hierarchy, tags, lineage, who reads what); <code>--standard</code> leaves them out.</p></div>
 </div>
 <p class="sub">No Snowflake access to hand? <code>python tools/build_demo_db.py</code> builds the demo account these screens come from. The full setup, the grants and every option are in <a href="README.md">README.md</a>.</p>
 

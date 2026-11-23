@@ -5,7 +5,7 @@ wasted, and how warehouses, queries, tasks, loading, storage, AI and access are 
 
 For a one-page tour of why to use it and what every tab shows, open [README.html](README.html).
 
-It runs 310 SQL checks on `SNOWFLAKE.ACCOUNT_USAGE` (and `ORGANIZATION_USAGE`, where you can read
+It runs 313 SQL checks on `SNOWFLAKE.ACCOUNT_USAGE` (and `ORGANIZATION_USAGE`, where you can read
 it) through one small warehouse. The results are saved in a local DuckDB file, and a web app on
 your own machine shows them. The audit writes nothing to Snowflake: the checks are `SELECT`, `WITH`
 and `SHOW` only. Only the export (and Refresh in the app) queries Snowflake; browsing the app does
@@ -52,8 +52,8 @@ yourself") let you check the figures on your own account.
 It runs only `SELECT`, `WITH` and `SHOW`, so nothing in Snowflake changes, and the results stay on
 your machine. Any role works: whatever it can't read shows as "the role can't see it", never as
 zero. To get fresh data later, run `python start.py --refresh`; add `--windows 30` or
-`--windows 90` for more days (the 30- and 90-day views show only what was exported). Add `--deep`
-for the access and data-governance checks (role hierarchy, tags, lineage, who reads what), and
+`--windows 90` for more days (the 30- and 90-day views show only what was exported). Every run includes the deep access and
+data-governance checks (role hierarchy, tags, lineage, who reads what); `--standard` leaves them out. Add
 `--timeout-minutes 15` on a busy account where some checks time out. If an export stops part way,
 `python start.py --resume` carries on from the last finished check, and `--rerun` runs only the
 checks that failed or timed out. The answers are saved in
@@ -217,7 +217,7 @@ GRANT ROLE AUDIT_ROLE TO USER AUDIT_USER;
 -- The ACCOUNT_USAGE views: all of them.
 GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE AUDIT_ROLE;
 -- Or, when IMPORTED PRIVILEGES is hard to get approved, these four read-only database roles instead.
--- They open 261 of the 310 checks, and 20 more with an organization role below; the rest read "the role can't see it" (the task checks need
+-- They open 264 of the 313 checks, and 20 more with an organization role below; the rest read "the role can't see it" (the task checks need
 -- TASK_VERSIONS, which none of the four opens).
 --   GRANT DATABASE ROLE SNOWFLAKE.USAGE_VIEWER      TO ROLE AUDIT_ROLE;  -- cost and usage
 --   GRANT DATABASE ROLE SNOWFLAKE.OBJECT_VIEWER     TO ROLE AUDIT_ROLE;  -- tables and objects
@@ -280,15 +280,15 @@ GRANT APPLICATION ROLE SNOWFLAKE.DATA_QUALITY_MONITORING_VIEWER TO ROLE AUDIT_RO
 A check reads one or more sources. If the role cannot read any one of them, the check is skipped.
 In the app it reads "–, the role can't see it", with the view or SHOW command it needed. It never
 shows $0 or "nothing found". The role counts come from the check headers and Snowflake's table of
-roles per view, at 310 checks. A check can need more than one grant, so they overlap.
+roles per view, at 313 checks. A check can need more than one grant, so they overlap.
 
 | Grant | What it opens | Without it you won't see |
 |---|---|---|
 | `USAGE` on a warehouse | Runs the export | Nothing: no statement can run. |
 | `IMPORTED PRIVILEGES` on the `SNOWFLAKE` database | Every `ACCOUNT_USAGE` view, plus the reader-account and listing views | Almost everything. Only 24 checks read nothing from the `SNOWFLAKE` database (they use SHOW, the organization views or the Trust Center). |
-| **Or** the four database roles below, instead of `IMPORTED PRIVILEGES` | 281 of the 310 checks (261 without the organization checks, which need an organization role either way) | The 28 checks in the "None of the four" row, and the data quality expectations check. 5 of these 29 still show results through a fallback. |
-| `SNOWFLAKE.USAGE_VIEWER` | 174 checks: credits and metering, spend by service, warehouse metering and load, storage, serverless features, AI and Cortex spend, task and pipe runs, data transfer | Overview spend, most of Cost, Warehouses, Serverless features, Storage, AI & apps, and the run history in Tasks & pipelines and Data loading. |
-| `SNOWFLAKE.GOVERNANCE_VIEWER` | 144 checks: query history, access history, masking and row policies, tags, classification, query insights | Queries, Audit, PII & policies, Activity, Access log, Tags, and the "who spent it" cuts. Query attribution opens with this role or `USAGE_VIEWER`. |
+| **Or** the four database roles below, instead of `IMPORTED PRIVILEGES` | 284 of the 313 checks (264 without the organization checks, which need an organization role either way) | The 28 checks in the "None of the four" row, and the data quality expectations check. 5 of these 29 still show results through a fallback. |
+| `SNOWFLAKE.USAGE_VIEWER` | 176 checks: credits and metering, spend by service, warehouse metering and load, storage, serverless features, AI and Cortex spend, task and pipe runs, data transfer | Overview spend, most of Cost, Warehouses, Serverless features, Storage, AI & apps, and the run history in Tasks & pipelines and Data loading. |
+| `SNOWFLAKE.GOVERNANCE_VIEWER` | 146 checks: query history, access history, masking and row policies, tags, classification, query insights | Queries, Audit, PII & policies, Activity, Access log, Tags, and the "who spent it" cuts. Query attribution opens with this role or `USAGE_VIEWER`. |
 | `SNOWFLAKE.SECURITY_VIEWER` | 91 checks: users, roles, grants, sign-ins, sessions, network policies and rules, secrets, shares | Access (roles, grants, users, MFA, stale users), admin sign-ins in Audit, the network perimeter. Policy references open with this role or `GOVERNANCE_VIEWER`. |
 | `SNOWFLAKE.OBJECT_VIEWER` | 64 checks: tables, schemas, views, stages, pipes, tasks, object dependencies | Storage by table, unused objects, dependencies in Lineage, object inventories. |
 | None of the four: needs `IMPORTED PRIVILEGES` | 28 checks | Ten task checks (task cost, failures, runs per day, run times, failed vs all runs, duration change, skipped overlaps, late starts, no-op runs, warehouse vs serverless, all through `TASK_VERSIONS`). Also serverless features, streaming cost, allocation reconciliation, alert history, query acceleration, lock waits, compute pools, backups, stale stage files, database replication, Cortex Code Desktop, data movement violations, reader accounts, listings and Marketplace. |
@@ -385,16 +385,16 @@ python tools/first_run.py         # last 30 days; add --windows 90 for 90
 python -m app.api
 ```
 
-Then open `http://127.0.0.1:8000/`. Stop the app with Ctrl+C.
+Then open `http://127.0.0.1:8010/`. `python -m app.api --port 8020` picks another port. Stop the app with Ctrl+C.
 
 ### Standard or deep
 
 | Run | What it covers | When |
 |---|---|---|
-| Standard (default) | Cost, waste, compute, queries, pipelines, storage, AI, sharing, and the user and admin security checks | Every run. Each statement stops after 5 minutes. |
-| Deep (`--deep`) | Standard plus 52 deep checks: the full role hierarchy (roles users get through other roles), tags and sensitive data, data quality, lineage, and who reads what (the access log) | An access or data-governance review. It takes longer on accounts with many roles, tags or queries. |
+| Deep (default) | Standard plus the deep checks: the full role hierarchy (roles users get through other roles), tags and sensitive data, data quality, lineage, who reads what (the access log), and the object profile's readers, columns and procedures | Every run. Each statement stops after 5 minutes. It takes longer on accounts with many roles, tags or queries. |
+| Standard (`--standard`) | Cost, waste, compute, queries, pipelines, storage, AI, sharing, and the user and admin security checks | A quick look at cost on a very large account. |
 
-In a standard run the deep checks read "a deep check: export with --deep" in the app, never as
+In a standard run the deep checks read "a deep check: this export ran with --standard" in the app, never as
 clean. The admin checks (MFA, admin holders, stale users, network policy) find admin roles at any
 depth in both runs.
 
@@ -405,19 +405,19 @@ The same flags work on `start.py` and `tools/first_run.py`:
 | Flag | Effect |
 |---|---|
 | `--windows N` | Days of history, run once (default 30 for `first_run.py`, 7 for `start.py`) |
-| `--deep` | Also run the deep checks |
+| `--standard` | Leave the deep checks out (`--deep`, the default, runs them) |
 | `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
 | `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |
 | `--resume [STAMP]` | Carry on an export that was stopped (Ctrl+C, sleep, network): the checks it finished are kept and the rest run, with its own window, deep setting and cut-off. Alone it takes the latest stopped export; `--resume 20261117T162742Z` names another. A failed or timed-out check runs again. |
-| `--rerun [CHECK ...]` | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. `--rerun --deep` adds the deep checks to a standard export the same way, without running the rest again. |
+| `--rerun [CHECK ...]` | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. On a standard export, `--rerun` adds the deep checks the same way, without running the rest again (`--rerun --standard` doesn't). |
 
 `tools/first_run.py` also takes `--all-windows` (run the 7- and 30-day windows too, so every window
 button is filled; slower) and the price flags. `start.py` also takes `--refresh` (export again),
-`--port` and `--no-browser`. For example:
+`--port` (default 8010, or the next free one) and `--no-browser`. For example:
 
 ```
 python start.py --refresh --windows 30 --workers 4 --timeout-minutes 10
-python start.py --refresh --windows 30 --workers 4 --deep
+python start.py --refresh --windows 30 --workers 4 --standard
 ```
 
 Stop the app before you run `first_run.py` again: on Windows the load cannot replace
@@ -445,7 +445,7 @@ faster on the big history views. A few checks always read their own period, such
 active, which scans up to a year of `ACCESS_HISTORY`; on a busy account it can time out, and then reads
 as timed out.
 
-The export prints one line per check (`[12/310] check_id: ok, 34 rows, 1.2s`), so a long run never
+The export prints one line per check (`[12/313] check_id: ok, 34 rows, 1.2s`), so a long run never
 looks hung. Every statement has a time limit (5 minutes; `--statement-timeout SECONDS` on
 `tools/export_results.py` changes it): a statement that hits it is recorded as timed out and the
 export goes on.
@@ -801,7 +801,7 @@ read.
 
 ## What it checks
 
-310 checks, each a SQL file in `app/queries/checks` with a header the app and How it works read:
+313 checks, each a SQL file in `app/queries/checks` with a header the app and How it works read:
 
 | Area | Checks |
 |---|---|
@@ -945,7 +945,7 @@ How export masking works:
 
 The app's data comes from a local HTTP API under `/api`. Every route only reads, except the
 Settings saves (`PUT /api/settings/...`) and `POST /api/refresh`, which starts an export.
-`http://127.0.0.1:8000/docs` lists them all.
+`http://127.0.0.1:8010/docs` lists them all.
 
 ## If something fails
 
@@ -970,7 +970,7 @@ the fix.
 | Spend by tag says the export cut a tag source | The account has more tagged objects than `--max-rows` (50,000). Export again with a higher `--max-rows`. |
 | The app shows old or unexpected data | The first line `python -m app.api` prints names the database it opened. Set `AUDIT_DB` to pick one. |
 | The load says `Out of Memory Error` | In `config/settings.local.yml`, lower `load.threads` (e.g. 1) and rerun the load. No new export needed. |
-| Port 8000 is busy | Set `AUDIT_API_PORT`, e.g. `$env:AUDIT_API_PORT=8010` in PowerShell. |
+| Port 8010 is busy | `python -m app.api --port 8020`, `python start.py --port 8020`, or set `AUDIT_API_PORT`. |
 
 ## Repository
 
@@ -1036,7 +1036,7 @@ The UI source is in `web/` (React 18, TypeScript strict, Vite). Changing it need
 
 ```
 cd web && npm ci            # once
-npm run dev                 # dev server on :5173, /api proxied to the app on :8000
+npm run dev                 # dev server on :5173, /api proxied to the app on :8010
 npx tsc --noEmit            # type check
 npx vitest run              # UI tests
 npm run build               # writes app/web/dist

@@ -63,7 +63,7 @@ def _load(account_id: str | None) -> dict:
         except duckdb.Error:
             activity = {}
     except (duckdb.Error, OSError):
-        raise HTTPException(503, "No grant links in this export: sf_acc_grant_links is a deep check, so export with --deep.")
+        raise HTTPException(503, "No grant links in this export: sf_acc_grant_links is a deep check, so export again without --standard.")
     g = {"account_id": acct, "accounts": accounts, "users": {}, "user_roles": {}, "children": {}, "parents": {},
          "grants": {}, "holders": {}, "kinds": {}, "activity": activity}
     for kind, grantee, gkind, name, on, priv, opt, utype, disabled, login, default in rows:

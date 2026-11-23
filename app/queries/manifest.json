@@ -13948,6 +13948,172 @@
       "sql_url": "app/queries/checks/sf_query_result_cache_misses.sql"
     },
     {
+      "query_id": "sf_query_shape_daily",
+      "title": "Spend and runs per day for the costliest query shapes",
+      "domain": "performance",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "query shapes",
+        "columns": [
+          "query_parameterized_hash"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "top_n",
+          "default": 500,
+          "meaning": "shapes kept, by credits over the window"
+        },
+        {
+          "name": "row_cap",
+          "default": 200000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one query shape on one day and warehouse, for the top_n shapes by credits in the window. runs are the attributed runs that day; credits are compute plus query acceleration, est_usd_list the same at the list price. Days with no run have no row. The profile page of a shape draws its spend per day from it.",
+      "healthy": "n/a - inventory: a daily series for the shape profile, never a finding by itself.",
+      "investigate_if": "n/a - inventory",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_query_shape_names",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_query_shape_daily.sql"
+    },
+    {
+      "query_id": "sf_query_shape_names",
+      "title": "What each query shape is: its query tag, the task that runs it, its type, warehouse and user",
+      "domain": "performance",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "query shapes",
+        "columns": [
+          "query_parameterized_hash"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "top_n",
+          "default": 100000,
+          "meaning": "shapes kept, costliest first then most runs"
+        },
+        {
+          "name": "row_cap",
+          "default": 100000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one query shape (query_parameterized_hash: the same statement with other literal values). It names the shape without its SQL text: main_query_tag is the QUERY_TAG most of its runs carried and tagged_runs how many carried one; task_full_name is the task whose runs had this shape most often (task_runs of them); query_type, warehouse_name and user_name are the most common of each. runs counts every run in QUERY_HISTORY; credits are QUERY_ATTRIBUTION_HISTORY compute plus query acceleration, est_usd_list the same at the list price. The app reads a name from the tag first, then the task, then the table it writes or reads (sf_query_shape_objects), else a description.",
+      "healthy": "n/a - inventory: names for the shapes other checks list, never a finding by itself.",
+      "investigate_if": "n/a - inventory. Many costly shapes with no tag and no task are hard to charge back.",
+      "actions": [
+        "set QUERY_TAG in dbt (query_tag) and in each BI connection, so every shape names its job (config)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_query_shape_objects",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_query_shape_names.sql"
+    },
+    {
+      "query_id": "sf_query_shape_objects",
+      "title": "The table each query shape writes and reads most",
+      "domain": "performance",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "query shapes",
+        "columns": [
+          "query_parameterized_hash"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 200000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one query shape (query_parameterized_hash). main_written_object is the table or other object its runs changed most often, main_read_object the one they read most (base objects, so a read through a view names the table under it); objects_written and objects_read count the distinct ones. The app names a shape with no query tag or task after these: \"MERGE into ORDERS\".",
+      "healthy": "n/a - inventory: names for the shapes other checks list, never a finding by itself.",
+      "investigate_if": "n/a - inventory",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_query_shape_names",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_query_shape_objects.sql"
+    },
+    {
       "query_id": "sf_use_query_profile",
       "title": "How the queries on each busy table and of each busy user run: count, time, scan and spill",
       "domain": "performance",

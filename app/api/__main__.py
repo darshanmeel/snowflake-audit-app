@@ -1,8 +1,9 @@
-"""python -m app.api -- runs the FastAPI app with uvicorn on 127.0.0.1:8000 (override with
-AUDIT_API_HOST / AUDIT_API_PORT). Requires AUDIT_DB to point at a built DuckDB, e.g.
+"""python -m app.api [--port N] -- runs the FastAPI app with uvicorn on 127.0.0.1:8010 (override with
+--port, or AUDIT_API_HOST / AUDIT_API_PORT). Requires AUDIT_DB to point at a built DuckDB, e.g.
 AUDIT_DB=tests/db_audit_test.duckdb for the test fixture."""
 from __future__ import annotations
 
+import argparse
 import os
 import threading
 
@@ -25,8 +26,10 @@ def _warm() -> None:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(prog="python -m app.api")
+    ap.add_argument("--port", type=int, default=None, help="port (default 8010, or AUDIT_API_PORT)")
     host = os.environ.get("AUDIT_API_HOST", "127.0.0.1")
-    port = int(os.environ.get("AUDIT_API_PORT", "8000"))
+    port = ap.parse_args().port or int(os.environ.get("AUDIT_API_PORT", "8010"))
     print(f"database: {app_core_data._db_path()}")
     # "localhost" tries IPv6 first on Windows and waits ~0.2 s per connection before falling back.
     print(f"open http://{'127.0.0.1' if host in ('127.0.0.1', 'localhost') else host}:{port}")

@@ -701,11 +701,11 @@ class World:
         return row
 
     def synthetic_query(self, query_id, wh_name, start, seconds, role, qtype, status="SUCCESS", db="ANALYTICS_DB",
-                        schema_name="MARTS"):
+                        schema_name="MARTS", qhash=None):
         """A statement run by the system for a task or a dynamic table, so history views can join to it."""
         w = self.wh_by_name[wh_name]
         ms = int(seconds * 1000)
-        qhash = f"hsys{w['id']}" if self.demo else "hsys"   # the demo keeps one statement shape per warehouse
+        qhash = qhash or (f"hsys{w['id']}" if self.demo else "hsys")   # the demo keeps one statement shape per warehouse
         row = dict(
             query_id=query_id, query_text=f"{qtype.lower()} 1", database_id=self.dbs[db], database_name=db,
             schema_id=self.schema_id[(db, schema_name)], schema_name=schema_name, query_type=qtype,
@@ -1009,7 +1009,7 @@ class World:
                     if wh and st in ("SUCCEEDED", "FAILED"):
                         self.synthetic_query(f"01t-{run_id}", wh, when + dt.timedelta(seconds=1), dur, owner,
                                              "CALL" if name == "T_BUILD_MARTS" else "INSERT", db=db,
-                                             schema_name=sch)
+                                             schema_name=sch, qhash=f"htask-{name}")
                     self.au("TASK_HISTORY", dict(
                         name=name, condition_text="SYSTEM$STREAM_HAS_DATA('S')" if name == "T_BUILD_MARTS" and st == "SKIPPED" else None,
                         schema_name=sch, task_schema_id=self.schema_id[(db, sch)], database_name=db,

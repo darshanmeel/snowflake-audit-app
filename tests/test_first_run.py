@@ -1,6 +1,6 @@
 """Tests for tools/first_run.py: the wrapper that chains tools/export_results.py ->
 tools/load_results.py into one command, so the documented first-run flow is
-"python tools/first_run.py" then "python -m app.api" (open http://127.0.0.1:8000/) instead of
+"python tools/first_run.py" then "python -m app.api" (open http://127.0.0.1:8010/) instead of
 two separate commands (README.md).
 
 The subprocess layer is fully faked: tools/first_run.py's main() takes an injectable `run`

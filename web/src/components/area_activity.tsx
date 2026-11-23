@@ -147,7 +147,7 @@ function UnusedScopes({ level, scopes, da, cost, la }: { level: "database" | "sc
         if (!unused.length) return okNote(`Every ${level} had a read, write or DDL in the window.`);
         return (
           <>
-            <div className="chart-note-oneline">{`${fmtInt(unused.length)} of ${plural(scopes.length, level)} unused: ${fmtSize(gb)}${priced ? `, ${fmtMoney(stor, 0)} a month of storage` : ""}.${dated ? "" : " When each was last used before the window needs a deep export (--deep) from this version."}`}</div>
+            <div className="chart-note-oneline">{`${fmtInt(unused.length)} of ${plural(scopes.length, level)} unused: ${fmtSize(gb)}${priced ? `, ${fmtMoney(stor, 0)} a month of storage` : ""}.${dated ? "" : " When each was last used before the window needs a deep export (the default) from this version."}`}</div>
             <div className="act-db-pick">
               <div className="ws-actions" role="group" aria-label="Order by">
                 {([["oldest", "Oldest use"], ["size", "Size"], ["cost", "Cost"]] as const).map(([k, w]) => (

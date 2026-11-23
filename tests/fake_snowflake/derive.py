@@ -21,6 +21,7 @@ STORAGE_SERVICES = ("STORAGE", "STORAGE_READER")
 
 def finalize(w, storage_price_tb_month: float, account_locator: str) -> None:
     _query_timings(w)
+    _task_query_hashes(w)
     _metered_query_hours(w)
     _serverless_daily(w)
     _storage_views(w, account_locator)
@@ -29,6 +30,16 @@ def finalize(w, storage_price_tb_month: float, account_locator: str) -> None:
     _invoice_compute(w)
     _invoice_storage(w, storage_price_tb_month)
     _values(w)
+
+
+def _task_query_hashes(w) -> None:
+    """A task run carries the hash of the statement it ran, as TASK_HISTORY does."""
+    qh = {r["query_id"]: r for r in _rows(w, "account_usage", "QUERY_HISTORY")}
+    for r in _rows(w, "account_usage", "TASK_HISTORY"):
+        q = qh.get(r.get("query_id"))
+        if q:
+            r.setdefault("query_hash", q.get("query_hash"))
+            r.setdefault("query_parameterized_hash", q.get("query_parameterized_hash"))
 
 
 def _rows(w, schema: str, view: str) -> list[dict]:

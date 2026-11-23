@@ -66,7 +66,7 @@ def _log_or_503(sql: str, params: list) -> list[dict]:
     try:
         return _rows(sql, params)
     except duckdb.Error:
-        raise HTTPException(503, "No access log in this export: sf_use_access_log is a deep check, so export with --deep.")
+        raise HTTPException(503, "No access log in this export: sf_use_access_log is a deep check, so export again without --standard.")
 
 
 def _complete_from(table: str, bucket: str) -> str | None:
@@ -383,7 +383,7 @@ def get_apps(window: int = 30, app: str = "") -> dict:
                      f"WHERE app_name IS NOT NULL AND usage_date >= ? AND usage_date < ? GROUP BY 1 ORDER BY users DESC, runs DESC",
                      [start, end])
     except duckdb.Error:
-        raise HTTPException(503, "No Streamlit app log in this export: sf_use_streamlit_access is a deep check, so export with --deep.")
+        raise HTTPException(503, "No Streamlit app log in this export: sf_use_streamlit_access is a deep check, so export again without --standard.")
     try:  # shared apps nobody opened in the window still list
         shared = [r["app_name"] for r in _rows(f"SELECT DISTINCT app_name FROM {SHARES}", [])]
     except duckdb.Error:
@@ -624,7 +624,7 @@ def get_tags() -> dict:
         rows = _rows(f"SELECT tag_fqn, tag_value, COUNT(*) AS objects, SUM(column_count) AS columns, "
                      f"LISTAGG(DISTINCT level, ', ') AS levels FROM {TAGS} GROUP BY 1, 2 ORDER BY 1, 2", [])
     except duckdb.Error:
-        raise HTTPException(503, "No tag inventory in this export: sf_gov_tag_objects is a deep check, so export with --deep.")
+        raise HTTPException(503, "No tag inventory in this export: sf_gov_tag_objects is a deep check, so export again without --standard.")
     return {"tags": rows}
 
 
@@ -635,7 +635,7 @@ def get_tag(tag: str, value: str | None = None, window: int = 30) -> dict:
                      f"apply_method FROM {TAGS} WHERE tag_fqn = ? AND (? IS NULL OR tag_value = ?) "
                      f"ORDER BY database_name, schema_name, table_name", [tag, value, value])
     except duckdb.Error:
-        raise HTTPException(503, "No tag inventory in this export: sf_gov_tag_objects is a deep check, so export with --deep.")
+        raise HTTPException(503, "No tag inventory in this export: sf_gov_tag_objects is a deep check, so export again without --standard.")
     start, end = _range(window)
     try:
         g = explorer._load(None)

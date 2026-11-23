@@ -1568,7 +1568,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             if not deep and not only and meta.get("tier") == "deep":
                 # left out of a standard export on purpose: role hierarchy, tags, lineage, who reads what
                 findings[qid] = _skipped("deep_check", "deep_check",
-                                         "deep_check: a deep check; export with --deep to run it", meta["domain"])
+                                         "deep_check: a deep check; this export ran with --standard", meta["domain"])
             elif below_enterprise and meta["needs_enterprise"]:
                 findings[qid] = _skipped("edition_too_low", "edition_too_low",
                                          f"edition_too_low: needs Enterprise Edition or higher; this account is "
@@ -1736,8 +1736,8 @@ def main(argv=None) -> int:
     p.add_argument("--out", type=Path, default=Path("sf-audit-out"), help="output folder (default sf-audit-out)")
     p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
     p.add_argument("--all-windows", action="store_true", help="also run the shorter windows (7 and 30 days): slower")
-    p.add_argument("--deep", action="store_true",
-                   help="also run the deep checks: role hierarchy, tags and sensitive data, lineage, who reads what")
+    p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
+    p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
     p.add_argument("--credit-price", type=float, help="USD per credit, when the org billing view is not readable")
     p.add_argument("--ai-credit-price", type=float, help="USD per AI credit (Cortex, Copilot), same")
     p.add_argument("--use-fallbacks", action="store_true",

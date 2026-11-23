@@ -30,7 +30,7 @@ def _rows_or_503(sql: str, params: list, what: str, query_id: str) -> list[dict]
         return access_log._rows(sql, params)
     except duckdb.Error:
         spec = next((s for s in registry.load_registry() if s.query_id == query_id), None)
-        how = "it is a deep check, so export with --deep" if spec and spec.tier == "deep" else "export again"
+        how = "it is a deep check, so export again without --standard" if spec and spec.tier == "deep" else "export again"
         raise HTTPException(503, f"No {what} in this export ({query_id}): {how}.")
 
 
@@ -149,9 +149,9 @@ def get_clear_text(window: int = 30) -> dict:
 def get_reach() -> dict:
     ex, g = _exemptions(), _graph()
     if not ex:
-        raise HTTPException(503, "No policy exemptions in this export: sf_secx_policy_body_exemptions is a deep check, so export with --deep.")
+        raise HTTPException(503, "No policy exemptions in this export: sf_secx_policy_body_exemptions is a deep check, so export again without --standard.")
     if g is None:
-        raise HTTPException(503, "No grant links in this export: sf_acc_grant_links is a deep check, so export with --deep.")
+        raise HTTPException(503, "No grant links in this export: sf_acc_grant_links is a deep check, so export again without --standard.")
     mask = identity.masking_enabled()
     every = sorted(explorer._who(u, mask) for u in g["users"])
     policies = {}

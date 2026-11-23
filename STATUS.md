@@ -5,7 +5,7 @@ Last updated 23 Nov 2026.
 ## Where it stands
 The POC is feature-complete and on `main`. It has run on one small live trial account (3 days of use) and on the fake and demo accounts.
 
-- **Checks:** 307 in `app/queries/checks` (52 deep checks run only with `--deep`), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
+- **Checks:** 313 in `app/queries/checks` (56 deep checks, run by default; `--standard` leaves them out), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
 - **Role hierarchy on large accounts (23 Nov 2026):** `common/sf_sec_user_roles.sql` no longer walks every path (it ran 14+ min on a large `--deep` export and 19 checks timed out behind it); it squares the reach with one row per role pair, the way the Access Explorer counts reach without listing paths. Nine checks that only need the admin roles moved to `sf_sec_admin_user_roles`; `sf_gov_unused_object_grants` reads ACCESS_HISTORY once and only for granted objects; `sf_acc_sensitive_reach` and `sf_acc_readonly_roles_write` cut grants before the walk. Same rows on the fake and demo accounts; `example_path` is now a shortest path. Not yet rerun live.
 - **Heaviest tables:** Activity › Tables ranks tables by query time, partitions read, full scans or spill (`sf_use_table_heaviest`, from TABLE_QUERY_PRUNING_HISTORY plus QUERY_HISTORY spill by statement shape). Browser-checked on the test DB; not yet run live.
 - **Your own copies:** settings `sources:` (and the kit's `--source`) swaps `SNOWFLAKE.<schema>.<view>` for a customer copy in every statement the export runs, the probe included (`app/core/config.py` `apply_sources`). Not yet run live.

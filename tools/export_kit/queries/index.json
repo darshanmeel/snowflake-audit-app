@@ -3664,6 +3664,50 @@
    },
    "needs_enterprise": false
   },
+  "sf_query_shape_daily": {
+   "domain": "performance",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+   ],
+   "params": {
+    "top_n": 500,
+    "row_cap": 200000
+   },
+   "needs_enterprise": false
+  },
+  "sf_query_shape_names": {
+   "domain": "performance",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+    "ACCOUNT_USAGE.TASK_HISTORY"
+   ],
+   "params": {
+    "top_n": 100000,
+    "row_cap": 100000
+   },
+   "needs_enterprise": false
+  },
+  "sf_query_shape_objects": {
+   "domain": "performance",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+   ],
+   "params": {
+    "row_cap": 200000
+   },
+   "needs_enterprise": true
+  },
   "sf_repl_group_health": {
    "domain": "jobs_pipelines",
    "tier": "standard",
@@ -6238,5 +6282,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "5a46a6fb2b183fcd27db6daa7c1e4fa305b3b48533a81dda9826493681a3da61"
+ "queries_sha256": "649cf5bf9018da6795e75a22e5d310e6e7f7160dde3c07455817d37ba2aca825"
 }

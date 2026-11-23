@@ -10,7 +10,7 @@ Runs, in order:
 
 streaming each step's own output live and stopping at the first step that fails, with a message
 naming the step. On success it ends by printing the command to open the app (python -m app.api)
-and the URL, http://127.0.0.1:8000/.
+and the URL, http://127.0.0.1:8010/.
 
 Credentials: this script never accepts a credential argument, never prints one and never reads
 one. tools/export_results.py alone loads them (the SNOWFLAKE_* environment variables, or the
@@ -48,7 +48,7 @@ except (AttributeError, ValueError):
     pass
 
 APP_CMD = "python -m app.api"
-APP_URL = "http://127.0.0.1:8000/"
+APP_URL = "http://127.0.0.1:8010/"
 
 # Any option string containing one of these substrings would let a credential be passed on the
 # command line (and end up in shell history or a CI log). Checked at parser-construction time.
@@ -90,8 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="cancel any one statement after N minutes (default 5; 10 or 15 for a large account)",
     )
     ap.add_argument(
-        "--deep", action="store_true",
-        help="also run the deep checks (role hierarchy, tags, lineage, who reads what), passed to tools/export_results.py",
+        "--deep", action="store_true", default=True,
+        help="run the deep checks too (role hierarchy, tags, lineage, who reads what; the default), passed to tools/export_results.py",
+    )
+    ap.add_argument(
+        "--standard", dest="deep", action="store_false",
+        help="leave the deep checks out, passed to tools/export_results.py: faster on a large account",
     )
     ap.add_argument(
         "--all-windows", action="store_true",
@@ -146,8 +150,7 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
         cmd += ["--workers", str(args.workers)]
     if args.all_windows:
         cmd.append("--all-windows")
-    if args.deep:
-        cmd.append("--deep")
+    cmd.append("--deep" if args.deep else "--standard")
     if args.timeout_minutes:
         cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
     if getattr(args, "resume", None):
