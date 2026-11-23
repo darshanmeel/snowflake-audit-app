@@ -625,6 +625,7 @@ export function checkUnderFloor(floor: Floor | null | undefined, rowsTotal: numb
 // assessed) or any other refusal shows the server's own one-line reason next to the button.
 export interface RowsCsvButtonProps {
   queryId: string;
+  match?: string[] | null;
   windowDays: number;
   accountIds: string[] | null | undefined;
   statuses?: string[] | null;
@@ -633,12 +634,12 @@ export interface RowsCsvButtonProps {
   label?: string;
 }
 
-export function RowsCsvButton({ queryId, windowDays, accountIds, statuses, taskId, className, label }: RowsCsvButtonProps) {
+export function RowsCsvButton({ queryId, windowDays, accountIds, statuses, taskId, className, label, match }: RowsCsvButtonProps) {
   const [state, setState] = React.useState<{ busy: boolean; note: string | null; error: string | null }>({ busy: false, note: null, error: null });
   const click = (e?: React.MouseEvent) => {
     if (e) { e.stopPropagation(); e.preventDefault(); }
     setState({ busy: true, note: null, error: null });
-    Api.downloadFindingCsv(queryId, windowDays, accountIds, statuses, taskId)
+    Api.downloadFindingCsv(queryId, windowDays, accountIds, statuses, taskId, match)
       .then((r: any) => setState({
         busy: false, error: null,
         note: r.truncated ? `Capped: ${fmtInt(r.rows)} of ${fmtInt(r.matching)} rows in the file.` : (r.rows != null ? `${fmtInt(r.rows)} rows saved.` : null),
@@ -1282,13 +1283,15 @@ export function TagScopeLine({ data }: { data: FindingData }) {
 
 export interface FindingDetailProps {
   queryId: string;
+  /** Only the rows where these col:value pairs hold (any of them), fetched so from the server. */
+  match?: string[] | null;
   windowDays: number;
   accountIds: string[] | null | undefined;
   onJumpTo: (queryId: string) => void;
   findingsIndex?: Record<string, Row> | null;
 }
 
-export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findingsIndex }: FindingDetailProps) {
+export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findingsIndex, match }: FindingDetailProps) {
   // Subscribes this component to Names' cache: a name that finishes loading after plan/entitySummary
   // were first computed must re-render, or the verdict line and chart keep showing raw ids.
   useNames();
@@ -1301,7 +1304,7 @@ export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findi
     const setBusy = offset > 0 ? setLoadingMore : setLoading;
     setBusy(true);
     const limit = offset === 0 ? INITIAL_LIMIT : PAGE_SIZE;
-    Api.finding(queryId, windowDays, accountIds, limit, offset)
+    Api.finding(queryId, windowDays, accountIds, limit, offset, undefined, null, match)
       .then((d: FindingData) => {
         setLoadError(null);
         setData((prev) => {
@@ -1316,7 +1319,7 @@ export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findi
       .finally(() => setBusy(false));
     // Api.finding reads the module-level tag and owner filters, not props: they are dependencies so
     // "Load more" never appends rows fetched under a new filter onto a page fetched under the old.
-  }, [queryId, windowDays, JSON.stringify(accountIds), Api.tagFilterKey(), Api.ownerFilterKey(), Api.dimFilterKey()]);
+  }, [queryId, windowDays, JSON.stringify(accountIds), Api.tagFilterKey(), Api.ownerFilterKey(), Api.dimFilterKey(), JSON.stringify(match || null)]);
 
   React.useEffect(() => {
     let live = true;
@@ -1324,11 +1327,11 @@ export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findi
     setLoading(true);
     (async () => {
       try {
-        const first: FindingData = await Api.finding(queryId, windowDays, accountIds, INITIAL_LIMIT, 0);
+        const first: FindingData = await Api.finding(queryId, windowDays, accountIds, INITIAL_LIMIT, 0, undefined, null, match);
         let rows: Row[] = first.rows || [];
         const want = Math.min(first.rows_total || 0, FULL_FETCH_CAP);
         while (live && first.outcome === "ok_rows" && rows.length < want) {
-          const next: FindingData = await Api.finding(queryId, windowDays, accountIds, INITIAL_LIMIT, rows.length);
+          const next: FindingData = await Api.finding(queryId, windowDays, accountIds, INITIAL_LIMIT, rows.length, undefined, null, match);
           if (!next.rows || !next.rows.length) break;
           rows = rows.concat(next.rows);
         }
@@ -1341,7 +1344,7 @@ export function FindingDetail({ queryId, windowDays, accountIds, onJumpTo, findi
     })();
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryId, windowDays, JSON.stringify(accountIds), Api.tagFilterKey(), Api.ownerFilterKey(), Api.dimFilterKey()]);
+  }, [queryId, windowDays, JSON.stringify(accountIds), Api.tagFilterKey(), Api.ownerFilterKey(), Api.dimFilterKey(), JSON.stringify(match || null)]);
 
   const isOkRows = !!(data && data.outcome === "ok_rows");
   const rawCols: ApiColumn[] = isOkRows ? (data!.columns || []) : [];

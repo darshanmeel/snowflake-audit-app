@@ -90,8 +90,9 @@ export interface CheckDrawerProps {
 
 export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose, findingsIndex, meta, children }: CheckDrawerProps) {
   useNames();
-  // A narrowed drawer filters here, so it must see every row or the one clicked can be past the page.
-  const state = useFindingData(target.id, filters.window, filters.accountIds, 5000, undefined, !!(target.col && target.val != null)) as FetchState<FindingData>;
+  // A narrowed drawer asks the server for that object's rows only (match=col:val), every page of them.
+  const isNarrow = !!(target.col && target.val != null);
+  const state = useFindingData(target.id, filters.window, filters.accountIds, 5000, undefined, isNarrow, isNarrow ? [`${target.col}:${target.val}`] : null) as FetchState<FindingData>;
   const [allRows, setAllRows] = React.useState(false);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
   const key = `${target.id}|${target.col || ""}|${target.val || ""}`;
@@ -215,12 +216,12 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
         </div>
       )}
       <div className="dr-links">
-        {okRows && narrowed && <RowsCsvButton queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds} className="dr-link" label="CSV" />}
+        {okRows && narrowed && <RowsCsvButton queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds} match={[`${target.col}:${target.val}`]} className="dr-link" label="CSV" />}
         {goTo && <button type="button" className="dr-link" onClick={() => goTo({ tab: "guide", focusQueryId: target.id })}>{"How it's worked out →"}</button>}
       </div>
       {okRows && (
         <div className="dr-rows">
-          <FindingDetail queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds}
+          <FindingDetail queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds} match={isNarrow ? [`${target.col}:${target.val}`] : null}
             onJumpTo={(id) => DrawerBus.open({ id })} findingsIndex={findingsIndex} />
         </div>
       )}

@@ -87,7 +87,7 @@ export function useIgnoredFilterSummary() {
 // the cap applies to the flagged subset rather than to the whole unfiltered table. A caller that
 // wants every row regardless of status still passes nothing (the existing default).
 // ---------------------------------------------------------------------------------------------
-export function useFindingData(queryId: string | null | undefined, windowDays: number, accountIds: AccountIds, limit?: number, statuses?: string[] | null, allPages?: boolean) {
+export function useFindingData(queryId: string | null | undefined, windowDays: number, accountIds: AccountIds, limit?: number, statuses?: string[] | null, allPages?: boolean, match?: string[] | null) {
   const lim = limit || 5000;
   const [state, setState] = React.useState<FetchState>({ phase: "loading", outcome: null, data: null, error: null });
   // The tag and owner filters are not arguments (Api.finding reads them itself), so they join the
@@ -99,11 +99,11 @@ export function useFindingData(queryId: string | null | undefined, windowDays: n
     if (!queryId) return undefined;
     const accountActive = !!(accountIds && accountIds.length > 0);
     const tagActive = Api.tagFilterKey() !== "";
-    Api.finding(queryId, windowDays, accountIds, lim, 0, undefined, statuses)
+    Api.finding(queryId, windowDays, accountIds, lim, 0, undefined, statuses, match)
       .then(async (d) => {
         // Past one page only when asked: most panels read a capped list and say so.
         while (allPages && !cancelled && d.rows && d.rows_total > d.rows.length) {
-          const next = await Api.finding(queryId, windowDays, accountIds, lim, d.rows.length, undefined, statuses);
+          const next = await Api.finding(queryId, windowDays, accountIds, lim, d.rows.length, undefined, statuses, match);
           if (!next.rows || !next.rows.length) break;
           d = { ...d, rows: d.rows.concat(next.rows) };
         }

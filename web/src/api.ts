@@ -175,9 +175,9 @@ export function _dimParams() {
 
 // GET /api/finding/{id}/rows.csv (contract 11.6) as a file download. Resolves {filename, rows,
 // matching, truncated}; rejects with the server's plain detail (409 = not assessed, 404 = unknown).
-export async function downloadFindingCsv(queryId: string, window_: number, accountIds: AccountIds, statuses?: string[] | null, taskId?: string | null) {
+export async function downloadFindingCsv(queryId: string, window_: number, accountIds: AccountIds, statuses?: string[] | null, taskId?: string | null, match?: string[] | null) {
   const params = {
-    window: window_, [ACCOUNT_PARAM]: accountIds, status: statuses, job_id: taskId,
+    window: window_, [ACCOUNT_PARAM]: accountIds, status: statuses, job_id: taskId, match: match || undefined,
     ..._tagParams(), ..._ownerParams(), ..._dimParams(),
   };
   const res = await fetch(`/api/finding/${encodeURIComponent(queryId)}/rows.csv${qs(params)}`);

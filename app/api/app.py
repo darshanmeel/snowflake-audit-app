@@ -71,7 +71,8 @@ Routes:
                                          top-N + "other" fold when `top` is given.
     GET /api/finding/{query_id}/rows.csv
                                          every row of a check as CSV (window and every filter applied,
-                                         masking applied, no row cap); 409 when the check is not assessed.
+                                         masking applied, no row cap; match=col:value keeps one object's rows);
+                                         409 when the check is not assessed.
     GET /api/warehouses, /api/databases the pickers for the warehouse and database(+schema) filters,
                                          each entry named "name (id)".
     GET /api/tags/compliance            mandatory-tag compliance: objects missing each required tag and the $
@@ -1290,6 +1291,7 @@ def get_finding_rows_csv(
     tag: list[str] = Query(default=[]),
     owner: str | None = Query(default=None),
     dims: "app_core_data.DimFilter | None" = Depends(dim_scope),
+    match: list[str] = Query(default=[]),
 ) -> Response:
     settings = app_config.load_settings()
     requested_window = _resolve_window(window, settings)
@@ -1300,6 +1302,7 @@ def get_finding_rows_csv(
         outcome = service.load_outcome(
             query_id, requested_window, account_ids or None, env or None, limit=CSV_MAX_ROWS,
             attributes=attributes, job_id=job_id, statuses=status or None, tag=tag_filter, owner=owner, dims=dims,
+            match=[tuple(m.split(":", 1)) for m in match if ":" in m] or None,
         )
     except service.QueryNotFoundError:
         raise HTTPException(404, f"unknown query_id: {query_id!r}")
