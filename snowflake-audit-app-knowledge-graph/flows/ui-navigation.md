@@ -44,7 +44,7 @@ flowchart TD
 | Element | Component | Endpoints |
 |---|---|---|
 | Rail: brand, Lens, grouped pages with one count each, theme | `Rail` `App.tsx:634-652`, `SideNav` `App.tsx:599-631`, `navCountFor` `App.tsx:533-557` | (uses findings and meta) |
-| Open page's sub-tabs nested under its rail entry, each with its critical count; none when the lit entry is itself a sub-tab, and never one the lens lists as its own entry. The page's own sub-tab bar then hides above 900px; print keeps only the open sub-tab | `NavSubtabs` `App.tsx:568-597`, `navSubtabKeys` `lens_nav.ts:84-95`, `subtabRowsFor` `primitives.tsx:421-433`, CSS `c_shell.css:118-120` | (uses findings) |
+| Open page's sub-tabs nested under its rail entry, each with its critical count; none when the lit entry is itself a sub-tab, and never one the lens lists as its own entry. The page's own sub-tab bar then hides above 900px; print keeps only the open sub-tab | `NavSubtabs` `App.tsx:568-597`, `navSubtabKeys` `lens_nav.ts:86-97`, `subtabRowsFor` `primitives.tsx:421-433`, CSS `c_shell.css:118-120` | (uses findings) |
 | Top bar: window, export status, Filters, Copy link, Save as PDF | `TopBar` `App.tsx:496-525` | `/api/meta` |
 | Filters popover: attributes, tag, owner, warehouse/db/schema, accounts | `FiltersControl` `App.tsx:443-493` | `/api/tags` (`api.ts:235`), `/api/rollup` (`tag_picker.tsx:172`), `/api/warehouses`, `/api/databases` (`api.ts:227-228`) |
 | Refresh | `RefreshButton` `App.tsx:280-337` | `GET /api/refresh` (polled every 3 s while running), `POST /api/refresh?days=` (`App.tsx:285-293`, `334`) |
