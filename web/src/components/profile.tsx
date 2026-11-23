@@ -457,7 +457,7 @@ function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty
     return empty ? <Block title="Upstream and downstream" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}><div className="muted">{empty}</div></Block> : null;
   }
   return (
-    <Block title="Upstream and downstream" sub="Left: what it is built from · right: what is built on it or filled from it · solid: in its definition, not a query someone ran · dashed: rows a query wrote from one table into another, in this window only" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span
+    <Block title="Upstream and downstream" sub="One step each way; every step is in Lineage › Explorer · left: what it is built from · right: what is built on it or filled from it · solid: in its definition, not a query someone ran · dashed: rows a query wrote from one table into another, in this window only" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span
       more={<>{[["sf_lin_declared_links", "Declared"], ["sf_lin_copied_links", "Written"]].flatMap(([q, w]) => [["target_fqn", "upstream"], ["source_fqn", "downstream"]].map(([c, side]) => (
         <button key={q + c} type="button" className="pf-link pf-more-link" onClick={() => DrawerBus.open({ id: q, col: c, val: t.id, label: `${w} ${side} of ${short(t.id)}` })}>{`${w} ${side} as rows →`}</button>)))}</>}>
       <LineageMap id={t.id} up={up} down={down} open={open} />
