@@ -46,13 +46,13 @@ yourself") let you check the figures on your own account.
    and warehouse blank to use your defaults. For the private key, give the path to your `.p8` file
    (see "Make the key pair"), or leave it blank to sign in through the browser. It checks the
    sign-in first, in seconds, and asks again if it fails.
-5. Wait for the export. It takes 7 days of history, the fastest setting; a busy account takes
+5. Wait for the export. It takes 30 days of history, the app's own window (`--windows 7` is faster); a busy account takes
    longer, and the terminal shows one line per check as it goes. The app then opens in your browser.
 
 It runs only `SELECT`, `WITH` and `SHOW`, so nothing in Snowflake changes, and the results stay on
 your machine. Any role works: whatever it can't read shows as "the role can't see it", never as
-zero. To get fresh data later, run `python start.py --refresh`; add `--windows 30` or
-`--windows 90` for more days (the 30- and 90-day views show only what was exported). Every run includes the deep access and
+zero. It exports 30 days, the app's own window. To get fresh data later, run `python start.py --refresh`; add
+`--windows 90` for more days or `--windows 7` for a faster first look (the views show only what was exported). Every run includes the deep access and
 data-governance checks (role hierarchy, tags, lineage, who reads what); `--standard` leaves them out. Add
 `--timeout-minutes 15` on a busy account where some checks time out. If an export stops part way,
 `python start.py --resume` carries on from the last finished check, and `--rerun` runs only the
@@ -121,11 +121,11 @@ To run the audit as yourself, with your own login and SSO, leave out the key and
 You need Python 3.11 or newer and nothing else: `start.py` makes `.venv` and runs
 `pip install -r requirements.txt` (the Snowflake connector, DuckDB, pandas, FastAPI) on the first run.
 
-For 30 days, from the unzipped folder:
+From the unzipped folder (30 days by default):
 
 ```
-python start.py --windows 30            # first run; leave the private key blank
-python start.py --refresh --windows 30  # later, for fresh data
+python start.py            # first run; leave the private key blank
+python start.py --refresh  # later, for fresh data
 ```
 
 Or by hand, with these lines in `.env` and the steps in [Set up once](#set-up-once) and [Run](#run):
@@ -404,7 +404,7 @@ The same flags work on `start.py` and `tools/first_run.py`:
 
 | Flag | Effect |
 |---|---|
-| `--windows N` | Days of history, run once (default 30 for `first_run.py`, 7 for `start.py`) |
+| `--windows N` | Days of history, run once (default 30) |
 | `--standard` | Leave the deep checks out (`--deep`, the default, runs them) |
 | `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
 | `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |

@@ -27,7 +27,7 @@ flowchart LR
 | Section | What it describes | Lines |
 |---|---|---|
 | Intro | 313 read-only checks on ACCOUNT_USAGE / ORGANIZATION_USAGE through one small warehouse; results in local DuckDB; only export and Refresh query Snowflake; "needs confirmation" until run on a busy account | 1-29 |
-| Quick start | `python start.py`, 7 days, prompts, `.env`, `--refresh`, `--windows` | 31-57 |
+| Quick start | `python start.py`, 30 days, prompts, `.env`, `--refresh`, `--windows` | 31-57 |
 | What you need | Python 3.11+, a role, a small warehouse (4 workers), key pair / password / browser; probe of every source; Node not needed | 69-86 |
 | Make the key pair | openssl commands, passphrase variant, `RSA_PUBLIC_KEY` | 88-110 |
 | Roles and privileges | who sets up what, the grant script (copied into the kit's `grants.sql`), what each grant opens with check counts, how a missing grant shows | 153-325 |

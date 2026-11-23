@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One command from an unzipped folder to the app in the browser.
 
-    python start.py                 set up, sign in, export 7 days, load, open the app
+    python start.py                 set up, sign in, export 30 days, load, open the app
     python start.py --windows 90    the same with 90 days
     python start.py --refresh       export again even when data is already loaded
     python start.py --workers 4     4 checks at once (browser sign-in: one tab per session, one after another)
@@ -51,7 +51,7 @@ class Stop(Exception):
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="start.py", description=__doc__.splitlines()[0])
-    ap.add_argument("--windows", type=int, default=7, metavar="DAYS", help="days of history to export (7, the fastest)")
+    ap.add_argument("--windows", type=int, default=30, metavar="DAYS", help="days of history to export (30, the app's own window; 7 is the fastest)")
     ap.add_argument("--refresh", action="store_true", help="export again even when data is already loaded")
     ap.add_argument("--workers", type=int, default=None, metavar="N",
                     help="checks run at once (default 4, or 1 with browser sign-in; each session signs in once)")
