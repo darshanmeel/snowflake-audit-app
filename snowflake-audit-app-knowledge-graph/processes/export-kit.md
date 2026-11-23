@@ -1,6 +1,6 @@
 # Export kit: someone else runs the SQL
 
-`tools/export_kit/` is a standalone copy of the export (one Python file plus every statement as plain `.sql`) that a customer runs on their own machine without the repo; they send back `sf-audit-out.zip`, which `tools/load_results.py` loads like a normal export (README.md:887-911).
+`tools/export_kit/` is a standalone copy of the export (one Python file plus every statement as plain `.sql`) that a customer runs on their own machine without the repo; they send back `sf-audit-out.zip`, which `tools/load_results.py` loads like a normal export (README.md:891-915).
 
 ```mermaid
 sequenceDiagram
@@ -42,7 +42,7 @@ sequenceDiagram
 8. **Ctrl+C** keeps what ran, marks the rest `failed` "not run: the export was stopped ...", skips remaining tag sources and dims, and still writes `manifest.json` (`stopped_early: true`) and `report.md` (tools/export_kit/run_export.py:1559-1564, 1601-1607, 1638-1644, 1659, 1669-1670, 1683-1684, 1720; report line 1252-1253). Test: tests/test_export_kit.py:125-163.
 9. **Timings.** `manifest.timings` holds the wall time (one worker); report.md's Timings section lists the timeouts and the 20 slowest checks (tools/export_kit/run_export.py:1446-1455, 1485, 1723). The same `run_cost()` (from the shared block) runs last unless the export was stopped, into `manifest.run_cost` and report.md (tools/export_kit/run_export.py:1689-1691, 1722, 1456).
 10. **Output.** Same folder layout and manifest keys as `export_results.py`, masked before the manifest is written, renamed from `.tmp`, then zipped to `<out>.zip` unless `--no-zip` (tools/export_kit/run_export.py:1699-1731, 1778-1780). Test that both write the same: tests/test_export_kit.py:67-88.
-11. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:904; tools/load_results.py:718-736).
+11. **Load.** `python tools/load_results.py sf-audit-out.zip` (README.md:908; tools/load_results.py:718-736).
 
 ## Business rules
 

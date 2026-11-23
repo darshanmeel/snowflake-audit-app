@@ -25,7 +25,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 - `ApPanel` writes `– ` plus the reason for a missing finding, a fetch error, `not_assessed` and `error` (`area_pages.tsx:72-77`).
 - The reason text comes from `notAssessedText`, in this order: not built → the API's `not_assessed.label` (+ `Needs: requires`) → a blocking source ("not readable by the audit role" / "not in this export") → failed or edition/role messages → unpriced aggregate → "Not in this export." (`web/src/components/scope.tsx:21-61`).
 - Tiles: a `NOT_ASSESSED`/`ERROR` band gives value `"-"`, reading `"Not assessed: <why>"` and a Why fact (`overview_tile.tsx:238-247`). `SummaryTile` turns `"-"` into an en dash and hides the unit (`overview_tile.tsx:140-142`, `156`).
-- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:67-75`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:689-711`).
+- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:68-76`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:689-711`).
 - Tests (`web/src/test/honesty.test.tsx:27-49`):
 
 | Input fetch body | Screen text |
@@ -71,7 +71,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 - A partial window shows `30d partial` on the window button (`App.tsx:347-367`) and `"30d: partial, 10 of 30 days"` under the page title (`primitives.tsx:578-588`).
 - Snapshot sub-tabs, where every check has `windowed === false`, say "snapshot at export, <day> — the N-day window does not apply" (`primitives.tsx:786-788`).
 - A window the export never ran is disabled on the window control with the days the export holds; a partial window divides per-day rates by the days it covers and says "previous N days" with N = covered days (`App.tsx:344-357`).
-- A reference list (`refIds`) is never a finding, flagged rows or not: badges, the checks list (`checks_list.tsx:73`) and All findings (`findings_table.tsx:19-24`) agree.
+- A reference list (`refIds`) is never a finding, flagged rows or not: badges, the checks list (`checks_list.tsx:74`) and All findings (`findings_table.tsx:19-24`) agree.
 - A $ figure names the objects the check could not judge (`notJudgedNote`), and a check cut at the export's row cap reads "at least" (`upToWord`, `tab_area.tsx:53-59`; `truncated` on GET /api/findings).
 - A bar chart whose bars cannot tell rows apart (one bar, or all within 2%) prints one line with the names instead (`flatNote`, web/src/components/flat_bars.tsx), in the bar components of cx_a, cx_d and cx_e.
 - A sub-tab whose checks all found nothing or could not run shows one line instead of its tiles and charts; the checks list stays (`emptyTab`, web/src/components/primitives.tsx).

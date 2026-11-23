@@ -42,8 +42,8 @@ flowchart TD
   Body -->|guide| GT[GuideTab<br/>guide.tsx:2824-2870]
   AP --> PI[PageIntro + SubTabs + notes]
   AP --> CT[AreaContent.get area,subtab -> Content]
-  AP --> CL[ChecksList<br/>checks_list.tsx:131]
-  AP --> CD[CheckDrawer<br/>drawer.tsx:91]
+  AP --> CL[ChecksList<br/>checks_list.tsx:132]
+  AP --> CD[CheckDrawer<br/>drawer.tsx:92]
   CD --> FD[FindingDetail<br/>finding_detail.tsx]
   App --> TP[TaskPanelOverlay<br/>task_panel.tsx:400]
 ```
@@ -67,10 +67,10 @@ flowchart TD
 | `area_pipelines.tsx` | Tasks, Loading and Serverless pages | `web/src/components/area_pages.tsx:22`, `184-186` |
 | `profile.tsx` | Object profile (tab `profile`, hash `pk`/`pid`): search, then one table, object, query shape or query tag from `/api/profile/checks`; `openProfile`, `ProfileLink`, `PROFILE_COLS` (columns whose value opens a profile, used by the rows sheet) | `web/src/components/profile.tsx` |
 | `shapes.tsx` | Query-shape names: `useShapeNames` loads `sf_query_shape_names` + `sf_query_shape_objects` once per window; `shapeName` picks tag, task, table, then a description; `ShapeLabel` shows the hash in grey | `web/src/components/shapes.tsx` |
-| `check_inline.tsx` | A check opened under its row in `ChecksList`: in short, worst flagged objects (under $50 folded into one line), fixes cheapest first, how to read, All rows / Run in Snowflake / CSV / Mark done | `web/src/components/check_inline.tsx` |
+| `check_inline.tsx` | The top of a check's own window (drawer.tsx): in short, worst flagged objects (under $50 folded into one line), fixes cheapest first, how to read, All rows / Run in Snowflake / CSV / Mark done | `web/src/components/check_inline.tsx` |
 | `wh_timeline.tsx` | Warehouses › Load & scaling "When it ran": one warehouse's runs (`sf_wh_run_intervals`, fetched with `match=warehouse_id:<id>`) as 14 day rows of UTC hour bars | `web/src/components/wh_timeline.tsx` |
 | `fixes.tsx` | Fixes marked done (`/api/fixes`): `MarkDone`, `FixesToTrack` on Cost › Before & after; hidden when hosted | `web/src/components/fixes.tsx` |
-| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:28-57`, `87` |
+| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:29-58`, `87` |
 | `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (the two ALTER SESSION statements, then SHOW steps, then the query) | `web/src/components/run_in_snowflake.tsx:30-150` |
 | `waste_total.tsx` | The one waste, saving and storage-per-month calculation | `web/src/components/waste_total.tsx:1-12`, `143-193` |
 | `overview_tile.tsx` | `SummaryTile`, `tileFromFinding`, the money cut-off, window labels | `web/src/components/overview_tile.tsx:137-171`, `237-274`, `283-348` |
@@ -124,7 +124,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 | `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:994-998` | `App.tsx:717-721` |
 | `owner` | owner filter text | `App.tsx:901` | `App.tsx:832`, `821-822` |
 | `wh`, `db`, `sch`, `tbl` | warehouse/database/schema/table filter, `|`-separated | `setDimFilter` `api.ts:136-146` | `api.ts:124-130` |
-| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:32-53` | `drawer.tsx:34-40` |
+| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:33-54` | `drawer.tsx:35-41` |
 | `task` | open task panel | `names.tsx:132` | `names.tsx:136` |
 | `explore`, `to`, `open` | Access explorer start (read once at module load) | links | `area_access_explorer.tsx:27-33` |
 
@@ -158,5 +158,5 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 - **Dead code:** `StateNote` and `NoDataBlock` were removed, but their CSS rules remain in `web/src/styles/styles.css` (not verified line by line).
 - **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1194`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:766-768`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:903`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:113-115`).
 - **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:66`), yet the UI keeps old-hash redirects (`tab_registry.tsx:559-567`, `App.tsx:740-756`) and the Databricks-era names (`api.ts:67-67`).
-- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:37-38`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:743`).
+- **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:38-39`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:743`).
 - **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:405`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:591`).

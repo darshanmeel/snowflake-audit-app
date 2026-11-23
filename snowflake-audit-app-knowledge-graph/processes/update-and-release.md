@@ -32,13 +32,13 @@ flowchart TD
 | Trigger | Command | Guard test | Source |
 |---|---|---|---|
 | any `web/` change | commit source → `cd web && npm run build` → commit `app/web/dist` | tests/test_build_web.py:33-38 | CLAUDE.md:74; web/vite.config.ts:11-38 |
-| any SQL in `app/queries`, a check, or README "Roles and privileges" | `python tools/make_export_kit.py` | tests/test_export_kit.py:38-42 | README.md:908-909; STATUS.md:57; tools/make_export_kit.py:1-8 |
+| any SQL in `app/queries`, a check, or README "Roles and privileges" | `python tools/make_export_kit.py` | tests/test_export_kit.py:38-42 | README.md:912-913; STATUS.md:57; tools/make_export_kit.py:1-8 |
 | the masking code | same command: the kit holds a copy of `app/core/masking.py` between markers | tests/test_export_kit.py:38-42 | tools/make_export_kit.py:134-167 |
 | check headers | `python tools/build_manifest.py --check` in the gate | tools/gate.py:55 | tools/gate.py:52-60 |
 
-- The kit: `run_export.py`, `queries/` (each statement with includes pasted in, plus `index.json`), `grants.sql` cut from README, `verify/`, `README.md` (README.md:889-901; tools/make_export_kit.py:169-245).
+- The kit: `run_export.py`, `queries/` (each statement with includes pasted in, plus `index.json`), `grants.sql` cut from README, `verify/`, `README.md` (README.md:893-905; tools/make_export_kit.py:169-245).
   - `grants.sql` example: the text between ` ```sql ` and ` ``` ` after "### The grant script" in README (tools/make_export_kit.py:128-132) → `tools/export_kit/grants.sql:1-57`.
-- `python tools/make_export_kit.py --zip <folder outside the repo>` writes `export_kit.zip` without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` (tools/make_export_kit.py:247-270; README.md:910-911).
+- `python tools/make_export_kit.py --zip <folder outside the repo>` writes `export_kit.zip` without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` (tools/make_export_kit.py:247-270; README.md:914-915).
 
 ## User side (update to a new version)
 
@@ -53,4 +53,4 @@ flowchart TD
 
 ## Licence
 
-- Dual MIT or Apache-2.0, at the user's option; contributions under the same terms (README.md:1060-1061; LICENSE-MIT; LICENSE-APACHE).
+- Dual MIT or Apache-2.0, at the user's option; contributions under the same terms (README.md:1064-1065; LICENSE-MIT; LICENSE-APACHE).
