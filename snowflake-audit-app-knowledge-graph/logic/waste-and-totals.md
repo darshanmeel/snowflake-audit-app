@@ -45,8 +45,8 @@ flowchart TD
 - No route returns a cross-kind total: `/api/findings` and `/api/meta` have no key with "total", "sum", "waste" or "spend" (tests/test_totals_agree.py:168-172; tests/test_waste_contract.py:137-147).
 
 ### 4. Storage tables counted once
-- Plain words: six storage checks can price the same table; for each (account, table) the largest $ is kept and the others get `money.overlap_usd`/`overlap_tables` so a total can subtract them. `sf_storage_retention_policy` names its tables in one `over_policy_usd_by_table` list (service.py:812-817, 823-851, 870-926).
-- The four warehouse saving checks (`sf_wh_oversized`, `sf_wh_consolidation_candidates`, `sf_wh_snowpark_optimized_fit`, `sf_wh_resize_left_upsized`) are alternatives for one warehouse: the same rule keeps each warehouse's largest saving once (service.py:818-821, 854-867, 875-876).
+- Plain words: six storage checks can price the same table; for each (account, table) the largest $ is kept and the others get `money.overlap_usd`/`overlap_tables` so a total can subtract them. `sf_storage_retention_policy` names its tables in one `over_policy_usd_by_table` list (service.py:813-818, 824-852, 871-927).
+- The four warehouse saving checks (`sf_wh_oversized`, `sf_wh_consolidation_candidates`, `sf_wh_snowpark_optimized_fit`, `sf_wh_resize_left_upsized`) are alternatives for one warehouse: the same rule keeps each warehouse's largest saving once (service.py:819-822, 855-868, 876-877).
 - Example (inferred from code): table T priced 40 by `sf_storage_unused_tables` and 25 by `sf_storage_failsafe_on_staging` -> the failsafe check gets `overlap_usd = 25 x (1 - discount)`, `overlap_tables = 1`.
 
 ### 5. Never $0 for something not priced
@@ -60,7 +60,7 @@ flowchart TD
 ### 6. Discount what-if
 - `effective_discount_pct` = configured `discount_pct`, except 0 when the credit price came from the invoice/rate sheet (already discounted) (data.py:2237-2242).
 - Examples (tests/test_api_features.py:239-251): source `usage_in_currency_daily`, configured 0.2 -> effective 0.0, `ignored: true`; source `cli` -> 0.2.
-- `/api/findings` money is discounted; `/aggregate` returns raw `total_value` plus `discount_pct` for the caller (app.py:1185-1187). Example: discount 0.25 on a CLI price -> list usd = round(raw x 0.75, 2), aggregate total unchanged (tests/test_totals_agree.py:131-148).
+- `/api/findings` money is discounted; `/aggregate` returns raw `total_value` plus `discount_pct` for the caller (app.py:1196-1198). Example: discount 0.25 on a CLI price -> list usd = round(raw x 0.75, 2), aggregate total unchanged (tests/test_totals_agree.py:131-148).
 
 ### 7. The same $ on every page
 - Five cuts of total spend must be the same number at 7/30/90 days: chargeback by account, by service, period-over-period current, daily spikes (tests/test_totals_agree.py:21-55).
@@ -75,10 +75,10 @@ flowchart TD
 - `cost_cutoff` data.py:2165-2199: `as_of_date` is the first day left out; without today the last complete day is `as_of_date - 1` (capped by `last_complete_day`); with `includes_today`, that day is `partial_day`, and `data_through` is the day before it (also capped by `last_complete_day`), `partial_from` = `data_through + 1`.
 - Example (test DB, no today): `as_of 2026-09-21T12:00:00Z` -> `{"data_through": "2026-09-20", "partial_day": null, ...}` (tests/test_totals_agree.py:85-87; tests/test_api.py:306-311).
 - Example (inferred from code): `as_of_date 2026-11-11`, `includes_today`, `as_of 2026-11-10T09:30Z`, `last_complete_day 2026-11-08` -> `data_through 2026-11-08`, `partial_from 2026-11-09`, `partial_day 2026-11-10`, `partial_until "09:30"`.
-- Served once in `/api/meta.cost_cutoff` (app.py:548-550).
+- Served once in `/api/meta.cost_cutoff` (app.py:554-556).
 
 ### 10. Windows the export could not fill
-- `window_status` per 7/30/90: `available`, `covered_days`, `partial` (data.py:1732-1747); a window never exported reads NOT_ASSESSED `not_exported`, never "nothing in this window" (service.py:215-223, 332-341).
+- `window_status` per 7/30/90: `available`, `covered_days`, `partial` (data.py:1732-1747); a window never exported reads NOT_ASSESSED `not_exported`, never "nothing in this window" (service.py:215-223, 333-342).
 - Example (test DB, 30-day export): 90d -> `{"days": 90, "available": true, "covered_days": 30, "partial": true}`; the 90d total equals the 30d total (tests/test_totals_agree.py:71-82).
 - Header `:period_days` reads `30 (the export covered 30 of the 90 days you picked)` at 90d (service.py:185-193; tests/test_api.py:581-586).
 
@@ -86,17 +86,17 @@ flowchart TD
 
 | Outcome | When (service.load_outcome order) | Body extra | Screen |
 |---|---|---|---|
-| `not_assessed` | run results say failed (service.py:329-330); window not exported (329-338); table missing (343-346); tag tables missing under a tag filter (369-374) | `status_info` with reason | "–" with why |
-| `error` | other DuckDB/OS failure (service.py:350-353, 382-385) | `error` | error |
-| `ok_empty_window` | the window alone has 0 rows (service.py:357-365) | `window_coverage` | "No data for this in <range>" |
-| `ok_empty_filters` | rows exist, filters exclude all (service.py:394-406) | `rows_in_window`, `row_cap`, `excluded_no_account`, `scope.none_flagged` | "No data (filtered)" |
-| `ok_rows` | otherwise (service.py:416-428) | rows page, `window_coverage`, `floor`, `truncated` | table |
+| `not_assessed` | run results say failed (service.py:330-331); window not exported (329-338); table missing (343-346); tag tables missing under a tag filter (369-374) | `status_info` with reason | "–" with why |
+| `error` | other DuckDB/OS failure (service.py:351-354, 383-386) | `error` | error |
+| `ok_empty_window` | the window alone has 0 rows (service.py:358-366) | `window_coverage` | "No data for this in <range>" |
+| `ok_empty_filters` | rows exist, filters exclude all (service.py:395-407) | `rows_in_window`, `row_cap`, `excluded_no_account`, `scope.none_flagged` | "No data (filtered)" |
+| `ok_rows` | otherwise (service.py:417-429) | rows page, `window_coverage`, `floor`, `truncated` | table |
 
-- `not_built` in run results alone is not treated as bad; the missing table is the evidence (service.py:325-328).
+- `not_built` in run results alone is not treated as bad; the missing table is the evidence (service.py:326-329).
 - Fixture examples: `sf_org_dormant_accounts` (no_access) and `sf_obj_iceberg_tables` (view missing) are `not_assessed` at every window (tests/fixtures/build_fixtures.py:46-51; tests/test_api.py:477-488).
 
 ## Issues seen
 
 - Rollup tree discount differs from its total: `_build_tree` reads the configured `discount_pct` itself (rollup.py:874-874) while `rollup()` uses `effective_discount_pct` for `total` (rollup.py:545-551, 605). With an invoice-derived price and a non-zero what-if, every tree node's `usd_disc` applies the what-if on top of an already-discounted rate; `total.usd_disc` does not, so the tree and its total disagree.
 - On the test DB the rollup's `reconciliation.spend_usd` (26,708.15) is lower than `billing_usd` (27,577.18): `spend_gap_usd = -869.03` (observed via GET /api/rollup?tag_key=cost_center&window=30; fields at rollup.py:682-721). The page text "spend = split + outside_split" does not hold there; cause unclear.
-- `/api/meta.checks` carries both `ok` (296 from run results) and `ran` (290) (app.py:553-565). The comment says use `ran` everywhere; a UI reading `ok` would show a second count (no `checks.ok` use found in web/src by grep).
+- `/api/meta.checks` carries both `ok` (296 from run results) and `ran` (290) (app.py:559-571). The comment says use `ran` everywhere; a UI reading `ok` would show a second count (no `checks.ok` use found in web/src by grep).

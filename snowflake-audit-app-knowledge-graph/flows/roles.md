@@ -1,12 +1,12 @@
 # Role lenses
 
-A lens ("View as") picks which pages the rail lists, their grouping and the landing page. It is a persona, never a permission: every lens reads the same data (`web/src/App.tsx:111-114`, `web/src/App.tsx:205`).
+A lens ("View as") picks which pages the rail lists, their grouping and the landing page. It is a persona, never a permission: every lens reads the same data (`web/src/App.tsx:113-116`, `web/src/App.tsx:209`).
 
 ## Lens → home → pages
 
 ```mermaid
 flowchart LR
-  R{role<br/>hash role= > localStorage > finops<br/>App.tsx:831-835} --> FO[finops -> overview]
+  R{role<br/>hash role= > localStorage > finops<br/>App.tsx:835-839} --> FO[finops -> overview]
   R --> GV[governance -> overview]
   R --> DE[data_engineer -> overview]
   R --> CT[cto -> overview]
@@ -18,9 +18,9 @@ flowchart LR
   CF --> MON[MoneyTab]
 ```
 
-- Roles: `finops`, `data_engineer`, `governance`, `cto`, `cfo` (`App.tsx:115`). Labels come from `LENS_LABEL` (`web/src/components/lens_nav.ts:10`).
-- Home: `cfo` → `money`, every other role → `overview` (`App.tsx:125-128`). Which Overview renders depends on the role: CTO and data engineer get their own pages outside AreaPage (`App.tsx:1170-1210`); finops and governance get `OverviewContent` (`web/src/tabs/tab_overview.tsx:422-424`).
-- Stored in the hash as `role=`, left out for finops (`App.tsx:861`), and in localStorage `role` (`App.tsx:846-852`). Switching lens jumps to the new lens's home (`App.tsx:846-852`).
+- Roles: `finops`, `data_engineer`, `governance`, `cto`, `cfo` (`App.tsx:117`). Labels come from `LENS_LABEL` (`web/src/components/lens_nav.ts:10`).
+- Home: `cfo` → `money`, every other role → `overview` (`App.tsx:127-130`). Which Overview renders depends on the role: CTO and data engineer get their own pages outside AreaPage (`App.tsx:1174-1214`); finops and governance get `OverviewContent` (`web/src/tabs/tab_overview.tsx:422-424`).
+- Stored in the hash as `role=`, left out for finops (`App.tsx:865`), and in localStorage `role` (`App.tsx:850-856`). Switching lens jumps to the new lens's home (`App.tsx:850-856`).
 
 ## Pages per lens (`LENS_NAV`, `lens_nav.ts:20-59`)
 
@@ -33,24 +33,24 @@ flowchart LR
 | Governance | top; Access: Roles & grants, Users & sign-ins, Account perimeter, Who can access what; Data: pii, lineage, activity, sharing, storage; Trail: audit; Reference | `lens_nav.ts:52-58` |
 
 - Reference group: Coverage & gaps, All findings, How it works (`lens_nav.ts:16-18`).
-- An entry can be a single sub-tab (`sub(tab, subtab, label)`) (`lens_nav.ts:13-14`). `activeNavItem` lights the entry for the open sub-tab, else the area's own entry, else its first entry (`lens_nav.ts:97-102`).
-- `pageLabel`: `actions` reads "Fix these first", or "What to do" for the CFO (`lens_nav.ts:73-80`).
+- An entry can be a single sub-tab (`sub(tab, subtab, label)`) (`lens_nav.ts:13-14`). `activeNavItem` lights the entry for the open sub-tab, else the area's own entry, else its first entry (`lens_nav.ts:98-103`).
+- `pageLabel`: `actions` reads "Fix these first", or "What to do" for the CFO (`lens_nav.ts:73-81`).
 
 ## Rules
 
 | Rule | Plain words | Example (test) | Code |
 |---|---|---|---|
-| Sidebar keys | Each page once, in sidebar order | cfo → `[money, actions, cost, waste, coverage, findings, guide]` (`web/src/test/roles.test.ts:7-10`) | `lensTabs` `lens_nav.ts:65-70`, `sidebarKeysForRole` `App.tsx:142-144` |
+| Sidebar keys | Each page once, in sidebar order | cfo → `[money, actions, cost, waste, coverage, findings, guide]` (`web/src/test/roles.test.ts:7-10`) | `lensTabs` `lens_nav.ts:65-70`, `sidebarKeysForRole` `App.tsx:144-146` |
 | Same frame | Every non-CFO lens starts with overview, actions and ends with coverage, findings, guide | `roles.test.ts:12-19` | `lens_nav.ts:15-18` |
 | Groups | Group labels per lens | finops → `[Spend, Waste, Reference]` (`roles.test.ts:21-28`) | `lens_nav.ts:20-59` |
-| Role areas | Actions and All findings filter to the lens's content areas. The CFO's also include `ai` | governance → `[actions, access, pii, lineage, activity, sharing, storage, audit, coverage]`; unknown role → finops (`roles.test.ts:30-33`) | `ROLE_AREAS` `App.tsx:135-141`, used by `useActions` `tab_actions.tsx:308-309` |
-| Lit entry | The sub-tab entry wins over the area entry | governance + access/users → "Users & sign-ins"; cfo + cost/trend → the plain Cost entry (`roles.test.ts:35-38`) | `activeNavItem` `lens_nav.ts:99-102` |
-| Clamp | A tab the lens doesn't list goes to the lens's home | `queries` under finops → `overview`; under data_engineer → `queries`; `tasks` under cfo → `money` (`roles.test.ts:40-44`) | `clampTabForRole` `App.tsx:146-148`; applied on load `App.tsx:840`, on role change `App.tsx:860-866`, as a safety net `App.tsx:855-859` |
+| Role areas | Actions and All findings filter to the lens's content areas. The CFO's also include `ai` | governance → `[actions, access, pii, lineage, activity, sharing, storage, audit, coverage]`; unknown role → finops (`roles.test.ts:30-33`) | `ROLE_AREAS` `App.tsx:137-143`, used by `useActions` `tab_actions.tsx:308-309` |
+| Lit entry | The sub-tab entry wins over the area entry | governance + access/users → "Users & sign-ins"; cfo + cost/trend → the plain Cost entry (`roles.test.ts:35-38`) | `activeNavItem` `lens_nav.ts:100-103` |
+| Clamp | A tab the lens doesn't list goes to the lens's home | `queries` under finops → `overview`; under data_engineer → `queries`; `tasks` under cfo → `money` (`roles.test.ts:40-44`) | `clampTabForRole` `App.tsx:148-152`; applied on load `App.tsx:844`, on role change `App.tsx:864-870`, as a safety net `App.tsx:859-863` |
 | Old links | Old tab keys are still accepted | `roles.test.ts:46-48` | `OLD_TAB_REDIRECTS` `tab_registry.tsx:560-563` |
 
-- `money` and `tags` are accepted in the hash for every lens (`App.tsx:100-104`). The clamp still sends them home in any lens that doesn't list them, so a CFO `money` link pasted under FinOps lands on Overview (`App.tsx:146-148`, `lens_nav.ts:37-42`). The comment "still a real, linkable tab" (`App.tsx:100-101`) only holds within lenses that list it.
-- README's lens table matches `LENS_NAV` (`README.md:722-728`).
+- `money` and `tags` are accepted in the hash for every lens (`App.tsx:101-105`). The clamp still sends them home in any lens that doesn't list them, so a CFO `money` link pasted under FinOps lands on Overview (`App.tsx:148-152`, `lens_nav.ts:37-42`). The comment "still a real, linkable tab" (`App.tsx:101-102`) only holds within lenses that list it.
+- README's lens table matches `LENS_NAV` (`README.md:734-740`).
 
 ## Issues
 
-- The comment at `App.tsx:111-113` says the CTO lens decides "whether an area opens its summary or its full drill-down". `summaryOnly` is always `false` (`App.tsx:1188`), so every lens gets the full drill-down. Only the Overview page differs per lens.
+- The comment at `App.tsx:113-115` says the CTO lens decides "whether an area opens its summary or its full drill-down". `summaryOnly` is always `false` (`App.tsx:1192`), so every lens gets the full drill-down. Only the Overview page differs per lens.

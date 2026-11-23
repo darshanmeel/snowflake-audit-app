@@ -43,7 +43,7 @@ flowchart LR
 
 ## Joins to dims (name (id))
 
-- `warehouse_id` -> `dims.dim_warehouse` (app/core/data.py:1601-1614). Example: `('FAKE01','1001',CRITICAL,30)` -> `WH_ETL (1001)`.
+- `warehouse_id` -> `dims.dim_warehouse` (app/core/data.py:1627-1640). Example: `('FAKE01','1001',CRITICAL,30)` -> `WH_ETL (1001)`.
 - `task_full_name` / `job_id` -> `dims.dim_task.task_full_name` (app/core/finding_columns.py:72-73, 85).
 - Warehouse filter on a table with only `warehouse_id`: `warehouse_id IN (SELECT warehouse_id FROM dims.dim_warehouse WHERE lower(warehouse_name) IN (...))` (app/core/data.py:438-442).
 - Name filters strip a trailing ` (id)` before comparing: `"WH_ETL (1001)"` -> `wh_etl` (app/core/data.py:392-400).

@@ -44,7 +44,7 @@ Examples (tests/test_export_more.py, fake cursor returns compute rate 3.0 and a 
 
 ## 3. Invoice-derived prices and the discount what-if
 
-- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2231-2246, 2254-2259; README.md:517-518).
+- A price from `rate_sheet_daily` or `usage_in_currency_daily` is marked `invoice_derived`; the discount what-if never applies to it (app/core/data.py:2257-2272, 2280-2285; README.md:517-518).
 - `pricing.apply(df, discount_pct)` adds `<col>_disc = col x (1 - discount_pct)` only for list-price $ columns matched by `_LIST_COL_RE`; `*_share`/`*_pct`, `app_credit_price_usd`, `monthly_budget_usd` and invoice-currency amounts are never scaled (app/core/pricing.py:24-33, 75-84).
   - Example: `est_usd_list = 100`, `discount_pct = 0.15` -> `est_usd_list_disc = 85`; `est_usd_list_share` unchanged (app/core/pricing.py:24-33, 75-84; inferred from the regex, no direct test opened).
 - Org-check amounts in invoice currency (`amount`, `est_cost`, `prepaid_balance`, ...) are money but labelled "invoice currency (not discounted)" (app/core/pricing.py:35-49, 66-72).

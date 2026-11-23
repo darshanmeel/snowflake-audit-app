@@ -49,7 +49,7 @@ flowchart LR
 
 - **Rule:** a $/credit is multiplied in once. It never comes from a join that can repeat rows.
 - **How:**
-  - The export resolves each price once per run, in this order: CLI, `RATE_SHEET_DAILY`, 90-day `USAGE_IN_CURRENCY_DAILY` average, `config/settings.yml` (`tools/export_results.py:522-584`, `STATUS.md:41`).
+  - The export resolves each price once per run, in this order: CLI, `RATE_SHEET_DAILY`, 90-day `USAGE_IN_CURRENCY_DAILY` average, `config/settings.yml` (`tools/export_results.py:522-584`, `STATUS.md:49`).
   - `render` pastes it as a literal (`__CREDIT_PRICE__`, `__AI_CREDIT_PRICE__`, `__STORAGE_PRICE_TB_MONTH__`) (`tools/export_results.py:246-249`). The 96 checks that use `__CREDIT_PRICE__` (grep) never join a price table.
   - OU checks that price per account first reduce the rate to one row per account, then LEFT JOIN it (`checks/sf_org_warehouse_spend_across_accounts.sql:62-77`: `rate` is `GROUP BY account_locator`).
 - **Example** (`tests/test_totals_agree.py:21-55`): on the fake account, `cost_chargeback_by_account.usd_list`, `cost_chargeback_by_service.usd_list`, `cost_period_over_period.est_current_usd_list` and `cost_daily_spikes.est_day_usd_list` must give the same total at 7, 30 and 90 days (`rel=1e-6`). They do because all of them read `common/cost_lines.sql`, which has one rate per line (`common/cost_lines.sql:1-3, 13-16`).
@@ -62,7 +62,7 @@ flowchart LR
   - `overview_spend_estimate` sums credits only where `usage_unit = 'CREDITS'`, and sums $ separately (`checks/overview_spend_estimate.sql:22-27`).
 - **App:**
   - One headline column per check, with one kind (`app/core/finding_columns.py:15-55, 139-156`).
-  - Total and tie-out rows (`is_total_row`) and second-basis rows (`is_alt_basis`) are left out of the money sum (`app/core/finding_columns.py:60-67`, `app/core/data.py:1134-1150`).
+  - Total and tie-out rows (`is_total_row`) and second-basis rows (`is_alt_basis`) are left out of the money sum (`app/core/finding_columns.py:60-67`, `app/core/data.py:1145-1161`).
 - **Example** (`tests/test_totals_agree.py:151-165`): `cost_period_over_period` has current, previous and change columns. Its headline is `est_change_usd_list` (kind `change`), and the test asserts the headline is not change + current.
 - **Example** (`checks/overview_spend_estimate.sql:24-25`): one row with 1,000 credits and 2 TB-days of storage gives `total_net_credits = 1000` and `net_list_cost_usd = 1000*3.00 + 2*23/30.4 = 3001.51`. The credits column never includes TB.
 
@@ -111,7 +111,7 @@ flowchart LR
   - Idle = compute minus attributed, only for hours older than 8 h with a non-NULL `credits_attributed_compute_queries` (`checks/sf_cost_warehouse_idle_credits_daily.sql:29-42`). A day with no attributed hours reads `NOT_ASSESSED`, `no_query_attribution` (`checks/sf_cost_warehouse_idle_credits_daily.sql:62-66`). 6 checks emit `no_query_attribution` and 17 read `credits_attributed_compute_queries` (grep).
   - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:75-76`).
   - The per-query credit include keeps every attributed query with an OUTER join to QUERY_HISTORY, and labels the missing context `(no query history row)` (`common/sf_chg_query_credits.sql:1-30`).
-  - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1201-1211`).
+  - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1212-1222`).
   - The INFORMATION_SCHEMA stand-in returns NULL attribution, which reads "not assessed", never idle (`shims/WAREHOUSE_METERING_HISTORY.sql:5-8`).
   - The export's default cut-off already trails by `LAG_HOURS = 8` when today is excluded (`tools/export_results.py:891-938`).
 - **Example:** an hour with compute 2.0 and attributed 1.5 gives idle 0.5. The same hour on an adaptive warehouse (attributed NULL) gives idle NULL, and the day reads NOT_ASSESSED.

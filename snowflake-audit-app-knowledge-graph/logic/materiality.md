@@ -64,12 +64,12 @@ flowchart LR
 
 ### Severity cap for reports
 - 65 ids in `REPORT_IDS_CAPPED_AT_WARN` (materiality.py:48-141): period-over-period, chargebacks, spikes, spend-only checks, reports, reconciliations, advisories, and estate-wide posture checks (a setting on most objects of a kind). Reason: CRITICAL means broken, wasting money or exposing data; a spend swing is WARN at most (materiality.py:20-24).
-- Example (tests/test_materiality.py:404-421): `cost_period_over_period` has raw CRITICAL rows in the fixture -> `status_counts` has no CRITICAL; rows read `status: WARN`, `status_raw: CRITICAL`; `/api/findings` row carries `severity_cap: "WARN"` (app.py:857-859).
+- Example (tests/test_materiality.py:404-421): `cost_period_over_period` has raw CRITICAL rows in the fixture -> `status_counts` has no CRITICAL; rows read `status: WARN`, `status_raw: CRITICAL`; `/api/findings` row carries `severity_cap: "WARN"` (app.py:865-867).
 
 ## What the API reports
 
 - `/api/findings` row `floor`: `{column, min, unit, label, rows_below}`; `rows_below` = rows moved from CRITICAL/WARN to OK (data.py:1110-1118).
   - Example (test DB): `sf_wh_idle_minutes` -> `{"min": 50, "unit": "USD", "label": "$50 possible waste per 30 days", "rows_below": 0}`.
-- `/api/finding/{id}`: `floor` with `rows_below` out of `rows_total` (service.py:1049-1061; data.py:741-752).
+- `/api/finding/{id}`: `floor` with `rows_below` out of `rows_total` (service.py:1050-1062; data.py:741-752).
 - `/aggregate?below_floor=true`: sums only the hidden rows; a check with no floor matches nothing (data.py:1450-1455; tests/test_materiality.py:359-371).
 - Guide adds the "floors" trap line to a check with a floor (guide.py:45, 355-356).

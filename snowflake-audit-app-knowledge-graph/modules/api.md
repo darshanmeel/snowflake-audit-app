@@ -8,7 +8,7 @@ Sources opened: `app/api/app.py`, `app/api/service.py`, `app/api/explorer.py`, `
 
 ```mermaid
 flowchart LR
-  B[Browser / web/src/api.ts] -->|GET /api/*| MW[_cache_read_only middleware<br/>app.py:149-180]
+  B[Browser / web/src/api.ts] -->|GET /api/*| MW[_cache_read_only middleware<br/>app.py:155-186]
   MW --> R[app.py routes]
   R --> S[service.py<br/>outcomes, list]
   R --> G[guide.py router<br/>/api/guide/sql]
@@ -21,34 +21,34 @@ flowchart LR
   X --> D
   G --> D
   D --> DB[(DuckDB file<br/>findings.* dims.* tags.* main.*)]
-  R -->|/ and SPA paths| W[_WebFiles static<br/>app.py:1435-1485]
+  R -->|/ and SPA paths| W[_WebFiles static<br/>app.py:1446-1496]
 ```
 
 ## Cross-cutting behaviour
 
-- **App object**: `FastAPI(title="Crosshire API")` app.py:133. Routers included at app.py:741-743.
-- **Response cache**: GETs under `/api/finding/`, `/api/rollup`, `/api/tags/` (not `.csv`) are cached by `(data_stamp, path, query)`; bounded by bytes (`load.response_cache_mb`, 0 = off); one oversized body is served, not kept; over the cap the whole cache is cleared. app.py:135-180, service.py:600-614.
-  - Example: `response_cache_mb: 64` (config/settings.yml:71) -> cap 67,108,864 bytes (app.py:144).
-  - Note: `/api/tags` itself is not under `/api/tags/`, so only `/api/tags/compliance` is cached (inferred from the prefix tuple, app.py:137).
-- **Broken settings.yml**: any `ConfigError` becomes a 503 `{detail, state:"settings_invalid", key, line}` (app.py:186-196); `/api/status` reports it instead of failing (app.py:454-481).
-- **Window**: `window` must be 7, 30 or 90 (`service.WINDOW_CHOICES`, service.py:72); missing -> `settings.default_window`; anything else is a 422 (app.py:199-209).
-- **Account scope**: repeated `account_ids` app.py:274-277.
-- **Dim scope**: repeated `warehouse`, `database`, `schema` -> `DimFilter` (data.py:370-385) app.py:280-286.
-- **Attribute filters**: one query param per canonical key of `config/tag_aliases.yml` (`team`, `cost_center`, `business_unit`, `domain`, tag_aliases.yml:12-16) read by name, app.py:302-315.
-- **Tag filter**: `tag_key`/`tag_value` and repeated `tag=<key>` or `tag=<key>:<value>`; same key ORs values, different keys AND; bad combination is a 422 (app.py:229-242, tags.py:95-146).
-- **Status filter**: values must be in `["CRITICAL","WARN","NOT_ASSESSED","OK"]` else 422 (app.py:221-226, service.py:71).
-- **Errors**: unknown `query_id` -> 404 via `QueryNotFoundError` (service.py:75-84); a locked/corrupt DB is `outcome:"error"` with 200 (docstring app.py:83-86; service.py:350-353).
+- **App object**: `FastAPI(title="Crosshire API")` app.py:133. Routers included at app.py:747-743.
+- **Response cache**: GETs under `/api/finding/`, `/api/rollup`, `/api/tags/` (not `.csv`) are cached by `(data_stamp, path, query)`; bounded by bytes (`load.response_cache_mb`, 0 = off); one oversized body is served, not kept; over the cap the whole cache is cleared. app.py:141-186, service.py:601-614.
+  - Example: `response_cache_mb: 64` (config/settings.yml:71) -> cap 67,108,864 bytes (app.py:150).
+  - Note: `/api/tags` itself is not under `/api/tags/`, so only `/api/tags/compliance` is cached (inferred from the prefix tuple, app.py:143).
+- **Broken settings.yml**: any `ConfigError` becomes a 503 `{detail, state:"settings_invalid", key, line}` (app.py:192-202); `/api/status` reports it instead of failing (app.py:460-487).
+- **Window**: `window` must be 7, 30 or 90 (`service.WINDOW_CHOICES`, service.py:72); missing -> `settings.default_window`; anything else is a 422 (app.py:205-215).
+- **Account scope**: repeated `account_ids` app.py:280-277.
+- **Dim scope**: repeated `warehouse`, `database`, `schema` -> `DimFilter` (data.py:370-385) app.py:286-286.
+- **Attribute filters**: one query param per canonical key of `config/tag_aliases.yml` (`team`, `cost_center`, `business_unit`, `domain`, tag_aliases.yml:12-16) read by name, app.py:308-315.
+- **Tag filter**: `tag_key`/`tag_value` and repeated `tag=<key>` or `tag=<key>:<value>`; same key ORs values, different keys AND; bad combination is a 422 (app.py:235-248, tags.py:95-146).
+- **Status filter**: values must be in `["CRITICAL","WARN","NOT_ASSESSED","OK"]` else 422 (app.py:227-232, service.py:71).
+- **Errors**: unknown `query_id` -> 404 via `QueryNotFoundError` (service.py:75-84); a locked/corrupt DB is `outcome:"error"` with 200 (docstring app.py:87-90; service.py:351-354).
 
 ## Endpoints
 
 | Method | Path | Handler (path:line) | Returns |
 |---|---|---|---|
-| GET | /api/status | `get_status` app.py:454-481 | `{state, settings_error, database, brand}`; state = `settings_invalid` (wins) or `data.db_state()` -> `no_database` / `build_incomplete` / `ready` (data.py:201-219). Never raises. |
-| GET | /api/meta | `get_meta` app.py:503-566 | as_of, as_of_date, export_days, window_options, default_window, `windows` (per-window availability, data.py:1732-1747), `open_window` (app.py:212-218), discount, price_basis, edition, brand, privacy, attribute_keys_populated, max_chart_categories, `cost_cutoff` (data.py:2165-2199), direct_export, db_path, `checks` counts + `checks_ran` (data.py:2261-2282). |
-| GET | /api/accounts | `get_accounts` app.py:577-601 | `dims.dim_account` rows: account_id, legacy workspace_id, name, url, env, env_source, env_reason + every `<key>/<key>_share/<key>_reason` column; 503 if the dim cannot be read. |
-| GET | /api/dims | `get_dims` app.py:646-678 | `{tasks, warehouses}` from dims.dim_task / dim_warehouse; ids as strings; one missing dim -> `[]` for it; cached on (db path, mtime) app.py:643. |
-| GET | /api/coverage | `get_coverage` app.py:689-728 | export_mode, per-source state (`direct_source_states`, data.py:1923-1991), run-result checks, `checks_not_ok` (data.py:2087-2119), `checks_ran`, `visibility` (data.py:2290-2316), edition, truncated_query_ids. |
-| GET | /api/guide | `get_guide` app.py:736-738 -> `build_guide` guide.py:508-566 | Guide feed: one entry per executable check (header prose cleaned, params with value and source, docs keys, columns + kinds, money column, tag reach, grants, traps) + docs and concept-doc links. |
+| GET | /api/status | `get_status` app.py:460-487 | `{state, settings_error, database, brand}`; state = `settings_invalid` (wins) or `data.db_state()` -> `no_database` / `build_incomplete` / `ready` (data.py:201-219). Never raises. |
+| GET | /api/meta | `get_meta` app.py:509-572 | as_of, as_of_date, export_days, window_options, default_window, `windows` (per-window availability, data.py:1732-1747), `open_window` (app.py:218-224), discount, price_basis, edition, brand, privacy, attribute_keys_populated, max_chart_categories, `cost_cutoff` (data.py:2165-2199), direct_export, db_path, `checks` counts + `checks_ran` (data.py:2261-2282). |
+| GET | /api/accounts | `get_accounts` app.py:583-607 | `dims.dim_account` rows: account_id, legacy workspace_id, name, url, env, env_source, env_reason + every `<key>/<key>_share/<key>_reason` column; 503 if the dim cannot be read. |
+| GET | /api/dims | `get_dims` app.py:652-684 | `{tasks, warehouses}` from dims.dim_task / dim_warehouse; ids as strings; one missing dim -> `[]` for it; cached on (db path, mtime) app.py:643. |
+| GET | /api/coverage | `get_coverage` app.py:695-734 | export_mode, per-source state (`direct_source_states`, data.py:1923-1991), run-result checks, `checks_not_ok` (data.py:2087-2119), `checks_ran`, `visibility` (data.py:2290-2316), edition, truncated_query_ids. |
+| GET | /api/guide | `get_guide` app.py:742-744 -> `build_guide` guide.py:508-566 | Guide feed: one entry per executable check (header prose cleaned, params with value and source, docs keys, columns + kinds, money column, tag reach, grants, traps) + docs and concept-doc links. |
 | GET | /api/guide/sql/{query_id} | `get_guide_sql` guide.py:522-531 -> `sql_text` guide.py:454-520 | `session` (two ALTER SESSION statements: UTC and `QUERY_TAG` = query_source, to run first), then the check's own SQL with includes expanded and params filled with the values in effect (thresholds.yml, else header default; `period_days` defaults to 30); the window ends at the export's as-of date, today with `live=true`, or on `end=YYYY-MM-DD` (both put the account as CURRENT_ACCOUNT()), for an answer in a worksheet; `window=` (the page's 7/30/90) sets a windowed check's `period_days`, so the export view matches the page; `days=1..365` overrides the check's window param: `period_days`, or `lookback_days` on a snapshot check (returned as `days_param`); 400 for a bad end, window or days; the query tag is the configured query_source; 404 for unknown id. |
 | GET | /api/profile/search | `search` profile.py | up to 25 tables, objects, procedures, query tags and shapes whose name contains `q`, from the check tables; a missing check adds nothing. |
 | GET | /api/profile/checks | `checks` profile.py | every check with a column named in `match=col:value`: up to `limit` rows matching any pair, priced (`_disc`) and masked like `/api/finding`, with title and actions. |
@@ -70,29 +70,29 @@ flowchart LR
 | GET | /api/access/person | `get_person` access_log.py:565-618 | One user, or one role (`role=`): tiles, objects used, what was touched by kind, Streamlit apps opened (users), per day split, hours of use (people only). |
 | GET | /api/access/tags | `get_tags` access_log.py:621-628 | Tag values on databases, schemas, tables and columns from `f_sf_gov_tag_objects`. |
 | GET | /api/access/tag | `get_tag` access_log.py:631-672 | One tag (and value): its objects, users who can read each table (grant paths from explorer.py) and users who queried it in the window, from one grouped scan of the log. |
-| GET | /api/rollup | `get_rollup` app.py:755-785 -> `rollup.rollup` rollup.py:481-618 | Nested cost or performance tree for one tag key (account -> account tag -> compute tag -> work tag), by_value, paths, reconciliation, `cut_sources`; 422 on `RollupError`. |
-| GET | /api/rollup/keys | `get_rollup_keys` app.py:788-798 -> rollup.py:933-933 | Tag keys with compute/work $ (or statements) and allocating account count; `[]` when tag tables were not built. |
-| GET | /api/tags | `get_tags` app.py:806-816 -> `tags.read_tag_index` tags.py:171 | Tag keys/values seen, `search`, `tag_key`, limits; 503 when tags.tag_index is missing. |
-| GET | /api/findings | `get_findings` app.py:883-921 | One row per executable check (`_finding_json` app.py:832-880): outcome, status_counts, money, affected, not_assessed, floor, partial, visibility, source, dim/owner applied; plus `checks_ran`, price_basis, discount. |
-| GET | /api/finding/{query_id} | `get_finding` app.py:939-1084 | `match=col:value` (repeatable, any matching; a check with none of the columns reads empty) keeps one object's rows. Header (params substituted), outcome-specific body: `status_info` (not_assessed), `error`, `window_coverage` (empty window), `rows_in_window`+`row_cap`+`excluded_no_account` (empty by filters), or rows page with columns+kinds, `floor`, discount, truncated. |
-| GET | /api/finding/{query_id}/aggregate | `get_finding_aggregate` app.py:1095-1227 | Server-side sum / count / count_distinct over every matching row, grouped, top-N + `other`, `total_value` RAW (undiscounted) + `discount_pct` for the caller, `null_value_rows`, `excluded_no_account`, `floor`; optional `also`/`pick` columns (app.py:1230-1255). |
-| GET | /api/finding/{query_id}/rows.csv | `get_finding_rows_csv` app.py:1265-1311 | Every row (cap 1,000,000, app.py:1262) as CSV, discount applied, user masking applied; 409 when not assessed; header-only CSV when nothing matches; headers X-Rows, X-Rows-Matching, X-Truncated. |
-| GET | /api/warehouses | `get_warehouses` app.py:1323-1359 | Warehouse picker: SHOW-listed (`source:"listed"`) plus billed-but-hidden ones from `f_sf_cost_warehouse_idle_credits_daily` (`source:"billing"`), label `name (id)`. |
-| GET | /api/databases | `get_databases` app.py:1370-1411 | Database picker with schemas (`fqn` = DATABASE.SCHEMA) from three finding tables and dims.dim_task (app.py:1363-1367). |
-| GET | /api/tags/compliance | `get_tags_compliance` app.py:1419-1428 -> `tag_compliance.compliance` tag_compliance.py:148-244 | Required-tag compliance (or coverage when no keys) per object type, plus the $ block. |
-| GET/PUT | /api/settings/cost-center | app.py:358-371 | `{keys, default, suggestions}`; PUT writes `config/settings.local.yml`, 422 on a bad list (1-5 non-empty keys, tests/test_config_cost_center.py:38-42). |
-| GET/PUT | /api/settings/privacy | app.py:392-415 | `{mask_user_identities, mask_fields, mask_kinds, loaded_masked, default}`; PUT validates bool and kinds (`masking.parse_kinds`). |
-| GET/PUT | /api/settings/required-tags | app.py:430-445 | `{keys, default, max}` (max = 20, config.py:145). |
-| GET | /api/refresh | `get_refresh` app.py:489-491 -> refresh.py:26-29 | `{running, step, days, started_at, finished_at, error, elapsed_s}`. |
-| POST | /api/refresh | `post_refresh` app.py:494-497 -> refresh.py:32-39 | Starts one background export + load (`days` 1-90, default 30); a second call while running returns the running state. |
-| GET | / and any non-file page path | `_WebFiles` app.py:1436-1456, `_branded_index` 1457-1475 | `app/web/dist/index.html` with the brand (`config.brand()`, config.py:542-549) in `<title>`, the author and copyright meta, and `window.APP_BRAND`, `Cache-Control: no-cache`; `/api/*` and missing files keep 404. Without a build: plain-text 404 (app.py:1481-1485). |
+| GET | /api/rollup | `get_rollup` app.py:763-793 -> `rollup.rollup` rollup.py:481-618 | Nested cost or performance tree for one tag key (account -> account tag -> compute tag -> work tag), by_value, paths, reconciliation, `cut_sources`; 422 on `RollupError`. |
+| GET | /api/rollup/keys | `get_rollup_keys` app.py:796-806 -> rollup.py:933-933 | Tag keys with compute/work $ (or statements) and allocating account count; `[]` when tag tables were not built. |
+| GET | /api/tags | `get_tags` app.py:814-824 -> `tags.read_tag_index` tags.py:171 | Tag keys/values seen, `search`, `tag_key`, limits; 503 when tags.tag_index is missing. |
+| GET | /api/findings | `get_findings` app.py:891-929 | One row per executable check (`_finding_json` app.py:840-888): outcome, status_counts, money, affected, not_assessed, floor, partial, visibility, source, dim/owner applied; plus `checks_ran`, price_basis, discount. |
+| GET | /api/finding/{query_id} | `get_finding` app.py:947-1095 | `match=col:value` (repeatable, any matching; a check with none of the columns reads empty) keeps one object's rows. Header (params substituted), outcome-specific body: `status_info` (not_assessed), `error`, `window_coverage` (empty window), `rows_in_window`+`row_cap`+`excluded_no_account` (empty by filters), or rows page with columns+kinds, `floor`, discount, truncated. |
+| GET | /api/finding/{query_id}/aggregate | `get_finding_aggregate` app.py:1106-1238 | Server-side sum / count / count_distinct over every matching row, grouped, top-N + `other`, `total_value` RAW (undiscounted) + `discount_pct` for the caller, `null_value_rows`, `excluded_no_account`, `floor`; optional `also`/`pick` columns (app.py:1241-1266). |
+| GET | /api/finding/{query_id}/rows.csv | `get_finding_rows_csv` app.py:1276-1322 | Every row (cap 1,000,000, app.py:1273) as CSV, discount applied, user masking applied; 409 when not assessed; header-only CSV when nothing matches; headers X-Rows, X-Rows-Matching, X-Truncated. |
+| GET | /api/warehouses | `get_warehouses` app.py:1334-1370 | Warehouse picker: SHOW-listed (`source:"listed"`) plus billed-but-hidden ones from `f_sf_cost_warehouse_idle_credits_daily` (`source:"billing"`), label `name (id)`. |
+| GET | /api/databases | `get_databases` app.py:1381-1422 | Database picker with schemas (`fqn` = DATABASE.SCHEMA) from three finding tables and dims.dim_task (app.py:1374-1378). |
+| GET | /api/tags/compliance | `get_tags_compliance` app.py:1430-1439 -> `tag_compliance.compliance` tag_compliance.py:148-244 | Required-tag compliance (or coverage when no keys) per object type, plus the $ block. |
+| GET/PUT | /api/settings/cost-center | app.py:364-377 | `{keys, default, suggestions}`; PUT writes `config/settings.local.yml`, 422 on a bad list (1-5 non-empty keys, tests/test_config_cost_center.py:38-42). |
+| GET/PUT | /api/settings/privacy | app.py:398-421 | `{mask_user_identities, mask_fields, mask_kinds, loaded_masked, default}`; PUT validates bool and kinds (`masking.parse_kinds`). |
+| GET/PUT | /api/settings/required-tags | app.py:436-451 | `{keys, default, max}` (max = 20, config.py:145). |
+| GET | /api/refresh | `get_refresh` app.py:495-497 -> refresh.py:26-29 | `{running, step, days, started_at, finished_at, error, elapsed_s}`. |
+| POST | /api/refresh | `post_refresh` app.py:500-503 -> refresh.py:32-39 | Starts one background export + load (`days` 1-90, default 30); a second call while running returns the running state. |
+| GET | / and any non-file page path | `_WebFiles` app.py:1447-1467, `_branded_index` 1457-1475 | `app/web/dist/index.html` with the brand (`config.brand()`, config.py:542-549) in `<title>`, the author and copyright meta, and `window.APP_BRAND`, `Cache-Control: no-cache`; `/api/*` and missing files keep 404. Without a build: plain-text 404 (app.py:1492-1496). |
 
 ## Refresh (POST /api/refresh)
 
 ```mermaid
 sequenceDiagram
   participant UI
-  participant API as app.py:494
+  participant API as app.py:500
   participant RF as refresh.py
   participant EX as tools/export_results.py
   participant LD as tools/load_results.py

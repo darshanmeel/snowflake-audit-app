@@ -23,7 +23,7 @@ flowchart LR
 ## Settings and API
 
 - `privacy.mask_user_identities: false` and `privacy.mask_fields: []` (config/settings.yml:43-48). Never on by default (CLAUDE.md rule; identity.py:3-6).
-- GET/PUT `/api/settings/privacy` (app.py:374-415): PUT accepts a bool and a kinds list (validated by `masking.parse_kinds`), writes `config/settings.local.yml`; the body also says what the loaded export masked (`loaded_masked`, from `direct_export_meta.masked`, app.py:387-388; data.py:1676-1677).
+- GET/PUT `/api/settings/privacy` (app.py:380-421): PUT accepts a bool and a kinds list (validated by `masking.parse_kinds`), writes `config/settings.local.yml`; the body also says what the loaded export masked (`loaded_masked`, from `direct_export_meta.masked`, app.py:393-394; data.py:1676-1677).
 - `mask_user_identities` applies on the next page refresh; `mask_fields` on the next export or Refresh (config/settings.yml:42-48).
 
 ## On-screen rule (identity.py)
@@ -35,9 +35,9 @@ flowchart LR
 - `grantee` is masked only on rows where `grantee_type` is USER (identity.py:84-92).
 - List cells are masked name by name: `"a, b"` -> `"<h1> a***, <h2> b***"` (identity.py:73-74).
 - Where it runs:
-  - finding rows (`service.records`, service.py:1025);
-  - CSV (`service.rows_csv`, service.py:1067);
-  - aggregate group keys and `pick` values (service.py:547; app.py:1253);
+  - finding rows (`service.records`, service.py:1026);
+  - CSV (`service.rows_csv`, service.py:1068);
+  - aggregate group keys and `pick` values (service.py:548; app.py:1264);
   - Access explorer user names (explorer.py:107-116, 197, 212);
   - missing-tag user examples (tag_compliance.py:220-221).
 - The explorer accepts a masked name back: `_real_user` maps a masked name to the real user so links still work (explorer.py:111-116).
@@ -66,4 +66,4 @@ flowchart LR
 
 - With on-screen masking on, tag coverage matches users by their masked token too, because the loader masks user names in the tag rows (app/core/tag_compliance.py:78). Test: tests/test_access_explorer.py, tests/test_masking.py.
 - The person-column regex is duplicated in `masking._PERSON_RE` (masking.py:91-95) and `identity._PERSON_COLUMN_RE` (identity.py:23-27); a test keeps them equal (tests/test_masking.py:36-38) because the export kit carries its own copy of masking.py (masking.py:5-6).
-- Settings that name objects (env words, cost-center tags) cannot match a token after export masking (README.md:939-940).
+- Settings that name objects (env words, cost-center tags) cannot match a token after export masking (README.md:951-952).

@@ -60,9 +60,9 @@ sequenceDiagram
 
 ## UI side
 
-- `HOSTED = !!window.APP_HOSTED` hides the Refresh button and the settings gear (web/src/api.ts:7-10; web/src/App.tsx:277, 492, 691).
+- `HOSTED = !!window.APP_HOSTED` hides the Refresh button and the settings gear (web/src/api.ts:7-10; web/src/App.tsx:281, 496, 695).
 - `tests/test_build_web.py:57-60` forbids `window.__` in `web/src`; the bridge's `window.__auditBridge` lives in `tools/streamlit_deploy`, outside that rule.
 
 ## Status
 
-- Checked only with Streamlit run locally; not run in Snowflake (STATUS.md:47). Whether v1 components are allowed on warehouse runtime is unclear (tools/streamlit_deploy/README.md:7).
+- Checked only with Streamlit run locally; not run in Snowflake (STATUS.md:55). Whether v1 components are allowed on warehouse runtime is unclear (tools/streamlit_deploy/README.md:7).
