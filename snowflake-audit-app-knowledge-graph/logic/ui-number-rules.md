@@ -25,7 +25,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 - `ApPanel` writes `– ` plus the reason for a missing finding, a fetch error, `not_assessed` and `error` (`area_pages.tsx:72-77`).
 - The reason text comes from `notAssessedText`, in this order: not built → the API's `not_assessed.label` (+ `Needs: requires`) → a blocking source ("not readable by the audit role" / "not in this export") → failed or edition/role messages → unpriced aggregate → "Not in this export." (`web/src/components/scope.tsx:21-61`).
 - Tiles: a `NOT_ASSESSED`/`ERROR` band gives value `"-"`, reading `"Not assessed: <why>"` and a Why fact (`overview_tile.tsx:238-247`). `SummaryTile` turns `"-"` into an en dash and hides the unit (`overview_tile.tsx:140-142`, `156`).
-- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:68-76`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:690-712`).
+- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:74-82`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:690-712`).
 - Tests (`web/src/test/honesty.test.tsx:27-49`):
 
 | Input fetch body | Screen text |
@@ -64,7 +64,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 
 - `GET /api/meta.cost_cutoff` is stored once, through `setCostCutoff` (`App.tsx:930`, `overview_tile.tsx:280-284`). Every range label and partial bar reads it, so a page never has two "todays".
 - `windowSpan`: the last day is `cost_cutoff.data_through`, else the day before the export date. The window is capped at `snapshot_days` (`overview_tile.tsx:313-324`).
-- `windowRangeLabel` → `"16 Sep - 22 Sep 2026"`, plus `" and today (23 Sep, partial)"` when today was taken in, plus `" -- partial, export covers 10d of 30d"` (`overview_tile.tsx:336-346`).
+- `windowRangeLabel` → `"16 Sep - 22 Sep 2026"`, plus `" and today (23 Sep, partial)"` when today was taken in, plus `" -- partial, export covers 10d of 30d"` (`overview_tile.tsx:339-349`).
   - Example: `data_through=2026-09-22`, `partial_day=2026-09-23`, window 7 → `16 Sep - 22 Sep 2026 and today (23 Sep, partial)`.
 - `partialBarKeys` fades today's bar, and in monthly charts the current month (`overview_tile.tsx:286-299`). A daily chart's note then reads "The faded bar is today (<day>): partial." (`tab_area.tsx:210`).
 - The top bar's `SnapshotStatus` shows `Export <when> UTC · today partial · N of M checks ran`. Its tooltip says billing can lag a few hours (`App.tsx:257-281`).
@@ -80,7 +80,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 ### Rule 5: empty-state text
 
 - `noDataText` → `"No data for this in <windowRangeLabel>"`. Before meta has loaded it falls back to `"the last N days"` (`primitives.tsx:495-501`). `App` stores the label for tiles through `setAuditRange` (`App.tsx:1116-1117`, `range_store.ts:1-4`). Tiles then read `"No data for this in <range>"` (`overview_tile.tsx:248`).
-- `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:78-81`, `overview_tile.tsx:326-334`, `area_ai_storage.tsx:77-80`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
+- `ApPanel`/`chkOf` use the shorter `windowShortLabel` → `"No data for this in 16–22 Sep, 7 days of data"` (`area_pages.tsx:78-81`, `overview_tile.tsx:328-337`, `area_ai_storage.tsx:77-80`). Test: the text matches `/^No data for this in /` (`honesty.test.tsx:38-42`).
 - An empty window is "Not a verified zero", with "A longer window may have rows" on windowed checks (`finding_detail.tsx:749-787`).
 - A fallback source says so in one line: checks read from INFORMATION_SCHEMA (`primitives.tsx:592-601`).
 - Filters that don't apply are named: "Not narrowed by your Account filter…" (`primitives.tsx:619-627`) and "The Account filter doesn't apply to N of these M checks" (`scope.tsx:69-87`).

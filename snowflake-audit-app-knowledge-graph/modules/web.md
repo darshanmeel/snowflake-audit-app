@@ -43,7 +43,7 @@ flowchart TD
   AP --> PI[PageIntro + SubTabs + notes]
   AP --> CT[AreaContent.get area,subtab -> Content]
   AP --> CL[ChecksList<br/>checks_list.tsx:132]
-  AP --> CD[CheckDrawer<br/>drawer.tsx:92]
+  AP --> CD[CheckDrawer<br/>drawer.tsx:98]
   CD --> FD[FindingDetail<br/>finding_detail.tsx]
   App --> TP[TaskPanelOverlay<br/>task_panel.tsx:400]
 ```
@@ -56,10 +56,10 @@ flowchart TD
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:398-500` |
 | `area_pages.tsx` | `AREA_CHART_PAGES` map plus `ApPanel` (one check → one chart, or the reason there is none) | `web/src/components/area_pages.tsx:60-93`, `181-190` |
-| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2125-2205` |
-| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:2002-2009` |
+| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2128-2208` |
+| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:2009-2016` |
 | `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:54-84`, `327-330`, `1301-1305` |
-| `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1272-1275` |
+| `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1282-1285` |
 | `access_log_page.tsx` | Activity › Access log: left panel (Overview, One object, One person), UTC-offset slider, shared `ByCard` and `StatementsCard` | `web/src/components/access_log_page.tsx` |
 | `area_access_log.tsx` | PII › Tags, and the suggested-tags and downloads blocks of PII | `web/src/components/area_access_log.tsx` |
 | `area_policies.tsx` | PII › Masking & row policies blocks (who saw clear text, who can bypass, policy use) and Audit › Changes policy changes | `web/src/components/area_policies.tsx` |
@@ -71,7 +71,7 @@ flowchart TD
 | `check_inline.tsx` | The top of a check's own window (drawer.tsx): in short, worst flagged objects (under $50 folded into one line), fixes cheapest first, how to read, All rows / Run in Snowflake / CSV / Mark done | `web/src/components/check_inline.tsx` |
 | `wh_timeline.tsx` | Warehouses › Load & scaling "When it ran": one warehouse's runs (`sf_wh_run_intervals`, fetched with `match=warehouse_id:<id>`) as 14 day rows of UTC hour bars | `web/src/components/wh_timeline.tsx` |
 | `fixes.tsx` | Fixes marked done (`/api/fixes`): `MarkDone`, `FixesToTrack` on Cost › Before & after; hidden when hosted | `web/src/components/fixes.tsx` |
-| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:29-58`, `87` |
+| `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:29-64`, `87` |
 | `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (the two ALTER SESSION statements, then SHOW steps, then the query) | `web/src/components/run_in_snowflake.tsx:30-150` |
 | `waste_total.tsx` | The one waste, saving and storage-per-month calculation | `web/src/components/waste_total.tsx:1-12`, `143-193` |
 | `overview_tile.tsx` | `SummaryTile`, `tileFromFinding`, the money cut-off, window labels | `web/src/components/overview_tile.tsx:137-171`, `237-274`, `283-348` |
@@ -125,7 +125,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 | `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:1009-1013` | `App.tsx:732-736` |
 | `owner` | owner filter text | `App.tsx:916` | `App.tsx:847`, `821-822` |
 | `wh`, `db`, `sch`, `tbl` | warehouse/database/schema/table filter, `|`-separated | `setDimFilter` `api.ts:150-160` | `api.ts:138-144` |
-| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:33-54` | `drawer.tsx:35-41` |
+| `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:33-60` | `drawer.tsx:35-41` |
 | `task` | open task panel | `names.tsx:132` | `names.tsx:136` |
 | `explore`, `to`, `open` | Access explorer start (read once at module load) | links | `area_access_explorer.tsx:27-33` |
 
