@@ -184,12 +184,14 @@ button.pf-flag { cursor: pointer; text-decoration: underline; text-underline-off
 .pf-pat.p-no_read_no_write { border-left-color: var(--st-crit); }
 /* Storage Summary: the account's split and the biggest databases (storage_mix.tsx). */
 .sm-card { margin-bottom: 16px; }
-.sm-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 28px; margin-top: 12px; }
+.sm-grid { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr); gap: 28px; margin-top: 12px; }
+.sm-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .sm-dbs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .sm-dbs li { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13px; }
 .sm-db { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sm-bar .pf-split { margin: 0; }
 .sm-tot { font-weight: 600; white-space: nowrap; font-size: 12.5px; }
+@media (max-width: 1100px) { .sm-lists { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .sm-grid { grid-template-columns: 1fr; } .sm-dbs li { grid-template-columns: 1fr auto; } .sm-bar { grid-column: 1 / -1; grid-row: 2; } }
 /* Bullet lists inside governance cards. */
 .gv-bullets { margin: 6px 0 12px; padding-left: 1.2em; display: grid; gap: 4px; font-size: 13.5px; }

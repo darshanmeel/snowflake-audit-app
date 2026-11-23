@@ -50,34 +50,47 @@ export function StorageMix(p: ApPageProps) {
     x.usd += Number(r.est_storage_usd_month || 0) * (1 - mo.disc);
     by.set(k, x);
   });
+  const sch = schemas.map((r: Row) => ({ name: `${r.database_name || r.database_id || "–"}.${r.schema_name || r.schema_id || "–"}`,
+    a: Number(r.active_bytes || 0) / GB, t: Number(r.time_travel_bytes || 0) / GB, f: Number(r.failsafe_bytes || 0) / GB,
+    c: Number(r.retained_for_clone_bytes || 0) / GB, usd: Number(r.est_storage_usd_month || 0) * (1 - mo.disc) }));
   const all = [...by.values()];
   const sum = (f: (x: typeof all[0]) => number) => all.reduce((s, x) => s + f(x), 0);
-  const top = all.sort((a, b) => b.a + b.t + b.f + b.c - (a.a + a.t + a.f + a.c)).slice(0, DBS);
-  const max = top.length ? top[0].a + top[0].t + top[0].f + top[0].c : 0;
+  const size = (x: { a: number; t: number; f: number; c: number }) => x.a + x.t + x.f + x.c;
+  const top = all.sort((a, b) => size(b) - size(a)).slice(0, DBS);
+  const topSch = sch.sort((a, b) => size(b) - size(a)).slice(0, DBS);
+  const list = (rows: typeof top) => {
+    const max = rows.length ? size(rows[0]) : 0;
+    return (
+      <ul className="sm-dbs">
+        {rows.map((x) => (
+          <li key={x.name}>
+            <span className="sm-db" title={x.name}>{x.name}</span>
+            <span className="sm-bar" style={{ width: `${Math.max(4, (100 * size(x)) / (max || 1))}%` }}><StorageSplit parts={splitOf(x.a, x.t, x.f, x.c)} compact /></span>
+            <span className="sm-tot">{`${gbText(size(x))}${x.usd ? ` · ${fmtMoney(x.usd, 0)}/mo` : ""}`}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
     <div className="card sm-card">
       <div className="card-title">What the storage is made of</div>
-      <div className="pf-sub">{`Live tables at export, ${fmtInt(by.size)} databases · per schema and by month on Growth & stages`}</div>
+      <div className="pf-sub">{`Live tables at export · ${fmtInt(by.size)} databases, ${fmtInt(schemas.length)} schemas · by month on Growth & stages`}</div>
       {mo.loading && !mo.rows ? <div className="muted">…</div> : !schemas.length ? <div className="muted">{mo.why ? `– ${mo.why}` : "No per-schema storage in this export."}</div> : (
         <div className="sm-grid">
           <div>
             <div className="pf-eyebrow">Whole account</div>
             <StorageSplit parts={splitOf(sum((x) => x.a), sum((x) => x.t), sum((x) => x.f), sum((x) => x.c))} />
           </div>
-          <div>
-            <div className="pf-eyebrow">{`The ${top.length} biggest databases`}</div>
-            <ul className="sm-dbs">
-              {top.map((x) => {
-                const tot = x.a + x.t + x.f + x.c;
-                return (
-                  <li key={x.name}>
-                    <span className="sm-db">{x.name}</span>
-                    <span className="sm-bar" style={{ width: `${Math.max(4, (100 * tot) / (max || 1))}%` }}><StorageSplit parts={splitOf(x.a, x.t, x.f, x.c)} compact /></span>
-                    <span className="sm-tot">{`${gbText(tot)}${x.usd ? ` · ${fmtMoney(x.usd, 0)}/mo` : ""}`}</span>
-                  </li>
-                );
-              })}
-            </ul>
+          <div className="sm-lists">
+            <div>
+              <div className="pf-eyebrow">{`The ${top.length} biggest databases`}</div>
+              {list(top)}
+            </div>
+            <div>
+              <div className="pf-eyebrow">{`The ${topSch.length} biggest schemas`}</div>
+              {list(topSch)}
+            </div>
           </div>
         </div>
       )}
