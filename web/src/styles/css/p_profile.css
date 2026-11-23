@@ -197,3 +197,4 @@ button.pf-flag { cursor: pointer; text-decoration: underline; text-underline-off
 /* Bullet lists inside governance cards. */
 .gv-bullets { margin: 6px 0 12px; padding-left: 1.2em; display: grid; gap: 4px; font-size: 13.5px; }
 .gv-bullets.mono-list li { overflow-wrap: anywhere; }
+.as-names { margin: 8px 0; padding-left: 1.2em; display: grid; gap: 3px; font-size: 13px; overflow-wrap: anywhere; }

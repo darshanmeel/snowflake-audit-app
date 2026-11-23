@@ -98,6 +98,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
   const monCov = okRows(monState) ? monitorCoverage(monState.data!.rows) : null;
   // The check's own flagged count and base, as Budgets and Actions show; the rest had no cap but spent too little.
   const monAff = monF && monF.affected && Number(monF.affected.total) > 0 ? { flagged: Number(monF.affected.flagged) || 0, total: Number(monF.affected.total) } : null;
+  const monNa = monF && monF.affected ? Number((monF.affected as any).not_assessed || 0) : 0;
   const monSmall = monAff && monCov ? Math.max(monCov.noCap - monAff.flagged, 0) : 0;
   const naReason = (f: Finding | undefined) => (f ? ((f.not_assessed && f.not_assessed.label) || "did not run") : (findingsReady ? "not in this export" : undefined));
 
@@ -147,7 +148,7 @@ export function FinopsOverviewContent({ filters, meta, goTo, setVerdict, allFind
         <IssueTile key="mon" label="No suspending monitor" loading={!findingsReady || monState.phase === "loading"} status={sevOf(monF)}
           headline={monAff ? `${fmtInt(monAff.flagged)} of ${fmtInt(monAff.total)}` : monCov && monCov.total ? `${fmtInt(monCov.noCap)} of ${fmtInt(monCov.total)}` : null} unit="warehouses"
           missingReason={naReason(monF)}
-          base={monAff ? `Flagged: they spend with no monitor that suspends.${monSmall ? ` ${fmtInt(monSmall)} more have none but spent too little to flag.` : ""}`
+          base={monAff ? `Flagged: they spend with no monitor that suspends.${monSmall ? ` ${fmtInt(monSmall)} more have none but spent too little to flag.` : ""}${monNa ? ` ${fmtInt(monNa)} not assessed: the role can't see them.` : ""}`
             : monCov && monCov.total ? `${fmtShare(pctOf(monCov.noCap, monCov.total))} have no resource monitor that suspends.${monCov.hidden ? ` ${fmtInt(monCov.hidden)} more not visible.` : ""}` : null}
           onOpen={() => goTo({ tab: "cost", subtab: "budgets" })} openLabel="Budgets & guardrails →" />,
       ]}>

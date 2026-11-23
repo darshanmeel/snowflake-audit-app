@@ -33,15 +33,19 @@ const MONEY_WORD: Record<string, string> = {
   saving_month: "Possible saving / month", spend_month: "Storage / month", change: "Change",
 };
 
-// 1-3 key facts for a sub-tab, from findings already loaded: the lead check's money and count, then the
-// biggest money of another kind. Different kinds are never added; a check that did not run gives none.
+// Checks whose money is not the window's (whole months): never a Summary card's "in the window" figure.
+const NOT_WINDOW = new Set(["cost_monthly_actuals", "cost_invoiced_billed_spend"]);
+
+// 1-3 key facts for a sub-tab, from findings already loaded: the worst flagged check (else the lead) with its
+// money and count, then the biggest money of another kind. Kinds are never added; a check that did not run gives none.
 function keyFacts(rows: CkRow[], lead?: string): { facts: string[]; lead: string | null } {
-  const ran = rows.filter((r) => !["NOT_ASSESSED", "ERROR"].includes(r.band));
+  const ran = rows.filter((r) => !["NOT_ASSESSED", "ERROR"].includes(r.band) && !NOT_WINDOW.has(r.f.query_id));
   if (!ran.length) return { facts: [], lead: null };
+  const flaggedWorst = ran.filter((r) => r.band === "CRITICAL" || r.band === "WARN").sort(worst)[0];
   const money = (r: CkRow) => r.impact ?? r.scope;
   const kindOf = (r: CkRow) => String(moneyKindOf(r.f) || "");
   const abs = (r: CkRow) => Math.abs(money(r) ?? 0);
-  const pick = (ran.find((r) => r.f.query_id === lead)
+  const pick = (flaggedWorst || ran.find((r) => r.f.query_id === lead)
     || [...ran].filter((r) => money(r) != null).sort((a, b) => abs(b) - abs(a))[0]
     || [...ran].sort((a, b) => (b.f.row_count ?? 0) - (a.f.row_count ?? 0))[0]) as CkRow;
   const out: string[] = [];
@@ -49,7 +53,7 @@ function keyFacts(rows: CkRow[], lead?: string): { facts: string[]; lead: string
   const word = MONEY_WORD[kindOf(pick)];
   if (m != null && word) out.push(`${word} ${moneyText(pick.f.money, m)}${["spend", "context"].includes(kindOf(pick)) ? " in the window" : ""}`);
   const a = pick.f.affected;
-  if (a && numOrZero(a.total) > 0) out.push(`${fmtInt(a.total)} ${a.noun} · ${fmtInt(a.flagged)} flagged`);
+  if (a && numOrZero(a.total) > 0) out.push(numOrZero(a.flagged) > 0 ? `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun} flagged` : `${fmtInt(a.total)} ${a.noun}, none flagged`);
   else if (pick.f.row_count) out.push(`${fmtInt(pick.f.row_count)} rows`);
   const other = ran.filter((r) => r !== pick && money(r) != null && MONEY_WORD[kindOf(r)] && MONEY_WORD[kindOf(r)] !== MONEY_WORD[kindOf(pick)])
     .sort((a2, b2) => abs(b2) - abs(a2))[0];
@@ -74,7 +78,9 @@ const TOP_BARS = 5;
 
 /** The lead check's top objects as bars: summed per name by its money (else a count column, else rows). */
 function TopBars({ id, f, filters }: { id: string; f: Finding; filters?: Filters }) {
-  const st = useFindingData(id, filters ? filters.window : 30, filters ? filters.accountIds : undefined, 5000) as any;
+  // A flagged check lists its flagged objects only; the server filters, so the cap never hides one.
+  const flaggedOnly = !!f.affected && numOrZero(f.affected.flagged) > 0;
+  const st = useFindingData(id, filters ? filters.window : 30, filters ? filters.accountIds : undefined, 5000, flaggedOnly ? ["CRITICAL", "WARN"] : null) as any;
   const disc = st.phase === "ready" && st.data ? numOrZero(st.data.discount_pct) : 0;
   const rows: Row[] = st.phase === "ready" && st.data && st.data.rows ? st.data.rows.filter((r: Row) => !r.is_total_row) : [];
   if (st.phase === "loading") return <div className="as-bars-wait">…</div>;
@@ -89,6 +95,11 @@ function TopBars({ id, f, filters }: { id: string; f: Finding; filters?: Filters
   });
   const top = [...by.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, TOP_BARS);
   if (!top.length) return null;
+  // Nothing to size them by (one row each): a list of names, not equal bars.
+  if (!money && !cnt) {
+    return flaggedOnly && top.every(([, v]) => v === 1)
+      ? <ul className="as-names">{top.map(([n]) => <li key={n}>{n}</li>)}{by.size > top.length && <li className="muted">{`and ${fmtInt(by.size - top.length)} more`}</li>}</ul> : null;
+  }
   const max = top[0][1] || 1;
   const unit = money ? "" : cnt ? ` ${cnt.replace(/_/g, " ")}` : " rows";
   const fmt = (v: number) => (money ? fmtMoney(v, v < 10 ? 2 : 0) : `${fmtInt(Math.round(v))}${unit}`);

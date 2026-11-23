@@ -38,7 +38,7 @@ u AS (
          MAX(usage_date) AS last_usage_date
   FROM SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY
   WHERE usage_date >= DATEADD(day, -(:period_days + :settle_days), __AS_OF_DATE__)
-    AND usage_date < __AS_OF_DATE__
+    AND usage_date < DATEADD(day, -:settle_days, __AS_OF_DATE__)
   GROUP BY account_locator
 ),
 s AS (
