@@ -216,3 +216,8 @@ table.findings > thead > tr > th, table.data th {
 @keyframes busy-move { 0% { left: -30%; } 100% { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .busy-bar { animation: none; left: 0; width: 100%; opacity: .5; } }
 @media print { .busy { display: none; } }
+/* A bare "…" while loading (marked .ld in main.tsx): shown as a pulsing "Loading…". */
+.ld { font-size: 0 !important; color: transparent; }
+.ld::after { content: "Loading…"; font-size: 13px; color: var(--text-3); letter-spacing: 0; font-weight: 400; font-family: inherit; animation: ld-pulse 1.2s ease-in-out infinite; }
+@keyframes ld-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ld::after { animation: none; } }

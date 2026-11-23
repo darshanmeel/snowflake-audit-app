@@ -26,6 +26,27 @@ import "./styles/css/cx_e.css";
 import "./styles/css/p_profile.css";
 import { App } from "./App";
 
+// Every bare "…" placeholder (a card, tile or list still loading) gets the .ld class, which CSS turns into a
+// pulsing "Loading…" label, so a slow page never looks empty. One observer instead of 200 call sites.
+function markLoading(el: Element) {
+  const on = el.childElementCount === 0 && (el.textContent || "").trim() === "…";
+  if (on !== el.classList.contains("ld")) el.classList.toggle("ld", on);
+}
+let pending = new Set<Element>();
+let raf = 0;
+new MutationObserver((records) => {
+  records.forEach((r) => {
+    const t = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
+    if (t) pending.add(t);
+    r.addedNodes.forEach((n) => {
+      if (n.nodeType !== 1) return;
+      pending.add(n as Element);
+      (n as Element).querySelectorAll("*").forEach((c) => { if (c.childElementCount === 0) pending.add(c); });
+    });
+  });
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; const p = pending; pending = new Set(); p.forEach(markLoading); });
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+
 // Inside Streamlit, "root" is Streamlit's own page, so the deploy gives the app its own element.
 const mount = document.getElementById("audit-root") || document.getElementById("root");
 ReactDOM.createRoot(mount as HTMLElement).render(<App />);
