@@ -23,7 +23,7 @@ describe("roles to pages", () => {
     expect(labels("cto")).toEqual(["Cost", "Reliability", "Performance", "Security", "Reference"]);
     expect(labels("cfo")).toEqual(["Explore", "Reference"]);
     expect(labels("finops")).toEqual(["Spend", "Waste", "Reference"]);
-    expect(labels("data_engineer")).toEqual(["Pipelines", "Queries & compute", "Cost", "Reference"]);
+    expect(labels("data_engineer")).toEqual(["Pipelines", "Queries & compute", "Cost", "Access & security", "Reference"]);
     expect(labels("governance")).toEqual(["Access", "Data", "Trail", "Reference"]);
   });
 

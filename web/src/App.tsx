@@ -97,7 +97,7 @@ export const NO_ACCOUNT_MATCH = "__no_account_matches_filters__";
 // Area keys (tab_registry.tsx's AREA_REGISTRY) plus "guide", the one tab with no AreaPage: the
 // sidebar's own row order (every area, not a curated subset).
 export const TAB_KEYS = [...AREA_ORDER, "guide"];
-// "money" is CFO-only in the sidebar (sidebarKeysForRole below) but still a real, linkable tab:
+// "money" is in the CFO and Data engineer sidebars (lens_nav.ts) but still a real, linkable tab:
 // accepted here so a shared link naming it, or a bookmark from before a role switch, still opens it.
 // A hash may carry an old tab key: accepted here, translated once below.
 // "tags" is the mandatory-tag page (tab_tags.tsx): a page of its own, listed under Cost, not an AreaPage.

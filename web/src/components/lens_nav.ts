@@ -40,11 +40,13 @@ export const LENS_NAV: Record<string, NavGroup[]> = {
     { label: "Waste", items: ["waste", "warehouses", "serverless", "ai", "storage", "sharing"].map(area) },
     REFERENCE,
   ],
+  // Data engineers act on everything, so their lens lists every page the other lenses do.
   data_engineer: [
     TOP,
-    { label: "Pipelines", items: [...["failures", "tasks", "loading", "activity", "accesslog"].map(area), sub("access", "explorer", "Who can access what")] },
-    { label: "Queries & compute", items: ["queries", "warehouses", "serverless"].map(area) },
-    { label: "Cost", items: ["cost", "waste", "storage"].map(area) },
+    { label: "Pipelines", items: ["failures", "tasks", "loading", "activity", "lineage", "accesslog"].map(area) },
+    { label: "Queries & compute", items: ["queries", "warehouses", "serverless", "ai"].map(area) },
+    { label: "Cost", items: [...["cost", "tags", "waste", "storage"].map(area), { tab: "money", label: "Money" }] },
+    { label: "Access & security", items: [sub("access", "roles", "Roles & grants"), sub("access", "users", "Users & sign-ins"), sub("access", "perimeter", "Account perimeter"), sub("access", "explorer", "Who can access what"), ...["pii", "audit", "sharing"].map(area)] },
     REFERENCE,
   ],
   governance: [
