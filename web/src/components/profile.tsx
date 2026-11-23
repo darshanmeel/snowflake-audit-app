@@ -1,0 +1,578 @@
+// web/src/components/profile.tsx -- Object profile: everything the export knows about one table, view,
+// procedure, stage, pipe, task, app, query shape or query tag, on one page. Search by name, or open it
+// from any name in the app. One request (/api/profile/checks) brings every check's rows for the object;
+// the page reads the inventory checks into a header, cards and blocks, and lists the rest as checks it trips.
+import React from "react";
+import { getJson } from "../api";
+import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { HashState } from "./hash_state";
+import { PageIntro, StatusPill } from "./primitives";
+import { SummaryTile, SummaryTileRow } from "./overview_tile";
+import { getCheckLabel } from "./labels";
+import { QUERY_HOME } from "./tab_registry";
+import { TaskFocus } from "./names";
+import { RunInSnowflakeButton } from "./run_in_snowflake";
+import { ShapeLabel, shapeName, tagName, useShapeNames } from "./shapes";
+import type { ShapeInfo } from "./shapes";
+import { coveredDays } from "../range_store";
+import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
+
+export type ProfileKind = "table" | "object" | "shape" | "tag";
+interface Target { kind: ProfileKind; id: string }
+interface CheckRows { query_id: string; title: string; actions?: string[] | null; rows_total: number; window_days: number; rows: Row[] }
+
+// The open profile lives in the hash (pk, pid), so a profile link can be shared.
+function readTarget(): Target | null {
+  try {
+    const p = HashState.get();
+    const kind = p.get("pk") as ProfileKind | null, id = p.get("pid");
+    return kind && id ? { kind, id } : null;
+  } catch (e) { return null; }
+}
+const subs = new Set<() => void>();
+let cur: Target | null = readTarget();
+function setTarget(t: Target | null) {
+  cur = t;
+  try { HashState.set({ pk: t ? t.kind : null, pid: t ? t.id : null }); } catch (e) { /* no hash here */ }
+  subs.forEach((f) => f());
+}
+
+/** Opens the profile of one object, shape or tag from anywhere in the app. Without a goTo (a rows sheet,
+ * a drawer) it writes the hash, which the shell follows, and drops the open drawer from it. */
+export function openProfile(goTo: GoToFn | null | undefined, kind: ProfileKind, id: string | null | undefined) {
+  if (!id) return;
+  setTarget({ kind, id: String(id) });
+  if (goTo) { goTo({ tab: "profile" }); return; }
+  const p = HashState.get();
+  ["open", "ocol", "oval", "olabel", "subtab", "focus"].forEach((k) => p.delete(k));
+  p.set("tab", "profile");
+  window.location.hash = p.toString();
+}
+
+// Columns whose value names something with a profile, and which kind.
+export const PROFILE_COLS: Record<string, ProfileKind> = {
+  table_fqn: "table", lineage_fqn: "table", source_fqn: "table", target_fqn: "table", main_written_object: "table", main_read_object: "table",
+  object_fqn: "object", app_fqn: "object", procedure_name: "object", root_procedure_name: "object",
+  query_parameterized_hash: "shape", shape_hash: "shape", main_query_tag: "tag",
+};
+
+/** A cell value that opens its profile. */
+export function ProfileLink({ col, value, children }: { col: string; value: unknown; children?: React.ReactNode }) {
+  const kind = PROFILE_COLS[col];
+  const v = value == null ? "" : String(value);
+  if (!kind || !v || v.startsWith("(")) return <>{children ?? v}</>;
+  return <button type="button" className="pf-link" title="Open its profile" onClick={(e) => { e.stopPropagation(); openProfile(null, kind, v); }}>{children ?? v}</button>;
+}
+
+function useTarget(): Target | null {
+  const [, tick] = React.useReducer((x: number) => x + 1, 0);
+  React.useEffect(() => { subs.add(tick); return () => { subs.delete(tick); }; }, []);
+  return cur;
+}
+
+const plural = (n: number, one: string, many?: string) => `${fmtInt(n)} ${n === 1 ? one : (many || `${one}s`)}`;
+const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? 0 : Number(v));
+const day = (v: unknown) => (v ? fmtDayShort(String(v).slice(0, 10)) : "–");
+const money = (v: number) => (v > 0 && v < 0.5 ? "under $1" : fmtMoney(v, 0));
+const short = (fqn: string) => String(fqn).split(".").pop() || String(fqn);
+const FIX_TIER: Record<string, string> = { free: "Free", config: "Config", spend: "Spend" };
+
+/** "(free)" / "(config)" / "(spend)" at the end of an action becomes its tag, cheapest first. */
+export function fixesOf(actions: (string | null | undefined)[]): { tag: string; text: string }[] {
+  const order = ["Free", "Config", "Spend", ""];
+  const out = actions.filter(Boolean).map((a) => {
+    const m = /\((free|config|spend)\)\s*\.?\s*$/i.exec(String(a));
+    const text = String(a).replace(/^\d+\)\s*/, "").replace(/\s*\((free|config|spend)\)\s*\.?\s*$/i, "");
+    return { tag: m ? FIX_TIER[m[1].toLowerCase()] : "", text: text.charAt(0).toUpperCase() + text.slice(1) };
+  });
+  const seen = new Set<string>();
+  return out.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true))).sort((a, b) => order.indexOf(a.tag) - order.indexOf(b.tag));
+}
+
+/** The $ of a check's rows in its money column (net of discount when the row carries one). */
+function rowsMoney(f: Finding | null | undefined, rows: Row[]): number | null {
+  const col = f && f.money && f.money.column;
+  if (!col || f!.money!.unit === "currency") return null;
+  const vals = rows.filter((r) => !r.is_total_row).map((r) => (r[`${col}_disc`] != null ? r[`${col}_disc`] : r[col]));
+  return vals.some((v) => v != null && Number.isFinite(Number(v))) ? vals.reduce((s, v) => s + num(v), 0) : null;
+}
+const KIND_WORD: Record<string, string> = { waste: "Possible waste", saving: "Possible saving", saving_month: "Saving / month", spend: "Spend", spend_month: "Storage / month", change: "Change", context: "Context" };
+const worst = (rows: Row[]) => (rows.some((r) => r.status === "CRITICAL") ? "critical" : rows.some((r) => r.status === "WARN") ? "warn" : rows.some((r) => r.status === "NOT_ASSESSED") ? "not_assessed" : "ok");
+
+// ── blocks ──────────────────────────────────────────────────────────────────────────────────────
+function Block({ title, sub, ids, days, span, children, more }: { title: string; sub?: React.ReactNode; ids?: string[]; days?: number; span?: boolean; children: React.ReactNode; more?: React.ReactNode }) {
+  return (
+    <section className={`card pf-block${span ? " span2" : ""}`} aria-label={title}>
+      <div className="pf-block-head">
+        <div><div className="card-title">{title}</div>{sub && <div className="pf-sub">{sub}</div>}</div>
+        {ids && ids.length > 0 && <RunInSnowflakeButton ids={ids} title={title} pageDays={days} />}
+      </div>
+      {children}
+      {more && <div className="pf-more">{more}</div>}
+    </section>
+  );
+}
+
+/** One bar per day: neutral colour, first, middle and last day on the axis, every value in the label. */
+function Cols({ points, unit, fmt = (v: number) => fmtInt(v) }: { points: { day: string; v: number }[]; unit: string; fmt?: (v: number) => string }) {
+  if (!points.length) return <div className="muted">No day in this window had any.</div>;
+  const max = Math.max(...points.map((p) => p.v), 0) || 1;
+  const aria = points.map((p) => `${day(p.day)}: ${fmt(p.v)} ${unit}`).join("; ");
+  const ax = [points[0], points[Math.floor(points.length / 2)], points[points.length - 1]];
+  return (
+    <div className="pf-cols-wrap">
+      <div className="pf-cols" role="img" aria-label={aria}>
+        {points.map((p) => <span key={p.day} className="pf-col" style={{ height: `${Math.max(p.v > 0 ? 3 : 0, (100 * p.v) / max)}%` }} title={`${day(p.day)}: ${fmt(p.v)} ${unit}`} />)}
+      </div>
+      <div className="pf-axis">{ax.map((p, i) => <span key={i}>{day(p.day)}</span>)}</div>
+    </div>
+  );
+}
+
+interface BarRow { key: string; label: React.ReactNode; value: number; text: string; sub?: React.ReactNode; onClick?: (() => void) | null }
+function Bars({ rows, n = 8, aria }: { rows: BarRow[]; n?: number; aria: string }) {
+  const [all, setAll] = React.useState(false);
+  if (!rows.length) return <div className="muted">None in this window.</div>;
+  const max = Math.max(...rows.map((r) => r.value), 0) || 1;
+  const shown = all ? rows : rows.slice(0, n);
+  return (
+    <div className="pf-bars" role="list" aria-label={aria}>
+      {shown.map((r) => (
+        <div key={r.key} className="pf-bar" role="listitem">
+          <div className="pf-bar-top">
+            {r.onClick ? <button type="button" className="pf-link" onClick={r.onClick}>{r.label} →</button> : <span className="pf-bar-label">{r.label}</span>}
+            <span className="pf-bar-val">{r.text}</span>
+          </div>
+          <span className="pf-track" aria-hidden="true"><span className="pf-fill" style={{ width: `${Math.max(1.5, (100 * r.value) / max)}%` }} /></span>
+          {r.sub && <div className="pf-bar-sub">{r.sub}</div>}
+        </div>
+      ))}
+      {rows.length > n && <button type="button" className="ck-link" onClick={() => setAll((x) => !x)}>{all ? "Show fewer" : `Show all ${fmtInt(rows.length)}`}</button>}
+    </div>
+  );
+}
+
+/** A grid table that stacks into labelled cards on a phone; it never scrolls sideways. */
+function Grid({ head, rows, cols }: { head: string[]; rows: { key: string; cells: React.ReactNode[] }[]; cols: string }) {
+  if (!rows.length) return <div className="muted">None in this window.</div>;
+  return (
+    <div className="pf-grid" role="table" style={{ ["--pf-cols" as any]: cols } as React.CSSProperties}>
+      <div className="pf-tr pf-th" role="row">{head.map((h, i) => <span key={i} role="columnheader">{h}</span>)}</div>
+      {rows.map((r) => (
+        <div key={r.key} className="pf-tr" role="row">
+          {r.cells.map((c, i) => <span key={i} role="cell" data-label={head[i]}>{c}</span>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── data ────────────────────────────────────────────────────────────────────────────────────────
+function useProfileRows(match: string[] | null, windowDays: number): { by: Record<string, CheckRows> | null; error: string | null } {
+  const [st, setSt] = React.useState<{ key: string; by: Record<string, CheckRows> | null; error: string | null }>({ key: "", by: null, error: null });
+  const key = match ? `${windowDays}|${match.join("|")}` : "";
+  React.useEffect(() => {
+    if (!match) return undefined;
+    let gone = false;
+    setSt({ key, by: null, error: null });
+    getJson("/api/profile/checks", { match, window: windowDays, limit: 200 })
+      .then((d: Row) => { if (!gone) setSt({ key, by: Object.fromEntries((d.checks || []).map((c: CheckRows) => [c.query_id, c])), error: null }); })
+      .catch((e: Error) => { if (!gone) setSt({ key, by: null, error: e.message || String(e) }); });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return st.key === key ? st : { by: null, error: null };
+}
+
+function matchFor(t: Target, shapes: Map<string, ShapeInfo> | null): string[] | null {
+  if (t.kind === "shape") return ["query_parameterized_hash", "group_id", "query_hash", "shape_hash"].map((c) => `${c}:${t.id}`);
+  if (t.kind === "tag") {
+    if (!shapes) return null;
+    const hs = Array.from(shapes.values()).filter((s) => s.main_query_tag === t.id).map((s) => `query_parameterized_hash:${s.hash}`);
+    return hs.length ? hs.slice(0, 100) : [`main_query_tag:${t.id}`];
+  }
+  const id = t.id;
+  return ["table_fqn", "object_fqn", "lineage_fqn", "source_fqn", "target_fqn", "procedure_name", "root_procedure_name", "app_fqn", "task_full_name", "pipe_name"].map((c) => `${c}:${id}`);
+}
+
+// ── search ──────────────────────────────────────────────────────────────────────────────────────
+function Search({ windowDays, onPick }: { windowDays: number; onPick: (t: Target) => void }) {
+  const [q, setQ] = React.useState("");
+  const [res, setRes] = React.useState<{ q: string; matches: Row[]; more: number } | null>(null);
+  React.useEffect(() => {
+    const s = q.trim();
+    if (s.length < 2) { setRes(null); return undefined; }
+    let gone = false;
+    const t = setTimeout(() => {
+      getJson("/api/profile/search", { q: s, window: windowDays }).then((d: Row) => { if (!gone) setRes(d as any); }).catch(() => { if (!gone) setRes({ q: s, matches: [], more: 0 }); });
+    }, 200);
+    return () => { gone = true; clearTimeout(t); };
+  }, [q, windowDays]);
+  return (
+    <div className="pf-search">
+      <input type="search" className="pf-input" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a table, view, procedure, stage, pipe, task, app, query shape or query tag"
+        placeholder="Find a table, view, procedure, task, app, query shape or query tag…" />
+      {res && (
+        <div className="pf-results" role="list">
+          {!res.matches.length && <div className="muted">{`Nothing in this export is named like "${res.q}".`}</div>}
+          {res.matches.map((m) => (
+            <button key={`${m.kind}|${m.id}`} type="button" role="listitem" className="pf-result" onClick={() => { setQ(""); setRes(null); onPick({ kind: m.kind, id: m.id }); }}>
+              <span className="pf-result-name">{m.kind === "tag" ? tagName(String(m.name)) : m.name}</span><span className="pf-result-sub">{m.sub}</span>
+            </button>
+          ))}
+          {res.more > 0 && <div className="muted">{`${fmtInt(res.more)} more: type more of the name.`}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── the page ────────────────────────────────────────────────────────────────────────────────────
+export interface ProfilePageProps { filters: Filters; meta: Meta | null; findingsById: Record<string, Finding>; goTo: GoToFn; role?: string }
+
+export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePageProps) {
+  const t = useTarget();
+  const shapes = useShapeNames(filters.window, filters.accountIds);
+  const match = t ? matchFor(t, shapes) : null;
+  const { by, error } = useProfileRows(match, filters.window);
+  const days = coveredDays(filters.window);
+  const pick = (x: Target) => setTarget(x);
+  const open = (kind: ProfileKind, id: string | null | undefined) => { if (id) setTarget({ kind, id: String(id) }); };
+  React.useEffect(() => () => { HashState.set({ pk: null, pid: null }); }, []);
+
+  const head = (title: React.ReactNode, overline: string, lede?: React.ReactNode) => (
+    <PageIntro overline={overline} title={title} verdict={lede} scope="Everything this export knows about one object, query shape or query tag, from every check that names it." />
+  );
+  if (!t) {
+    return (
+      <div className="pf">
+        {head("Object profile", `Object profile · last ${days} days`, "Pick a table, view, procedure, stage, pipe, task, app, query shape or query tag to see who uses it, how, what it costs and what is wrong with it.")}
+        <Search windowDays={filters.window} onPick={pick} />
+      </div>
+    );
+  }
+  const loading = !by && !error;
+  const B = by || {};
+  const rowsOf = (id: string) => (B[id] ? B[id].rows.filter((r) => !r.is_total_row) : []);
+  const has = (id: string) => !!B[id] && B[id].rows.length > 0;
+  const name = t.kind === "shape" ? shapeName(t.id, shapes && shapes.get(t.id), null, days).name : t.kind === "tag" ? tagName(t.id) : t.id;
+  const overline = `Object profile · ${t.kind === "shape" ? "query shape" : t.kind === "tag" ? "query tag" : t.kind} · last ${days} days`;
+
+  let body: React.ReactNode = null, lede: React.ReactNode = null;
+  if (!loading && !error) {
+    const r = t.kind === "table" || t.kind === "object" ? objectParts(t, B, rowsOf, has, days, findingsById, meta, goTo, open, shapes)
+      : t.kind === "shape" ? shapeParts(t, B, rowsOf, days, shapes, open)
+        : tagParts(t, rowsOf, days, shapes, open);
+    body = r.body; lede = r.lede;
+  }
+  // Every check with rows for it, flagged first, then by $: the ones the blocks above read are listed too.
+  const checks = Object.values(B).map((c) => {
+    const f = findingsById[c.query_id];
+    const rows = c.rows.filter((x) => !x.is_total_row);
+    const usd = rowsMoney(f, rows);
+    return { c, f, rows, sev: worst(rows), usd, kind: f && f.money ? String(f.money.kind || "") : "" };
+  }).filter((x) => x.rows.length);
+  const rank: Record<string, number> = { critical: 0, warn: 1, not_assessed: 2, ok: 3 };
+  checks.sort((a, b) => rank[a.sev] - rank[b.sev] || (b.usd || 0) - (a.usd || 0));
+  const flagged = checks.filter((x) => x.sev === "critical" || x.sev === "warn");
+  const fixes = fixesOf(flagged.flatMap((x) => (x.c.actions || []).slice(0, 2))).slice(0, 5);
+
+  return (
+    <div className="pf">
+      {head(<span className="pf-name">{name}</span>, overline, loading ? "…" : error ? `Could not load this profile: ${error}` : lede)}
+      <Search windowDays={filters.window} onPick={pick} />
+      {t.kind === "shape" && <div className="pf-basis">{`Money is query-attributed compute at list price: idle time and queries under ~100 ms are not in it · #${t.id}`}</div>}
+      {loading && <div className="card"><span className="muted">…</span></div>}
+      {!loading && !error && !checks.length && (
+        <div className="card"><span className="muted">{`No check in this export names ${name} for the last ${days} days. A deep export (the default) adds readers, columns, lineage and procedures.`}</span></div>
+      )}
+      {body}
+      {!loading && !error && checks.length > 0 && (
+        <div className="pf-blocks">
+          {fixes.length > 0 && (
+            <Block title="Fix, cheapest first" sub={`From the ${plural(flagged.length, "check")} that flag it`} span>
+              <ol className="pf-fixes">{fixes.map((x, i) => <li key={i}>{x.tag && <span className={`pf-tag t-${x.tag.toLowerCase()}`}>{x.tag}</span>}{x.text}</li>)}</ol>
+            </Block>
+          )}
+          <Block title="Checks that name it" sub={`${plural(checks.length, "check")} · ${fmtInt(flagged.length)} flag it · they describe the same object, so never add their $`} span>
+            <Grid head={["Status", "Check", "Rows", "$ in these rows"]} cols="minmax(96px, .6fr) minmax(200px, 2fr) minmax(60px, .5fr) minmax(120px, 1fr)"
+              rows={checks.map((x) => {
+                const home = QUERY_HOME[x.c.query_id];
+                return {
+                  key: x.c.query_id,
+                  cells: [
+                    <StatusPill kind={x.sev} />,
+                    <button type="button" className="pf-link" onClick={() => goTo({ ...(home || { tab: "findings", subtab: null }), focusQueryId: x.c.query_id })}>
+                      {getCheckLabel(x.c.query_id, x.c.title).title} →</button>,
+                    fmtInt(x.c.rows_total),
+                    x.usd != null ? <span>{money(x.usd)} <span className="pf-kind">{KIND_WORD[x.kind] || x.kind}</span></span> : <span className="muted">Not priced</span>,
+                  ],
+                };
+              })} />
+          </Block>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Open = (kind: ProfileKind, id: string | null | undefined) => void;
+type RowsOf = (id: string) => Row[];
+
+function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number) {
+  const id = t.id.toUpperCase();
+  const links: Row[] = [...rowsOf("sf_lin_declared_links").map((r) => ({ ...r, how: "declared" })), ...rowsOf("sf_lin_copied_links").map((r) => ({ ...r, how: "written" })),
+    ...rowsOf("sf_lin_table_flows").map((r) => ({ ...r, how: "written" }))];
+  const up = new Map<string, string>(), down = new Map<string, string>();
+  links.forEach((l) => {
+    const s = String(l.source_fqn || "").toUpperCase(), g = String(l.target_fqn || "").toUpperCase();
+    if (g === id && s) up.set(s, l.how); else if (s === id && g) down.set(g, l.how);
+  });
+  if (!up.size && !down.size) return null;
+  const list = (m: Map<string, string>) => Array.from(m.entries()).map(([fqn, how]) => (
+    <li key={fqn}><button type="button" className="pf-link mono" onClick={() => open("table", fqn)}>{fqn}</button> <span className="muted">{how === "declared" ? "view or dependency" : "data written across"}</span></li>));
+  return (
+    <Block title="Upstream and downstream" sub="Declared dependencies (views, dynamic tables) and data written from one table into another" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}>
+      <div className="pf-two">
+        <div><div className="pf-eyebrow">{`Reads from · ${fmtInt(up.size)}`}</div><ul className="pf-list">{up.size ? list(up) : <li className="muted">Nothing upstream in this export</li>}</ul></div>
+        <div><div className="pf-eyebrow">{`Feeds · ${fmtInt(down.size)}`}</div><ul className="pf-list">{down.size ? list(down) : <li className="muted">Nothing downstream in this export</li>}</ul></div>
+      </div>
+    </Block>
+  );
+}
+
+function AccessBlock({ fqn }: { fqn: string }) {
+  const [st, setSt] = React.useState<{ rows: Row[] | null; why: string | null }>({ rows: null, why: null });
+  React.useEffect(() => {
+    let gone = false;
+    getJson("/api/access/explore", { kind: "object", name: fqn })
+      .then((d: Row) => { if (!gone) setSt({ rows: d.holders || [], why: null }); })
+      .catch((e: Error) => { if (!gone) setSt({ rows: null, why: String(e.message || e).replace(/^\d+ /, "") }); });
+    return () => { gone = true; };
+  }, [fqn]);
+  const users = (st.rows || []).filter((r) => r.kind === "user");
+  const roles = (st.rows || []).filter((r) => r.kind !== "user");
+  const cls = (c: string) => users.filter((u) => u.cls === c).map((u) => u.name);
+  const uniq = (a: string[]) => Array.from(new Set(a));
+  return (
+    <Block title="Who can access it" sub="Grants on the object, followed through every role to each user (deep)" ids={["sf_acc_grant_links"]}
+      more={<a className="pf-link" href={`#tab=access&subtab=explorer&explore=object:${encodeURIComponent(fqn)}`}>Every path in Who can access what →</a>}>
+      {st.why ? <div className="muted">{`– ${st.why}`}</div> : !st.rows ? <div className="muted">…</div> : (
+        <div className="pf-facts">
+          <div><b>{fmtInt(uniq(users.map((u) => u.name)).length)}</b> users through <b>{fmtInt(uniq(roles.map((r) => r.name)).length)}</b> roles</div>
+          {["read", "write", "own"].map((c) => {
+            const n = uniq(cls(c));
+            return n.length ? <div key={c}>{`${c === "read" ? "Read" : c === "write" ? "Write" : "Own or manage"}: ${n.slice(0, 6).join(", ")}${n.length > 6 ? ` and ${fmtInt(n.length - 6)} more` : ""}`}</div> : null;
+          })}
+          {users.some((u) => u.admin) && <div className="muted">Admin roles included.</div>}
+        </div>
+      )}
+    </Block>
+  );
+}
+
+function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, has: (id: string) => boolean, days: number,
+  findingsById: Record<string, Finding>, meta: Meta | null, goTo: GoToFn, open: Open, shapes: Map<string, ShapeInfo> | null) {
+  const act = rowsOf("sf_use_table_activity").find((r) => r.row_level === "table");
+  const la = rowsOf("sf_use_last_active").find((r) => !r.is_total_row);
+  const oa = rowsOf("sf_use_object_activity").find((r) => !r.is_total_row);
+  const isTable = !!act;
+  const kindWord = String((act && act.table_type) || (la && (la.object_subtype || la.object_kind)) || (oa && (oa.object_subtype || oa.object_domain)) || (has("sf_use_table_procedures") ? "procedure" : "object")).toLowerCase().replace(/_/g, " ");
+  const owner = (act && act.table_owner) || (la && la.object_owner) || (oa && oa.object_owner);
+  const created = (act && act.created) || (la && la.created) || (oa && oa.created);
+  const reads = act ? num(act.read_queries) : oa ? num(oa.read_queries) : 0;
+  const writes = act ? num(act.write_queries) : oa ? num(oa.write_queries) : 0;
+  const lastAt = (la && la.last_active_at) || (oa && oa.last_activity_at) || (act && (act.last_read_at || act.last_write_at));
+  const price = (() => { const f = findingsById.sf_use_table_activity || Object.values(findingsById)[0]; return f && f.export_price ? f.export_price.storage_price_usd_tb_month : null; })();
+  const gb = act ? num(act.storage_gb) : la ? num(la.storage_gb) : 0;
+  const disc = meta && meta.discount_pct != null ? num(meta.discount_pct) : 0;
+  const stor = price != null && gb ? (gb / 1024) * Number(price) * (1 - disc) : null;
+  const uw = rowsOf("sf_storage_unread_table_writes")[0];
+  const cc = rowsOf("sf_storage_table_compute_cost").find((r) => !r.is_total_row);
+  const writeUsd = cc && (cc.est_write_usd_list_disc ?? cc.est_write_usd_list) != null ? num(cc.est_write_usd_list_disc ?? cc.est_write_usd_list)
+    : uw && uw.est_write_usd_list != null ? num(uw.est_write_usd_list_disc ?? uw.est_write_usd_list) : null;
+  const readUsd = cc && cc.est_read_usd_list != null ? num(cc.est_read_usd_list_disc ?? cc.est_read_usd_list) : null;
+  const procs = rowsOf("sf_use_table_procedures");
+  const asProc = procs.filter((r) => String(r.procedure_name).toUpperCase() === t.id.toUpperCase() || String(r.root_procedure_name).toUpperCase() === t.id.toUpperCase());
+  const onTable = procs.filter((r) => String(r.table_fqn).toUpperCase() === t.id.toUpperCase());
+  const readers = rowsOf("sf_use_table_readers");
+  const people = Array.from(new Set(readers.map((r) => String(r.user_name))));
+  const flaggedN = Object.values(B).filter((c) => c.rows.some((r) => r.status === "CRITICAL" || r.status === "WARN")).length;
+
+  const lede = (
+    <>
+      {`${short(t.id)} is a ${kindWord}${owner ? ` owned by ${owner}` : ""}. `}
+      {isTable || oa ? `${plural(reads, "read")} and ${plural(writes, "write")} in the last ${days} days` : "No reads or writes are recorded for it"}
+      {lastAt ? `, last active ${day(lastAt)}` : ""}
+      {people.length ? `, by ${plural(people.length, "user")}` : ""}.
+      {asProc.length ? ` As a procedure it touched ${plural(new Set(asProc.map((r) => r.table_fqn)).size, "table")}.` : ""}
+      {flaggedN ? ` ${plural(flaggedN, "check")} flag it.` : " No check flags it."}
+    </>
+  );
+  const facts = [
+    created ? `created ${day(created)}` : null,
+    act && act.row_count != null ? `${fmtInt(num(act.row_count))} rows` : null,
+    act && act.retention_time != null ? `Time Travel ${plural(num(act.retention_time), "day")}` : null,
+    act && act.clustering_key ? `clustered by ${act.clustering_key}` : null,
+    act && act.is_transient ? "transient" : null,
+    la && la.dependents != null && num(la.dependents) > 0 ? `${plural(num(la.dependents), "dependent")}` : null,
+  ].filter(Boolean).join(" · ");
+
+  const daily = rowsOf("sf_use_table_daily").slice().sort((a, b) => String(a.usage_date).localeCompare(String(b.usage_date)));
+  const cols = rowsOf("sf_use_table_columns");
+  const qshapes = rowsOf("sf_use_top_query_shapes").filter((r) => r.row_level === "table" || r.table_fqn);
+  const byUser = new Map<string, { reads: number; writes: number; roles: Set<string>; last: string }>();
+  readers.forEach((r) => {
+    const u = String(r.user_name);
+    const x = byUser.get(u) || { reads: 0, writes: 0, roles: new Set<string>(), last: "" };
+    x.reads += num(r.read_queries); x.writes += num(r.write_queries) + num(r.ddl_queries);
+    if (r.role_name) x.roles.add(String(r.role_name));
+    if (String(r.last_at || "") > x.last) x.last = String(r.last_at || "");
+    byUser.set(u, x);
+  });
+  const task = has("sf_task_failures") || /task/.test(kindWord);
+  const body = (
+    <>
+      {facts && <div className="pf-basis">{facts}</div>}
+      <SummaryTileRow compact>
+        <SummaryTile label="Reads" value={fmtInt(reads)} base={act ? `${plural(num(act.readers), "reader")} · last ${day(act.last_read_at)}` : oa ? `${plural(num(oa.users), "user")}` : "not in this export"} />
+        <SummaryTile label={isTable ? "Writes" : "Runs"} value={fmtInt(isTable ? writes : num(oa && oa.executions) || writes)}
+          base={act ? `${plural(num(act.writers), "writer")} · last ${day(act.last_write_at)}${num(act.dml_rows) ? ` · ${fmtInt(num(act.dml_rows))} rows changed` : ""}` : la ? `last run ${day(la.last_run_at)}` : "–"} />
+        <SummaryTile label="Storage" value={gb ? `${gb >= 1024 ? (gb / 1024).toFixed(1) : gb.toFixed(gb < 1 ? 2 : 1)}` : "–"} unit={gb >= 1024 ? " TB" : " GB"}
+          base={stor != null ? `${money(stor)} a month` : "not priced"} kind="Storage / month" />
+        <SummaryTile label="Writing it" value={writeUsd != null ? money(writeUsd) : "–"}
+          base={readUsd != null ? `${money(readUsd)} reading it · attributed compute, last ${days} days` : uw ? `${uw.written_by_task ? "a task" : String(uw.main_writer || "–")} writes it` : "attributed compute is not in this export"}
+          kind="Spend" />
+      </SummaryTileRow>
+      <div className="pf-blocks">
+        {daily.length > 0 && (
+          <Block title="Reads and writes per day" sub={`Distinct queries a day · ${fmtInt(daily.reduce((s, r) => s + num(r.dml_rows), 0))} rows changed in the window`} ids={["sf_use_table_daily"]} days={days} span>
+            <Cols points={daily.map((r) => ({ day: String(r.usage_date).slice(0, 10), v: num(r.read_queries) + num(r.write_queries) + num(r.ddl_queries) }))} unit="queries" />
+          </Block>
+        )}
+        {byUser.size > 0 && (
+          <Block title="Who uses it" sub="Users by queries on it, with the roles they used (deep)" ids={["sf_use_table_readers"]} days={days}>
+            <Bars aria="Users by queries" rows={Array.from(byUser.entries()).map(([u, x]) => ({ key: u, label: u, value: x.reads + x.writes,
+              text: `${fmtInt(x.reads)} reads${x.writes ? ` · ${fmtInt(x.writes)} writes` : ""}`, sub: `${Array.from(x.roles).slice(0, 3).join(", ") || "–"} · last ${day(x.last)}` })).sort((a, b) => b.value - a.value)} />
+          </Block>
+        )}
+        {cols.length > 0 && (
+          <Block title="How it is queried" sub="Columns in WHERE and JOIN, by queries · how well each prunes" ids={["sf_use_table_columns"]} days={days}>
+            <Bars aria="Columns by queries" rows={cols.map((r) => ({ key: `${r.column_name}|${r.access_type}`, label: <span className="mono">{String(r.column_name)}</span>, value: num(r.queries),
+              text: `${fmtInt(num(r.queries))} queries`, sub: `${String(r.access_type || "").toLowerCase().replace(/_/g, " ")}${r.prune_pct != null ? ` · prunes ${Math.round(num(r.prune_pct))}%` : ""}` })).sort((a, b) => b.value - a.value)} />
+          </Block>
+        )}
+        {qshapes.length > 0 && (
+          <Block title="Top statement shapes on it" sub="By runs · named from the tag, task or table; SQL text is never stored" ids={["sf_use_top_query_shapes"]} days={days} span>
+            <Grid head={["Shape", "Runs", "Avg time", "Scanned", "Spilled"]} cols="minmax(220px, 2.4fr) repeat(4, minmax(70px, .6fr))"
+              rows={qshapes.sort((a, b) => num(b.runs) - num(a.runs)).slice(0, 12).map((r) => ({
+                key: String(r.shape_hash), cells: [
+                  <ShapeLabel hash={String(r.shape_hash)} names={shapes} row={r} days={days} onOpen={() => open("shape", String(r.shape_hash))} />,
+                  fmtInt(num(r.runs)), `${num(r.avg_elapsed_s).toFixed(1)} s`, r.scan_pct != null ? `${Math.round(num(r.scan_pct))}%` : "–", `${num(r.gb_spilled).toFixed(1)} GB`],
+              }))} />
+          </Block>
+        )}
+        {onTable.length > 0 && (
+          <Block title="Procedures that touch it" sub="Statements run inside a stored procedure, by the CALL they belong to (deep)" ids={["sf_use_table_procedures"]} days={days}>
+            <Bars aria="Procedures" rows={onTable.map((r) => ({ key: `${r.procedure_name}|${r.root_procedure_name}`, label: String(r.procedure_name), value: num(r.reads) + num(r.writes) + num(r.ddl_statements),
+              text: [num(r.writes) ? `${fmtInt(num(r.writes))} writes` : null, num(r.reads) ? `${fmtInt(num(r.reads))} reads` : null, num(r.ddl_statements) ? `${fmtInt(num(r.ddl_statements))} DDL` : null].filter(Boolean).join(" · "),
+              sub: `${plural(num(r.calls), "call")} · last ${day(r.last_at)}${r.root_procedure_name && r.root_procedure_name !== r.procedure_name ? ` · called from ${r.root_procedure_name}` : ""}`,
+              onClick: String(r.procedure_name).startsWith("(") ? null : () => open("object", String(r.procedure_name)) }))} />
+          </Block>
+        )}
+        {asProc.length > 0 && (
+          <Block title="Tables it touches" sub="As a stored procedure: what its statements read, write or truncate (deep)" ids={["sf_use_table_procedures"]} days={days}>
+            <Bars aria="Tables" rows={asProc.map((r) => ({ key: String(r.table_fqn), label: String(r.table_fqn), value: num(r.reads) + num(r.writes) + num(r.ddl_statements),
+              text: [num(r.writes) ? `${fmtInt(num(r.writes))} writes` : null, num(r.reads) ? `${fmtInt(num(r.reads))} reads` : null, num(r.ddl_statements) ? `${fmtInt(num(r.ddl_statements))} DDL` : null].filter(Boolean).join(" · "),
+              sub: `${plural(num(r.calls), "call")} · last ${day(r.last_at)}`, onClick: () => open("table", String(r.table_fqn)) }))} />
+          </Block>
+        )}
+        {lineageBlock(t, rowsOf, open, days)}
+        <AccessBlock fqn={t.id} />
+        {task && (
+          <Block title="Task runs" sub="Every run, its state, duration and errors">
+            <button type="button" className="pf-link" onClick={() => TaskFocus.open(null, t.id)}>Open the task's runs →</button>
+          </Block>
+        )}
+      </div>
+    </>
+  );
+  return { lede, body };
+}
+
+function shapeParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, days: number, shapes: Map<string, ShapeInfo> | null, open: Open) {
+  const info = (shapes && shapes.get(t.id)) || (rowsOf("sf_query_shape_names")[0] as ShapeInfo | undefined) || null;
+  const top = rowsOf("query_top_by_cost")[0];
+  const n = shapeName(t.id, info, top || null, days);
+  const daily = new Map<string, number>();
+  rowsOf("sf_query_shape_daily").forEach((r) => { const d = String(r.usage_date).slice(0, 10); daily.set(d, (daily.get(d) || 0) + num(r.est_usd_list_disc ?? r.est_usd_list)); });
+  const usd = info && info.est_usd_list != null ? num((info as Row).est_usd_list_disc ?? info.est_usd_list) : top ? num(top.est_cost_usd_list_disc ?? top.est_cost_usd_list) : null;
+  const runs = num((info && info.runs) ?? (top && top.runs));
+  const share = top && top.share_of_warehouse_cost != null ? num(top.share_of_warehouse_cost) : null;
+  const flagged = Object.values(B).filter((c) => c.rows.some((r) => r.status === "CRITICAL" || r.status === "WARN"));
+  const lede = (
+    <>
+      {`${n.name} ran ${plural(runs, "time")} in the last ${days} days`}
+      {usd != null ? ` for ${money(usd)} of attributed compute${runs ? `, ${money(usd / runs)} a run` : ""}` : ""}
+      {share != null ? `, ${Math.round(share * 100)}% of its warehouse` : ""}.
+      {flagged.length ? ` ${plural(flagged.length, "check")} flag it.` : " No check flags it."}
+    </>
+  );
+  const pts = Array.from(daily.entries()).sort().map(([d, v]) => ({ day: d, v }));
+  const body = (
+    <>
+      <div className="pf-basis">{n.sub}</div>
+      <SummaryTileRow compact>
+        <SummaryTile label="Spend" value={usd != null ? money(usd) : "–"} base={runs ? `${plural(runs, "run")}${usd != null ? ` · ${money(usd / runs)} each` : ""}` : "no runs recorded"} kind="Spend" />
+        <SummaryTile label="Per run" value={top && top.avg_exec_ms != null ? `${(num(top.avg_exec_ms) / 1000).toFixed(1)}` : "–"} unit=" s"
+          base={top ? `${(num(top.read_bytes) / Math.max(1, runs) / 1e9).toFixed(2)} GB read · ${Math.round(num(top.from_result_cache_share) * 100)}% from cache` : "not in the costliest shapes"} />
+        <SummaryTile label="Checks that flag it" value={fmtInt(flagged.length)} base={flagged.length ? getCheckLabel(flagged[0].query_id, flagged[0].title).title : "none"} />
+        <SummaryTile label="Share of its warehouse" value={share != null ? `${Math.round(share * 100)}%` : "–"} base={(info && info.warehouse_name) || (top && top.warehouse_id) || "–"} />
+      </SummaryTileRow>
+      <div className="pf-blocks">
+        <Block title="Spend per day" sub={pts.length ? "Attributed compute at list price, one bar a day" : "No daily series: the costliest 500 shapes have one in a deep export"} ids={["sf_query_shape_daily"]} days={days} span>
+          {pts.length ? <Cols points={pts} unit="$" fmt={(v) => money(v)} /> : <div className="muted">–</div>}
+        </Block>
+        <Block title="What it is" sub="How the name was found, and where it runs" ids={["sf_query_shape_names", "sf_query_shape_objects"]} days={days}>
+          <div className="pf-facts">
+            <div>{`Type ${(info && info.query_type) || (top && top.statement_type) || "–"} · warehouse ${(info && info.warehouse_name) || "–"} · mostly by ${(info && info.user_name) || (top && top.top_user) || "–"}`}</div>
+            {info && info.main_query_tag && <div>Query tag <span className="mono">{String(info.main_query_tag)}</span> · <button type="button" className="pf-link" onClick={() => open("tag", String(info.main_query_tag))}>every shape with this tag →</button></div>}
+            {info && info.task_full_name && <div>Run by task <button type="button" className="pf-link mono" onClick={() => open("object", String(info.task_full_name))}>{String(info.task_full_name)}</button></div>}
+            {info && info.main_written_object && <div>Writes <button type="button" className="pf-link mono" onClick={() => open("table", String(info.main_written_object))}>{String(info.main_written_object)}</button></div>}
+            {info && info.main_read_object && <div>Reads <button type="button" className="pf-link mono" onClick={() => open("table", String(info.main_read_object))}>{String(info.main_read_object)}</button></div>}
+            <div className="muted">{`First seen ${day(info && info.first_seen)} · last seen ${day(info && info.last_seen)} · hash ${t.id}`}</div>
+          </div>
+        </Block>
+      </div>
+    </>
+  );
+  return { lede, body };
+}
+
+function tagParts(t: Target, rowsOf: RowsOf, days: number, shapes: Map<string, ShapeInfo> | null, open: Open) {
+  const list = shapes ? Array.from(shapes.values()).filter((s) => s.main_query_tag === t.id) : [];
+  const usd = list.reduce((s, x) => s + num((x as Row).est_usd_list_disc ?? x.est_usd_list), 0);
+  const runs = list.reduce((s, x) => s + num(x.runs), 0);
+  const daily = new Map<string, number>();
+  rowsOf("sf_query_shape_daily").forEach((r) => { const d = String(r.usage_date).slice(0, 10); daily.set(d, (daily.get(d) || 0) + num(r.est_usd_list_disc ?? r.est_usd_list)); });
+  const whs = Array.from(new Set(list.map((x) => x.warehouse_name).filter(Boolean)));
+  const lede = list.length
+    ? `${tagName(t.id)} ran ${plural(list.length, "statement shape")}, ${plural(runs, "time")} in all, for ${money(usd)} of attributed compute in the last ${days} days${whs.length ? ` on ${whs.slice(0, 3).join(", ")}${whs.length > 3 ? " and more" : ""}` : ""}.`
+    : `No query shape in this export carries the tag ${t.id} most of the time.`;
+  const pts = Array.from(daily.entries()).sort().map(([d, v]) => ({ day: d, v }));
+  const body = (
+    <>
+      <div className="pf-basis">{`Query tag ${t.id} · money is query-attributed compute at list price`}</div>
+      <div className="pf-blocks">
+        <Block title="Spend per day" sub="Its shapes together, attributed compute" ids={["sf_query_shape_daily"]} days={days} span>
+          {pts.length ? <Cols points={pts} unit="$" fmt={(v) => money(v)} /> : <div className="muted">No daily series in this export.</div>}
+        </Block>
+        <Block title="Its statement shapes" sub="By spend · open one for its own profile" ids={["sf_query_shape_names"]} days={days} span>
+          <Bars aria="Shapes" rows={list.map((x) => ({ key: x.hash, label: <ShapeLabel hash={x.hash} names={shapes} days={days} />, value: num((x as Row).est_usd_list_disc ?? x.est_usd_list),
+            text: `${money(num((x as Row).est_usd_list_disc ?? x.est_usd_list))} · ${plural(num(x.runs), "run")}`, onClick: () => open("shape", x.hash) })).sort((a, b) => b.value - a.value)} />
+        </Block>
+      </div>
+    </>
+  );
+  return { lede, body };
+}

@@ -34,6 +34,7 @@ import type { CxBarItem } from "./cx_d";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
 import { coveredDays } from "../range_store";
+import { shapeNameOf, useShapeNames } from "./shapes";
 
 // ═══════════════════════ shared plumbing ═══════════════════════
 
@@ -1318,14 +1319,17 @@ function runsText(n: unknown): string {
   return `${fmtInt(v)} run${v === 1 ? "" : "s"}`;
 }
 
+// A shape reads by its name (shapes.tsx): query tag, task, table, else a description; never a bare hash.
 function shapeOf(r: Row): string {
+  const h = r.group_id ?? r.query_parameterized_hash ?? r.query_hash;
+  if (h && r.group_kind !== "ad-hoc, text hidden") return shapeNameOf(String(h), r).name;
   if (r.statement_shape) return String(r.statement_shape);
   const type = String(r.statement_type || r.query_type || "").replace(/_/g, " ");
-  const h = r.group_id ?? r.query_parameterized_hash ?? r.query_hash;
   return `${type || "statement"}${h ? ` #${String(h).slice(0, 8)}` : ""}`;
 }
 
 function QHeavy(p: ApPageProps) {
+  useShapeNames(p.filters.window, p.filters.accountIds);
   const pat = useQueryPatterns(p.filters, 10);
   const topF = findingOf(p, "query_top_by_cost");
   const byType = useRows(p, "sf_query_cost_by_statement_type");
@@ -1349,7 +1353,7 @@ function QHeavy(p: ApPageProps) {
   const repSpend = repRows ? repRows.reduce((s, r) => s + repUsd(r), 0) : null;
   const repItems: CxBarItem[] = (repRows || []).map((r) => ({
     key: `${whKey(r)}|${r.query_parameterized_hash}`,
-    name: <><span className="cxd-chip">{`${String(r.query_type || "statement").replace(/_/g, " ")} #${String(r.query_parameterized_hash || "").slice(0, 8)}`}</span>{` · ${whLabel(r, p)}${numOrZero(r.distinct_warehouses) > 1 ? ` +${fmtInt(numOrZero(r.distinct_warehouses) - 1)} other warehouse${numOrZero(r.distinct_warehouses) === 2 ? "" : "s"}` : ""}`}</>,
+    name: <><span className="cxd-chip">{shapeNameOf(String(r.query_parameterized_hash || ""), r).name}</span>{` · ${whLabel(r, p)}${numOrZero(r.distinct_warehouses) > 1 ? ` +${fmtInt(numOrZero(r.distinct_warehouses) - 1)} other warehouse${numOrZero(r.distinct_warehouses) === 2 ? "" : "s"}` : ""}`}</>,
     value: repUsd(r), status: r.status, valueText: fmtMoney(repUsd(r), 0),
     sub: `${fmtInt(r.runs)} runs${r.runs_per_day != null ? ` · ${Number(r.runs_per_day).toFixed(0)} a day` : ""}`,
   })).sort((a, b) => b.value - a.value);
@@ -1435,6 +1439,7 @@ interface EffWh { key: string; name: string; part: number; whole: number; status
 interface EffShape { wh: string; name: string; usd: number; text: string; status: string }
 
 function QEfficiency(p: ApPageProps) {
+  useShapeNames(p.filters.window, p.filters.accountIds);
   const press = useRows(p, "query_warehouse_pressure");
   const remote = useRows(p, "sf_query_remote_spill");
   const prune = useAgg(p, "query_pruning_effectiveness", ["warehouse_id", "warehouse_name", "status"], "sum", "query_count", { also: ["poor_query_count"] });

@@ -23,6 +23,7 @@ import "./styles/css/cx_b.css";
 import "./styles/css/cx_c.css";
 import "./styles/css/cx_d.css";
 import "./styles/css/cx_e.css";
+import "./styles/css/p_profile.css";
 import { App } from "./App";
 
 // Inside Streamlit, "root" is Streamlit's own page, so the deploy gives the app its own element.

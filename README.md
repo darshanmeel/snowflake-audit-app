@@ -679,8 +679,9 @@ Node is only needed to change it.
 | Page | What it answers |
 |---|---|
 | Overview | Spend, change against the period before, possible waste and the top findings, charts first. |
+| Object profile | Everything about one table, view, procedure, stage, pipe, task, app, query shape or query tag: who uses it and how (reads, writes, users and roles, WHERE and JOIN columns, top statement shapes, procedures), what feeds it and what it feeds, who can access it, what it costs, every check that names it and the fix, cheapest first. Search by name, or click a name anywhere. |
 | Fix these first (What to do in the CFO lens) | What to fix first: priced savings in the window, storage savings per month, and CRITICAL findings with no dollar figure (an admin without MFA), as three separate lists. |
-| Cost | Trend, by service, who spent it, chargeback and tags, before & after, contract and rate, budgets and guardrails. |
+| Cost | Trend, by service, who spent it, chargeback and tags, before & after (with the fixes marked done), contract and rate, budgets and guardrails. |
 | Tags | Required-tag compliance per object type, and the spend no tag reaches. |
 | Waste & savings | Priced waste, flagged findings with no price yet, and how each figure is counted. |
 | Warehouses | Idle time and settings, sizing, load and scaling. |
@@ -711,6 +712,17 @@ Node is only needed to change it.
 - **Links:** the address bar holds the page, sub-tab, open check, role and filters (for example
   `#tab=cost&subtab=chargeback&role=cfo&w=30`), so a bookmark or a pasted link opens the same view.
   A check's details have a Copy link button.
+- **Money basis:** a line under each page's headline says which money it shows (billed spend,
+  warehouse compute with idle time, or query-attributed compute), since all three are correct and differ.
+- **Checks open in place:** each check row names its worst object and opens under itself: the check
+  in short, its worst flagged objects (those under $50 folded into one line, still counted), the fix
+  cheapest first (Free, Config, Spend), how to read it, All rows, Run in Snowflake and CSV. Mark done
+  records a fix on this machine (`config/fixes.local.json`); Cost › Before & after compares the days
+  before and after once 7 days follow it.
+- **Query shapes by name:** a statement shape reads as its query tag (`dbt · sales.fct_orders`), the
+  task that runs it, the table it writes or reads (`MERGE into ORDERS`), or else a description
+  (`MERGE by SYSTEM on WH_ETL, 80 runs a day`), with the hash in grey under it. Tag dbt and BI
+  connections with `QUERY_TAG` and most shapes name themselves.
 - **A check that did not run** shows "–" and why (the role can't see it, needs a higher edition,
   not in this export, failed), never $0. Rows under a check's money floor read "Under $X", not OK.
 - **Downloads:** every check as CSV (all rows, filters applied); any page as PDF (Money prints
@@ -724,8 +736,8 @@ Node is only needed to change it.
 | Lens | Pages |
 |---|---|
 | FinOps (default) | Overview, Fix these first; Cost, Tags, Budgets, Contract; Waste & savings, Warehouses, Serverless features, AI & apps, Storage, Sharing & org |
-| Data engineer | Overview, Fix these first; Tasks & pipelines, Data loading, Activity, Access log, Who can access what; Queries, Warehouses, Serverless features; Cost, Waste & savings, Storage |
-| Governance | Overview, Fix these first; Roles & grants, Users & sign-ins, Account perimeter, Who can access what; PII & policies, Lineage, Activity, Access log, Sharing & org, Storage; Audit |
+| Data engineer | Every page: Overview, Fix these first; Object profile, Failures, Tasks & pipelines, Data loading, Activity, Lineage, Access log; Queries, Warehouses, Serverless features, AI & apps; Cost, Tags, Waste & savings, Storage, Money; Roles & grants, Users & sign-ins, Account perimeter, Who can access what, PII & policies, Audit, Sharing & org |
+| Governance | Overview, Fix these first; Roles & grants, Users & sign-ins, Account perimeter, Who can access what; Object profile, PII & policies, Lineage, Activity, Access log, Sharing & org, Storage; Audit |
 | CTO | Every page, grouped as Cost, Reliability, Performance and Security |
 | CFO | Money, What to do; Cost, Chargeback & tags, Contract & rate, Budgets & guardrails, Waste & savings |
 

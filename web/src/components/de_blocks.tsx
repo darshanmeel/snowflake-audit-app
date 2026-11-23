@@ -14,6 +14,8 @@ import { fmtDur } from "./cx_d";
 import type { StateBandRow } from "./blocks_2";
 import { fmtShare, pctOf } from "./blocks";
 import type { FetchState, Filters, Meta, Row } from "../types";
+import { ShapeLabel, useShapeCache } from "./shapes";
+import { openProfile } from "./profile";
 
 /** Why an aggregate has no groups, in one line; null when it has them, "…" while loading. */
 export function aggNote(s: FetchState, meta: Meta | null, windowDays: number, found = true): string | null {
@@ -225,6 +227,7 @@ export function QueryPatternTable({ rows, n = 10, onOpen }: { rows: PatternRow[]
     return r.cacheShare ?? -1;
   };
   const shown = [...rows].sort((a, b) => val(b, sort) - val(a, sort)).slice(0, n);
+  const names = useShapeCache();
   // A cache column that reads 0% on every shape says nothing: drop it and say so once under the table.
   const noCache = shown.length > 0 && shown.every((r) => r.cacheShare == null || r.cacheShare === 0);
   const cols = noCache ? COLS.filter((c) => c.k !== "cache") : COLS;
@@ -248,7 +251,9 @@ export function QueryPatternTable({ rows, n = 10, onOpen }: { rows: PatternRow[]
             <tr key={r.key}>
               <td>
                 <span className="de-qp-shape">
-                  <span className="de-qp-chip">{r.shape}</span>
+                  {r.groupId && !r.shape.startsWith("ad-hoc")
+                    ? <ShapeLabel hash={r.groupId} names={names} row={{ statement_type: r.shape.split(" #")[0], top_user: r.user, runs: r.runs, warehouse_name: r.wh.name }} onOpen={() => openProfile(null, "shape", r.groupId)} />
+                    : <span className="de-qp-chip">{r.shape}</span>}
                   <span className="de-qp-sub"><NameId name={r.wh.name} id={r.wh.id} />{r.user ? ` · ${r.user}` : ""}</span>
                 </span>
               </td>

@@ -245,7 +245,8 @@ export const Api = {
   // a task-scoped call is already one task, so it carries neither the tag nor the owner filter.
   // `statuses` scopes to those status values server-side, so a tile that needs only flagged rows
   // fetches only those instead of a capped page.
-  finding: (queryId: string, window_: number, accountIds: AccountIds, limit?: number, offset?: number, taskId?: string | null, statuses?: string[] | null) =>
+  // `match` ("column:value", any of them) keeps one object's rows server-side: the profile page.
+  finding: (queryId: string, window_: number, accountIds: AccountIds, limit?: number, offset?: number, taskId?: string | null, statuses?: string[] | null, match?: string[] | null) =>
     getJson(`/api/finding/${encodeURIComponent(queryId)}`, {
       window: window_,
       [ACCOUNT_PARAM]: accountIds,
@@ -253,6 +254,7 @@ export const Api = {
       offset,
       job_id: taskId,
       status: statuses,
+      match,
       ...(taskId ? {} : { ..._tagParams(), ..._ownerParams() }),
       ..._dimParams(),
     }),

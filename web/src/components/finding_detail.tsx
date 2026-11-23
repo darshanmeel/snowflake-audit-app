@@ -12,6 +12,7 @@ import React from "react";
 import { ACCOUNT_COLUMN, Api, acctId, scopeHasAccount } from "../api";
 import { fmtCell, fmtDayShort, fmtInt, fmtMoney, isNumericValue } from "../format";
 import { CopyLinkButton } from "./hash_state";
+import { PROFILE_COLS, ProfileLink } from "./profile";
 import { FixCopyButton, FixSqlSection } from "./fixcopy_button";
 import { Names, Ref, TaskFocus, resolveName, useNames } from "./names";
 import { DimNotAppliedChip, dimAppliedFromScope } from "./filters";
@@ -1002,6 +1003,8 @@ export function DataTable({ data, plan, onLoadMore, loadingMore }: { data: Findi
                     content = <StatusPill kind="reference" word={floorWord(data.floor)} />;
                   } else if (refKind && hasValue) {
                     content = <Ref kind={refKind} id={value} accountId={acctId(row)} />;
+                  } else if (PROFILE_COLS[c.name] && hasValue) {
+                    content = <ProfileLink col={c.name} value={value}>{fmtCell(value, c.kind, row)}</ProfileLink>;
                   } else if (c.name === "resource_key" && hasValue) {
                     content = resourceLabel(row);
                   } else if (c.name === "not_assessed_reason" && hasValue) {

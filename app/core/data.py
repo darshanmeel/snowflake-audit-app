@@ -501,6 +501,7 @@ def _build_filters(
     owner: str | None = None,
     tag_prefiltered: bool = False,
     dims: "DimFilter | None" = None,
+    match: "list[tuple[str, str]] | None" = None,
 ) -> tuple[str, list, "TagApplication"]:
     """Returns (where_sql, params, tag_application). The legacy positional `tag`/`has_tag`
  stay exactly as they were. The NEW tag filter is
@@ -597,6 +598,13 @@ def _build_filters(
     dim_clauses, dim_params = _dim_clauses(col_names, dims)
     clauses.extend(dim_clauses)
     params.extend(dim_params)
+
+    # One object's rows (the profile page): any named column equal to its value, case-insensitive. Unlike
+    # the filters above, a check with none of the columns reads empty, so a profile never shows other rows.
+    if match:
+        hits = [(c, v) for c, v in match if c in (col_names or [])]
+        clauses.append("(" + " OR ".join(f'upper(CAST("{c}" AS VARCHAR)) = upper(?)' for c, _ in hits) + ")" if hits else "FALSE")
+        params.extend(v for _, v in hits)
 
     # a status filter so a tile that needs only flagged (or only some-status) rows can ask
     # the store for exactly those, instead of fetching an unfiltered page (capped at ui.max_rows)
@@ -699,6 +707,7 @@ def read_finding(
     tag_filter: "app_core_tags.TagFilter | app_core_tags.TagFilterSet | None" = None,
     owner: str | None = None,
     dims: "DimFilter | None" = None,
+    match: "list[tuple[str, str]] | None" = None,
 ) -> FindingResult:
     """SELECT ... FROM findings."f_<query_id>" WHERE window_days = ? [AND account_id IN (...)]
     [AND account_id IN (SELECT ... WHERE env IN (...))]
@@ -734,6 +743,7 @@ def read_finding(
             job_id, has_job_id, statuses, has_status,
             tag_filter=tag_filter, table_sql=table, col_names=col_names, domain=spec.domain,
             query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims,
+            match=match,
         )
 
         rows_total = con.execute(f"SELECT count(*) FROM {table} WHERE {where_sql}", params).fetchone()[0]
@@ -760,6 +770,7 @@ def read_finding(
                     job_id, has_job_id, statuses, has_status,
                     tag_filter=tag_filter, table_sql=table, col_names=col_names, domain=spec.domain,
                     query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims,
+                    match=match,
                 )
                 excl_rows = int(
                     con.execute(
@@ -1234,6 +1245,21 @@ def finding_window_counts(
                     affected = {"column": entity["columns"][-1], "columns": entity["columns"], "noun": noun,
                                 "flagged": flagged, "total": total, "flagged_other": flagged_other,
                                 "not_assessed": not_assessed_n}
+                    # The worst flagged object, for the checks list: the most money, else critical first.
+                    if flagged:
+                        mcol = money["column"] if money and money.get("column") in col_names else None
+                        mon = f'TRY_CAST("{mcol}" AS DOUBLE)' if mcol else "NULL"
+                        id_col = entity["columns"][0] if len(entity["columns"]) > 1 else None
+                        id_sql = f'CAST("{id_col}" AS VARCHAR)' if id_col else "NULL"
+                        w = con.execute(
+                            f'SELECT CAST("{name_col}" AS VARCHAR), {id_sql}, {mon} FROM {filtered_table} '
+                            f"WHERE {where_sql} AND {is_flagged} AND {ent_sql} "
+                            f"ORDER BY {mon + ' DESC NULLS LAST, ' if mcol else ''}(({status_col}) = 'CRITICAL') DESC LIMIT 1",
+                            params,
+                        ).fetchone()
+                        if w and w[0] is not None:
+                            usd_w = None if w[2] is None or not mcol else (round(w[2], 2) if unit == "currency" else round(w[2] * (1 - discount_pct), 2))
+                            affected["worst"] = {"name": w[0], "id": w[1], "usd": usd_w}
                 else:
                     # No entity column on this table -- the check's own row is the thing being
                     # counted (a grant, a classified column, an event), so fall back to its own

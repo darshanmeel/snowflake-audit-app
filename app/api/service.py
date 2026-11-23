@@ -289,6 +289,7 @@ def load_outcome(
     tag: "app_core_tags.TagFilter | app_core_tags.TagFilterSet | None" = None,
     owner: str | None = None,
     dims: "app_core_data.DimFilter | None" = None,
+    match: "list[tuple[str, str]] | None" = None,
 ) -> Outcome:
     """Derive the honesty-rule outcome for one query_id:
 
@@ -367,7 +368,7 @@ def load_outcome(
     try:
         result = app_core_data.read_finding(
             query_id, eff_window, account_ids, env, None, limit, attributes=attributes,
-            job_id=job_id, statuses=statuses, tag_filter=tag, owner=owner, dims=dims,
+            job_id=job_id, statuses=statuses, tag_filter=tag, owner=owner, dims=dims, match=match,
         )
     except app_core_tags.TagModelsNotBuiltError:
         # Never return unfiltered rows under an active filter: NOT_ASSESSED with a plain reason
@@ -393,7 +394,7 @@ def load_outcome(
 
     if result.rows_total == 0:
         # Only the status scope matched nothing: the check ran and flagged nothing, no user filter.
-        user_filter = bool(account_ids or env or attributes or job_id or tag is not None or owner or dims)
+        user_filter = bool(account_ids or env or attributes or job_id or tag is not None or owner or dims or match)
         scope["none_flagged"] = bool(statuses) and not user_filter
         return Outcome(
             OUTCOME_OK_EMPTY_FILTERS,

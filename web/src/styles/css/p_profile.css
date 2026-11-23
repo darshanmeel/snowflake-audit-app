@@ -1,0 +1,81 @@
+/* Object profile (profile.tsx), query-shape names (shapes.tsx) and the money-kind tag on tiles and checks. */
+.pf-name { font-family: var(--f-mono); font-size: .62em; letter-spacing: 0; word-break: break-all; }
+.pf-basis { color: var(--text-3); font-size: 13px; margin: 4px 0 14px; }
+.pf-search { position: relative; margin: 6px 0 18px; max-width: 760px; }
+.pf-input { width: 100%; box-sizing: border-box; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.pf-results { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-top: 4px; max-height: 360px; overflow-y: auto; }
+.pf-results .muted { padding: 10px 12px; display: block; }
+.pf-result { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 38px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border-subtle); background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.pf-result:hover, .pf-result:focus-visible { background: var(--surface-2); }
+.pf-result-name { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
+.pf-result-sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.pf-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.pf-block { margin: 0; min-width: 0; }
+.pf-block.span2 { grid-column: 1 / -1; }
+.pf-block-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.pf-sub { color: var(--text-3); font-size: 12.5px; margin-top: 2px; }
+.pf-more { margin-top: 10px; font-size: 13px; }
+.pf-link { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; text-align: left; word-break: break-word; }
+.pf-link:hover { text-decoration: underline; }
+.pf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pf-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); margin-bottom: 6px; }
+.pf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.pf-facts { display: grid; gap: 6px; font-size: 13.5px; }
+.pf-fixes { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; }
+.pf-tag { display: inline-block; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; margin-right: 8px; border: 1px solid var(--border-strong); color: var(--text-2); }
+.pf-tag.t-free { border-color: var(--st-ok); color: var(--st-ok); }
+.pf-kind, .kind-tag { display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.pf-cols-wrap { width: 100%; }
+.pf-cols { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--border); }
+.pf-col { flex: 1 1 0; min-width: 2px; background: var(--c1); opacity: .75; border-radius: 2px 2px 0 0; }
+.pf-axis { display: flex; justify-content: space-between; color: var(--text-3); font-size: 11.5px; margin-top: 4px; }
+.pf-bars { display: grid; gap: 10px; }
+.pf-bar-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.pf-bar-label { min-width: 0; word-break: break-word; }
+.pf-bar-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-track { display: block; height: 4px; background: var(--surface-3); border-radius: 2px; margin-top: 4px; }
+.pf-fill { display: block; height: 100%; background: var(--c1); border-radius: 2px; }
+.pf-bar-sub { color: var(--text-3); font-size: 12px; margin-top: 3px; }
+.pf-grid { display: grid; font-size: 13px; }
+.pf-tr { display: grid; grid-template-columns: var(--pf-cols); gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); align-items: center; }
+.pf-tr > span { min-width: 0; word-break: break-word; }
+.pf-th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
+/* A query shape: its name, and the hash and how it was named in grey under it. */
+.shape-lbl { display: inline-flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+.shape-link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.shape-link .shape-nm { color: var(--link); }
+.shape-link:hover .shape-nm { text-decoration: underline; }
+.shape-nm { word-break: break-word; }
+.shape-sub { font-family: var(--f-mono); font-size: 11px; color: var(--text-3); word-break: break-all; }
+@media (max-width: 900px) {
+  .pf-blocks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .pf-two { grid-template-columns: 1fr; }
+  .pf-th { display: none; }
+  .pf-tr { grid-template-columns: 1fr 1fr; }
+  .pf-tr > span:first-child { grid-column: 1 / -1; }
+  .pf-tr > span:not(:first-child)::before { content: attr(data-label); display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+}
+/* A check opened in place under its row (check_inline.tsx). */
+.cx-ck-worst { display: block; font-size: 11.5px; color: var(--text-3); margin-top: 2px; overflow-wrap: anywhere; }
+.ci { padding: 14px 16px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border-subtle); }
+.ci-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.ci-short { margin: 0 0 12px; font-size: 13.5px; color: var(--text-2); }
+.ci-rows { display: grid; gap: 6px; }
+.ci-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.ci-name { min-width: 0; overflow-wrap: anywhere; }
+.ci-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ci-more { margin-top: 6px; font-size: 12px; color: var(--text-3); }
+.ci-read { display: grid; gap: 4px; margin-top: 12px; font-size: 12.5px; color: var(--text-2); }
+.ci-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.ci-id { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--text-3); }
+@media (max-width: 760px) { .ci-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; } .ci-id { margin-left: 0; } }
+/* The money basis under an area's headline (primitives.tsx AREA_BASIS). */
+.page-basis { font-size: 12.5px; color: var(--text-3); margin: -4px 0 14px; max-width: 760px; }
+/* Fixes marked done (fixes.tsx). */
+.fx-card .pf-grid { margin-top: 10px; }
+.fx-empty { display: block; margin-top: 10px; }
+.fx-done { font-size: 12.5px; color: var(--st-ok-ink); }
+.fx-form { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+.fx-form input { font: inherit; padding: 4px 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); min-height: 32px; }

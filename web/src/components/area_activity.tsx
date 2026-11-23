@@ -18,6 +18,8 @@ import { SummaryTile, SummaryTileRow, windowSpan } from "./overview_tile";
 import { CxBarRows, CxChip, CxMiniCols, CxObjName, CxRanked, CxStat, CxStrip, CxTable, CxTwoBar } from "./cx_e";
 import type { CxBarRow, CxRankItem } from "./cx_e";
 import type { Row } from "../types";
+import { ShapeLabel, shapeNameOf, useShapeCache, useShapeNames } from "./shapes";
+import { openProfile } from "./profile";
 
 // ═══════════════════════ shared helpers ═══════════════════════
 
@@ -438,6 +440,7 @@ export function openTableActivity(goTo: ApPageProps["goTo"], tableFqn: string | 
 }
 
 export function ApActivityTables(p: ApPageProps) {
+  useShapeNames(p.filters.window, p.filters.accountIds);
   const ta = useCheck(p, "sf_use_table_activity");
   const td = useCheck(p, "sf_use_table_daily");
   const tr = useCheck(p, "sf_use_table_readers");
@@ -599,7 +602,7 @@ export function ApActivityTables(p: ApPageProps) {
               const days = coveredDays(p.filters.window);
               return (
                 <div className="act-one">
-                  <div className="chart-note-oneline"><b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>{` · owner ${r.table_owner || "–"} · created ${dayYear(r.created, p)}`}</div>
+                  <div className="chart-note-oneline"><b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>{` · owner ${r.table_owner || "–"} · created ${dayYear(r.created, p)} · `}<button type="button" className="pf-link" onClick={() => openProfile(p.goTo, "table", focus)}>Full profile →</button></div>
                   <SummaryTileRow compact>
                     <SummaryTile label="Reads" value={fmtInt(numOrZero(r.read_queries))}
                       base={`${plural(numOrZero(r.readers), "reader")} · ${last(r.last_read_at)}`} />
@@ -779,6 +782,7 @@ const listOf = (v: any) => (v ? String(v).split(", ").filter(Boolean) : []);
 /** How the queries on one table (level "table") or of one user (level "user") run: figures, the top 10 users
  *  or tables, and the top 10 query shapes with what each one reads, writes, filters and joins on. */
 function QueryDetail({ prof, shapes, level, name }: { prof: ReturnType<typeof useCheck>; shapes: ReturnType<typeof useCheck>; level: "table" | "user"; name: string }) {
+  useShapeCache();
   const [by, setBy] = React.useState("runs");
   const [pick, setPick] = React.useState<string | null>(null);
   const keyCol = level === "table" ? "table_fqn" : "user_name";
@@ -830,7 +834,7 @@ function QueryDetail({ prof, shapes, level, name }: { prof: ReturnType<typeof us
               cols={[{ label: "Query" }, { label: "Runs", num: true }, { label: "Users", num: true }, { label: "Avg time", num: true }, { label: "Total time", num: true }, { label: "Partitions / run", num: true }, { label: "Spilled", num: true }]}
               rows={list.map((r) => ({
                 key: String(r.shape_hash), on: cur === r, onClick: () => setPick(cur === r ? null : String(r.shape_hash)),
-                cells: [<span>{String(r.query_type || "–")}<span className="cx-muted">{` · ${r.warehouse_name || "no warehouse"} · ${String(r.shape_hash || "").slice(0, 8)}`}</span></span>,
+                cells: [<ShapeLabel hash={String(r.shape_hash || "")} names={null} row={r} />,
                   fmtInt(numOrZero(r.runs)), fmtInt(numOrZero(r.users)), fmtDuration(r.avg_elapsed_s), fmtDuration(r.total_elapsed_s),
                   r.avg_partitions_scanned != null ? fmtInt(Math.round(numOrZero(r.avg_partitions_scanned))) : "–", numOrZero(r.gb_spilled) > 0 ? fmtSize(numOrZero(r.gb_spilled)) : "–"],
               }))} />
@@ -849,7 +853,7 @@ function ShapeLineage({ r }: { r: Row }) {
   );
   return (
     <div className="cx-block">
-      <div className="cx-eyebrow">{`${r.query_type || "Query"} · ${String(r.shape_hash || "").slice(0, 8)}`}</div>
+      <div className="cx-eyebrow">{shapeNameOf(String(r.shape_hash || ""), r).name}{" · "}<button type="button" className="pf-link" onClick={() => openProfile(null, "shape", String(r.shape_hash || ""))}>Profile →</button></div>
       {line("Reads", r.tables_read, "no table")}
       {line("Writes", r.tables_written, "no table")}
       {line("Filters on (WHERE)", r.where_columns, "none recorded")}

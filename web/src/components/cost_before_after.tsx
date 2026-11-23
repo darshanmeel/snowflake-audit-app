@@ -15,6 +15,8 @@ import { CsvButton } from "./csv";
 import type { CsvColumn } from "./csv";
 import { DAY_MS, KpiRow, windowSpan } from "./overview_tile";
 import type { ApPageProps } from "./area_pages";
+import { FixesToTrack } from "./fixes";
+import type { Fix } from "./fixes";
 import type { FetchState, Finding, Row } from "../types";
 
 const COST_QID = "cost_daily_by_resource";
@@ -336,12 +338,21 @@ export function ApCostBeforeAfter(p: ApPageProps) {
   );
   const lead = "An average day before the date against an average day from it on. It shows what moved, not why: other changes in the same days can explain it.";
 
+  // A fix marked done: pick its object and day, so the chart below compares around it.
+  const compareFix = (f: Fix) => {
+    const it = [...items.values()].find((x) => x.id === f.object || x.name === f.object || x.key.endsWith(`:${f.object}`));
+    if (it) { setLevel(it.level); setPicked(it.key); }
+    setFixDay(f.done_on);
+  };
   const head = (body: React.ReactNode) => (
-    <Card title="Before and after a change">
-      <div className="metric-note">{lead}</div>
-      {controls}
-      {body}
-    </Card>
+    <div className="cx-stack">
+      <FixesToTrack days={days} onCompare={compareFix} />
+      <Card title="Before and after a change">
+        <div className="metric-note">{lead}</div>
+        {controls}
+        {body}
+      </Card>
+    </div>
   );
 
   // The spend feed decides whether there is anything to compare; the query feed only adds measures.

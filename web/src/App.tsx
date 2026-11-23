@@ -27,6 +27,7 @@ import { registerCheckTitles } from "./components/labels";
 import { setCostCutoff, windowRangeLabel } from "./components/overview_tile";
 import { TagsPage } from "./tabs/tab_tags";
 import { MoneyTab } from "./tabs/tab_money";
+import { ProfilePage } from "./components/profile";
 import { TaskPanelOverlay } from "./components/task_panel";
 import { readNavHash } from "./components/nav_hash";
 import { GuideTab } from "./components/guide";
@@ -101,7 +102,8 @@ export const TAB_KEYS = [...AREA_ORDER, "guide"];
 // accepted here so a shared link naming it, or a bookmark from before a role switch, still opens it.
 // A hash may carry an old tab key: accepted here, translated once below.
 // "tags" is the mandatory-tag page (tab_tags.tsx): a page of its own, listed under Cost, not an AreaPage.
-export const ALL_ACCEPTED_HASH_TABS = [...TAB_KEYS, "money", "tags", ...Object.keys(OLD_TAB_REDIRECTS)];
+// "profile" is the object profile (profile.tsx): one object, query shape or tag, opened from any name.
+export const ALL_ACCEPTED_HASH_TABS = [...TAB_KEYS, "money", "tags", "profile", ...Object.keys(OLD_TAB_REDIRECTS)];
 export const hasTagsPage = () => typeof TagsPage !== "undefined";
 
 export function areaLabel(key: string, role?: string) {
@@ -131,7 +133,7 @@ export const CONTENT_AREAS = AREA_ORDER.filter((k) => k !== "overview" && k !== 
 export const inAreaOrder = (list: string[]) => AREA_ORDER.filter((k) => list.includes(k));
 // roleAreasFor: the area keys a lens lists in its sidebar (lens_nav.ts), passed into AreaPage so
 // Actions and "All findings" filter to the same set. The CFO's money actions also cover AI spend.
-const NOT_CONTENT = new Set(["overview", "findings", "money", "tags", "guide"]);
+const NOT_CONTENT = new Set(["overview", "findings", "money", "tags", "guide", "profile"]);
 export const ROLE_AREAS: Record<string, string[]> = Object.fromEntries(ROLES.map((r) => {
   const areas = lensTabs(r).filter((k) => !NOT_CONTENT.has(k));
   return [r, r === "cfo" ? inAreaOrder([...areas, "ai"]) : areas];
@@ -144,7 +146,9 @@ export function sidebarKeysForRole(role: string) {
   return lensTabs(ROLES.includes(role) ? role : "finops");
 }
 // A link or bookmark to a page this role does not show lands on the role's home page instead.
+// The object profile opens from a name on any page, so every lens can show it.
 export function clampTabForRole(tab: string, role: string) {
+  if (tab === "profile") return tab;
   return sidebarKeysForRole(role).includes(tab) ? tab : homeForRole(role);
 }
 
@@ -1171,7 +1175,7 @@ export function App() {
         <div className={`app-main${["overview", "money", "actions"].includes(nav.tab) ? " exec" : ""}`}>
           {findings === null && !loadError && <div className="loading-note">…</div>}
 
-          {findings !== null && nav.tab !== "guide" && nav.tab !== "money" && nav.tab !== "tags"
+          {findings !== null && nav.tab !== "guide" && nav.tab !== "money" && nav.tab !== "tags" && nav.tab !== "profile"
             && !((role === "cto" || role === "data_engineer") && nav.tab === "overview") && (
             <ErrorBoundary>
               <AreaPage
@@ -1215,6 +1219,10 @@ export function App() {
 
           {findings !== null && nav.tab === "tags" && hasTagsPage() && (
             <ErrorBoundary><TagsRoute filters={filters} meta={meta} role={role} /></ErrorBoundary>
+          )}
+
+          {findings !== null && nav.tab === "profile" && (
+            <ErrorBoundary><ProfilePage filters={filters} meta={meta} findingsById={allFindingsIndex} goTo={goTo} role={role} /></ErrorBoundary>
           )}
 
           {nav.tab === "guide" && (

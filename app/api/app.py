@@ -41,6 +41,10 @@ Routes:
     GET /api/policies/{hits,clear-text,reach,changes}
                                          app/api/policies.py: who saw clear text, who can bypass
                                          each policy, and policy changes.
+    GET /api/profile/search             app/api/profile.py: find any object, query shape or tag
+                                         by part of its name, for the object profile.
+    GET/POST /api/fixes, DELETE /api/fixes/{id}
+                                         app/api/fixes.py: fixes marked done, kept locally.
     GET /api/rollup, /api/rollup/keys
                                          the nested cost or performance rollup for one tag key.
                                          area=cost (default) or performance; 422 for a bad area, a
@@ -114,6 +118,8 @@ from app.api import guide as guide_api  # noqa: E402
 from app.api import access_log as access_log_api  # noqa: E402
 from app.api import explorer as explorer_api  # noqa: E402
 from app.api import policies as policies_api  # noqa: E402
+from app.api import profile as profile_api  # noqa: E402
+from app.api import fixes as fixes_api  # noqa: E402
 from app.api import refresh as app_refresh  # noqa: E402
 from app.api import service  # noqa: E402
 from app.core import config as app_config  # noqa: E402
@@ -743,6 +749,8 @@ app.include_router(guide_api.router)
 app.include_router(explorer_api.router)
 app.include_router(access_log_api.router)
 app.include_router(policies_api.router)
+app.include_router(profile_api.router)
+app.include_router(fixes_api.router)
 
 
 # -------------------------------------------------------------------------------------------
@@ -963,10 +971,13 @@ def get_finding(
     tag: list[str] = Query(default=[]),
     owner: str | None = Query(default=None),
     dims: "app_core_data.DimFilter | None" = Depends(dim_scope),
+    # One object's rows: "column:value", repeatable, any of them matching (the profile page).
+    match: list[str] = Query(default=[]),
 ) -> dict:
     settings = app_config.load_settings()
     requested_window = _resolve_window(window, settings)
     _validate_statuses(status)
+    pairs = [tuple(m.split(":", 1)) for m in match if ":" in m]
     # One query param per canonical key (e.g. ?cost_center=engineering&cost_center=sales), read by
     # name since the key set is config-driven. Applies only on a finding that carries account_id.
     attributes = _read_attribute_filters(request, _canonical_keys()) or None
@@ -976,7 +987,7 @@ def get_finding(
         outcome = service.load_outcome(
             query_id, requested_window, account_ids or None, env or None,
             limit=offset + limit, attributes=attributes, job_id=job_id, statuses=status or None,
-            tag=tag_filter, owner=owner, dims=dims,
+            tag=tag_filter, owner=owner, dims=dims, match=pairs or None,
         )
     except service.QueryNotFoundError:
         raise HTTPException(404, f"unknown query_id: {query_id!r}")

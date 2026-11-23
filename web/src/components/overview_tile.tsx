@@ -54,6 +54,8 @@ export interface SummaryTileProps {
   sparkline?: (number | null)[] | null;
   footnote?: React.ReactNode;
   facts?: TileFact[] | null;
+  /** The money kind of the value (Spend, Possible waste, Storage / month): a small tag, so kinds are never read as one. */
+  kind?: string | null;
 }
 
 /** The money cut-off from GET /api/meta: last complete day and, when taken in, today (partial). */
@@ -132,7 +134,7 @@ export function SummaryTileDelta({ delta }: { delta?: TileDelta | null }) {
 
 // Anatomy: eyebrow + pill · number + unit · mono base line · one line · footer link.
 // `scope` says what the figure covers when the Account filter does not reach it.
-export function SummaryTile({ label, value, unit, base, reading, severity, pill, href, onClick, scope, delta, sparkline, footnote, facts }: SummaryTileProps) {
+export function SummaryTile({ label, value, unit, base, reading, severity, pill, href, onClick, scope, delta, sparkline, footnote, facts, kind }: SummaryTileProps) {
   const sev = TILE_SEVERITIES.includes(severity as string) ? severity! : "neutral";
   const clickable = typeof onClick === "function";
   // A figure that is not there reads an en dash, never a hyphen or a zero.
@@ -149,6 +151,7 @@ export function SummaryTile({ label, value, unit, base, reading, severity, pill,
     >
       <div className="summary-tile-head">
         <div className="summary-tile-label">{label}</div>
+        {kind && <span className="kind-tag">{kind}</span>}
         {tag}
       </div>
       <div className="summary-tile-value">

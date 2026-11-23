@@ -4,6 +4,7 @@ reviews/
 data/
 .env
 config/settings.local.yml
+config/fixes.local.json
 
 # standard Python / OS ignores
 .venv/

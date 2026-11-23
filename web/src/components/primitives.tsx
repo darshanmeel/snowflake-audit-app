@@ -653,6 +653,21 @@ export interface AreaPageProps {
   roleAreas?: string[] | null;
 }
 
+// Which money each area shows, in one line under its headline: several "spend" totals are all correct,
+// so each page names the one it uses. Kinds are never added together.
+export const AREA_BASIS: Record<string, string> = {
+  cost: "Money is billed spend at your price, every service · the same total as Overview and Waste & savings",
+  queries: "Money is query-attributed compute: idle time and queries under ~100 ms are not in it",
+  warehouses: "Spend is warehouse compute, idle time included · possible waste and possible saving are shown apart, never added",
+  waste: "Three money kinds, never added: possible waste and possible saving are $ in the window, storage that could be freed is $ a month",
+  storage: "Storage at your $ per TB a month · what the audit role can see · \"could be freed\" counts each table once",
+  serverless: "Spend is serverless credits at your price, per feature, in the window",
+  ai: "Spend is AI credits at your price: Cortex functions, search, agents and Copilot",
+  tasks: "Spend is the compute the runs used: warehouse time for warehouse tasks, serverless credits for the rest",
+  loading: "Spend is the compute loading used: Snowpipe and serverless credits, and warehouse time for COPY",
+  failures: "Money is the compute failed statements burned, attributed per query",
+};
+
 export function AreaPage({
   areaKey, findings, filters, dims, maxCat, meta, allFindingsIndex, onExternalJump,
   initialFocusId, initialSubtab, onSubtabChange, setManyAccounts, goTo,
@@ -787,6 +802,7 @@ export function AreaPage({
         // shows "Nothing is placed on this screen yet." above content that is very much there.
         verdict={contentVerdict != null ? contentVerdict : (Content ? null : genericVerdict(ownedFindings))}
       />
+      {AREA_BASIS[areaKey] && <div className="page-basis">{AREA_BASIS[areaKey]}</div>}
       {!summaryOnly && subtabs.length > 1 && (
         <SubTabs
           tabs={subtabRows} active={active ? active.key : null} onChange={onSelect}

@@ -63,6 +63,7 @@ flowchart LR
 | Who touched an object, off-hours use, tag explorer, suggested tags, downloads, who saw clear text, policy bypass and changes | [logic/access-log.md](logic/access-log.md) |
 | Status, outcomes, NOT_ASSESSED reasons | [logic/status-and-reasons.md](logic/status-and-reasons.md) |
 | "–", "…", units, today partial, empty text | [logic/ui-number-rules.md](logic/ui-number-rules.md) |
+| Object profile, query-shape names, checks opened in place, fixes marked done | [modules/web.md](modules/web.md) (profile.tsx, shapes.tsx, check_inline.tsx, fixes.tsx), routes in [modules/api.md](modules/api.md) |
 | Every HTTP route | [modules/api.md](modules/api.md) |
 | app/core modules | [modules/core.md](modules/core.md) |
 | The 313 checks, header format, includes | [modules/queries.md](modules/queries.md) |
