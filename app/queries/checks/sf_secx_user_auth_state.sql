@@ -23,10 +23,10 @@
 -- next: sf_sec_users_without_mfa
 -- caveats: USERS lags up to 2 hours. Comparisons use the export date at 00:00 UTC, not the time of the
 --   run, so a bypass ending today still reads active.
-WITH __INCLUDE_sf_sec_user_roles__,
+WITH __INCLUDE_sf_sec_admin_user_roles__,
 admin AS (
   SELECT user_name, LISTAGG(DISTINCT role_name, ', ') WITHIN GROUP (ORDER BY role_name) AS admin_roles
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN', 'SYSADMIN')
   GROUP BY user_name
 ),

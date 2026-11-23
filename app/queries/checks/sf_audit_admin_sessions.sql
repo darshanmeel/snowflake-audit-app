@@ -30,10 +30,10 @@
 --   opened today is left out. IS_OPEN is a point-in-time flag: a session that closed since is not listed
 --   as open. The AUTHENTICATION_METHOD text is shown as
 --   Snowflake reports it.
-WITH __INCLUDE_sf_sec_user_roles__,
+WITH __INCLUDE_sf_sec_admin_user_roles__,
 admin AS (
   SELECT user_name
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   -- the same admin roles as sf_sec_admin_role_holders, so the pages count one admin population
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN')
   GROUP BY user_name

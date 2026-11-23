@@ -40,10 +40,13 @@ obj AS (
          UPPER(name) AS table_name,
          BOOLOR_AGG(privilege IN ('SELECT', 'OWNERSHIP')) AS can_read,
          BOOLOR_AGG(privilege IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'OWNERSHIP')) AS can_write
-  FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES
+  FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES g
   WHERE deleted_on IS NULL AND granted_to IN ('ROLE', 'ACCOUNT ROLE', 'DATABASE_ROLE')
     AND granted_on IN ('TABLE', 'VIEW', 'MATERIALIZED_VIEW', 'MATERIALIZED VIEW', 'DYNAMIC_TABLE',
                        'EXTERNAL_TABLE', 'ICEBERG_TABLE', 'EVENT_TABLE')
+    -- only the sensitive tables, before the join to every user's roles
+    AND EXISTS (SELECT 1 FROM tables_ t WHERE t.database_name = UPPER(g.table_catalog)
+                AND t.schema_name = UPPER(g.table_schema) AND t.table_name = UPPER(g.name))
   GROUP BY 1, 2, 3, 4
 ),
 -- Every user holds PUBLIC without a grant row, and every role granted to PUBLIC with it.

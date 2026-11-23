@@ -470,7 +470,10 @@ def test_the_standard_admin_checks_walk_up_from_the_admin_roles_only():
     checks = ex.load_checks()
     ctx = {"as_of_date": "2026-09-21", "account_id": "A", "cloud": "AWS"}
     for qid in ("sf_sec_admin_role_holders", "sf_sec_users_without_mfa", "sf_sec_stale_users",
-                "sf_sec_network_policy_coverage"):
+                "sf_sec_network_policy_coverage", "sf_audit_admin_sessions", "sf_audit_admin_signins",
+                "sf_sec_new_login_sources", "sf_sec_privatelink_bypass", "sf_secx_key_and_password_age",
+                "sf_secx_key_pair_age", "sf_secx_pat_hygiene", "sf_secx_session_policy_coverage",
+                "sf_secx_user_auth_state"):
         sql = ex.render(checks[qid], days=30, params=ex.params_for(qid, {}), ctx=ctx)
         # every depth, but only the admin roles' ancestors: never the walk down from every role
         assert "FROM sf_sec_admin_reach r" in sql and "sf_sec_role_reach" not in sql, qid

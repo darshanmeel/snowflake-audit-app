@@ -46,6 +46,8 @@ eff AS (
                  r.path || ' > ' || g.privilege || ' on ' || g.obj, NULL)) AS write_path
   FROM sf_sec_role_reach r
   JOIN g ON g.role_name = r.role_name
+  -- only the roles listed: SYSADMIN and ACCOUNTADMIN alone would join every table grant in the account
+  WHERE r.top_role IN (SELECT role_name FROM roles)
   GROUP BY 1, 2
 ),
 agg AS (

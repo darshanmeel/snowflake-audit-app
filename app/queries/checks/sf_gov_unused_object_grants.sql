@@ -38,29 +38,6 @@ qr AS (
     AND role_name IS NOT NULL
 ),
 active AS (SELECT DISTINCT role_name FROM qr),
-objs AS (
-  SELECT ah.query_id, REPLACE(UPPER(o.value:"objectName"::VARCHAR), '"', '') AS object_fqn
-  FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah, LATERAL FLATTEN(input => ah.base_objects_accessed) o
-  WHERE ah.query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
-  UNION
-  SELECT ah.query_id, REPLACE(UPPER(o.value:"objectName"::VARCHAR), '"', '')
-  FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah, LATERAL FLATTEN(input => ah.direct_objects_accessed) o
-  WHERE ah.query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
-  UNION
-  SELECT ah.query_id, REPLACE(UPPER(o.value:"objectName"::VARCHAR), '"', '')
-  FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah, LATERAL FLATTEN(input => ah.objects_modified) o
-  WHERE ah.query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
-),
--- a use counts for every role the query's role inherits, so a child role's grants used through a parent are used
-used AS (
-  SELECT DISTINCT r.role_name, objs.object_fqn
-  FROM objs JOIN qr ON qr.query_id = objs.query_id
-  JOIN sf_sec_role_reach r ON r.top_role = qr.role_name
-),
-used_any AS (
-  -- touched by a query with secondary roles: not credited to one role, so never called unused
-  SELECT DISTINCT objs.object_fqn FROM objs JOIN qr ON qr.query_id = objs.query_id WHERE qr.has_secondary
-),
 gr AS (
   SELECT g.grantee_name AS role_name, UPPER(g.table_catalog) AS database_name,
          UPPER(g.table_catalog || '.' || g.table_schema || '.' || g.name) AS object_fqn, UPPER(g.privilege) AS privilege
@@ -70,6 +47,37 @@ gr AS (
     AND UPPER(g.granted_on) IN ('TABLE', 'VIEW', 'MATERIALIZED_VIEW', 'MATERIALIZED VIEW', 'DYNAMIC_TABLE', 'EXTERNAL_TABLE')
     AND UPPER(g.privilege) IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
     AND g.created_on < DATEADD(day, -:period_days, __AS_OF_DATE__)
+),
+-- ACCESS_HISTORY read once for the three lists, and only the objects granted above: the rest can't change a row
+ah AS (
+  SELECT query_id, base_objects_accessed, direct_objects_accessed, objects_modified
+  FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
+  WHERE query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND query_start_time < __AS_OF_DATE__
+),
+objs AS (
+  SELECT * FROM (
+    SELECT ah.query_id, REPLACE(UPPER(o.value:"objectName"::VARCHAR), '"', '') AS object_fqn
+    FROM ah, LATERAL FLATTEN(input => ah.base_objects_accessed) o
+    UNION
+    SELECT ah.query_id, REPLACE(UPPER(o.value:"objectName"::VARCHAR), '"', '')
+    FROM ah, LATERAL FLATTEN(input => ah.direct_objects_accessed) o
+    UNION
+    SELECT ah.query_id, REPLACE(UPPER(o.value:"objectName"::VARCHAR), '"', '')
+    FROM ah, LATERAL FLATTEN(input => ah.objects_modified) o
+  )
+  WHERE object_fqn IN (SELECT object_fqn FROM gr)
+),
+-- a use counts for every role the query's role inherits, so a child role's grants used through a parent are
+-- used; the uses are cut to one row per role and object before the walk
+used AS (
+  SELECT DISTINCT r.role_name, q.object_fqn
+  FROM (SELECT DISTINCT qr.role_name, objs.object_fqn FROM objs JOIN qr ON qr.query_id = objs.query_id) q
+  JOIN sf_sec_role_reach r ON r.top_role = q.role_name
+  WHERE r.role_name IN (SELECT role_name FROM active)
+),
+used_any AS (
+  -- touched by a query with secondary roles: not credited to one role, so never called unused
+  SELECT DISTINCT objs.object_fqn FROM objs JOIN qr ON qr.query_id = objs.query_id WHERE qr.has_secondary
 ),
 j AS (
   SELECT gr.*, u.object_fqn IS NOT NULL OR ua.object_fqn IS NOT NULL AS is_used

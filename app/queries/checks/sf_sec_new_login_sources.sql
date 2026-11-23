@@ -25,10 +25,10 @@
 -- caveats: users with no baseline sign-ins are NOT_ASSESSED; dynamic cloud egress IPs make programs
 --   look new. LOGIN_HISTORY keeps 365 days and lags up to 2 hours.
 WITH __INCLUDE_sf_sec_users__,
-__INCLUDE_sf_sec_user_roles__,
+__INCLUDE_sf_sec_admin_user_roles__,
 admin AS (
   SELECT user_name, LISTAGG(DISTINCT role_name, ', ') WITHIN GROUP (ORDER BY role_name) AS admin_roles
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN')
   GROUP BY user_name
 ),

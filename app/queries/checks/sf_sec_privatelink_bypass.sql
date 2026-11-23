@@ -30,7 +30,7 @@
 -- caveats: Only counts are kept: request paths, the client URL and error messages are never exported, and
 --   failures are counted, not described. Requests with no user name read as (unknown) and are left out of the account private share, which counts named users only. Lags up to 4 hours.
 WITH __INCLUDE_sf_sec_users__,
-__INCLUDE_sf_sec_user_roles__,
+__INCLUDE_sf_sec_admin_user_roles__,
 -- The docs name the column CLIENT_PRIVATELINK_ID but accounts return CLIENT_PRIVATE_LINK_ID, so read either.
 raw AS (
   SELECT user_name, is_success, client_ip,
@@ -50,7 +50,7 @@ ing AS (
 ),
 admin AS (
   SELECT DISTINCT UPPER(user_name) AS user_key
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN')
 ),
 j AS (

@@ -29,10 +29,10 @@
 --   the key authenticated, not the last query. A key that does not appear in CREDENTIALS is shown as not
 --   assessed rather than as clean.
 WITH __INCLUDE_sf_sec_users__,
-__INCLUDE_sf_sec_user_roles__,
+__INCLUDE_sf_sec_admin_user_roles__,
 admin AS (
   SELECT user_name, LISTAGG(DISTINCT role_name, ', ') WITHIN GROUP (ORDER BY role_name) AS admin_roles
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN', 'SYSADMIN')
   GROUP BY user_name
 ),

@@ -33,10 +33,10 @@
 -- caveats: LOGIN_HISTORY lags up to 2 hours; hours are UTC, not the user's time zone. A user with an
 --   admin role and no sign-in in the window is not listed (see sf_sec_stale_users). Only events of type
 --   LOGIN are counted. Roles reached through a database role are not followed.
-WITH __INCLUDE_sf_sec_user_roles__,
+WITH __INCLUDE_sf_sec_admin_user_roles__,
 admin AS (
   SELECT user_name, ARRAY_TO_STRING(ARRAY_SLICE(ARRAY_AGG(DISTINCT role_name), 0, 5), ', ') AS admin_roles
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   -- the same admin roles as sf_sec_admin_role_holders, so the pages count one admin population
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN')
   GROUP BY user_name

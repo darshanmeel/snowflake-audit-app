@@ -54,7 +54,7 @@ parents AS (
   GROUP BY name
 ),
 below AS (
-  SELECT top_role, MAX(depth) AS depth_below,
+  SELECT top_role, MAX(max_depth) AS depth_below,
          LISTAGG(DISTINCT IFF(depth > 0 AND role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'USERADMIN', 'ORGADMIN'),
                               role_name, NULL), ', ') AS inherited_admin_roles
   FROM sf_sec_role_reach GROUP BY top_role

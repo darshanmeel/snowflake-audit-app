@@ -28,10 +28,10 @@
 -- caveats: ACCOUNT_USAGE lags up to 2 hours; USERS does not expose when an RSA key was set; key age
 --   comes from CREDENTIALS in sf_secx_key_pair_age.
 WITH __INCLUDE_sf_sec_users__,
-__INCLUDE_sf_sec_user_roles__,
+__INCLUDE_sf_sec_admin_user_roles__,
 admin AS (
   SELECT user_name, LISTAGG(DISTINCT role_name, ', ') WITHIN GROUP (ORDER BY role_name) AS admin_roles
-  FROM sf_sec_user_roles
+  FROM sf_sec_admin_user_roles
   WHERE role_name IN ('ACCOUNTADMIN', 'SECURITYADMIN', 'ORGADMIN', 'USERADMIN', 'SYSADMIN')
   GROUP BY user_name
 ),
