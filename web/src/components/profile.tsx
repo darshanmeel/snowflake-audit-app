@@ -128,6 +128,29 @@ function Cols({ points, unit, fmt = (v: number) => fmtInt(v) }: { points: { day:
   );
 }
 
+/** Reads and writes stacked per day, each in its own colour; DDL counts as a write, as in the Writes tile. */
+function RwCols({ rows }: { rows: Row[] }) {
+  const pts = rows.map((r) => ({ day: String(r.usage_date).slice(0, 10), r: num(r.read_queries), w: num(r.write_queries) + num(r.ddl_queries) }));
+  const max = Math.max(...pts.map((p) => p.r + p.w), 0) || 1;
+  const sumR = pts.reduce((s, p) => s + p.r, 0), sumW = pts.reduce((s, p) => s + p.w, 0);
+  const text = (p: { day: string; r: number; w: number }) => `${day(p.day)}: ${plural(p.r, "read")}, ${plural(p.w, "write")}`;
+  const ax = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]];
+  return (
+    <div className="pf-cols-wrap">
+      <div className="pf-rw-key"><span><i className="rw-r" />Reads <b>{fmtInt(sumR)}</b></span><span><i className="rw-w" />Writes <b>{fmtInt(sumW)}</b></span></div>
+      <div className="pf-cols" role="img" aria-label={pts.map(text).join("; ")}>
+        {pts.map((p) => (
+          <span key={p.day} className="pf-rw" style={{ height: `${(100 * (p.r + p.w)) / max}%` }} title={text(p)}>
+            {p.w > 0 && <span className="rw-w" style={{ flexGrow: p.w }} />}
+            {p.r > 0 && <span className="rw-r" style={{ flexGrow: p.r }} />}
+          </span>
+        ))}
+      </div>
+      <div className="pf-axis">{ax.map((p, i) => <span key={i}>{day(p.day)}</span>)}</div>
+    </div>
+  );
+}
+
 interface BarRow { key: string; label: React.ReactNode; value: number; text: string; sub?: React.ReactNode; onClick?: (() => void) | null }
 function Bars({ rows, n = 8, aria }: { rows: BarRow[]; n?: number; aria: string }) {
   const [all, setAll] = React.useState(false);
@@ -658,8 +681,8 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
       </SummaryTileRow>
       <div className="pf-blocks">
         {(daily.length > 0 || isTable) && (
-          <Block title="Reads and writes per day" sub={`Distinct queries a day · ${fmtInt(daily.reduce((s, r) => s + num(r.dml_rows), 0))} rows changed in the window`} ids={["sf_use_table_daily"]} days={days} span>
-            {daily.length ? <Cols points={daily.map((r) => ({ day: String(r.usage_date).slice(0, 10), v: num(r.read_queries) + num(r.write_queries) + num(r.ddl_queries) }))} unit="queries" />
+          <Block title="Reads and writes per day" sub={`Queries a day; one that reads and writes counts in both · ${fmtInt(daily.reduce((s, r) => s + num(r.dml_rows), 0))} rows changed in the window`} ids={["sf_use_table_daily"]} days={days} span>
+            {daily.length ? <RwCols rows={daily} />
               : <div className="muted">{why("sf_use_table_daily", "Daily reads and writes")}</div>}
           </Block>
         )}
