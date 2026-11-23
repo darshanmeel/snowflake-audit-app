@@ -324,6 +324,49 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
   );
 }
 
+interface Fact { k: string; v: string; sub?: string; share?: number; mono?: boolean }
+interface Part { k: string; v: number; c: string }
+
+const gbText = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : v >= 1 ? `${v.toFixed(1)} GB` : v > 0 ? `${Math.max(1, Math.round(v * 1024))} MB` : "0");
+
+/** The object's facts as label and value, one cell each; active days also as a small bar. */
+function FactGrid({ facts }: { facts: Fact[] }) {
+  return (
+    <dl className="pf-factgrid">
+      {facts.map((f) => (
+        <div key={f.k}>
+          <dt>{f.k}</dt>
+          <dd className={f.mono ? "mono" : undefined}>{f.v}</dd>
+          {f.share != null && <span className="pf-meter" aria-hidden="true"><span style={{ width: `${Math.min(100, f.share * 100)}%` }} /></span>}
+          {f.sub && <span className="pf-factsub">{f.sub}</span>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function TileList({ items }: { items: (string | null)[] }) {
+  return <ul className="pf-tilelist">{items.filter(Boolean).map((x) => <li key={x as string}>{x}</li>)}</ul>;
+}
+
+/** What the bytes are: one stacked bar (live, Time Travel, Fail-safe, clones) and the size of each. */
+function StorageSplit({ parts }: { parts: Part[] }) {
+  const total = parts.reduce((a, p) => a + p.v, 0);
+  if (!total) return null;
+  const act = parts[0].v, kept = parts[1].v + parts[2].v;
+  return (
+    <div className="pf-split">
+      <div className="pf-split-bar" role="img" aria-label={parts.map((p) => `${p.k} ${gbText(p.v)}`).join(", ")}>
+        {parts.filter((p) => p.v > 0).map((p) => <span key={p.k} className={p.c} style={{ width: `${(100 * p.v) / total}%` }} />)}
+      </div>
+      <ul className="pf-split-key">
+        {parts.filter((p) => p.v > 0).map((p) => <li key={p.k}><i className={p.c} />{p.k}<b>{gbText(p.v)}</b></li>)}
+      </ul>
+      {kept > 2 * act && kept >= 1 && <div className="pf-split-note">{`Time Travel and Fail-safe hold ${act > 0 ? `${Math.round(kept / act)}×` : "more than"} the live data`}</div>}
+    </div>
+  );
+}
+
 type Open = (kind: ProfileKind, id: string | null | undefined) => void;
 type RowsOf = (id: string) => Row[];
 
@@ -363,24 +406,24 @@ function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string
   // Curves in a 0..100 wide box, stretched to the card; the strokes keep their width.
   const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const node = (fqn: string, how: string, top: number, cls: string) => (
-    <button key={fqn} type="button" className={`ln-node ${cls}`} style={{ top: top - 19 }} title={`${fqn} · ${how === "declared" ? "view or dependency" : "data written across"}`} onClick={() => open("table", fqn)}>
-      <span className="ln-name">{short(fqn)}</span><span className="ln-db">{fqn.split(".").slice(0, -1).join(".")}</span>
+    <button key={fqn} type="button" className={`lm-node ${cls}`} style={{ top: top - 19 }} title={`${fqn} · ${how === "declared" ? "view or dependency" : "data written across"}`} onClick={() => open("table", fqn)}>
+      <span className="lm-name">{short(fqn)}</span><span className="lm-db">{fqn.split(".").slice(0, -1).join(".")}</span>
     </button>
   );
   const nL = L.shown.length + (L.more ? 1 : 0), nR = R.shown.length + (R.more ? 1 : 0);
   return (
-    <div className="ln-map" style={{ height: h }} role="img" aria-label={`${id} reads from ${up.size} and feeds ${down.size} objects`}>
-      <svg className="ln-wires" viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" aria-hidden="true">
-        {L.shown.map(([f, how], i) => <path key={f} d={curve(31, y(i, nL), 38, mid)} className={how === "declared" ? "" : "ln-dash"} vectorEffect="non-scaling-stroke" />)}
-        {R.shown.map(([f, how], i) => <path key={f} d={curve(62, mid, 69, y(i, nR))} className={how === "declared" ? "" : "ln-dash"} vectorEffect="non-scaling-stroke" />)}
+    <div className="lm-map" style={{ height: h }} role="img" aria-label={`${id} reads from ${up.size} and feeds ${down.size} objects`}>
+      <svg className="lm-wires" viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        {L.shown.map(([f, how], i) => <path key={f} d={curve(31, y(i, nL), 38, mid)} className={how === "declared" ? "" : "lm-dash"} vectorEffect="non-scaling-stroke" />)}
+        {R.shown.map(([f, how], i) => <path key={f} d={curve(62, mid, 69, y(i, nR))} className={how === "declared" ? "" : "lm-dash"} vectorEffect="non-scaling-stroke" />)}
       </svg>
-      {L.shown.map(([f, how], i) => node(f, how, y(i, nL), "ln-left"))}
-      {L.more > 0 && <span className="ln-node ln-left ln-more" style={{ top: y(L.shown.length, nL) - 19 }}>{`+${fmtInt(L.more)} more`}</span>}
-      {!up.size && <span className="ln-node ln-left ln-none" style={{ top: mid - 19 }}>Nothing upstream</span>}
-      <span className="ln-node ln-self" style={{ top: mid - 19 }} title={id}><span className="ln-name">{short(id)}</span><span className="ln-db">{id.split(".").slice(0, -1).join(".")}</span></span>
-      {R.shown.map(([f, how], i) => node(f, how, y(i, nR), "ln-right"))}
-      {R.more > 0 && <span className="ln-node ln-right ln-more" style={{ top: y(R.shown.length, nR) - 19 }}>{`+${fmtInt(R.more)} more`}</span>}
-      {!down.size && <span className="ln-node ln-right ln-none" style={{ top: mid - 19 }}>Nothing downstream</span>}
+      {L.shown.map(([f, how], i) => node(f, how, y(i, nL), "lm-left"))}
+      {L.more > 0 && <span className="lm-node lm-left lm-more" style={{ top: y(L.shown.length, nL) - 19 }}>{`+${fmtInt(L.more)} more`}</span>}
+      {!up.size && <span className="lm-node lm-left lm-none" style={{ top: mid - 19 }}>Nothing upstream</span>}
+      <span className="lm-node lm-self" style={{ top: mid - 19 }} title={id}><span className="lm-name">{short(id)}</span><span className="lm-db">{id.split(".").slice(0, -1).join(".")}</span></span>
+      {R.shown.map(([f, how], i) => node(f, how, y(i, nR), "lm-right"))}
+      {R.more > 0 && <span className="lm-node lm-right lm-more" style={{ top: y(R.shown.length, nR) - 19 }}>{`+${fmtInt(R.more)} more`}</span>}
+      {!down.size && <span className="lm-node lm-right lm-none" style={{ top: mid - 19 }}>Nothing downstream</span>}
     </div>
   );
 }
@@ -475,11 +518,10 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
       {flaggedN ? ` ${plural(flaggedN, "check")} flag it.` : " No check flags it."}
     </>
   );
-  const gbText = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : v >= 1 ? `${v.toFixed(1)} GB` : v > 0 ? `${(v * 1024).toFixed(0)} MB` : "0");
   // Active, Time Travel, Fail-safe and clone bytes (from this export on): what the storage is made of.
-  const split = act && act.active_gb != null && act.time_travel_gb != null
-    ? [`active ${gbText(num(act.active_gb))}`, `Time Travel ${gbText(num(act.time_travel_gb))}`, `Fail-safe ${gbText(num(act.failsafe_gb))}`,
-      num(act.clone_gb) > 0 ? `kept for clones ${gbText(num(act.clone_gb))}` : null].filter(Boolean).join(" · ")
+  const split: Part[] | null = act && act.active_gb != null && act.time_travel_gb != null
+    ? [{ k: "Active", v: num(act.active_gb), c: "s-act" }, { k: "Time Travel", v: num(act.time_travel_gb), c: "s-tt" },
+      { k: "Fail-safe", v: num(act.failsafe_gb), c: "s-fs" }, { k: "Kept for clones", v: num(act.clone_gb), c: "s-cl" }]
     : null;
   // Why a section is empty: its check did not run (a deep check in a standard export), or ran with no rows here.
   const why = (id: string, what: string) => {
@@ -493,16 +535,16 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
     }
     return `No ${what.toLowerCase()} for this table in the last ${days} days${f.truncated ? " (the check kept only its busiest tables)" : ""}.`;
   };
-  const facts = [
-    created ? `created ${day(created)}` : null,
-    act && act.row_count != null ? `${fmtInt(num(act.row_count))} rows` : null,
-    act && act.retention_time != null ? `Time Travel ${plural(num(act.retention_time), "day")}` : null,
-    act ? `${plural(num(act.ddl_queries), "DDL statement")}${act.last_ddl_at ? `, last ${day(act.last_ddl_at)}${act.last_ddl_user_name ? ` by ${act.last_ddl_user_name}` : ""}` : ""}` : null,
-    act ? `active ${fmtInt(num(act.active_days))} of ${fmtInt(days)} days` : null,
-    act && act.clustering_key ? `clustered by ${act.clustering_key}` : null,
-    act && act.is_transient ? "transient" : null,
-    la && la.dependents != null && num(la.dependents) > 0 ? `${plural(num(la.dependents), "dependent")}` : null,
-  ].filter(Boolean).join(" · ");
+  const facts: Fact[] = [
+    created ? { k: "Created", v: day(created) } : null,
+    act && act.row_count != null ? { k: "Rows", v: fmtInt(num(act.row_count)) } : null,
+    act && act.retention_time != null ? { k: "Time Travel", v: plural(num(act.retention_time), "day") } : null,
+    act ? { k: "DDL", v: fmtInt(num(act.ddl_queries)), sub: act.last_ddl_at ? `last ${day(act.last_ddl_at)}${act.last_ddl_user_name ? ` by ${act.last_ddl_user_name}` : ""}` : undefined } : null,
+    act ? { k: "Active days", v: `${fmtInt(num(act.active_days))} of ${fmtInt(days)}`, share: days ? num(act.active_days) / days : 0 } : null,
+    la && la.dependents != null ? { k: "Dependents", v: fmtInt(num(la.dependents)) } : null,
+    act && act.clustering_key ? { k: "Clustered by", v: String(act.clustering_key), mono: true } : null,
+    act && act.is_transient ? { k: "Kind", v: "transient" } : null,
+  ].filter(Boolean) as Fact[];
 
   const daily = rowsOf("sf_use_table_daily").slice().sort((a, b) => String(a.usage_date).localeCompare(String(b.usage_date)));
   const cols = rowsOf("sf_use_table_columns");
@@ -526,21 +568,21 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const task = has("sf_task_failures") || /task/.test(kindWord);
   const body = (
     <>
-      {facts && <div className="pf-basis">{facts}</div>}
+      {facts.length > 0 && <FactGrid facts={facts} />}
       <SummaryTileRow compact>
         <SummaryTile label="Reads" value={act || oa ? fmtInt(reads) : la && (!readInWindow || oaRan) ? "0" : "–"}
-          base={act ? `${plural(num(act.readers), "reader")} · last ${day(act.last_read_at)}`
+          base={act ? <TileList items={[plural(num(act.readers), "reader"), `last ${day(act.last_read_at)}`]} />
             : oa ? `${plural(num(oa.users), "user")} · queries that named it, last ${days} days`
             : la ? (Number.isFinite(lastRead) ? `last read ${day(la.last_read_at)}${readInWindow && !oaRan ? " · count not in this export" : ""}` : "no read in the last year of history")
             : "not in this export"} />
         {isTable || runs ? (
           <SummaryTile label={isTable ? "Writes" : "Runs"} value={fmtInt(isTable ? writes : num(oa && oa.executions) || writes)}
-            base={act ? `${plural(num(act.writers), "writer")} · last ${day(act.last_write_at)}${num(act.dml_rows) ? ` · ${fmtInt(num(act.dml_rows))} rows changed` : ""}` : la ? `last run ${day(la.last_run_at)}` : "–"} />
+            base={act ? <TileList items={[plural(num(act.writers), "writer"), `last ${day(act.last_write_at)}`, num(act.dml_rows) ? `${fmtInt(num(act.dml_rows))} rows changed` : null]} /> : la ? `last run ${day(la.last_run_at)}` : "–"} />
         ) : (
           <SummaryTile label="Built on it" value={la && la.dependents != null ? fmtInt(num(la.dependents)) : "–"} base="live views and tables that depend on it" />
         )}
         <SummaryTile label="Storage" value={gb ? `${gb >= 1024 ? (gb / 1024).toFixed(1) : gb.toFixed(gb < 1 ? 2 : 1)}` : "–"} unit={gb >= 1024 ? " TB" : " GB"}
-          base={`${stor != null ? `${money(stor)} a month` : "not priced"}${split ? ` · ${split}` : ""}`} kind="Storage / month" />
+          base={<><div>{stor != null ? `${money(stor)} a month` : "not priced"}</div>{split && <StorageSplit parts={split} />}</>} kind="Storage / month" />
         <SummaryTile label="Writing it" value={writeUsd != null ? money(writeUsd) : "–"}
           base={readUsd != null ? `${money(readUsd)} reading it · attributed compute, last ${days} days` : uw ? `${uw.written_by_task ? "a task" : String(uw.main_writer || "–")} writes it` : "attributed compute is not in this export"}
           kind="Spend" />
