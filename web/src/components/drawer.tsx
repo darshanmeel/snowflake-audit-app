@@ -41,6 +41,12 @@ export const DrawerBus = (function () {
   }
   let cur: DrawerTarget | null = read();
   const subs = new Set<() => void>();
+  // Back, or a link to another page: the window follows the hash, so it never stays over the wrong page.
+  window.addEventListener("hashchange", () => {
+    const t = read();
+    if ((t && t.id) === (cur && cur.id) && (t && t.val) === (cur && cur.val)) return;
+    cur = t; subs.forEach((f) => f());
+  });
   function emit() {
     try { HashState.set({ open: cur ? cur.id : null, ocol: cur && cur.col, oval: cur && cur.val, olabel: cur && cur.label }); } catch (e) { /* no hash here */ }
     subs.forEach((f) => f());
@@ -165,6 +171,8 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
   const fix = data && data.header ? firstAction(data.header) : null;
   const worst = summary && summary.list.length > 1 ? sortEntityGroups(summary.list, plan.keyMetric, hasStatus).slice(0, 5) : [];
   const noun = (plan.entityNoun && plan.entityNoun.p) || "objects";
+  // A check keyed by an internal id ("TABLE:123") still shows the object's name.
+  const fqnOf = new Map<string, string>(rows.filter((r) => r.object_key && r.object_fqn).map((r) => [String(r.object_key), String(r.object_fqn)]));
 
   // The check in its own full-width window (no side panel): summary, fix and how to read it, then every row.
   return createPortal(
@@ -207,7 +215,7 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
                   {hasStatus && <span className="dr-dot" style={{ background: statusColorVar(g.worstStatus) }} aria-hidden="true" />}
                   <span className="dr-where-name">{summary!.refKind && !g.noEntity
                     ? <NameId name={g.name || String(g.id)} id={g.id} />
-                    : <span>{g.name || String(g.id)}</span>}</span>
+                    : <span>{fqnOf.get(String(g.name || g.id)) || g.name || String(g.id)}</span>}</span>
                   <span className="dr-where-val">{v || `${fmtInt(g.count)} rows`}</span>
                 </div>
               );

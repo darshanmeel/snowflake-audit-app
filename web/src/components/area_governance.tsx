@@ -482,13 +482,15 @@ function ControlRows({ p }: { p: ApPageProps }) {
     const a = f && f.affected;
     const why = !f ? "not in this export" : notAssessedText(f).replace(/^Not assessed: /, "");
     const share = ran && a && Number(a.total) > 0 ? pctOf(Number(a.flagged), Number(a.total)) : null;
+    // Ran and flagged with no object to name (no such policy exists): the finding itself, never "not in this export".
+    const ranWord = b === "CRITICAL" || b === "WARN" ? "none set up: open the check" : "nothing to judge";
     return {
       key: id, status: ran ? (b === "CRITICAL" || b === "WARN" ? b : "OK") : "NOT_ASSESSED",
       onClick: f ? () => DrawerBus.open({ id }) : null,
       cells: [label,
-        share != null ? <span className="cx-bars-track" aria-hidden="true"><span className="cx-bars-fill" style={{ width: `${share}%` }} /></span> : <span className="cx-muted">{`– ${why}`}</span>,
+        share != null ? <span className="cx-bars-track" aria-hidden="true"><span className="cx-bars-fill" style={{ width: `${share}%` }} /></span> : <span className="cx-muted">{ran ? ranWord : `– ${why}`}</span>,
         share != null ? <b>{fmtShare(share)}</b> : "–",
-        ran && a ? ofText({ flagged: Number(a.flagged), total: Number(a.total), noun: String(a.noun) }) : ran ? "nothing to judge" : "–"],
+        ran && a && Number(a.total) > 0 ? ofText({ flagged: Number(a.flagged), total: Number(a.total), noun: String(a.noun) }) : "–"],
     };
   });
   const judged = rows.filter((r) => r.status !== "NOT_ASSESSED");
@@ -1301,10 +1303,12 @@ export function ApSharingShares(p: ApPageProps) {
   const consumersText = listsFull
     ? plural(new Set(accLists.flat()).size, "consumer account")
     : plural(out.reduce((s, r) => s + numOrZero(r.consumer_count), 0), "consumer account grant");
-  const aI = ib.rows ? affOf(ib.f, ib.rows, "inbound databases") : null;
+  // The check also flags PUBLIC access, so "unread" is counted from the reads themselves.
+  const inRows = (ib.rows || []).filter((r) => r.database_name && r.read_queries != null);
+  const inUnread = inRows.filter((r) => numOrZero(r.read_queries) === 0).length;
   useLede(p, sl.loading || ib.loading, [
     sl.rows ? `${plural(distinct(out, "database_name"), "database")} leave the account through ${plural(out.length, "share")} to ${consumersText}.` : null,
-    aI ? `Inbound, ${ofText(aI)} went unread.` : null,
+    inRows.length ? `Inbound, ${fmtInt(inUnread)} of ${plural(inRows.length, "database")} went unread.` : null,
   ].filter(Boolean).join(" ") || null);
   return (
     <div className="ais-page cx-c">
@@ -1314,8 +1318,10 @@ export function ApSharingShares(p: ApPageProps) {
           base: `${plural(distinct(out, "database_name"), "database")} to ${consumersText}.`,
           cause: `${fmtInt(out.filter((r) => !r.last_listing_access).length)} of ${fmtInt(out.length)} shares have no read seen.`, openLabel: "By share ↓",
         })} />
-        <AffTile c={ib} label="Inbound, not read" as="count" noun="databases" openLabel="By database ↓"
-          cause={() => "From shares, listings and installed apps."} />
+        <CheckTile c={ib} label="Inbound, not read" build={() => ({
+          headline: inRows.length ? fmtInt(inUnread) : null, unit: `of ${plural(inRows.length, "database")}`, missingReason: "reads not in this export",
+          cause: "From shares, listings and installed apps.", openLabel: "By database ↓",
+        })} />
         <CheckTile c={ra} label="Reader accounts" badge build={(rows, c) => {
           const priced = rows.some((r) => r.price_basis === "priced");
           const usd = rows.reduce((s, r) => s + numOrZero(r.est_reader_usd_list), 0) * (1 - c.disc);
@@ -1538,11 +1544,11 @@ export function ApSharingSpend(p: ApPageProps) {
           openLabel: "By account ↓",
         })} />
         <MoneyTile c={ov} label="On-demand overage" cur cause={(rows) => {
-          // Overage and restated billing (adjustments) both flag the check; say which one it is.
+          // Overage and billing adjustments both flag the check; say which one it is.
           const over = distinct(rows.filter((r) => numOrZero(r.overage_amount) > 0), "account_locator");
           const adj = distinct(rows.filter((r) => isFlagged(r) && numOrZero(r.overage_amount) <= 0), "account_locator");
           return [over ? `${fmtInt(over)} of ${plural(distinct(rows, "account_locator"), "account")} billed above their contract.` : "No account billed above its contract.",
-            adj ? `${plural(adj, "account")} flagged for billing adjustments (past days restated), not overage.` : null].filter(Boolean).join(" ");
+            adj ? `${plural(adj, "account")} flagged for billing adjustments, not overage.` : null].filter(Boolean).join(" ");
         }} />
         <MoneyTile c={cs} label="Cloud services over 10%" cur cause={(rows) => `${fmtInt(rows.filter(isFlagged).length)} of ${plural(rows.length, "account")}, priced after the 10% allowance.`} />
         <FindingTile p={p} id="cost_chargeback_by_account" label="Chargeback" tab="cost" subtab="chargeback" openLabel="Chargeback →" />

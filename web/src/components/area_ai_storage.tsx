@@ -630,12 +630,14 @@ export function ApAiApps(p: ApPageProps) {
           const s = spendOf(rows, c.disc, "est_current_usd_list", "current_credits");
           const total = rows.reduce((a, r) => a + s.val(r), 0);
           const on = rows.filter(alwaysOn);
+          const busiest = [...rows].sort((a, b) => numOrZero(b.always_on_pct) - numOrZero(a.always_on_pct))[0];
           const top = [...on].sort((a, b) => s.val(b) - s.val(a))[0];
           return {
             headline: fmtShare(pctOf(on.reduce((a, r) => a + s.val(r), 0), total) ?? 0), unit: "of pool spend",
             flagged: on.length, population: rows.length, noun: "pools never stop",
             status: on.length ? statusWord(on) : "ok",
-            cause: top ? `${poolName(top)} is up ${fmtShare(numOrZero(top.always_on_pct))} of hours.` : "No pool is up every hour.",
+            cause: top ? `${poolName(top)} is up ${fmtShare(numOrZero(top.always_on_pct))} of hours.`
+              : busiest ? `None is up every hour; ${poolName(busiest)} is up ${fmtShare(numOrZero(busiest.always_on_pct))}.` : "No pool is up every hour.",
           };
         }} />
         <CheckTile c={code} label="Functions & procedures at risk" build={(rows) => {

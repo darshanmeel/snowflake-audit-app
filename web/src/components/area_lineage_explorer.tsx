@@ -27,8 +27,10 @@ function buildLinks(declared: Row[], copied: Row[]): Link[] {
     m.set(k, cur);
     return cur;
   };
-  declared.forEach((r) => { at(String(r.source_fqn), String(r.target_fqn)).declared = true; });
-  copied.forEach((r) => {
+  // A source with no name (an integration) is not one object: never merged into a node called "null".
+  const named = (r: Row) => r.source_fqn != null && r.target_fqn != null;
+  declared.filter(named).forEach((r) => { at(String(r.source_fqn), String(r.target_fqn)).declared = true; });
+  copied.filter(named).forEach((r) => {
     const l = at(String(r.source_fqn), String(r.target_fqn));
     l.copied = true;
     l.columns = numOrZero(r.columns);

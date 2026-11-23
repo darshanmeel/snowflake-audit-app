@@ -1696,10 +1696,13 @@ function QFailures(p: ApPageProps) {
   const whList = (whRows || []).map((r) => {
     const name = whLabel(r, p), id = String(r.warehouse_id ?? "");
     const n = numOrZero(r.failed_statements) + numOrZero(r.canceled_statements);
-    return { r, name, n, of: pctOf(n, numOrZero(r.statements)), usd: r.est_wasted_usd_list != null ? numOrZero(r.est_wasted_usd_list) * (1 - wDisc) : null,
+    return { r, name, n, of: pctOf(n, numOrZero(r.statements)), // The waste column is empty under the check's threshold; the $ used is the failed share of the attributed $.
+      usd: r.est_wasted_usd_list != null ? numOrZero(r.est_wasted_usd_list) * (1 - wDisc)
+        : r.est_attributed_usd_list != null && r.failed_cost_share_pct != null ? numOrZero(r.est_attributed_usd_list) * numOrZero(r.failed_cost_share_pct) / 100 * (1 - wDisc) : null,
       user: userByWh.get(id)?.k ?? null, err: errByWh.get(id)?.k ?? null };
   }).filter((w) => w.n > 0).sort((a, b) => b.n - a.n);
   const whAll = whList.reduce((s, w) => s + w.n, 0);
+  const failedUsd = whList.reduce((s, w) => s + (w.usd || 0), 0);
 
   const wM = moneyHeadline(waste), rM = moneyHeadline(retries);
   const wA = affectedOf(waste), rA = affectedOf(retries);
@@ -1717,7 +1720,7 @@ function QFailures(p: ApPageProps) {
           base={fg && ag ? `${fmtInt(sumF)} of ${fmtInt(sumT)} queries · ${fmtInt(nFailed)} failed · ${fmtInt(nCancel)} cancelled` : undefined}
           cause={spikes.size ? `Worst rate ${fmtDayShort(worst.d)}: ${fmtShare(worst.pct)}, ${fmtInt(failed.get(worst.d) || 0)} queries.` : (fg && ag ? "No spike day." : null)}
           status={statusOf(findingOf(p, FD))} onOpen={() => scrollToAnchor("qf-day")} openLabel="Per day ↓" />
-        <IssueTile label="Compute used by failed SQL" headline={wM.headline} unit={wM.headline && wM.headline !== "None" ? "possible waste" : undefined} missingReason={wM.why}
+        <IssueTile label="Compute used by failed SQL" headline={wM.headline === "None" && failedUsd > 0 ? fmtMoney(failedUsd, 0) : wM.headline} unit={wM.headline === "None" ? (failedUsd > 0 ? "used, none flagged as waste" : undefined) : wM.headline ? "possible waste" : undefined} missingReason={wM.why}
           base={wA ? `${fmtInt(wA.flagged)} of ${fmtInt(Math.max(wA.total, wA.flagged))} ${wA.noun || "warehouses"}` : undefined}
           cause="Some is unavoidable; most of it is one error code." status={statusOf(waste)} onOpen={() => scrollToAnchor("qf-where")} openLabel="By warehouse ↓" />
         <IssueTile label="Time lost to retries" headline={rM.headline} unit={rM.headline && rM.headline !== "None" ? "possible waste" : undefined} missingReason={rM.why}
@@ -1754,7 +1757,7 @@ function QFailures(p: ApPageProps) {
         </Panel>
       </Row2>
       <div id="qf-where">
-        <Panel p={p} src={whFail} title="Where failures land, by warehouse" subtitle={`${fmtInt(whAll)} failed or cancelled statements on warehouses; retried ones are under retries · failed-SQL $ is possible waste${whList.length > 6 ? ` · the top 6 of ${fmtInt(whList.length)} warehouses hold ${fmtShare(pctOf(whList.slice(0, 6).reduce((s, w) => s + w.n, 0), whAll))}` : ""}`}>
+        <Panel p={p} src={whFail} title="Where failures land, by warehouse" subtitle={`${fmtInt(whAll)} failed or cancelled statements on warehouses; retried ones are under retries · failed-SQL $ is compute used, possible waste only on a flagged warehouse${whList.length > 6 ? ` · the top 6 of ${fmtInt(whList.length)} warehouses hold ${fmtShare(pctOf(whList.slice(0, 6).reduce((s, w) => s + w.n, 0), whAll))}` : ""}`}>
           {whRows && (whList.length ? (
             <CxTableD aria="Failures by warehouse" n={8} noun="warehouses"
               cols={[{ label: "Warehouse · top error", width: "34%" }, { label: "Failed or cancelled", cls: "c-bar" }, { label: "", num: true }, { label: "% of warehouse's queries", num: true }, { label: "Top user" }, { label: "Failed SQL $", num: true }]}
