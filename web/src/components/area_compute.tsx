@@ -2178,22 +2178,33 @@ export function WarehouseHealth(p: ApPageProps) {
   const n = all ? list.length : 12;
   const busy = loading(idle) || loading(press);
   const cell = (k: HealthKey, v: number | null, src: Src) => (loading(src) ? "…" : v == null ? "–" : k === "usd" ? fmtMoney(v, 0) : fmtShare(v));
+  // Spend against the biggest spender; the shares on one 0 to 100% scale, so bars compare across columns.
+  const maxUsd = Math.max(...list.map((h) => h.v.usd ?? 0), 0);
+  const bar = (k: HealthKey, v: number | null, src: Src) => {
+    const w = k === "usd" ? (maxUsd > 0 ? (100 * (v ?? 0)) / maxUsd : 0) : Math.min(100, v ?? 0);
+    return (
+      <span key={k} className="whb">
+        {k === "usd" ? <b>{cell(k, v, src)}</b> : <span>{cell(k, v, src)}</span>}
+        {v != null && !loading(src) && <span className="whb-track" aria-hidden="true"><span className={`whb-fill ${k}`} style={{ width: v > 0 ? `max(2px, ${w}%)` : 0 }} /></span>}
+      </span>
+    );
+  };
   const srcOf: Record<HealthKey, Src> = { usd: idle, idle, queued: press, spill: press, failed: daily };
   return (
     <WPanel p={p} src={idle} title="Warehouse health"
-      subtitle="One row per warehouse: spend, idle share of billed time, queued and spill share of statement time, failed share of queries · click a header to sort, a row to open it">
+      subtitle="One row per warehouse: spend, idle share of billed time, queued and spill share of statement time, failed share of queries · spend bars against the biggest, the rest on 0 to 100% · click a header to sort, a row to open it">
       {busy && !list.length ? null : list.length ? (
         <>
           <CxTable aria="Warehouse health" phone={{ cols: [0, 1], widths: "minmax(0, 1fr) 80px" }} minWidth={820}
             cols={[{ label: "Warehouse", width: "minmax(200px, 1.6fr)" }, ...HEALTH_COLS.map((c) => ({
-              num: true, width: c.k === "usd" ? "96px" : "76px",
+              num: true, width: c.k === "usd" ? "minmax(96px, 1.2fr)" : "minmax(76px, .9fr)",
               label: <button type="button" title={c.title} aria-sort={sort === c.k ? "descending" : undefined} className={`cx-sort${sort === c.k ? " on" : ""}`} onClick={() => setSort(c.k)}>{c.label}{sort === c.k ? " ↓" : ""}</button>,
             })), { label: "Auto-suspend", num: true, width: "104px" }]}
             rows={list.slice(0, n).map((h) => ({
               key: h.key,
               onOpen: () => DrawerBus.open({ id: "sf_wh_idle_minutes", col: "warehouse_id", val: h.id != null ? String(h.id) : null, label: h.name }),
               cells: [<span key="n" className="cx-dotname"><span className="blk-dot" style={{ background: statusBarColor(h.status) }} aria-hidden="true" /><span><NameIdText text={h.name} /></span></span>,
-                ...HEALTH_COLS.map((c) => (c.k === "usd" ? <b key={c.k}>{cell(c.k, h.v[c.k], srcOf[c.k])}</b> : <span key={c.k}>{cell(c.k, h.v[c.k], srcOf[c.k])}</span>)),
+                ...HEALTH_COLS.map((c) => bar(c.k, h.v[c.k], srcOf[c.k])),
                 <span key="s" title={h.seen ? undefined : "Not in SHOW WAREHOUSES for this role, so its setting is unknown"}>{h.seen ? suspendText(h.suspendS) : "–"}</span>],
             }))} />
           {list.length > 12 && <button type="button" className="cx-show-all" onClick={() => setAll(!all)}>{all ? "Show the first 12" : `Show all ${fmtInt(list.length)}`}</button>}

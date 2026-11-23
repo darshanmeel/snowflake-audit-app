@@ -123,3 +123,11 @@
 @media (max-width: 640px) {
   .qtime-row { grid-template-columns: 1fr 72px; grid-template-areas: "name idle" "bar bar" "text text"; }
 }
+/* Warehouse health: a bar under each figure, one colour per measure. */
+.whb { display: block; width: 100%; padding-left: 10px; box-sizing: border-box; }
+.whb-track { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.whb-fill { display: block; height: 100%; border-radius: 3px; background: var(--c1); }
+.whb-fill.idle { background: var(--c2); }
+.whb-fill.queued { background: var(--c4); }
+.whb-fill.spill { background: var(--c3); }
+.whb-fill.failed { background: var(--st-crit, #b3261e); }
