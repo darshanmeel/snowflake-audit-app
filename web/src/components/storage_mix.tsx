@@ -75,7 +75,7 @@ export function StorageMix(p: ApPageProps) {
   return (
     <div className="card sm-card">
       <div className="card-title">What the storage is made of</div>
-      <div className="pf-sub">{`Live tables at export · ${fmtInt(by.size)} databases, ${fmtInt(schemas.length)} schemas · by month on Growth & stages`}</div>
+      <div className="pf-sub">{`Live tables at export${schemas.length ? ` · ${fmtInt(by.size)} databases, ${fmtInt(schemas.length)} schemas` : ""} · by month on Growth & stages`}</div>
       {mo.loading && !mo.rows ? <div className="muted">…</div> : !schemas.length ? <div className="muted">{mo.why ? `– ${mo.why}` : "No per-schema storage in this export."}</div> : (
         <div className="sm-grid">
           <div>
