@@ -2128,9 +2128,10 @@ function QTeam(p: ApPageProps) {
 /** The Warehouses and Queries sub-tabs that draw the whole top of the page themselves. */
 // ═══════════════════════ Warehouse health (Warehouses › Summary) ═══════════════════════
 
-type HealthKey = "usd" | "idle" | "queued" | "spill" | "failed";
+type HealthKey = "usd" | "waste" | "idle" | "queued" | "spill" | "failed";
 const HEALTH_COLS: { k: HealthKey; label: string; title: string }[] = [
   { k: "usd", label: "Spend", title: "Warehouse spend in the window (sf_wh_idle_minutes)" },
+  { k: "waste", label: "Possible waste", title: "Idle time priced, on warehouses the idle check flags; $0 = idle under its thresholds. Part of spend, never added to it (sf_wh_idle_minutes)" },
   { k: "idle", label: "Idle", title: "Share of billed time that ran no query (sf_wh_idle_minutes)" },
   { k: "queued", label: "Queued", title: "Share of statement time queued at capacity (query_warehouse_pressure)" },
   { k: "spill", label: "Spill", title: "Share of run time in queries that spilled (query_warehouse_pressure)" },
@@ -2150,7 +2151,7 @@ export function WarehouseHealth(p: ApPageProps) {
   const get = (r: Row) => {
     const k = whKey(r);
     let h = by.get(k);
-    if (!h) { h = { key: k, id: r.warehouse_id, name: whLabel(r, p), v: { usd: null, idle: null, queued: null, spill: null, failed: null }, suspendS: null, seen: false, status: "OK" }; by.set(k, h); }
+    if (!h) { h = { key: k, id: r.warehouse_id, name: whLabel(r, p), v: { usd: null, waste: null, idle: null, queued: null, spill: null, failed: null }, suspendS: null, seen: false, status: "OK" }; by.set(k, h); }
     if (r.warehouse_name && h.name.startsWith("(")) h.name = whLabel(r, p);
     if ((rank[r.status] || 0) > (rank[h.status] || 0)) h.status = r.status;
     return h;
@@ -2158,6 +2159,8 @@ export function WarehouseHealth(p: ApPageProps) {
   (rowsOf(idle) || []).forEach((r) => {
     const h = get(r);
     if (r.est_usd_list != null) h.v.usd = numOrZero(r.est_usd_list) * (1 - disc);
+    // the check leaves waste empty on rows it does not flag: $0 there, "–" where it could not judge
+    if (r.status === "OK" || r.est_wasted_usd_list != null) h.v.waste = numOrZero(r.est_wasted_usd_list) * (1 - disc);
     if (r.idle_share_pct != null) h.v.idle = numOrZero(r.idle_share_pct);
     if (r.auto_stop_minutes != null) { h.suspendS = numOrZero(r.auto_stop_minutes) * 60; h.seen = true; }
   });
@@ -2177,11 +2180,11 @@ export function WarehouseHealth(p: ApPageProps) {
   const list = [...by.values()].sort((a, b) => (b.v[sort] ?? -1) - (a.v[sort] ?? -1));
   const n = all ? list.length : 12;
   const busy = loading(idle) || loading(press);
-  const cell = (k: HealthKey, v: number | null, src: Src) => (loading(src) ? "…" : v == null ? "–" : k === "usd" ? fmtMoney(v, 0) : fmtShare(v));
-  // Spend against the biggest spender; the shares on one 0 to 100% scale, so bars compare across columns.
-  const maxUsd = Math.max(...list.map((h) => h.v.usd ?? 0), 0);
+  const cell = (k: HealthKey, v: number | null, src: Src) => (loading(src) ? "…" : v == null ? "–" : k === "usd" || k === "waste" ? fmtMoney(v, 0) : fmtShare(v));
+  // Each $ column against its own biggest; the shares on one 0 to 100% scale, so bars compare across columns.
+  const maxOf = { usd: Math.max(...list.map((h) => h.v.usd ?? 0), 0), waste: Math.max(...list.map((h) => h.v.waste ?? 0), 0) };
   const bar = (k: HealthKey, v: number | null, src: Src) => {
-    const w = k === "usd" ? (maxUsd > 0 ? (100 * (v ?? 0)) / maxUsd : 0) : Math.min(100, v ?? 0);
+    const w = k === "usd" || k === "waste" ? (maxOf[k] > 0 ? (100 * (v ?? 0)) / maxOf[k] : 0) : Math.min(100, v ?? 0);
     return (
       <span key={k} className="whb">
         {k === "usd" ? <b>{cell(k, v, src)}</b> : <span>{cell(k, v, src)}</span>}
@@ -2189,15 +2192,15 @@ export function WarehouseHealth(p: ApPageProps) {
       </span>
     );
   };
-  const srcOf: Record<HealthKey, Src> = { usd: idle, idle, queued: press, spill: press, failed: daily };
+  const srcOf: Record<HealthKey, Src> = { usd: idle, waste: idle, idle, queued: press, spill: press, failed: daily };
   return (
     <WPanel p={p} src={idle} title="Warehouse health"
-      subtitle="One row per warehouse: spend, idle share of billed time, queued and spill share of statement time, failed share of queries · spend bars against the biggest, the rest on 0 to 100% · click a header to sort, a row to open it">
+      subtitle="One row per warehouse: spend, possible waste (idle time, part of the spend), idle share of billed time, queued and spill share of statement time, failed share of queries · $ bars against the biggest in their column, the rest on 0 to 100% · click a header to sort, a row to open it">
       {busy && !list.length ? null : list.length ? (
         <>
-          <CxTable aria="Warehouse health" phone={{ cols: [0, 1], widths: "minmax(0, 1fr) 80px" }} minWidth={820}
+          <CxTable aria="Warehouse health" phone={{ cols: [0, 1], widths: "minmax(0, 1fr) 80px" }} minWidth={940}
             cols={[{ label: "Warehouse", width: "minmax(200px, 1.6fr)" }, ...HEALTH_COLS.map((c) => ({
-              num: true, width: c.k === "usd" ? "minmax(96px, 1.2fr)" : "minmax(76px, .9fr)",
+              num: true, width: c.k === "usd" || c.k === "waste" ? "minmax(120px, 1.2fr)" : "minmax(76px, .9fr)",
               label: <button type="button" title={c.title} aria-sort={sort === c.k ? "descending" : undefined} className={`cx-sort${sort === c.k ? " on" : ""}`} onClick={() => setSort(c.k)}>{c.label}{sort === c.k ? " ↓" : ""}</button>,
             })), { label: "Auto-suspend", num: true, width: "104px" }]}
             rows={list.slice(0, n).map((h) => ({
