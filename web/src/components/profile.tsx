@@ -457,7 +457,7 @@ function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty
     return empty ? <Block title="Upstream and downstream" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}><div className="muted">{empty}</div></Block> : null;
   }
   return (
-    <Block title="Upstream and downstream" sub="Left: what it is built from · right: what is built on it or filled from it · solid: in its definition, not a query someone ran · dashed: rows a query wrote from one table into another" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span
+    <Block title="Upstream and downstream" sub="Left: what it is built from · right: what is built on it or filled from it · solid: in its definition, not a query someone ran · dashed: rows a query wrote from one table into another, in this window only" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span
       more={<>{[["sf_lin_declared_links", "Declared"], ["sf_lin_copied_links", "Written"]].flatMap(([q, w]) => [["target_fqn", "upstream"], ["source_fqn", "downstream"]].map(([c, side]) => (
         <button key={q + c} type="button" className="pf-link pf-more-link" onClick={() => DrawerBus.open({ id: q, col: c, val: t.id, label: `${w} ${side} of ${short(t.id)}` })}>{`${w} ${side} as rows →`}</button>)))}</>}>
       <LineageMap id={t.id} up={up} down={down} open={open} />
@@ -501,11 +501,11 @@ function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string
       </svg>
       {L.shown.map(([f, how], i) => node(f, how, y(i, nL), "lm-left"))}
       {L.more > 0 && <button type="button" className="lm-node lm-left lm-more" style={{ top: y(L.shown.length, nL) - 19 }} onClick={() => DrawerBus.open({ id: "sf_lin_declared_links", col: "target_fqn", val: id, label: `Upstream of ${short(id)}` })}>{`+${fmtInt(L.more)} more, as rows →`}</button>}
-      {!up.size && <span className="lm-node lm-left lm-none" style={{ top: mid - 19 }}>Nothing upstream</span>}
+      {!up.size && <span className="lm-node lm-left lm-none" style={{ top: mid - 19 }}>Nothing upstream in this window</span>}
       <span className="lm-node lm-self" style={{ top: mid - 19 }} title={id}><span className="lm-name">{short(id)}</span><span className="lm-db">{id.split(".").slice(0, -1).join(".")}</span></span>
       {R.shown.map(([f, how], i) => node(f, how, y(i, nR), "lm-right"))}
       {R.more > 0 && <button type="button" className="lm-node lm-right lm-more" style={{ top: y(R.shown.length, nR) - 19 }} onClick={() => DrawerBus.open({ id: "sf_lin_declared_links", col: "source_fqn", val: id, label: `Downstream of ${short(id)}` })}>{`+${fmtInt(R.more)} more, as rows →`}</button>}
-      {!down.size && <span className="lm-node lm-right lm-none" style={{ top: mid - 19 }}>Nothing downstream</span>}
+      {!down.size && <span className="lm-node lm-right lm-none" style={{ top: mid - 19 }}>Nothing downstream in this window</span>}
     </div>
   );
 }

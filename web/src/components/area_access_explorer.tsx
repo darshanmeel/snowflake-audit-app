@@ -123,10 +123,10 @@ interface GBox { key: string; title: string; sub: string; sensitive?: number; mo
 interface GBoxEdge { from: string; to: string; label: string; full?: string; cls: string }
 const BW = 300, BGAP = 150, BROW = 19;
 
-export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxes, boxEdges, boxLabel, onBox, shortName }: {
+export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxes, boxEdges, boxLabel, onBox, shortName, subName }: {
   paths: string[][]; focus: string; users: Set<string>; objects: Set<string>; onPick: (kind: Kind, name: string) => void;
   laneName: (lane: number) => string; boxes?: GBox[]; boxEdges?: GBoxEdge[]; boxLabel?: string; onBox?: (key: string) => void;
-  shortName?: (name: string) => string;
+  shortName?: (name: string) => string; subName?: (name: string) => string;
 }) {
   const [open, setOpen] = React.useState<Set<number>>(new Set());
   const [hover, setHover] = React.useState<string | null>(null);
@@ -254,7 +254,8 @@ export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxe
               onClick={kind ? () => onPick(kind, x) : undefined}>
               <title>{`${x}${n ? ` · granted directly to ${plural(n, "user")}` : ""}${ADMIN.has(x) ? " · admin role" : ""}`}</title>
               <rect width={W} height={H} rx={users.has(x) ? H / 2 : 6} />
-              <text x={10} y={H / 2 + 4}>{clip(shortName ? shortName(x) : kind === "object" ? x.split(".").pop() || x : x, n ? 18 : 26)}</text>
+              <text x={10} y={subName ? 13 : H / 2 + 4}>{clip(shortName ? shortName(x) : kind === "object" ? x.split(".").pop() || x : x, n ? 18 : 26)}</text>
+              {subName && <text className="ax-gsub" x={10} y={25}>{clip(subName(x), 30)}</text>}
               {n > 0 && <text className="ax-badge" x={W - 8} y={H / 2 + 4} textAnchor="end">{`${fmtInt(n)} ${n === 1 ? "user" : "users"}`}</text>}
             </g>
           );

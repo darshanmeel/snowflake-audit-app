@@ -97,13 +97,14 @@ export function ApLineageExplorer(p: ApPageProps) {
   const [picked, setPicked] = React.useState("");
   const name = picked && names.includes(picked) ? picked : names[0] || "";
   const res = React.useMemo(() => {
-    if (!name) return null;
+    // Half the links would draw "feeds 0": nothing is shown until both lists are in.
+    if (!name || loading) return null;
     const upstream = walk(name, graph.up, (l) => l.from);
     const downstream = walk(name, graph.down, (l) => l.to);
     // One path per line of the graph: reading left to right is always "feeds".
     const paths = [...upstream.paths.map((x) => [...x].reverse()), ...downstream.paths];
     return { upstream, downstream, paths };
-  }, [name, graph]);
+  }, [name, graph, loading]);
 
   useLede(p, loading, names.length ? `${plural(names.length, "object")} joined by ${plural(links.length, "lineage link")}. Pick one to see what it is built from and what it feeds.` : null);
 
@@ -128,9 +129,9 @@ export function ApLineageExplorer(p: ApPageProps) {
         </SummaryTileRow>
       )}
       {res && res.paths.length > 0 && (
-        <ChartCard title={`Lineage of ${name}`} subtitle={`Arrow = feeds · select a box to explore it${res.upstream.capped || res.downstream.capped ? ` · the first ${fmtInt(MAX_PATHS)} paths each way` : ""}`} takeaway={null}>
+        <ChartCard title={`Lineage of ${name}`} subtitle={`Arrow = feeds · under each name its DATABASE.SCHEMA · select a box to explore it${res.upstream.capped || res.downstream.capped ? ` · the first ${fmtInt(MAX_PATHS)} paths each way` : ""}`} takeaway={null}>
           <RoleGraph key={name} paths={res.paths} focus={name} users={NO_USERS} objects={NO_USERS} onPick={(_k, n) => setPicked(n)}
-            shortName={(x) => x.split(".").slice(-2).join(".")}
+            shortName={(x) => x.split(".").pop() || x} subName={(x) => x.split(".").slice(0, -1).join(".")}
             laneName={(l) => (l === 0 ? "This object" : l < 0 ? `${-l} ${l === -1 ? "step" : "steps"} up` : `${l} ${l === 1 ? "step" : "steps"} down`)} />
         </ChartCard>
       )}
