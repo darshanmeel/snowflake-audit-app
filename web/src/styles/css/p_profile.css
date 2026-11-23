@@ -198,7 +198,8 @@ button.pf-flag { cursor: pointer; text-decoration: underline; text-underline-off
 .gv-bullets { margin: 6px 0 12px; padding-left: 1.2em; display: grid; gap: 4px; font-size: 13.5px; }
 .gv-bullets.mono-list li { overflow-wrap: anywhere; }
 .as-names { margin: 8px 0; padding-left: 1.2em; display: grid; gap: 3px; font-size: 13px; overflow-wrap: anywhere; }
-.as-top { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
-.as-top li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.as-finds { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.as-finds li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; }
+.as-finds li:not(:has(button)) { display: block; padding-left: 18px; }
 .act-stack { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .act-stack .cx-dotlabel, .act-stack .cx-dotlabel * { overflow-wrap: anywhere; white-space: normal; }

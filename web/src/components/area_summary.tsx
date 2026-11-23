@@ -179,7 +179,7 @@ export function AreaSummary({ area, allFindingsIndex, filters, goTo, setVerdict 
             {index && lead && index[lead] && <TopBars id={lead} f={index[lead]} filters={filters} />}
             {index && <StatusBar rows={rows} />}
             {index && ran > 0 && flagged.length > 0 && (
-              <ul className="as-top" aria-label="What it found, worst first">
+              <ul className="as-finds" aria-label="What it found, worst first">
                 {flagged.slice(0, 3).map((x) => (
                   <li key={x.f.query_id}>
                     <i className={`as-dot s-${x.band === "CRITICAL" ? "crit" : "warn"}`} />
