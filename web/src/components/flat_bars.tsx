@@ -4,7 +4,7 @@ import React from "react";
 
 const NAMES = 3;
 
-export interface FlatItem { key: string; label: React.ReactNode; value: number; valueText?: React.ReactNode }
+export interface FlatItem { key: string; label: React.ReactNode; value: number; valueText?: React.ReactNode; onClick?: (() => void) | null }
 
 /** The one line, or null when the bars differ enough to read as a chart. */
 export function flatNote(items: FlatItem[]): React.ReactNode | null {
@@ -21,7 +21,7 @@ export function flatNote(items: FlatItem[]): React.ReactNode | null {
       {head.map((it, i) => (
         <React.Fragment key={it.key}>
           {i > 0 && (i === head.length - 1 && !more ? " and " : ", ")}
-          {it.label}
+          {it.onClick ? <button type="button" className="flat-pick" onClick={it.onClick}>{it.label}</button> : it.label}
           {items.length === 1 && it.valueText != null && <>{" · "}<b>{it.valueText}</b></>}
         </React.Fragment>
       ))}

@@ -65,7 +65,7 @@ export function CxBars({ items, n = 8, max, onClick, noun = "rows", emptyText, a
 }) {
   const [all, setAll] = React.useState(false);
   if (!items.length) return <div className="chart-note-oneline">{emptyText || "Nothing to show."}</div>;
-  const flat = flatNote(items.map((i) => ({ key: i.key, label: i.name, value: i.value, valueText: i.valueText })));
+  const flat = flatNote(items.map((i) => ({ key: i.key, label: i.name, value: i.value, valueText: i.valueText, onClick: onClick ? () => onClick(i) : null })));
   if (flat) return <>{flat}</>;
   const shown = all ? items : items.slice(0, n);
   const top = max != null ? max : Math.max(0, ...items.map((it) => it.value));

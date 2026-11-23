@@ -36,7 +36,7 @@ export function CxRanked({ items, max, layout = "grid", ariaLabel, labelWidth }:
   items: CxRankItem[]; max?: number; layout?: "grid" | "above"; ariaLabel?: string; labelWidth?: number;
 }) {
   if (!items.length) return null;
-  const flat = flatNote(items.map((i) => ({ key: i.key, label: i.label, value: i.value, valueText: i.strong })));
+  const flat = flatNote(items.map((i) => ({ key: i.key, label: i.label, value: i.value, valueText: i.strong, onClick: i.onClick })));
   if (flat) return <>{flat}</>;
   const top = max ?? Math.max(1, ...items.map((i) => i.value));
   const pct = (v: number) => Math.max(0, Math.min(100, (100 * v) / (top || 1)));
@@ -186,7 +186,7 @@ export function CxBarRows({ rows, max, n = 8, ariaLabel, legend = true }: {
 }) {
   const [all, setAll] = React.useState(false);
   if (!rows.length) return null;
-  const flat = flatNote(rows.map((r) => ({ key: r.key, label: r.name, value: r.value, valueText: r.strong })));
+  const flat = flatNote(rows.map((r) => ({ key: r.key, label: r.name, value: r.value, valueText: r.strong, onClick: r.onClick })));
   if (flat) return <>{flat}</>;
   const top = max ?? Math.max(1, ...rows.map((r) => r.value));
   const shown = all ? rows : rows.slice(0, n);
