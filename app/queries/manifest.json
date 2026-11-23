@@ -14229,6 +14229,59 @@
       "sql_url": "app/queries/checks/sf_query_shape_objects.sql"
     },
     {
+      "query_id": "sf_use_procedure_calls",
+      "title": "Every stored procedure call: who ran it, when, how long and what it cost",
+      "domain": "performance",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "calls",
+        "columns": [
+          "query_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 200000,
+          "meaning": "rows: the export keeps at most this many per window, newest calls first"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one CALL of a stored procedure. credits are query-attributed compute plus query acceleration. cost_basis whole_call = a top-level CALL: every statement it ran, nested procedures included (root_query_id). cost_basis own_statements = a CALL made inside another statement: only itself and the statements it ran directly; they are already inside the outer call's cost, so never add the two. called_from names the outer procedure when there is one. credits are NULL when nothing was attributed.",
+      "healthy": "n/a - inventory: a log of calls, never a finding by itself.",
+      "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY has no rows in the window.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_use_table_procedures",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_use_procedure_calls.sql"
+    },
+    {
       "query_id": "sf_use_query_profile",
       "title": "How the queries on each busy table and of each busy user run: count, time, scan and spill",
       "domain": "performance",

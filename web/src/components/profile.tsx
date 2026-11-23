@@ -214,7 +214,7 @@ function matchFor(t: Target, tagShapes: ShapeInfo[] | null): string[] | null {
     return hs.length ? hs.slice(0, 100) : [`main_query_tag:${t.id}`];
   }
   const id = t.id;
-  return ["table_fqn", "object_fqn", "lineage_fqn", "source_fqn", "target_fqn", "procedure_name", "root_procedure_name", "app_fqn", "task_full_name", "pipe_name"].map((c) => `${c}:${id}`);
+  return ["table_fqn", "object_fqn", "lineage_fqn", "source_fqn", "target_fqn", "procedure_name", "root_procedure_name", "app_fqn", "app_name", "task_full_name", "pipe_name"].map((c) => `${c}:${c === "app_name" ? id.toUpperCase() : id}`);
 }
 
 // ── search ──────────────────────────────────────────────────────────────────────────────────────
@@ -556,6 +556,111 @@ function AccessBlock({ fqn }: { fqn: string }) {
   );
 }
 
+/** One fetch, shown as "…" while it loads and "– why" when it fails. */
+function useGet(url: string, params: Record<string, any>): { d: Row | null; why: string | null } {
+  const key = JSON.stringify([url, params]);
+  const [st, setSt] = React.useState<{ key: string; d: Row | null; why: string | null }>({ key: "", d: null, why: null });
+  React.useEffect(() => {
+    let gone = false;
+    getJson(url, params).then((d: Row) => { if (!gone) setSt({ key, d, why: null }); })
+      .catch((e: Error) => { if (!gone) setSt({ key, d: null, why: String(e.message || e).replace(/^\d+ /, "") }); });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return st.key === key ? st : { d: null, why: null };
+}
+
+const usdCall = (v: unknown) => (v == null ? "–" : num(v) > 0 && num(v) < 0.01 ? "under 1¢" : fmtMoney(num(v), num(v) < 100 ? 2 : 0));
+const at = (v: unknown) => (v ? `${day(v)} ${String(v).slice(11, 16)}` : "–");
+const secs = (v: unknown) => (v == null ? "–" : num(v) >= 120 ? `${fmtInt(Math.round(num(v) / 60))} min` : `${num(v).toFixed(1)} s`);
+const newest = (rows: Row[]) => at(rows.map((r) => String(r.last_at || "")).sort().pop());
+
+/** A stored procedure: how often it ran, who ran it, per day, and each call's time and cost. */
+function ProcBlocks({ name, days, tables }: { name: string; days: number; tables: number | null }) {
+  const { d, why } = useGet("/api/profile/calls", { name, window: days });
+  if (why) return <Block title="Calls"><div className="muted">{`– ${why}`}</div></Block>;
+  if (!d) return <Block title="Calls"><div className="muted">…</div></Block>;
+  const who: Row[] | null = d.who;
+  const runs: Row[] | null = d.calls;
+  const n = (who || []).reduce((s, w) => s + num(w.calls), 0);
+  const users = new Set((who || []).map((w) => String(w.user_name))).size;
+  const tot: Row[] = d.totals || [];
+  const whole = tot.find((x) => x.cost_basis === "whole_call"), nested = tot.find((x) => x.cost_basis === "own_statements");
+  const main = whole || nested;
+  const priced = !!main && num(main.priced) > 0;
+  const noLog = "– The access log is not in this export.";
+  return (
+    <>
+      <SummaryTileRow compact>
+        <SummaryTile label="Calls" value={who ? fmtInt(n) : main ? fmtInt(tot.reduce((s, x) => s + num(x.calls), 0)) : "–"}
+          base={who || main ? `successful calls, last ${days} days` : "the access log is not in this export"} />
+        <SummaryTile label="Called by" value={who ? fmtInt(users) : "–"} unit={!who ? undefined : users === 1 ? " user" : " users"} base={who && who.length ? `last ${newest(who)} UTC` : "–"} />
+        <SummaryTile label="Tables it touched" value={tables == null ? "–" : fmtInt(tables)} base={tables == null ? "not in this export" : "read, written or changed by its statements"} />
+        <SummaryTile label="Cost a call" value={priced ? usdCall(num(main!.usd) / num(main!.priced)) : "–"} kind="Spend"
+          base={priced ? <TileList items={[`${fmtInt(num(main!.priced))} of ${plural(num(main!.calls), whole ? "call" : "nested call")} priced`, `dearest ${usdCall(main!.max_usd)} · ${usdCall(main!.usd)} in all`,
+            !whole ? "already in the outer procedure's cost" : nested ? `${plural(num(nested.calls), "nested call")} not in it` : null]} />
+            : d.totals ? "no call has attributed compute" : "not in this export: export again"} />
+      </SummaryTileRow>
+      <div className="pf-blocks">
+        <Block title="Calls per day" sub="Successful calls · UTC" ids={["sf_use_access_log"]}>
+          {!d.days ? <div className="muted">{noLog}</div> : <Cols points={d.days} unit="calls" />}
+        </Block>
+        <Block title="Who called it" sub="User, role and client, and the procedure or app it was called from" ids={["sf_use_access_log"]}>
+          {who ? <Bars aria="Callers" n={6} rows={who.map((w, i) => ({ key: String(i), label: String(w.user_name), value: num(w.calls), text: plural(num(w.calls), "call"),
+            sub: `${w.role_name || "–"} · ${w.client || "–"}${w.via ? ` · inside ${w.via}` : ""} · last ${at(w.last_at)}` }))} /> : <div className="muted">{noLog}</div>}
+        </Block>
+        <Block title="Each call" sub="Newest first, up to 100 · compute attributed to the call and the statements it ran; idle time is not in it" ids={["sf_use_procedure_calls"]} days={days} span>
+          {!runs ? <div className="muted">– Time and cost per call are not in this export. Export again: python start.py --refresh (deep is the default).</div>
+            : <>
+              <Grid head={["Started (UTC)", "User", "Role", "Warehouse", "Time", "Cost"]} cols="minmax(110px, .8fr) minmax(130px, 1.3fr) minmax(130px, 1.3fr) minmax(130px, 1.2fr) minmax(70px, .5fr) minmax(90px, .6fr)"
+                rows={runs.map((r) => ({ key: String(r.query_id), cells: [at(r.started_at), String(r.user_name || "–"), String(r.role_name || "–"), String(r.warehouse_name || "–"), secs(r.elapsed_s),
+                  <span title={r.usd == null ? "Nothing attributed: under about 100 ms, an adaptive warehouse or serverless task, or the newest 8 hours" : r.cost_basis === "own_statements" ? "Its own statements only; also inside the outer call's cost" : "The whole call"}>{`${usdCall(r.usd)}${r.cost_basis === "own_statements" ? " (nested)" : ""}`}</span>] }))} />
+              {d.truncated && <div className="muted">The export kept only its newest calls.</div>}
+            </>}
+        </Block>
+      </div>
+    </>
+  );
+}
+
+/** A Streamlit app: who opened it, who can, what it runs as and what it reads. */
+function AppBlocks({ name, days, open }: { name: string; days: number; open: Open }) {
+  const { d, why } = useGet("/api/access/apps", { app: name.toUpperCase(), window: days });
+  if (why) return <Block title="Streamlit app"><div className="muted">{`– ${why}`}</div></Block>;
+  if (!d) return <Block title="Streamlit app"><div className="muted">…</div></Block>;
+  const who: Row[] = d.who || [], objs: Row[] = d.objects || [], as: Row[] = d.runs_as || [];
+  // a live app always has an owner grant: no grant rows at all means not recorded, not "nobody"
+  const known = !!d.shares && d.shares.length > 0;
+  const live: Row[] | null = known ? (d.shares as Row[]).filter((r) => !r.revoked_at) : null;
+  return (
+    <>
+      <SummaryTileRow compact>
+        <SummaryTile label="Runs" value={fmtInt(who.reduce((s, w) => s + num(w.runs), 0))} base={`opens and reruns, last ${days} days`} />
+        <SummaryTile label="Opened by" value={fmtInt(who.length)} unit={who.length === 1 ? " user" : " users"} base={who.length ? `last ${newest(who)} UTC` : "nobody in the window"} />
+        <SummaryTile label="Can open it" value={known && d.can_open ? fmtInt(d.can_open.length) : "–"} unit={known && d.can_open ? " users" : undefined} base={!known ? "no grant on it in this export" : d.can_open ? "through the roles it is shared with" : "no grant links in this export"} />
+        <SummaryTile label="Queries it ran" value={fmtInt(as.reduce((s, x) => s + num(x.queries), 0))} base={d.rights === "caller" ? "as each viewer" : as.length ? `as ${as[0].role_name}` : "none in the window"} />
+      </SummaryTileRow>
+      <div className="pf-blocks">
+        <Block title="Who opened it" sub="Runs per user, with the role they used" ids={["sf_use_streamlit_access"]}>
+          {who.length ? <Bars aria="Viewers" n={8} rows={who.map((w) => ({ key: String(w.user_name), label: String(w.user_name), value: num(w.runs), text: plural(num(w.runs), "run"),
+            sub: `${w.roles || "–"} · ${plural(num(w.days), "day")} · last ${at(w.last_at)}` }))} /> : <div className="muted">Nobody opened it in this window.</div>}
+        </Block>
+        <Block title="What it reads and writes" sub="Objects its queries touched" ids={["sf_use_access_log"]}>
+          {objs.length ? <Bars aria="Objects" n={8} rows={objs.map((r) => ({ key: String(r.object_fqn), label: String(r.object_fqn), value: num(r.reads) + num(r.writes) + num(r.ddl),
+            text: [num(r.reads) ? plural(num(r.reads), "read") : null, num(r.writes) ? plural(num(r.writes), "write") : null, num(r.ddl) ? `${fmtInt(num(r.ddl))} DDL` : null].filter(Boolean).join(" · "),
+            sub: `${String(r.object_domain || "").toLowerCase()} · last ${at(r.last_at)}`,
+            onClick: () => open(/TABLE/.test(String(r.object_domain)) ? "table" : "object", String(r.object_fqn)) }))} /> : <div className="muted">No object recorded for it in this window.</div>}
+        </Block>
+        <Block title="Shared with" sub="Live grants on the app" ids={["sf_acc_streamlit_shares"]}>
+          {!live ? <div className="muted">– No grant on it in this export, so who it is shared with is not known.</div> : live.length
+            ? <ul>{live.slice(0, 12).map((r, i) => <li key={i}>{`${r.grantee_name} · ${String(r.privilege || "").toLowerCase()}`}</li>)}{live.length > 12 && <li className="muted">{`and ${fmtInt(live.length - 12)} more`}</li>}</ul>
+            : <div className="muted">Shared with nobody.</div>}
+        </Block>
+      </div>
+    </>
+  );
+}
+
 function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, has: (id: string) => boolean, days: number,
   findingsById: Record<string, Finding>, meta: Meta | null, goTo: GoToFn, open: Open, shapes: Map<string, ShapeInfo> | null) {
   const act = rowsOf("sf_use_table_activity").find((r) => r.row_level === "table");
@@ -563,6 +668,9 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const oa = rowsOf("sf_use_object_activity").find((r) => !r.is_total_row);
   const isTable = !!act;
   const kindWord = String((act && act.table_type) || (la && (la.object_subtype || la.object_kind)) || (oa && (oa.object_subtype || oa.object_domain)) || (has("sf_use_table_procedures") ? "procedure" : "object")).toLowerCase().replace(/_/g, " ");
+  const domain = String((oa && oa.object_domain) || (la && la.object_kind) || "").toLowerCase();
+  const isApp = !act && !domain && (!!B.sf_use_streamlit_access || !!B.sf_acc_streamlit_shares || rowsOf("sf_obj_streamlit_notebooks").some((r) => /streamlit/i.test(String(r.app_type))));
+  const what = isApp ? "Streamlit app" : domain && !act && !kindWord.includes(domain) ? `${kindWord} ${domain}` : kindWord;
   const owner = (act && act.table_owner) || (la && la.object_owner) || (oa && oa.object_owner);
   const created = (act && act.created) || (la && la.created) || (oa && oa.created);
   const reads = act ? num(act.read_queries) : oa ? num(oa.read_queries) : 0;
@@ -587,6 +695,8 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const asProc = procs.filter((r) => String(r.procedure_name).toUpperCase() === t.id.toUpperCase() || String(r.root_procedure_name).toUpperCase() === t.id.toUpperCase());
   const onTable = procs.filter((r) => String(r.table_fqn).toUpperCase() === t.id.toUpperCase());
   const readers = rowsOf("sf_use_table_readers");
+  // a table's own rows name procedures too; only an object that is not a table can be one
+  const isProc = !act && (domain === "procedure" || (!domain && asProc.length > 0));
   const people = Array.from(new Set(readers.map((r) => String(r.user_name))));
   const flaggedN = Object.values(B).filter((c) => !!(c.status_counts && (c.status_counts.CRITICAL || c.status_counts.WARN))).length;
 
@@ -594,8 +704,8 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const toChecks = () => { const el = document.getElementById("pf-checks"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const lede = (
     <ul className="pf-lede">
-      <li>{`A ${kindWord}${owner ? `, owned by ${owner}` : ""}`}</li>
-      <li>{isTable || oa ? `${plural(reads, "read")} and ${plural(writes, "write")} in the last ${days} days${people.length ? `, by ${plural(people.length, "user")}` : ""}` : "No reads or writes recorded for it"}</li>
+      <li>{`${/^[aeiou]/i.test(what) ? "An" : "A"} ${what}${owner ? `, owned by ${owner}` : ""}`}</li>
+      {!isProc && !isApp && <li>{isTable || oa ? `${plural(reads, "read")} and ${plural(writes, "write")} in the last ${days} days${people.length ? `, by ${plural(people.length, "user")}` : ""}` : "No reads or writes recorded for it"}</li>}
       {lastAt && <li>{`Last active ${day(lastAt)}`}</li>}
       {asProc.length > 0 && <li>{`As a procedure it touched ${plural(new Set(asProc.map((r) => r.table_fqn)).size, "table")}`}</li>}
       <li>{flaggedN
@@ -661,7 +771,9 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const body = (
     <>
       {facts.length > 0 && <FactGrid facts={facts} />}
-      <SummaryTileRow compact>
+      {isProc && <ProcBlocks name={t.id} days={days} tables={findingsById.sf_use_table_procedures ? new Set(asProc.map((r) => r.table_fqn)).size : null} />}
+      {isApp && <AppBlocks name={t.id} days={days} open={open} />}
+      {!isProc && !isApp && <SummaryTileRow compact>
         <SummaryTile label="Reads" value={act || oa ? fmtInt(reads) : la && (!readInWindow || oaRan) ? "0" : "–"}
           base={act ? <TileList items={[plural(num(act.readers), "reader"), `last ${day(act.last_read_at)}`]} />
             : oa ? `${plural(num(oa.users), "user")} · queries that named it, last ${days} days`
@@ -678,7 +790,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
         <SummaryTile label="Writing it" value={writeUsd != null ? money(writeUsd) : "–"}
           base={readUsd != null ? `${money(readUsd)} reading it · attributed compute, last ${days} days` : uw ? `${uw.written_by_task ? "a task" : String(uw.main_writer || "–")} writes it` : "attributed compute is not in this export"}
           kind="Spend" />
-      </SummaryTileRow>
+      </SummaryTileRow>}
       <div className="pf-blocks">
         {(daily.length > 0 || isTable) && (
           <Block title="Reads and writes per day" sub={`Queries a day; one that reads and writes counts in both · ${fmtInt(daily.reduce((s, r) => s + num(r.dml_rows), 0))} rows changed in the window`} ids={["sf_use_table_daily"]} days={days} span>

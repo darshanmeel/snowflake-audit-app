@@ -5451,6 +5451,21 @@
    },
    "needs_enterprise": true
   },
+  "sf_use_procedure_calls": {
+   "domain": "performance",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+   ],
+   "params": {
+    "row_cap": 200000
+   },
+   "needs_enterprise": true
+  },
   "sf_use_query_profile": {
    "domain": "performance",
    "tier": "standard",
@@ -6311,5 +6326,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "cc60c12b62632188c7c693ff215363ee8b00f5976418dd0d79462e5c5a05682a"
+ "queries_sha256": "a400c9383a375410f741554df65c8f2969781b0f8a22b05f059fb4bd4e21d804"
 }

@@ -5,6 +5,7 @@ query shape or query tag the export names, by part of its name.
     GET /api/profile/checks?match=col:val&window=
                                          every check with rows for that object or shape: up to 20 rows each,
                                          priced and masked the way GET /api/finding/{id} returns them
+    GET /api/profile/calls?name=&window= a procedure's calls: who, per day, and each call with its cost
 
 kind is table, object (anything else with a full name), shape (a query_parameterized_hash) or tag (a query
 tag). Each source is a check table; a check missing from the export adds nothing. Names only, never text.
@@ -14,7 +15,7 @@ from __future__ import annotations
 import duckdb
 from fastapi import APIRouter, Query
 
-from app.api import service
+from app.api import access_log, service
 from app.core import config as app_config
 from app.core import data as app_core_data
 from app.core import identity as app_identity
@@ -41,6 +42,12 @@ def _rows(con, table: str, window: int, sql: str, params: list) -> list[tuple]:
         return []
 
 
+def kind_word(sub, kind) -> str:
+    """'sql' + PROCEDURE -> 'sql procedure'; 'base table' + TABLE -> 'base table'."""
+    s, k = str(sub or "").lower().replace("_", " "), str(kind or "object").lower().replace("_", " ")
+    return s if s and k in s else f"{s} {k}".strip()
+
+
 @router.get("/api/profile/search")
 def search(q: str = Query(min_length=2, max_length=200), window: int = Query(default=30)) -> dict:
     like = f"%{q.strip()}%"
@@ -57,8 +64,15 @@ def search(q: str = Query(min_length=2, max_length=200), window: int = Query(def
                                     "AND NOT COALESCE(is_total_row, FALSE) AND object_fqn ILIKE ? LIMIT 200", [like]):
             if fqn and fqn.upper() not in tables:
                 out.append({"kind": "table" if str(kind).lower() == "table" else "object", "id": fqn, "name": fqn,
-                            "sub": str(sub or kind or "object").lower().replace("_", " ")})
+                            "sub": kind_word(sub, kind)})
         seen = {o["id"].upper() for o in out}
+        # Streamlit apps: listed by SHOW, shared, or opened
+        for table, col, more in (("f_sf_obj_streamlit_notebooks", "app_fqn", "AND app_type ILIKE '%streamlit%'"),
+                                 ("f_sf_acc_streamlit_shares", "app_name", ""), ("f_sf_use_streamlit_access", "app_name", "")):
+            for (name,) in _rows(con, table, window, f"SELECT DISTINCT {col} FROM {{t}} WHERE window_days = ? AND {col} ILIKE ? {more} LIMIT 100", [like]):
+                if name and name.upper() not in seen:
+                    seen.add(name.upper())
+                    out.append({"kind": "object", "id": name, "name": name, "sub": "streamlit app"})
         for (name,) in _rows(con, "f_sf_use_table_procedures", window,
                              "SELECT DISTINCT procedure_name FROM {t} WHERE window_days = ? AND procedure_name ILIKE ? LIMIT 50", [like]):
             if name and not name.startswith("(") and name.upper() not in seen:
@@ -85,6 +99,7 @@ ROW_IDS = {
     "sf_storage_table_compute_cost", "sf_use_table_procedures", "sf_use_table_readers", "sf_use_table_daily",
     "sf_use_table_columns", "sf_use_top_query_shapes", "sf_use_related_tables", "sf_lin_declared_links",
     "sf_lin_copied_links", "sf_lin_table_flows", "sf_query_shape_names", "query_top_by_cost", "sf_query_shape_daily",
+    "sf_obj_streamlit_notebooks",
 }
 
 
@@ -121,6 +136,43 @@ def checks(match: list[str] = Query(default=[]), window: int = Query(default=30)
                     "rows_total": sm.get("rows_total"), "status_counts": sm.get("status_counts"), "money": sm.get("money"),
                     "affected": sm.get("affected"), "rows": rows})
     return {"match": [list(p) for p in pairs], "checks": out}
+
+
+@router.get("/api/profile/calls")
+def calls(name: str, window: int = Query(default=30)) -> dict:
+    """A procedure's calls. Who and per day come from the access log (a CALL names its procedure; overloads
+    together); each call and its cost from sf_use_procedure_calls. None where the check is not in the export."""
+    start, end = access_log._range(window)
+    d = app_core_data.discount_info(app_config.load_settings()["discount_pct"])["effective"]
+    out: dict = {"name": name, "who": None, "days": None, "calls": None, "totals": None}
+    where = (f"FROM {access_log.LOG} WHERE object_domain = 'PROCEDURE' AND read_queries > 0 "
+             "AND upper(regexp_replace(object_fqn, '[(].*$', '')) = upper(?) AND bucket_start >= ? AND bucket_start < ?")
+    try:
+        who = access_log._rows(f"SELECT user_name, role_name, client, via, SUM(read_queries) AS calls, "
+                               f"MAX(last_at) AS last_at {where} GROUP BY 1, 2, 3, 4 ORDER BY calls DESC", [name, start, end])
+        for w in who:
+            w["user_name"] = access_log._who(w["user_name"])
+        out["days"] = access_log._rows(f"SELECT CAST(CAST(bucket_start AS DATE) AS VARCHAR) AS day, SUM(read_queries) AS v "
+                                       f"{where} GROUP BY 1 ORDER BY 1", [name, start, end])
+        out["who"] = who
+    except duckdb.Error:
+        pass
+    try:
+        w = service.window_for(registry.by_id("sf_use_procedure_calls"), window)
+        base = "FROM findings.f_sf_use_procedure_calls WHERE window_days = ? AND upper(procedure_name) = upper(?)"
+        # a nested call's cost sits inside its outer call's: the two bases stay apart
+        totals = access_log._rows(
+            f"SELECT cost_basis, COUNT(*) AS calls, COUNT(est_usd_list) AS priced, SUM(est_usd_list) * (1 - ?) AS usd, "
+            f"MAX(est_usd_list) * (1 - ?) AS max_usd {base} GROUP BY 1 ORDER BY 2 DESC", [d, d, w, name])
+        rows = access_log._rows(
+            f"SELECT query_id, started_at, user_name, role_name, warehouse_name, elapsed_s, called_from, cost_basis, "
+            f"est_usd_list * (1 - ?) AS usd {base} ORDER BY started_at DESC LIMIT 100", [d, w, name])
+        for r in rows:
+            r["user_name"] = access_log._who(r["user_name"])
+        out.update(totals=totals, calls=rows, truncated=app_core_data.truncation_info("sf_use_procedure_calls", w)["truncated"])
+    except (duckdb.Error, KeyError):
+        pass
+    return out
 
 
 @router.get("/api/profile/tables")
