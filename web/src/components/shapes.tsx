@@ -48,9 +48,10 @@ async function allRows(id: string, windowDays: number, accountIds: string[] | nu
 let lastArgs: [number, string[] | null] = [30, null];
 let queued = new Set<string>();
 const asked = new Set<string>();
+const extra = new Map<string, ShapeInfo>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 function ask(hash: string) {
-  if (!cache || pending || asked.has(hash) || cache.has(hash)) return;
+  if (asked.has(hash) || (cache && cache.has(hash))) return;
   asked.add(hash); queued.add(hash);
   if (timer) return;
   timer = setTimeout(() => {
@@ -60,7 +61,7 @@ function ask(hash: string) {
     for (let i = 0; i < hs.length; i += 100) {
       const m = hs.slice(i, i + 100).map((h) => `query_parameterized_hash:${h}`);
       Promise.all([NAMES, OBJECTS].map((id) => Api.finding(id, lastArgs[0], lastArgs[1], 500, 0, null, null, m).then((d: Row) => (d.outcome === "ok_rows" ? d.rows || [] : [])).catch(() => [])))
-        .then(([n, o]) => { if (key === cacheKey && cache) { merge(cache, n, o); subs.forEach((f) => f()); } });
+        .then(([n, o]) => { if (key === cacheKey) { merge(extra, n, o); if (cache) merge(cache, n, o); subs.forEach((f) => f()); } });
     }
   }, 30);
 }
@@ -77,7 +78,7 @@ function merge(m: Map<string, ShapeInfo>, n: Row[], o: Row[]) {
 function load(windowDays: number, accountIds: string[] | null) {
   const key = `${windowDays}|${JSON.stringify(accountIds)}|${Api.dimFilterKey()}`;
   if (key === cacheKey && (cache || pending)) return;
-  cacheKey = key; cache = null; lastArgs = [windowDays, accountIds]; asked.clear();
+  cacheKey = key; cache = null; lastArgs = [windowDays, accountIds]; asked.clear(); extra.clear();
   const p = Promise.all([allRows(NAMES, windowDays, accountIds), allRows(OBJECTS, windowDays, accountIds)]).then(([n, o]) => {
     const m = new Map<string, ShapeInfo>();
     merge(m, n, o);
@@ -186,7 +187,7 @@ export function shapeName(hash: string | null | undefined, info: ShapeInfo | nul
 /** A shape's name with its hash underneath; a button to the profile page when `onOpen` is given. */
 export function ShapeLabel({ hash, names, row, days, onOpen }: { hash: string | null | undefined; names: Map<string, ShapeInfo> | null; row?: Row | null; days?: number; onOpen?: ((n: ShapeName) => void) | null }) {
   const m = names || cache;
-  const info = m ? m.get(String(hash || "")) : null;
+  const info = (m && m.get(String(hash || ""))) || extra.get(String(hash || "")) || null;
   if (!info && hash) ask(String(hash));
   const n = shapeName(hash, info, row, days);
   const body = <><span className="shape-nm">{n.name}</span><span className="shape-sub">{n.sub}</span></>;
