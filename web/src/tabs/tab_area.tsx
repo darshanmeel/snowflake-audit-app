@@ -33,6 +33,7 @@ import type { Dims, FetchState, Filters, Finding, GoToFn, Meta, Row } from "../t
 import { GuideHelp } from "../components/guide_links";
 import { AreaSummary, FailuresPage, summaryAreas } from "../components/area_summary";
 import { ActivityLeaders } from "../components/area_activity";
+import { StorageMix } from "../components/storage_mix";
 
 /** A column as GET /api/finding lists it. */
 type Col = { name: string; [key: string]: any };
@@ -504,7 +505,7 @@ AreaContent.register("failures", null, FailuresPage);
 // Warehouses' Summary adds one health row per warehouse under the cards.
 const SUMMARY_EXTRA: Record<string, (p: any) => React.JSX.Element> = { warehouses: WarehouseHealth };
 // Activity's Summary opens on its most and least active databases, schemas and tables.
-const SUMMARY_TOP: Record<string, (p: any) => React.JSX.Element> = { activity: ActivityLeaders };
+const SUMMARY_TOP: Record<string, (p: any) => React.JSX.Element> = { activity: ActivityLeaders, storage: StorageMix };
 summaryAreas().forEach((area) => AreaContent.register(area, "summary", (props: any) => {
   const Extra = SUMMARY_EXTRA[area];
   const Top = SUMMARY_TOP[area];

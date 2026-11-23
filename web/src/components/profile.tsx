@@ -16,6 +16,8 @@ import { RunInSnowflakeButton } from "./run_in_snowflake";
 import { ShapeLabel, shapeName, shapeNameOf, tagName, useShapeNames, useTagShapes } from "./shapes";
 import type { ShapeInfo } from "./shapes";
 import { coveredDays } from "../range_store";
+import { StorageSplit, gbText, splitOf } from "./storage_mix";
+import type { Part } from "./storage_mix";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 
 export type ProfileKind = "table" | "object" | "shape" | "tag";
@@ -39,6 +41,8 @@ function setTarget(t: Target | null) {
   try { HashState.set({ pk: t ? t.kind : null, pid: t ? t.id : null }); } catch (e) { /* no hash here */ }
   subs.forEach((f) => f());
 }
+
+export const clearProfile = () => setTarget(null);
 
 /** Opens the profile of one object, shape or tag from anywhere in the app. Without a goTo (a rows sheet,
  * a drawer) it writes the hash, which the shell follows, and drops the open drawer from it. */
@@ -327,9 +331,6 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
 }
 
 interface Fact { k: string; v: string; sub?: string; share?: number; mono?: boolean }
-interface Part { k: string; v: number; c: string }
-
-const gbText = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : v >= 1 ? `${v.toFixed(1)} GB` : v > 0 ? `${Math.max(1, Math.round(v * 1024))} MB` : "0");
 
 /** The object's facts as label and value, one cell each; active days also as a small bar. */
 function FactGrid({ facts }: { facts: Fact[] }) {
@@ -349,24 +350,6 @@ function FactGrid({ facts }: { facts: Fact[] }) {
 
 function TileList({ items }: { items: (string | null)[] }) {
   return <ul className="pf-tilelist">{items.filter(Boolean).map((x) => <li key={x as string}>{x}</li>)}</ul>;
-}
-
-/** What the bytes are: one stacked bar (live, Time Travel, Fail-safe, clones) and the size of each. */
-function StorageSplit({ parts }: { parts: Part[] }) {
-  const total = parts.reduce((a, p) => a + p.v, 0);
-  if (!total) return null;
-  const act = parts[0].v, kept = parts[1].v + parts[2].v;
-  return (
-    <div className="pf-split">
-      <div className="pf-split-bar" role="img" aria-label={parts.map((p) => `${p.k} ${gbText(p.v)}`).join(", ")}>
-        {parts.filter((p) => p.v > 0).map((p) => <span key={p.k} className={p.c} style={{ width: `${(100 * p.v) / total}%` }} />)}
-      </div>
-      <ul className="pf-split-key">
-        {parts.filter((p) => p.v > 0).map((p) => <li key={p.k}><i className={p.c} />{p.k}<b>{gbText(p.v)}</b></li>)}
-      </ul>
-      {kept > 2 * act && kept >= 1 && <div className="pf-split-note">{`Time Travel and Fail-safe hold ${act > 0 ? `${Math.round(kept / act)}×` : "more than"} the live data`}</div>}
-    </div>
-  );
 }
 
 /** Before anything is picked: the costliest tables to query and to store, then every table by how it is used;
@@ -452,6 +435,9 @@ function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty
 }
 
 const PATTERN: Record<string, string> = { read_and_written: "Read and written", read_not_written: "Read, not written", written_not_read: "Written, never read", no_read_no_write: "No read, no write" };
+
+// "TRUNCATE_TABLE 30, INSERT 30" as people say it: "30 TRUNCATE, 30 INSERT".
+const stmtWords = (v: unknown) => String(v).split(", ").map((x) => { const i = x.lastIndexOf(" "); return `${x.slice(i + 1)} ${x.slice(0, i).replace(/_TABLE$/, "").replace(/_/g, " ")}`; }).join(", ");
 
 const LIN_SHOWN = 8;
 const LIN_ROW = 46;
@@ -587,8 +573,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   );
   // Active, Time Travel, Fail-safe and clone bytes (from this export on): what the storage is made of.
   const split: Part[] | null = act && act.active_gb != null && act.time_travel_gb != null
-    ? [{ k: "Active", v: num(act.active_gb), c: "s-act" }, { k: "Time Travel", v: num(act.time_travel_gb), c: "s-tt" },
-      { k: "Fail-safe", v: num(act.failsafe_gb), c: "s-fs" }, { k: "Kept for clones", v: num(act.clone_gb), c: "s-cl" }]
+    ? splitOf(num(act.active_gb), num(act.time_travel_gb), num(act.failsafe_gb), num(act.clone_gb))
     : null;
   // Why a section is empty: its check did not run (a deep check in a standard export), or ran with no rows here.
   const why = (id: string, what: string) => {
@@ -709,7 +694,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
           <Block title="Procedures that touch it" sub="Statements run inside a stored procedure, by the CALL they belong to (deep)" ids={["sf_use_table_procedures"]} days={days}>
             <Bars aria="Procedures" rows={onTable.map((r) => ({ key: `${r.procedure_name}|${r.root_procedure_name}`, label: String(r.procedure_name), value: num(r.reads) + num(r.writes) + num(r.ddl_statements),
               text: [num(r.writes) ? `${fmtInt(num(r.writes))} writes` : null, num(r.reads) ? `${fmtInt(num(r.reads))} reads` : null, num(r.ddl_statements) ? `${fmtInt(num(r.ddl_statements))} DDL` : null].filter(Boolean).join(" · "),
-              sub: `${plural(num(r.calls), "call")} · last ${day(r.last_at)}${r.root_procedure_name && r.root_procedure_name !== r.procedure_name ? ` · called from ${r.root_procedure_name}` : ""}`,
+              sub: `${r.statement_types ? `${stmtWords(r.statement_types)} · ` : ""}${plural(num(r.calls), "call")} · last ${day(r.last_at)}${r.root_procedure_name && r.root_procedure_name !== r.procedure_name ? ` · called from ${r.root_procedure_name}` : ""}`,
               onClick: String(r.procedure_name).startsWith("(") ? null : () => open("object", String(r.procedure_name)) }))} />
           </Block>
         )}
@@ -717,7 +702,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
           <Block title="Tables it touches" sub="As a stored procedure: what its statements read, write or truncate (deep)" ids={["sf_use_table_procedures"]} days={days}>
             <Bars aria="Tables" rows={asProc.map((r) => ({ key: String(r.table_fqn), label: String(r.table_fqn), value: num(r.reads) + num(r.writes) + num(r.ddl_statements),
               text: [num(r.writes) ? `${fmtInt(num(r.writes))} writes` : null, num(r.reads) ? `${fmtInt(num(r.reads))} reads` : null, num(r.ddl_statements) ? `${fmtInt(num(r.ddl_statements))} DDL` : null].filter(Boolean).join(" · "),
-              sub: `${plural(num(r.calls), "call")} · last ${day(r.last_at)}`, onClick: () => open("table", String(r.table_fqn)) }))} />
+              sub: `${r.statement_types ? `${stmtWords(r.statement_types)} · ` : ""}${plural(num(r.calls), "call")} · last ${day(r.last_at)}`, onClick: () => open("table", String(r.table_fqn)) }))} />
           </Block>
         )}
         {lineageBlock(t, rowsOf, open, days, isTable ? why("sf_lin_declared_links", "Lineage") : null)}

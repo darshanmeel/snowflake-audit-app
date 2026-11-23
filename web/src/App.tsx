@@ -27,7 +27,7 @@ import { registerCheckTitles } from "./components/labels";
 import { setCostCutoff, windowRangeLabel } from "./components/overview_tile";
 import { TagsPage } from "./tabs/tab_tags";
 import { MoneyTab } from "./tabs/tab_money";
-import { ProfilePage } from "./components/profile";
+import { ProfilePage, clearProfile } from "./components/profile";
 import { TaskPanelOverlay } from "./components/task_panel";
 import { readNavHash } from "./components/nav_hash";
 import { GuideTab } from "./components/guide";
@@ -1054,7 +1054,8 @@ export function App() {
     goTo({ ...home, focusQueryId: queryId, domain: row.domain });
   }, [allFindingsIndex, goTo]);
 
-  const selectNavItem = (it: NavItem) => setNav({ tab: it.tab, subtab: it.subtab || null, domain: null, focusQueryId: null });
+  // The Object profile entry in the menu opens the profile's start page, never the object seen last.
+  const selectNavItem = (it: NavItem) => { if (it.tab === "profile") clearProfile(); setNav({ tab: it.tab, subtab: it.subtab || null, domain: null, focusQueryId: null }); };
   const onSubtabChange = (key: string) => setNav((prev) => ({ ...prev, subtab: key, focusQueryId: null }));
   // The one possible-waste $ (waste_total.tsx), the same figure Overview and Waste & savings show.
   const wasteUsd = React.useMemo(

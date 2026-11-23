@@ -3,7 +3,7 @@
 -- domain: storage   tier: deep
 -- entity: tables = table_id
 -- windowed: yes
--- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
+-- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :row_cap (default 1000000) rows: the export keeps at most this many rows per window
@@ -15,6 +15,8 @@
 --   root_procedure_name is the outermost CALL when procedures call procedures. reads, writes and
 --   ddl_statements count the procedure's statements on the table (a TRUNCATE, INSERT, MERGE or COPY is a
 --   write); calls counts the distinct outer CALLs, users the users who ran them, last_at the newest.
+--   statement_types lists the statements by type with their count, most first (e.g. INSERT 30, TRUNCATE_TABLE 30),
+--   from QUERY_HISTORY.
 --   A statement whose CALL is not in the window reads procedure_name '(call before the window)'.
 -- healthy: n/a - inventory: which procedures load and read each table, never a finding by itself.
 -- investigate_if: n/a - inventory. Use it to find what fills a table that nobody reads
@@ -71,6 +73,28 @@ ev1 AS (
   WHERE table_id IS NOT NULL
   GROUP BY query_id, table_id
 ),
+-- each statement's type, for statement_types
+qt AS (
+  SELECT q.query_id, q.query_type
+  FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY q
+  WHERE q.start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND q.start_time < __AS_OF_DATE__
+    AND q.query_id IN (SELECT query_id FROM child)
+),
+types AS (
+  SELECT x.table_id, x.procedure_name, x.root_procedure_name,
+         LISTAGG(x.query_type || ' ' || x.n, ', ') WITHIN GROUP (ORDER BY x.n DESC, x.query_type) AS statement_types
+  FROM (
+    SELECT e.table_id, COALESCE(p.procedure_name, '(call before the window)') AS procedure_name,
+           COALESCE(r.procedure_name, p.procedure_name, '(call before the window)') AS root_procedure_name,
+           COALESCE(q.query_type, 'UNKNOWN') AS query_type, COUNT(*) AS n
+    FROM ev1 e
+    LEFT JOIN calls p ON p.query_id = e.parent_query_id
+    LEFT JOIN calls r ON r.query_id = e.root_query_id
+    LEFT JOIN qt q ON q.query_id = e.query_id
+    GROUP BY 1, 2, 3, 4
+  ) x
+  GROUP BY 1, 2, 3
+),
 tp AS (
   SELECT e.table_id, MAX(e.object_name) AS object_name,
          COALESCE(p.procedure_name, '(call before the window)') AS procedure_name,
@@ -90,9 +114,11 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, tp.table_id,
        SPLIT_PART(tp.object_name, '.', 1) AS database_name, SPLIT_PART(tp.object_name, '.', 2) AS schema_name,
        SPLIT_PART(tp.object_name, '.', 3) AS table_name, tp.object_name AS table_fqn,
        tp.procedure_name, tp.root_procedure_name, tp.reads, tp.writes, tp.ddl_statements, tp.calls, tp.users,
-       tp.sample_user_name, tp.last_at,
+       tp.sample_user_name, tp.last_at, ty.statement_types,
        IFF(s.n = 0, 'no_access_history', NULL) AS not_assessed_reason,
        IFF(s.n = 0, 'NOT_ASSESSED', 'OK') AS status
 FROM seen s
 LEFT JOIN tp ON TRUE
+LEFT JOIN types ty ON ty.table_id = tp.table_id AND ty.procedure_name = tp.procedure_name
+                  AND ty.root_procedure_name = tp.root_procedure_name
 ORDER BY tp.writes + tp.ddl_statements DESC NULLS LAST, tp.reads DESC NULLS LAST
