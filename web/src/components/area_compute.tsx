@@ -2185,7 +2185,7 @@ export function WarehouseHealth(p: ApPageProps) {
     return (
       <span key={k} className="whb">
         {k === "usd" ? <b>{cell(k, v, src)}</b> : <span>{cell(k, v, src)}</span>}
-        {v != null && !loading(src) && <span className="whb-track" aria-hidden="true"><span className={`whb-fill ${k}`} style={{ width: v > 0 ? `max(2px, ${w}%)` : 0 }} /></span>}
+        {v != null && !loading(src) && <span className="whb-track" aria-hidden="true"><span className={`whb-fill whb-${k}`} style={{ width: v > 0 ? `max(2px, ${w}%)` : 0 }} /></span>}
       </span>
     );
   };
