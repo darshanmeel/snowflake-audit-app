@@ -1537,7 +1537,13 @@ export function ApSharingSpend(p: ApPageProps) {
           cause: top && now > 0 ? `${acct(top)} is ${fmtShare(pctOf(numOrZero(top.amount), now))} of it.` : undefined,
           openLabel: "By account ↓",
         })} />
-        <MoneyTile c={ov} label="On-demand overage" cur cause={(rows) => `${fmtInt(distinct(rows.filter(isFlagged), "account_locator"))} of ${plural(distinct(rows, "account_locator"), "account")} billed above their contract.`} />
+        <MoneyTile c={ov} label="On-demand overage" cur cause={(rows) => {
+          // Overage and restated billing (adjustments) both flag the check; say which one it is.
+          const over = distinct(rows.filter((r) => numOrZero(r.overage_amount) > 0), "account_locator");
+          const adj = distinct(rows.filter((r) => isFlagged(r) && numOrZero(r.overage_amount) <= 0), "account_locator");
+          return [over ? `${fmtInt(over)} of ${plural(distinct(rows, "account_locator"), "account")} billed above their contract.` : "No account billed above its contract.",
+            adj ? `${plural(adj, "account")} flagged for billing adjustments (past days restated), not overage.` : null].filter(Boolean).join(" ");
+        }} />
         <MoneyTile c={cs} label="Cloud services over 10%" cur cause={(rows) => `${fmtInt(rows.filter(isFlagged).length)} of ${plural(rows.length, "account")}, priced after the 10% allowance.`} />
         <FindingTile p={p} id="cost_chargeback_by_account" label="Chargeback" tab="cost" subtab="chargeback" openLabel="Chargeback →" />
       </SummaryTileRow>
