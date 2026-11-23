@@ -54,7 +54,6 @@ function keyFacts(rows: CkRow[], lead?: string): { facts: string[]; lead: string
   if (m != null && word) out.push(`${word} ${moneyText(pick.f.money, m)}${["spend", "context"].includes(kindOf(pick)) ? " in the window" : ""}`);
   const a = pick.f.affected;
   if (a && numOrZero(a.total) > 0) out.push(numOrZero(a.flagged) > 0 ? `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun} flagged` : `${fmtInt(a.total)} ${a.noun}, none flagged`);
-  else if (pick.f.row_count) out.push(`${fmtInt(pick.f.row_count)} rows`);
   const other = ran.filter((r) => r !== pick && money(r) != null && MONEY_WORD[kindOf(r)] && MONEY_WORD[kindOf(r)] !== MONEY_WORD[kindOf(pick)])
     .sort((a2, b2) => abs(b2) - abs(a2))[0];
   if (other) out.push(`${MONEY_WORD[kindOf(other)]} ${moneyText(other.f.money, money(other)!)}`);
@@ -137,7 +136,7 @@ function StatusBar({ rows }: { rows: CkRow[] }) {
   );
 }
 
-export function AreaSummary({ area, allFindingsIndex, filters, setVerdict }: Props) {
+export function AreaSummary({ area, allFindingsIndex, filters, goTo, setVerdict }: Props) {
   const index = allFindingsIndex || null;
   const findings = index ? Object.values(index) : null;
   const subs = visibleSubtabs(area, findings).filter((s) => s.key !== "summary" && s.ids.length);
@@ -180,8 +179,18 @@ export function AreaSummary({ area, allFindingsIndex, filters, setVerdict }: Pro
             {index && lead && index[lead] && <TopBars id={lead} f={index[lead]} filters={filters} />}
             {index && <StatusBar rows={rows} />}
             {index && ran > 0 && flagged.length > 0 && (
-              <div className="as-worst">{`Worst: ${getCheckLabel(flagged[0].f.query_id, flagged[0].f.title).title} · ${foundWithFact(flagged[0].f, flagged[0].band)}`}</div>
+              <ul className="as-top" aria-label="What it found, worst first">
+                {flagged.slice(0, 3).map((x) => (
+                  <li key={x.f.query_id}>
+                    <i className={`as-dot s-${x.band === "CRITICAL" ? "crit" : "warn"}`} />
+                    <button type="button" className="pf-link" onClick={() => goTo && goTo({ tab: area, subtab: s.key, focusQueryId: x.f.query_id })}>{getCheckLabel(x.f.query_id, x.f.title).title}</button>
+                    <span className="muted">{foundWithFact(x.f, x.band)}</span>
+                  </li>
+                ))}
+                {flagged.length > 3 && <li className="muted">{`and ${fmtInt(flagged.length - 3)} more flagged`}</li>}
+              </ul>
             )}
+            {index && ran > 0 && !flagged.length && withData > 0 && <div className="as-clean">{`${fmtInt(withData)} check${withData === 1 ? "" : "s"} with data, none flagged.`}</div>}
             {index && ran > 0 && !flagged.length && !withData && <div className="as-clean">{`No data in this window · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran and found nothing`}</div>}
           </PatternCard>
         );

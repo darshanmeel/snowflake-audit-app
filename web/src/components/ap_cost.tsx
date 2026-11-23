@@ -965,7 +965,7 @@ export function ApCostBudgets(p: ApPageProps) {
           cause={costly[0] ? `${costly[0].parameter}: ${costly[0].verdict || "default"}.` : null}
           onOpen={() => scrollToAnchor("cb-params")} openLabel="Which ones ↓" />
         <IssueTile label="Serverless $ under a budget" loading={busy(bud)} status={custom > 0 ? "not_assessed" : sevOf(budF)}
-          headline={!bud.rows || custom > 0 || !acctB.length ? null : "None"} unit={custom > 0 ? undefined : `of ${serverlessText} serverless spend`}
+          headline={!bud.rows || custom > 0 || !acctB.length ? null : "$0"} unit={custom > 0 ? undefined : `of ${serverlessText} serverless spend`}
           missingReason={custom > 0 ? `${fmtInt(custom)} custom budget${custom === 1 ? "" : "s"} exist; what they cover is readable only with CALL, not in this export` : (why(bud) || "no budgets read")}
           base={!bud.rows || custom > 0 || !acctB.length ? null : "no custom budget in the account"}
           onOpen={openDrawer("sf_acct_budgets")} openLabel="Open check →" />

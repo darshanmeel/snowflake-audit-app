@@ -8,7 +8,7 @@ WITH o AS (
          function_owner AS object_owner, UPPER(function_language) AS language, runtime_version,
          is_external = 'YES' AS is_external_function,
          NULLIF(ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
-           NULLIF(TO_VARCHAR(external_access_integrations), ''), api_integration), ', '), '') AS external_access,
+           NULLIF(NULLIF(TO_VARCHAR(external_access_integrations), ''), '[]'), api_integration), ', '), '') AS external_access,
          created, last_altered
   FROM __SHIM_FUNCTIONS__
   WHERE deleted IS NULL
@@ -17,7 +17,7 @@ WITH o AS (
   SELECT 'PROCEDURE', procedure_catalog || '.' || procedure_schema || '.' || procedure_name || argument_signature, procedure_catalog, procedure_schema, procedure_name,
          argument_signature, procedure_owner, UPPER(procedure_language), runtime_version,
          FALSE,
-         NULLIF(TO_VARCHAR(external_access_integrations), ''),
+         NULLIF(NULLIF(TO_VARCHAR(external_access_integrations), ''), '[]'),
          created, last_altered
   FROM __SHIM_PROCEDURES__
   WHERE deleted IS NULL

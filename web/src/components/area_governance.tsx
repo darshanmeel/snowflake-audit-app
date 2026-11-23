@@ -1229,10 +1229,11 @@ export function ApLineageDeps(p: ApPageProps) {
   const bl = useCheck(p, "sf_lin_blast_radius");
   const tf = useCheck(p, "sf_lin_table_flows");
   const aB = br.rows ? affOf(br.f, br.rows, "views") : null;
-  const deps = (bl.rows || []).reduce((s, r) => s + numOrZero(r.total_dependents), 0);
+  // Dependents repeat from source to source, and the rows are the top of the list: no sum over them.
+  const aL = bl.rows ? affOf(bl.f, bl.rows, "source objects") : null;
   useLede(p, br.loading || bl.loading, [
     aB ? `${ofText(aB)} the role can see point at objects that no longer exist.` : null,
-    bl.rows && bl.rows.length ? `${plural(bl.rows.length, "source object")} carry ${plural(deps, "declared dependent")}.` : null,
+    aL && bl.rows && bl.rows.length ? `${ofText(aL)} have many objects built on them.` : null,
   ].filter(Boolean).join(" ") || null);
   return (
     <div className="ais-page cx-e">
@@ -1243,14 +1244,14 @@ export function ApLineageDeps(p: ApPageProps) {
             return `${plural(rows.length - fns, "view")} and ${plural(fns, "function")}. ${plural(rows.reduce((s, r) => s + numOrZero(r.dependents), 0), "dependent")} break with them.`;
           }} />
         <AffTile c={bl} label="Objects most depended on" as="count" noun="source objects" openLabel="By source ↓"
-          extra={(rows) => `${plural(deps, "declared dependent")}, up to ${plural(Math.max(0, ...rows.map((r) => numOrZero(r.max_depth))), "level")} deep.`}
-          cause={(rows) => { const t = [...rows].sort((a, b) => numOrZero(b.total_dependents) - numOrZero(a.total_dependents))[0]; return t ? `${t.source_fqn} carries ${fmtShare(pctOf(numOrZero(t.total_dependents), deps))} of the declared lineage.` : undefined; }} />
+          extra={(rows) => `Up to ${plural(Math.max(0, ...rows.map((r) => numOrZero(r.max_depth))), "level")} deep.`}
+          cause={(rows) => { const t = [...rows].sort((a, b) => numOrZero(b.total_dependents) - numOrZero(a.total_dependents))[0]; return t ? `${t.source_fqn}: ${plural(numOrZero(t.total_dependents), "dependent")}.` : undefined; }} />
         <AffTile c={tf} label="Tables that feed the most tables" as="count" noun="tables" openLabel="By source ↓"
           extra={(rows) => `${plural(rows.filter(isFlagged).reduce((s, r) => s + numOrZero(r.feeds_tables), 0), "downstream table")}`}
           cause={() => "From what queries actually wrote (CTAS, INSERT … SELECT and MERGE), not declared lineage."} />
       </SummaryTileRow>
       <Row2>
-        <Slot c={bl} title="Declared dependents, by source" subtitle={`Objects downstream of a table or view · all ${plural((bl.rows || []).length, "source")}`}>
+        <Slot c={bl} title="Declared dependents, by source" subtitle={`Objects downstream of a table or view · top ${fmtInt((bl.rows || []).length)}${aL ? ` of ${fmtInt(aL.total)}` : ""} sources`}>
           {(rows) => {
             const items: CxRankItem[] = [...rows].sort((x, y) => numOrZero(y.total_dependents) - numOrZero(x.total_dependents)).map((r) => ({
               key: String(r.source_fqn), label: <span className="cx-dotlabel"><CxDot status={r.status} /><CxObjName full={String(r.source_fqn || "(unnamed object)")} /></span>, value: numOrZero(r.total_dependents),

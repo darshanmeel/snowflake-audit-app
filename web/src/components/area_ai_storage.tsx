@@ -51,9 +51,9 @@ export interface Chk {
 // A check homed on another sub-tab (churn on Unused) is read from the full index.
 const findingAnywhere = (p: ApPageProps, id: string) => findingForId(p.findings, id) || (p.allFindingsIndex ? p.allFindingsIndex[id] || null : null);
 
-export function useCheck(p: ApPageProps, id: string, allPages?: boolean): Chk {
+export function useCheck(p: ApPageProps, id: string, allPages?: boolean, match?: string[] | null): Chk {
   const f = findingAnywhere(p, id);
-  const state = useFindingData(f ? id : null, p.filters.window, p.filters.accountIds, 5000, undefined, allPages) as FetchState;
+  const state = useFindingData(f ? id : null, p.filters.window, p.filters.accountIds, 5000, undefined, allPages, match) as FetchState;
   return chkOf(p, id, f, state, (d) => d.rows);
 }
 
@@ -536,7 +536,7 @@ function FeatureSplit({ rows, total, disc }: { rows: Row[]; total: Row | null; d
   const order = [...feats].sort((a, b) => numOrZero(b.current_credits) - numOrZero(a.current_credits));
   const ptuInBill = total ? numOrZero(total.ptu_in_bill_credits) : 0;
   const unexplained = total ? numOrZero(total.unexplained_credits) : 0;
-  const now = order.reduce((a, r) => a + numOrZero(r.current_credits), 0) + ptuInBill + unexplained;
+  const now = order.reduce((a, r) => a + numOrZero(r.current_credits), 0) + ptuInBill + Math.max(0, unexplained);
   const before = order.reduce((a, r) => a + numOrZero(r.previous_credits), 0);
   // Rows can all be zero (only the billed-total row, still settling): say so rather than draw empty bars.
   if (now <= 0 && before <= 0) {
@@ -1157,7 +1157,7 @@ export function ApStorageUnused(p: ApPageProps) {
           );
         }}
       </CxSlot>
-      <CxSlot c={writes} title="What writes the tables nobody reads" subtitle={`The statements that kept each unread table up to date in ${w || "the window"}, who ran them and the compute they used · spend, not added to waste or storage`}>
+      <CxSlot c={writes} title="What writes the tables not read in the window" subtitle={`Not read in these days only: check the last read before stopping a load · the statements that kept each table up to date in ${w || "the window"}, who ran them and the compute they used · spend, not added to waste or storage`}>
         {(rows, c) => {
           const priced = isPriced(rows);
           const usdOf = (r: Row) => numOrZero(r.est_write_usd_list) * (1 - c.disc);
@@ -1167,7 +1167,7 @@ export function ApStorageUnused(p: ApPageProps) {
           return (
             <>
               <div className="chart-note-oneline">{`${fmtInt(list.length)} unread tables were written ${fmtInt(list.reduce((a, r) => a + numOrZero(r.writes), 0))} times${priced ? `, for ${fmtMoney(total, 0)} of compute` : ""}; ${fmtInt(list.filter((r) => r.written_by_task).length)} of them by a task.`}</div>
-              <CxGridBars aria="What writes the tables nobody reads" n={8} nameWidth="minmax(200px, 1.4fr)"
+              <CxGridBars aria="What writes the tables not read in the window" n={8} nameWidth="minmax(200px, 1.4fr)"
                 cols={[...(priced ? [{ label: "Write $" }] : []), { label: "Writes" }, { label: "Written by", width: "minmax(140px, 1.2fr)" }, { label: "Type" }, ...(priced ? [{ label: "Storage / mo" }] : [])]}
                 rows={list.map((r) => ({
                   key: `${r.account_id}|${r.table_id}`, status: r.status,

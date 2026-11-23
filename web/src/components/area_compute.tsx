@@ -290,7 +290,7 @@ function WhIdle(p: ApPageProps) {
         r.resume_wait_p95_s != null ? `queries waited p95 ${secFmt(numOrZero(r.resume_wait_p95_s))}` : null].filter(Boolean).join(" · "),
     }));
 
-  // What keeps warehouses up: each is part of the idle $ above, shown on its own and never added to it.
+  // What keeps warehouses up, shown on its own basis and never added to the idle $ above.
   const kDisc = discOf(keep);
   const keepItems: StatusBarItem[] = (rowsOf(keep) || []).filter((r) => numOrZero(r.poll_runs) > 0).map((r) => {
     const usd = r.est_idle_context_usd_list != null ? numOrZero(r.est_idle_context_usd_list) * (1 - kDisc) : null;
@@ -418,7 +418,7 @@ function WhIdle(p: ApPageProps) {
       </div>
 
       <div className="cx-row">
-        <WPanel p={p} src={keep} title="Kept awake by repeated polls" subtitle="A tiny statement that repeats sooner than the auto-suspend · $ is part of the idle $ above, not added to it">
+        <WPanel p={p} src={keep} title="Kept awake by repeated polls" subtitle="A tiny statement that repeats sooner than the auto-suspend · $ on its own basis (the idle $ above leaves very short queries out), never added to it">
           {keepItems.length === 0 ? <div className="chart-note-oneline">{`No warehouse kept awake by polls in ${rangeOf(p) || "this window"}.`}</div> : (
             <CxTable aria="Warehouses kept awake by polls" phone={{ cols: [0, 1, 2], widths: "minmax(0, 1fr) 64px 64px" }} minWidth={420}
               cols={[{ label: "Warehouse · polling user", width: "minmax(180px, 1fr)" }, { label: "Idle $", width: "84px", num: true }, { label: "Poll every", width: "84px", num: true }]}

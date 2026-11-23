@@ -207,8 +207,10 @@ export function PlTasksFailures(p: ApPageProps) {
   fail.rows.forEach((r) => { if (r.last_error_code && numOrZero(r.failed_runs) > 0) byErr.set(errorCode(r.last_error_code), (byErr.get(errorCode(r.last_error_code)) || 0) + numOrZero(r.failed_runs)); });
   const topErr = [...byErr.entries()].sort((a, b) => b[1] - a[1])[0];
   const silentN = !silent.loading && !silent.note ? counts(silent, "root tasks") : null;
+  // The check also flags tasks an admin role owns; only the ones with failed runs fail silently.
+  const quiet = silent.rows.filter((r) => isFlagged(r) && Number(r.failed_runs_in_graph) > 0).length;
   const lede = fail.loading ? "…" : runs > 0
-    ? `${fmtShare(pctOf(failed, runs))} of task runs failed.${topErr ? ` Error ${topErr[0]} is ${fmtShare(pctOf(topErr[1], failed))} of failed runs.` : ""}${silentN && silentN.flagged > 0 ? ` ${fmtInt(silentN.flagged)}${silentN.population != null ? ` of ${fmtInt(silentN.population)}` : ""} ${silentN.noun} fail without telling anyone.` : ""}`
+    ? `${fmtShare(pctOf(failed, runs))} of task runs failed.${topErr ? ` Error ${topErr[0]} is ${fmtShare(pctOf(topErr[1], failed))} of failed runs.` : ""}${quiet > 0 ? ` ${fmtInt(quiet)}${silentN && silentN.population != null ? ` of ${fmtInt(silentN.population)}` : ""} root tasks fail without telling anyone.` : ""}`
     : null;
   React.useEffect(() => { if (p.setLede) p.setLede(lede); }, [lede]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1143,7 +1145,7 @@ export function PlLoadingCopy(p: ApPageProps) {
           const top = invalid[0] || extFlag[0];
           return {
             headline: fmtInt(n.flagged), unit: ofPop(n).trim(),
-            base: `${fmtInt(invalid.length)} invalid, ${fmtInt(extFlag.filter((r) => numOrZero(r.read_queries) === 0).length)} with no reads.`,
+            base: `${fmtInt(invalid.length)} invalid; the other ${fmtInt(Math.max(0, n.flagged - invalid.length))} not read in the window, or stale.`,
             cause: top ? `${nameId(top.table_fqn, top.table_id)}: ${String(top.reasons || "flagged").split(";")[0]}.` : "Every external table is valid and read.",
             status: tileStatus(extFlag), openLabel: "Freshness ↓",
           };

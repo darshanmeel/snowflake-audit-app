@@ -79,8 +79,8 @@ export const ACTION_TEMPLATES: ActionTemplate[] = [
   { key: "warehouse_autostop", kind: "saving", team: "Platform", waste: "sf_wh_idle_minutes",
     impact: "sf_wh_auto_suspend_tuning", context: "sf_wh_idle_minutes",
     checks: ["sf_wh_idle_minutes", "sf_wh_auto_suspend_tuning"], noun: ["idle warehouse", "idle warehouses"],
-    title: (n, w) => `Lower auto-suspend on ${n} ${w}`, effort: "5 min each",
-    how: "ALTER WAREHOUSE <name> SET AUTO_SUSPEND = 60; (use 300 instead where the warehouse cache is reused: the Idle detail says which. Below 60 s each resume still bills 60 s.)" },
+    title: (n, w) => `Cut idle time on ${n} ${w}`, effort: "5 min each",
+    how: "Where auto-suspend is above 60 s: ALTER WAREHOUSE <name> SET AUTO_SUSPEND = 60; where it is already 60 s, find what keeps waking it (Idle & settings) or merge it with another. (use 300 instead where the warehouse cache is reused: the Idle detail says which. Below 60 s each resume still bills 60 s.)" },
   { key: "warehouse_resize", kind: "saving", team: "Platform", waste: "sf_wh_oversized",
     checks: ["sf_wh_oversized", "sf_wh_consolidation_candidates"], noun: ["oversized warehouse", "oversized warehouses"],
     title: (n, w) => `Resize ${n} ${w}`, effort: "10 min each",
@@ -194,6 +194,7 @@ export function buildActions(templates: ActionTemplate[], index: Record<string, 
 export function actionImpact(a: Action) {
   if (a.impactText) return { text: a.impactText, tone: "none" };
   if (a.usd != null) return { text: fmtMoney(a.usd, 0) + (a.unit === "month" ? "/mo" : ""), tone: "money" };
+  if (a.impact && a.contextUsd) return { text: `${fmtMoney(a.contextUsd, 0)} idle behind it`, tone: "muted" };
   if (a.impact) return { text: "not priced", tone: "muted" };
   // A flagged-only check that carries its own $ shows it as the Waste page does: for scale, not counted.
   const own = a.wasteEntry && a.wasteEntry.ownMoney;

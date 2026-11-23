@@ -321,16 +321,19 @@ export function windowSpan(asOfDate: string | null | undefined, windowDays: numb
   if (lastMs == null || !windowDays) return null;
   const cap = snapshotDays || coveredDays(windowDays);
   const days = cap < windowDays ? cap : windowDays;
-  return { first: lastMs - (days - 1) * DAY_MS, last: lastMs, days, partialDay: _utcDay(cut.partial_day), requested: windowDays };
+  // The window's days end on today when the export took today in, so it starts one day later.
+  const partialDay = _utcDay(cut.partial_day);
+  return { first: (partialDay ?? lastMs) - (days - 1) * DAY_MS, last: lastMs, days, partialDay, requested: windowDays };
 }
 
 // "16–22 Sep, 7 days of data": the days the money covers, capped at what the export holds.
 export function windowShortLabel(asOfDate: string | null | undefined, windowDays: number | null | undefined, snapshotDays?: number | null) {
   const s = windowSpan(asOfDate, windowDays, snapshotDays);
   if (!s) return null;
-  const range = new Date(s.first).getUTCMonth() === new Date(s.last).getUTCMonth()
-    ? `${new Date(s.first).getUTCDate()}–${new Date(s.last).getUTCDate()} ${MONTH_ABBR[new Date(s.last).getUTCMonth()]}`
-    : `${_dayMonth(s.first)} – ${_dayMonth(s.last)}`;
+  const end = s.partialDay ?? s.last;
+  const range = new Date(s.first).getUTCMonth() === new Date(end).getUTCMonth()
+    ? `${new Date(s.first).getUTCDate()}–${new Date(end).getUTCDate()} ${MONTH_ABBR[new Date(end).getUTCMonth()]}`
+    : `${_dayMonth(s.first)} – ${_dayMonth(end)}`;
   return `${range}, ${s.days} days of data`;
 }
 

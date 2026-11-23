@@ -394,7 +394,7 @@ export function ApActivitySchemas(p: ApPageProps) {
               key: `${r.database_name}.${r.schema_name}`, status: r.status,
               onClick: schemaDrawer(r),
               cells: [<CxObjName full={`${r.database_name}.${r.schema_name}`} id={r.schema_id} />,
-                `${fmtInt(numOrZero(r.tables_read))} of ${fmtInt(numOrZero(r.live_tables))}`, fmtInt(numOrZero(r.tables_written)),
+                numOrZero(r.tables_read) > numOrZero(r.live_tables) ? `${fmtInt(numOrZero(r.tables_read))} (${fmtInt(numOrZero(r.live_tables))} live now)` : `${fmtInt(numOrZero(r.tables_read))} of ${fmtInt(numOrZero(r.live_tables))}`, fmtInt(numOrZero(r.tables_written)),
                 fmtInt(numOrZero(r.read_queries)), fmtInt(numOrZero(r.write_queries)), fmtInt(numOrZero(r.ddl_queries)),
                 fmtInt(numOrZero(r.active_users)), lastDay(r.last_activity_at)],
             }))} />
@@ -447,7 +447,6 @@ export function ApActivityTables(p: ApPageProps) {
   const tr = useCheck(p, "sf_use_table_readers");
   const tc = useCheck(p, "sf_use_table_columns");
   const qp = useCheck(p, "sf_use_query_profile");
-  const qs = useCheck(p, "sf_use_top_query_shapes");
   // 70 tables over 90 days pass one page, and the rows past it would drop from the $ and the picker.
   const tp = useCheck(p, "sf_use_table_perf_daily", true);
   const th = useCheck(p, "sf_use_table_heaviest");
@@ -656,7 +655,7 @@ export function ApActivityTables(p: ApPageProps) {
                   </>
                 ) : okNote("Reads, writes and rows changed: not among the busiest tables, which the export keeps. It is listed for its clustering credits.")}
                 <TablePerf c={tp} name={cur} ddlDays={!mine.length ? undefined : dmlOnly ? null : mine.filter((r) => numOrZero(r.ddl_queries) > 0).map((r) => String(day(r.usage_date)))} />
-                <QueryDetail prof={qp} shapes={qs} level="table" name={cur} />
+                <QueryDetail p={p} level="table" name={cur} />
                 <TableColumns rows={(tc.rows || []).filter((r) => String(r.table_fqn).toUpperCase() === String(cur).toUpperCase())} loading={tc.loading} why={tc.why} />
                 {users.length > 0 && !levelRows(qp.rows, "table_user").some((r) => String(r.table_fqn).toUpperCase() === String(cur).toUpperCase()) && (
                   <div className="cx-block">
@@ -782,8 +781,12 @@ const listOf = (v: any) => (v ? String(v).split(", ").filter(Boolean) : []);
 
 /** How the queries on one table (level "table") or of one user (level "user") run: figures, the top 10 users
  *  or tables, and the top 10 query shapes with what each one reads, writes, filters and joins on. */
-function QueryDetail({ prof, shapes, level, name }: { prof: ReturnType<typeof useCheck>; shapes: ReturnType<typeof useCheck>; level: "table" | "user"; name: string }) {
+function QueryDetail({ p, level, name }: { p: ApPageProps; level: "table" | "user"; name: string }) {
   useShapeCache();
+  // This object's rows only, from the server: a capped list of every row can miss it.
+  const only = [`${level === "table" ? "table_fqn" : "user_name"}:${name}`];
+  const prof = useCheck(p, "sf_use_query_profile", true, only);
+  const shapes = useCheck(p, "sf_use_top_query_shapes", true, only);
   const [by, setBy] = React.useState("runs");
   const [pick, setPick] = React.useState<string | null>(null);
   const keyCol = level === "table" ? "table_fqn" : "user_name";
@@ -873,7 +876,7 @@ export function ApActivityUsers(p: ApPageProps) {
   const ua = useCheck(p, "sf_use_user_activity");
   const tr = useCheck(p, "sf_use_table_readers");
   const qp = useCheck(p, "sf_use_query_profile");
-  const qs = useCheck(p, "sf_use_top_query_shapes");
+
   const profUsers = levelRows(qp.rows, "user").sort((a, b) => numOrZero(a.entity_rank) - numOrZero(b.entity_rank)).map((r) => String(r.user_name));
   const [selUser, setSelUser] = React.useState<string | null>(null);
   const curUser = selUser && profUsers.includes(selUser) ? selUser : profUsers[0] || null;
@@ -951,7 +954,7 @@ export function ApActivityUsers(p: ApPageProps) {
                   {profUsers.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </label>
-              <QueryDetail prof={qp} shapes={qs} level="user" name={curUser} />
+              <QueryDetail p={p} level="user" name={curUser} />
             </div>
           ) : okNote("No user read or wrote a table in the window.")}
         </Slot>
@@ -1028,6 +1031,7 @@ export function ApActivityObjects(p: ApPageProps) {
   const inactive = counted.reduce((s, r) => s + Math.max(0, numOrZero(r.objects) - numOrZero(r.active_objects)), 0);
   const total = counted.reduce((s, r) => s + numOrZero(r.objects), 0);
   const unread = (uv.rows || []).filter(isFlagged);
+  const unreadN = uv.f && uv.f.affected ? numOrZero(uv.f.affected.flagged) : unread.length;
   useLede(p, oa.loading || uv.loading, counted.length ? `${fmtInt(inactive)} of ${plural(total, "object")} (stages, views, functions, procedures, pipes, tasks) had no use in the window.` : null);
   const kindTile = (k: string, label: string, cause: string) => (
     <CheckTile c={oa} label={label} build={() => {
@@ -1044,12 +1048,12 @@ export function ApActivityObjects(p: ApPageProps) {
         {kindTile("PIPE", "Pipes that loaded", "At least one file loaded in the window.")}
         <CheckTile c={uv} label="Views never read" badge build={(rows) => ({
           // The check lists flagged views only; the count of all views comes from the object inventory.
-          headline: fmtInt(rows.filter(isFlagged).length), unit: " views",
+          headline: fmtInt(unreadN), unit: " views",
           base: kind("VIEW") && kind("VIEW")!.objects != null ? `of ${plural(numOrZero(kind("VIEW")!.objects), "view")} the role can see` : null,
           cause: `No query in the window; ${fmtInt(rows.filter((r) => isFlagged(r) && isTrue(r.is_secure)).length)} of them are secure views.`, openLabel: "Which ones ↓",
         })} />
       </SummaryTileRow>
-      <Row2>
+      <div className="act-stack">
         <Slot c={oa} title="Objects in use, by kind" subtitle="Dark part = used in the window">
           {() => {
             if (!kinds.length) return okNote("No stage, view, function, procedure, pipe or task the role can see.");
@@ -1080,10 +1084,10 @@ export function ApActivityObjects(p: ApPageProps) {
             return items.length ? <RankedAbove items={items} noun="objects" ariaLabel="Most active objects" /> : okNote("No object was used in the window.");
           }}
         </Slot>
-      </Row2>
+      </div>
       <Slot c={uv} title="Views never read in the window" subtitle="Views with no reader · select a row for the fix">
         {() => (
-          unread.length ? <CxTable ariaLabel="Views never read" foot={unread.length > 10 ? `Top 10 of ${plural(unread.length, "view")}.` : undefined}
+          unread.length ? <CxTable ariaLabel="Views never read" foot={unreadN > 10 ? `Top 10 of ${plural(unreadN, "view")}.` : undefined}
             cols={[{ label: "View" }, { label: "Owner" }, { label: "Created", num: true }, { label: "Last changed", num: true }]}
             rows={unread.slice(0, 10).map((r) => ({
               key: `${r.account_id}|${r.view_fqn}`, status: r.status, onClick: drawerBy("sf_lin_unused_views", "view_fqn", r.view_fqn, String(r.view_fqn)),
@@ -1124,7 +1128,7 @@ function bandWord(b: string, history: number): string {
 }
 
 /** One chart of bands and the list behind it: pick a band to see which ones, oldest first. */
-function LastActiveBlock({ c, kinds, noun, title, tables }: { c: ReturnType<typeof useCheck>; kinds: string[]; noun: string; title: string; tables: boolean }) {
+function LastActiveBlock({ p, c, kinds, noun, title, tables }: { p: ApPageProps; c: ReturnType<typeof useCheck>; kinds: string[]; noun: string; title: string; tables: boolean }) {
   const [band, setBand] = React.useState("");
   const [kind, setKind] = React.useState("");
   const [db, setDb] = React.useState("");
@@ -1132,7 +1136,8 @@ function LastActiveBlock({ c, kinds, noun, title, tables }: { c: ReturnType<type
   const [sort, setSort] = React.useState("oldest");
   const picked = kind ? [kind] : kinds;
   const totals = levelRows(c.allRows, "band").filter((r) => picked.includes(String(r.object_kind)));
-  const rows = levelRows(c.rows, "object").filter((r) => picked.includes(String(r.object_kind)));
+  const bandRows = useCheck(p, band ? "sf_use_last_active" : "", true, band ? [`active_band:${band}`] : null);
+  const rows = band ? levelRows(bandRows.rows, "object").filter((r) => picked.includes(String(r.object_kind))) : [];
   const dated = totals.filter((r) => !ownHistory(r.object_kind) && r.active_band !== "not_assessed");
   const history = numOrZero(dated[0]?.history_days);
   const tooShort = (b: string) => dated.length > 0 && history < (LA_FROM[b] ?? 0);
@@ -1195,7 +1200,10 @@ function LastActiveBlock({ c, kinds, noun, title, tables }: { c: ReturnType<type
             {blocked > 0 && (
               <div className="cx-foot"><span>{`${plural(blocked, noun)} can't be dated without ACCESS_HISTORY (Enterprise edition). The bars count only the rest.`}</span></div>
             )}
-            <h4 className="act-la-head">{band ? bandWord(band, history) : "Not active for 30 days or more"}{` · ${filtered ? `${fmtInt(sorted.length)} of ` : ""}${plural(expected, noun)}`}</h4>
+            {!band && okNote("Pick a bar to list its objects, with last use, what depends on each and a CSV.")}
+            {band && bandRows.loading && <div className="chart-note-oneline">…</div>}
+            {band && !bandRows.loading && (<>
+            <h4 className="act-la-head">{bandWord(band, history)}{` · ${filtered ? `${fmtInt(sorted.length)} of ` : ""}${plural(expected, noun)}`}</h4>
             <div className="act-db-pick">
               <DbPick dbs={dbs} db={dbOn} setDb={setDb} />
               {tables && (
@@ -1228,6 +1236,7 @@ function LastActiveBlock({ c, kinds, noun, title, tables }: { c: ReturnType<type
                     : [nameCell(r), kindWord(String(r.object_kind)).replace(/s$/, ""), String(r.object_owner || "–"), fullDay(r.last_active_at), since(r), fullDay(lastUsed(r)), r.dependents == null ? "–" : fmtInt(numOrZero(r.dependents))],
                 }))} />
             ) : okNote(!listed.length && expected > 0 ? "The export's row limit left these out; the bars count them all." : `No ${noun} in this selection.`)}
+            </>)}
           </>)}
         </div>
       )}
@@ -1236,7 +1245,8 @@ function LastActiveBlock({ c, kinds, noun, title, tables }: { c: ReturnType<type
 }
 
 export function ApActivityLastActive(p: ApPageProps) {
-  const c = useCheck(p, "sf_use_last_active", true);
+  // The bars come from the few total rows; a picked band fetches its own objects (LastActiveBlock).
+  const c = useCheck(p, "sf_use_last_active", false, ["row_level:band"]);
   const totals = levelRows(c.allRows, "band");
   const sum = (kinds: string[], bands: string[]) => totals.filter((r) => kinds.includes(String(r.object_kind)) && bands.includes(String(r.active_band))).reduce((s, r) => s + numOrZero(r.objects), 0);
   const old = LA_BANDS.filter((b) => b !== LA_RECENT);
@@ -1262,8 +1272,8 @@ export function ApActivityLastActive(p: ApPageProps) {
           : { headline: fmtInt(oOld), unit: ` of ${plural(oAll, "object")}`, cause: oBlocked ? `Tasks and pipes only; ${plural(oBlocked, "other")} need ACCESS_HISTORY.` : "Views, stages, functions, procedures, pipes, tasks." })} />
         <CheckTile c={c} label="Access history" build={() => (blocked || oBlocked ? { headline: null, missingReason: noHistory } : !dated ? { headline: null, missingReason: "no table or object in this selection" } : { headline: fmtInt(history), unit: " days", cause: "How far back reads and writes can be dated." })} />
       </SummaryTileRow>
-      <LastActiveBlock c={c} kinds={["TABLE"]} noun="table" title="Tables, by time since last active" tables />
-      <LastActiveBlock c={c} kinds={OBJ_KINDS} noun="object" title="Other objects, by time since last active" tables={false} />
+      <LastActiveBlock p={p} c={c} kinds={["TABLE"]} noun="table" title="Tables, by time since last active" tables />
+      <LastActiveBlock p={p} c={c} kinds={OBJ_KINDS} noun="object" title="Other objects, by time since last active" tables={false} />
     </div>
   );
 }

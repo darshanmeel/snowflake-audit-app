@@ -15535,7 +15535,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one AI-related service type (AI_SERVICES covers Cortex functions, search, analyst and document AI; SNOWPARK_CONTAINER_SERVICES covers compute pools). current = the window, previous = the window before; the window ends settle_days before the export date; share_of_bill_pct is its part of all billed credits in the window (a credit share, not a $ share).",
+      "read_this": "one row = one AI-related service type (AI_SERVICES covers Cortex functions, search, analyst and document AI; compute pools are in sf_ai_snowpark_container_services). current = the window, previous = the window before; the window ends settle_days before the export date; share_of_bill_pct is its part of all billed credits in the window (a credit share, not a $ share).",
       "healthy": "status = OK when AI spend is small, flat, or a small part of the bill.",
       "investigate_if": "WARN when a service spending >= min_spend_usd is new, grew >= warn_increase_pct, or is >= warn_share_pct of the bill; CRITICAL when it grew >= crit_increase_pct.",
       "actions": [

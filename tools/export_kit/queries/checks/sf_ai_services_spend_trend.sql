@@ -15,7 +15,7 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one AI-related service type (AI_SERVICES covers Cortex functions, search,
---   analyst and document AI; SNOWPARK_CONTAINER_SERVICES covers compute pools). current = the window,
+--   analyst and document AI; compute pools are in sf_ai_snowpark_container_services). current = the window,
 --   previous = the window before; the window ends settle_days before the export date; share_of_bill_pct is
 --   its part of all billed credits in the window (a credit share, not a $ share).
 -- healthy: status = OK when AI spend is small, flat, or a small part of the bill.
@@ -83,5 +83,5 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, service_type,
        END AS status
 FROM s
 -- explicit list: a name match on AI would also pick up Fail-safe recovery and others
-WHERE service_type IN ('AI_SERVICES', 'SNOWPARK_CONTAINER_SERVICES')
+WHERE service_type = 'AI_SERVICES'
 ORDER BY est_current_usd_list DESC NULLS LAST, current_credits DESC
