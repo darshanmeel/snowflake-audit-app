@@ -1,6 +1,6 @@
-// web/src/components/area_summary.tsx -- an area's Summary sub-tab: one card per sub-tab with how many
-// of its checks are flagged and its worst three, each a link to that check on its own sub-tab. Built
-// from the registry alone, so every area with checks on two or more sub-tabs gets one.
+// web/src/components/area_summary.tsx -- an area's Summary sub-tab: one card per sub-tab with its key
+// numbers, its top items and how many of its checks are flagged, as plain text: a summary, not links.
+// Built from the registry alone, so every area with checks on two or more sub-tabs gets one.
 import React from "react";
 import { fmtInt } from "../format";
 import { AREA_REGISTRY, FAILURE_SOURCES, countsForIds, homeForQuery, visibleSubtabs } from "./tab_registry";
@@ -11,7 +11,7 @@ import { IMPACT_WORD, LIST_RANK, SevCell, foundWithFact, moneyText, rowOf } from
 import type { CkRow } from "./checks_list";
 import type { Filters, Finding, GoToFn, Row } from "../types";
 import { numOrZero, taskName, useFindingData } from "./hooks";
-import { errorCode } from "../format";
+import { errorCode, fmtMoney } from "../format";
 
 const TOP = 3;
 
@@ -36,9 +36,9 @@ const MONEY_WORD: Record<string, string> = {
 
 // 1-3 key facts for a sub-tab, from findings already loaded: the lead check's money and count, then the
 // biggest money of another kind. Different kinds are never added; a check that did not run gives none.
-function keyFacts(rows: CkRow[], lead?: string): string[] {
+function keyFacts(rows: CkRow[], lead?: string): { facts: string[]; lead: string | null } {
   const ran = rows.filter((r) => !["NOT_ASSESSED", "ERROR"].includes(r.band));
-  if (!ran.length) return [];
+  if (!ran.length) return { facts: [], lead: null };
   const money = (r: CkRow) => r.impact ?? r.scope;
   const kindOf = (r: CkRow) => String(moneyKindOf(r.f) || "");
   const abs = (r: CkRow) => Math.abs(money(r) ?? 0);
@@ -55,10 +55,42 @@ function keyFacts(rows: CkRow[], lead?: string): string[] {
   const other = ran.filter((r) => r !== pick && money(r) != null && MONEY_WORD[kindOf(r)] && MONEY_WORD[kindOf(r)] !== MONEY_WORD[kindOf(pick)])
     .sort((a2, b2) => abs(b2) - abs(a2))[0];
   if (other) out.push(`${MONEY_WORD[kindOf(other)]} ${moneyText(other.f.money, money(other)!)}`);
-  return out.slice(0, 3);
+  return { facts: out.slice(0, 3), lead: pick.f.query_id };
 }
 
-export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, setVerdict }: Props) {
+// Name columns a check's rows can carry, most specific first.
+const NAME_COLS = ["warehouse_name", "task_name", "pipe_name", "table_fqn", "object_fqn", "user_name", "role_name",
+  "service_type", "query_tag", "policy_name", "share_name", "account_name", "name"];
+const rowName = (r: Row): string | null => {
+  for (const c of NAME_COLS) if (r[c] != null && r[c] !== "") return String(r[c]);
+  if (r.database_name != null) return [r.database_name, r.schema_name, r.table_name].filter((x) => x != null && x !== "").join(".");
+  const k = Object.keys(r).find((c) => c.endsWith("_name") && typeof r[c] === "string" && r[c]);
+  return k ? String(r[k]) : null;
+};
+
+/** The lead check's top three rows by its money (else its first rows), as plain text. */
+function TopItems({ id, f, filters }: { id: string; f: Finding; filters?: Filters }) {
+  const st = useFindingData(id, filters ? filters.window : 30, filters ? filters.accountIds : undefined, 5000) as any;
+  const disc = st.phase === "ready" && st.data ? numOrZero(st.data.discount_pct) : 0;
+  const rows: Row[] = st.phase === "ready" && st.data && st.data.rows ? st.data.rows.filter((r: Row) => !r.is_total_row) : [];
+  const col = f.money && f.money.column;
+  const named = rows.map((r) => ({ r, name: rowName(r) })).filter((x) => x.name);
+  const top = (col ? [...named].sort((a, b) => Math.abs(numOrZero(b.r[col])) - Math.abs(numOrZero(a.r[col]))) : named)
+    .filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i).slice(0, TOP);
+  if (!top.length) return null;
+  return (
+    <ul className="as-top">
+      {top.map(({ r, name }) => (
+        <li key={name!}>
+          <span className="as-name">{name}</span>
+          {col && r[col] != null && <span className="as-found">{fmtMoney(numOrZero(r[col]) * (1 - disc), 0)}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AreaSummary({ area, allFindingsIndex, filters, setVerdict }: Props) {
   const index = allFindingsIndex || null;
   const findings = index ? Object.values(index) : null;
   const subs = visibleSubtabs(area, findings).filter((s) => s.key !== "summary" && s.ids.length);
@@ -70,7 +102,8 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
     const ran = rows.filter((r) => r.band !== "NOT_ASSESSED" && r.band !== "ERROR").length;
     // Ran but found nothing in the window: "no data", never "nothing flagged".
     const withData = rows.filter((r) => !["NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(r.band)).length;
-    return { s, rows, flagged, ran, withData, facts: keyFacts(rows, s.lead), counts: countsForIds(owned, s.ids) };
+    const k = keyFacts(rows, s.lead);
+    return { s, rows, flagged, ran, withData, facts: k.facts, lead: k.lead, counts: countsForIds(owned, s.ids) };
   });
 
   const totalFlagged = cards.reduce((n, c) => n + c.flagged.length, 0);
@@ -84,13 +117,9 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
     : null;
   React.useEffect(() => { if (setVerdict) setVerdict(verdict); }, [verdict]);
 
-  const open = (subtab: string, focusQueryId?: string) => {
-    if (goTo) goTo({ tab: area, subtab, focusQueryId: focusQueryId || null });
-  };
-
   return (
     <div className="cj-charts-2 as-grid">
-      {cards.map(({ s, flagged, ran, withData, facts, counts }) => {
+      {cards.map(({ s, flagged, ran, withData, facts, lead, counts }) => {
         // Critical and warning apart, so the card agrees with the sub-tab's badge (critical only).
         const split = [counts.critical ? `${fmtInt(counts.critical)} critical` : null, counts.warn ? `${fmtInt(counts.warn)} warning` : null]
           .filter(Boolean).join(" · ");
@@ -99,9 +128,9 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
           : `${split || "none flagged"} of ${fmtInt(s.ids.length)} checks`
             + (ran < s.ids.length ? ` · ${fmtInt(s.ids.length - ran)} did not run` : "");
         return (
-          <PatternCard key={s.key} title={s.label} sub={sub}
-            link={canDrill ? `Open ${s.label} →` : null} onLink={() => open(s.key)}>
+          <PatternCard key={s.key} title={s.label} sub={sub}>
             {index && facts.length > 0 && <div className="as-facts">{facts.map((t) => <span key={t}>{t}</span>)}</div>}
+            {index && lead && index[lead] && <TopItems id={lead} f={index[lead]} filters={filters} />}
             {index && ran > 0 && (flagged.length ? (
               <ul className="as-list">
                 {flagged.slice(0, TOP).map((r) => {
@@ -117,13 +146,7 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
                       </span>
                     </React.Fragment>
                   );
-                  return (
-                    <li key={r.f.query_id}>
-                      {canDrill
-                        ? <button type="button" className="as-row" onClick={() => open(s.key, r.f.query_id)}>{body}</button>
-                        : <div className="as-row">{body}</div>}
-                    </li>
-                  );
+                  return <li key={r.f.query_id}><div className="as-row">{body}</div></li>;
                 })}
                 {flagged.length > TOP && <li className="as-more">{`+ ${fmtInt(flagged.length - TOP)} more flagged`}</li>}
               </ul>

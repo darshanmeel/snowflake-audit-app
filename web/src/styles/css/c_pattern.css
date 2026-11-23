@@ -125,3 +125,15 @@ button.as-row:hover .as-name { text-decoration: underline; }
 .ac-notrun { border: 1px dashed var(--border-strong); border-radius: 8px; padding: 8px 10px; background: var(--hatch); background-color: var(--surface-2); }
 .ac-busy-label .blk-dot { margin-right: 6px; }
 
+
+/* Activity Summary: most and least active side by side */
+.al-page { margin-bottom: 14px; }
+.al-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.al-h { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3, var(--mute)); margin-bottom: 4px; }
+.al-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.al-row > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-row > .cx-muted { flex: none; }
+@media (max-width: 720px) { .al-grid { grid-template-columns: 1fr; } }
+.as-top { list-style: none; margin: 6px 0 4px; padding: 0; }
+.as-top li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dashed var(--line); font-size: 13px; min-width: 0; }
+.as-top .as-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

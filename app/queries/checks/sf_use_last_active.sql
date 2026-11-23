@@ -19,7 +19,9 @@
 --   schema (row_level = 'band'). Totals are exact, with objects and storage_gb. last_read_at, last_write_at and
 --   last_run_at look back up to 365 days; NULL means none in that history. last_active_at is the newest of
 --   read, write, run, DDL, last change and creation, so a new table reads as active. active_band is the
---   time since: under_30, d30_90, d90_180, d180_360, over_360. beyond_history = nothing in the history
+--   time since: under_30, d30_90, d90_180, d180_360, over_360. row_level = 'database' and 'schema' rows
+--   (is_total_row) give each database and schema its newest last_read_at, last_write_at, last_run_at and
+--   last_active_at over every object in it, with objects and storage_gb, never capped. beyond_history = nothing in the history
 --   the account has, and it is too short to say how long (history_days). use_pattern for tables:
 --   read_and_written, read_not_written, written_not_read, no_read_no_write; for other objects: used or
 --   not_used. last_write_at comes from ACCESS_HISTORY and TABLE_DML_HISTORY only. dependents = live objects
@@ -236,6 +238,16 @@ totals AS (
          COUNT(*) AS objects, SUM(storage_gb) AS storage_gb
   FROM b
   GROUP BY 1, 2, 3, 4, 5, 6
+),
+-- the newest use of anything in each database and schema, from every object (not only the listed ones)
+scopes AS (
+  SELECT IFF(GROUPING(schema_name) = 1, 'database', 'schema') AS row_level, database_name, schema_name,
+         MAX(last_read_at) AS last_read_at, MAX(last_write_at) AS last_write_at, MAX(last_run_at) AS last_run_at,
+         MAX(last_ddl_at) AS last_ddl_at, MAX(last_active_at) AS last_active_at, MIN(history_days) AS history_days,
+         BOOLOR_AGG(assessed) AS assessed, COUNT(*) AS objects, SUM(storage_gb) AS storage_gb
+  FROM b
+  WHERE database_name IS NOT NULL
+  GROUP BY GROUPING SETS ((database_name), (database_name, schema_name))
 )
 SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, 'object' AS row_level, FALSE AS is_total_row,
        r.object_kind, r.object_subtype, r.database_name, r.schema_name, r.object_name, r.object_id,
@@ -259,4 +271,17 @@ SELECT 0, __ACCOUNT_ID__, 'band', TRUE, t.object_kind, CAST(NULL AS VARCHAR), t.
        IFF(t.assessed, CAST(NULL AS VARCHAR), 'no_access_history'),
        IFF(t.assessed, 'OK', 'NOT_ASSESSED')
 FROM totals t
+UNION ALL
+SELECT 0, __ACCOUNT_ID__, x.row_level, TRUE, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), x.database_name,
+       x.schema_name, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR),
+       UPPER(x.row_level) || ':' || x.database_name || COALESCE('.' || x.schema_name, ''),
+       x.database_name || COALESCE('.' || x.schema_name, ''), CAST(NULL AS VARCHAR),
+       CAST(NULL AS TIMESTAMP_LTZ), CAST(NULL AS TIMESTAMP_LTZ),
+       x.last_read_at, x.last_write_at, x.last_run_at, x.last_ddl_at, x.last_active_at,
+       IFF(x.last_active_at IS NULL, CAST(NULL AS NUMBER),
+           GREATEST(0, DATEDIFF(day, x.last_active_at, DATEADD(day, -1, __AS_OF_DATE__)))),
+       CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), CAST(NULL AS NUMBER), x.storage_gb, x.objects, x.history_days,
+       IFF(x.assessed, CAST(NULL AS VARCHAR), 'no_access_history'),
+       IFF(x.assessed, 'OK', 'NOT_ASSESSED')
+FROM scopes x
 ORDER BY is_total_row DESC, object_kind, last_active_at NULLS FIRST

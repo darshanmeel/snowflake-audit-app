@@ -90,6 +90,147 @@ function RankedAbove({ items, noun, ariaLabel, n = 10 }: { items: CxRankItem[]; 
   );
 }
 
+// ═══════════════════════ Databases and schemas nobody uses ═══════════════════════
+
+type Chk = ReturnType<typeof useCheck>;
+const lastUse = (r: Row | undefined) => {
+  const t = r ? [r.last_read_at, r.last_write_at, r.last_run_at].filter(Boolean).map((v) => String(v)).sort().pop() : undefined;
+  return t || null;
+};
+const scopeKey = (db: any, sc: any) => `${db}|${sc ?? ""}`;
+// Never used in the history first, then the oldest use; the bigger one first on a tie.
+const oldestFirst = (a: { used: string | null; gb: number }, b: { used: string | null; gb: number }) =>
+  (a.used ? 1 : 0) - (b.used ? 1 : 0) || String(a.used || "").localeCompare(String(b.used || "")) || b.gb - a.gb;
+
+/** Databases or schemas with no read, write or DDL in the window: when last used (from the deep
+ * last-active check, 365 days back), size, storage a month and compute, oldest use first. */
+function UnusedScopes({ level, scopes, da, cost, la }: { level: "database" | "schema"; scopes: Row[]; da: Chk; cost: Chk; la: Chk }) {
+  const [sort, setSort] = React.useState<"oldest" | "size" | "cost">("oldest");
+  const last = new Map(levelRows(la.allRows, level).map((r) => [scopeKey(r.database_name, level === "schema" ? r.schema_name : null), r]));
+  const dated = last.size > 0;
+  const history = numOrZero([...last.values()][0]?.history_days);
+  const cRows = cost.rows || [];
+  const cOf = (r: Row) => cRows.find((x) => String(x.database_name) === String(r.database_name)
+    && (level === "database" ? x.row_kind === "database" : x.row_kind === "schema" && String(x.schema_name) === String(r.schema_name)));
+  const unused = scopes.filter((r) => touches(r) === 0).map((r) => {
+    const lr = last.get(scopeKey(r.database_name, level === "schema" ? r.schema_name : null));
+    const cr = cOf(r);
+    return {
+      r, lr, used: lastUse(lr), gb: numOrZero(r.storage_gb),
+      storage: r.est_storage_usd_month != null ? numOrZero(r.est_storage_usd_month) * (1 - da.disc) : null,
+      compute: cost.rows && cr ? (numOrZero(cr.est_query_usd_list) + (level === "database" ? numOrZero(cr.est_serverless_usd_list) : 0)) * (1 - cost.disc) : null,
+    };
+  });
+  type U = typeof unused[number];
+  const order: Record<string, (a: U, b: U) => number> = {
+    oldest: oldestFirst,
+    size: (a, b) => b.gb - a.gb,
+    cost: (a, b) => (b.storage ?? 0) - (a.storage ?? 0) || (b.compute ?? 0) - (a.compute ?? 0),
+  };
+  const list = [...unused].sort(order[sort]);
+  const name = (r: Row) => (level === "database" ? String(r.database_name) : `${r.database_name}.${r.schema_name}`);
+  const gb = unused.reduce((a, u) => a + u.gb, 0);
+  const stor = unused.reduce((a, u) => a + (u.storage ?? 0), 0);
+  const priced = unused.some((u) => u.storage != null);
+  const usedCell = (u: U) => (u.used ? fullDay(u.used) : dated ? `none in ${fmtInt(history)} days` : "–");
+  const since = (u: U) => (u.used && u.lr?.days_since_active != null ? `${fmtInt(Math.max(0, Math.round((Date.parse(String(u.lr.last_active_at)) - Date.parse(u.used)) / 864e5)) + numOrZero(u.lr.days_since_active))} d` : "–");
+  const csv = [
+    { label: level === "database" ? "Database" : "Schema", value: (u: U) => name(u.r) }, { label: "Last used", value: (u: U) => day(u.used) },
+    { label: "Last read", value: (u: U) => day(u.lr?.last_read_at) }, { label: "Last write", value: (u: U) => day(u.lr?.last_write_at) },
+    { label: "Objects", value: (u: U) => u.lr?.objects }, { label: "Storage GB", value: (u: U) => u.gb },
+    { label: "Storage USD a month", value: (u: U) => u.storage }, { label: "Compute USD in the window", value: (u: U) => u.compute },
+  ];
+  return (
+    <Slot c={da} title={level === "database" ? "Databases nobody uses" : "Schemas nobody uses"}
+      subtitle={`No read, write or DDL in the window · oldest use first${dated ? ", 365 days back" : ""} · storage a month and compute in the window, never added`}>
+      {() => {
+        if (!unused.length) return okNote(`Every ${level} had a read, write or DDL in the window.`);
+        return (
+          <>
+            <div className="chart-note-oneline">{`${fmtInt(unused.length)} of ${plural(scopes.length, level)} unused: ${fmtSize(gb)}${priced ? `, ${fmtMoney(stor, 0)} a month of storage` : ""}.${dated ? "" : " When each was last used before the window needs a deep export (--deep) from this version."}`}</div>
+            <div className="act-db-pick">
+              <div className="ws-actions" role="group" aria-label="Order by">
+                {([["oldest", "Oldest use"], ["size", "Size"], ["cost", "Cost"]] as const).map(([k, w]) => (
+                  <button key={k} type="button" className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{w}</button>
+                ))}
+              </div>
+              <CsvButton fileName={`${level}s_unused`} columns={csv} rows={list} />
+            </div>
+            <CxTable ariaLabel={`${level}s nobody uses`} n={15}
+              cols={[{ label: level === "database" ? "Database" : "Schema" }, { label: "Last used", num: true }, { label: "Since", num: true },
+                { label: "Objects", num: true }, { label: "Size", num: true }, { label: "Storage / mo", num: true }, { label: "Compute", num: true }]}
+              rows={list.map((u) => ({
+                key: name(u.r), onClick: level === "database" ? drawerBy("sf_use_database_activity", "database_name", u.r.database_name, name(u.r)) : schemaDrawer(u.r),
+                cells: [level === "database" ? String(u.r.database_name) : <CxObjName full={name(u.r)} />, usedCell(u), since(u),
+                  u.lr ? fmtInt(numOrZero(u.lr.objects)) : "–", fmtSize(u.gb),
+                  u.storage == null ? "–" : fmtMoney(u.storage, 0), u.compute == null ? "–" : fmtMoney(u.compute, 0)],
+              }))} />
+          </>
+        );
+      }}
+    </Slot>
+  );
+}
+
+// ═══════════════════════ Activity › Summary: most and least active ═══════════════════════
+
+type Lead = { k: string; name: string; v: string };
+
+function LeadList({ title, items, empty }: { title: string; items: Lead[]; empty: string }) {
+  return (
+    <div className="al-col">
+      <div className="al-h">{title}</div>
+      {items.length ? items.map((it) => (
+        <div key={it.k} className="al-row"><CxObjName full={it.name} /><span className="cx-muted">{it.v}</span></div>
+      )) : <div className="cx-muted">{empty}</div>}
+    </div>
+  );
+}
+
+/** Most and least active databases, schemas and tables, above the Activity Summary cards. */
+export function ActivityLeaders(p: ApPageProps) {
+  const da = useCheck(p, "sf_use_database_activity");
+  const ta = useCheck(p, "sf_use_table_activity");
+  const la = useCheck(p, "sf_use_last_active", true);
+  const dated = !!la.allRows && levelRows(la.allRows, "database").length > 0;
+  const lastOf = (lv: string, r: Row) => levelRows(la.allRows, lv).find((x) => x.database_name === r.database_name && (lv === "database" || x.schema_name === r.schema_name));
+  const usedWord = (used: string | null) => (used ? `last used ${fullDay(used)}` : dated ? "unused all year" : "none in the window");
+  const block = (lv: "database" | "schema") => {
+    const rows = levelRows(lv === "database" ? da.allRows : da.rows, lv);
+    const all = rows.reduce((s, r) => s + touches(r), 0);
+    const nm = (r: Row) => (lv === "database" ? String(r.database_name) : `${r.database_name}.${r.schema_name}`);
+    const most: Lead[] = [...rows].sort(byTouches).filter((r) => touches(r) > 0).slice(0, 5)
+      .map((r) => ({ k: nm(r), name: nm(r), v: `${fmtShare(pctOf(touches(r), all))} · ${plural(numOrZero(r.active_users), "user")}` }));
+    const idle = rows.filter((r) => touches(r) === 0).map((r) => ({ r, used: lastUse(lastOf(lv, r)), gb: numOrZero(r.storage_gb) })).sort(oldestFirst);
+    const least: Lead[] = idle.slice(0, 5).map(({ r, used, gb }) => ({ k: nm(r), name: nm(r), v: `${fmtSize(gb)} · ${usedWord(used)}` }));
+    return { most, least, idle: idle.length, n: rows.length };
+  };
+  const tables = levelRows(ta.rows, "table");
+  const tAll = tables.reduce((s, r) => s + touches(r), 0);
+  const tName = (r: Row) => String(r.table_fqn || [r.database_name, r.schema_name, r.table_name].filter(Boolean).join("."));
+  const tMost: Lead[] = [...tables].sort(byTouches).filter((r) => touches(r) > 0).slice(0, 5)
+    .map((r) => ({ k: tName(r), name: tName(r), v: `${fmtShare(pctOf(touches(r), tAll))} · ${plural(touches(r), "query", "queries")}` }));
+  // Unread tables: from the last-active check when it ran (dates a year back), else the idle ones in the window.
+  const laTables = levelRows(la.rows, "object").filter((r) => r.object_kind === "TABLE" && !r.last_read_at);
+  const tIdle = (laTables.length
+    ? laTables.map((r) => ({ name: String(r.object_fqn), gb: numOrZero(r.storage_gb), used: lastUse(r) }))
+    : tables.filter((r) => r.usage_class === "idle").map((r) => ({ name: tName(r), gb: numOrZero(r.storage_gb), used: null as string | null }))).sort(oldestFirst);
+  const tLeast: Lead[] = tIdle.slice(0, 5).map((t) => ({ k: t.name, name: t.name, v: `${fmtSize(t.gb)} · ${usedWord(t.used)}` }));
+  const d = block("database"), s = block("schema");
+  const card = (title: string, c: Chk, sub: string, most: Lead[], least: Lead[]) => (
+    <Slot c={{ ...c, open: undefined as any }} title={title} subtitle={sub}>
+      {() => <div className="al-grid"><LeadList title="Most active" items={most} empty="None active in the window." /><LeadList title="Least active" items={least} empty="None idle." /></div>}
+    </Slot>
+  );
+  return (
+    <div className="ais-page cx-e al-page">
+      {card("Databases", da, `${fmtInt(d.n - d.idle)} of ${plural(d.n, "database")} active · most: share of reads, writes and DDL · least: unused, oldest use first, then largest`, d.most, d.least)}
+      {card("Schemas", da, `${fmtInt(s.n - s.idle)} of ${plural(s.n, "schema")} active · same order`, s.most, s.least)}
+      {card("Tables", ta, "Most: share of queries · least: never read, oldest use first, then largest", tMost, tLeast)}
+    </div>
+  );
+}
+
 const TOUCH_FOOT = "Bar = reads + writes + DDL, in distinct queries; a query that reads and writes counts in both.";
 
 // ═══════════════════════ Activity › Databases ═══════════════════════
@@ -98,6 +239,7 @@ export function ApActivityDatabases(p: ApPageProps) {
   const da = useCheck(p, "sf_use_database_activity");
   // Compute by database and schema, from the cost check (homed on Cost): put next to the unused ones.
   const cost = useCheck(p, "sf_chg_by_database_schema");
+  const la = useCheck(p, "sf_use_last_active", true);
   const dbs = levelRows(da.allRows, "database");
   const active = dbs.filter((r) => touches(r) > 0);
   const all = dbs.reduce((s, r) => s + touches(r), 0);
@@ -164,38 +306,7 @@ export function ApActivityDatabases(p: ApPageProps) {
             }))} />
         ) : null}
       </Slot>
-      <Slot c={da} title="Unused databases and schemas, and what they cost"
-        subtitle="Nobody read them in the window · compute in the window (queries run in them and serverless work on their objects) and storage a month, never added">
-        {(rows, c) => {
-          const cRows = cost.rows || [];
-          const cOf = (db: any, sc: any) => cRows.find((x) => String(x.database_name) === String(db) && (sc == null ? x.row_kind === "database" : x.row_kind === "schema" && String(x.schema_name) === String(sc)));
-          // Database rows are the check's roll-up rows: read from all rows, not only the detail ones.
-          const unused = (c.allRows || rows).filter((r) => (r.row_level === "database" || r.row_level === "schema") && numOrZero(r.read_queries) === 0).map((r) => {
-            const isDb = r.row_level === "database";
-            const cr = cOf(r.database_name, isDb ? null : r.schema_name);
-            const compute = cost.rows && cr ? (numOrZero(cr.est_query_usd_list) + (isDb ? numOrZero(cr.est_serverless_usd_list) : 0)) * (1 - cost.disc) : null;
-            const storage = r.est_storage_usd_month != null ? numOrZero(r.est_storage_usd_month) * (1 - c.disc) : null;
-            return { r, isDb, compute, storage };
-          }).sort((x, y) => (y.compute ?? 0) - (x.compute ?? 0) || (y.storage ?? 0) - (x.storage ?? 0));
-          if (!unused.length) return <div className="chart-note-oneline">Every database and schema was read in the window.</div>;
-          const dbsN = unused.filter((u) => u.isDb).length, scN = unused.length - dbsN;
-          const comp = unused.reduce((a, u) => a + (u.compute ?? 0), 0), stor = unused.reduce((a, u) => a + (u.storage ?? 0), 0);
-          return (
-            <>
-              <div className="chart-note-oneline">{`${plural(dbsN, "database")} and ${plural(scN, "schema")} with no read: ${cost.rows ? `${fmtMoney(comp, 0)} of compute in the window` : "compute not in this export"} and ${fmtMoney(stor, 0)} a month of storage. Schema compute counts queries run in the schema only.`}</div>
-              <CxTable ariaLabel="Unused databases and schemas" n={12}
-                cols={[{ label: "Database or schema" }, { label: "Writes", num: true }, { label: "Last activity", num: true }, { label: "Compute", num: true }, { label: "Storage / mo", num: true }]}
-                rows={unused.map((u) => ({
-                  key: `${u.r.database_name}|${u.isDb ? "" : u.r.schema_name}`,
-                  onClick: drawerBy("sf_use_database_activity", "database_name", u.r.database_name, String(u.r.database_name)),
-                  cells: [u.isDb ? <b key="n">{String(u.r.database_name)}</b> : <span key="n">{`${u.r.database_name}.${u.r.schema_name}`}</span>,
-                    fmtInt(numOrZero(u.r.write_queries)), lastDay(u.r.last_activity_at),
-                    u.compute == null ? "–" : fmtMoney(u.compute, 0), u.storage == null ? "–" : fmtMoney(u.storage, 0)],
-                }))} />
-            </>
-          );
-        }}
-      </Slot>
+      <UnusedScopes level="database" scopes={dbs} da={da} cost={cost} la={la} />
     </div>
   );
 }
@@ -204,6 +315,8 @@ export function ApActivityDatabases(p: ApPageProps) {
 
 export function ApActivitySchemas(p: ApPageProps) {
   const da = useCheck(p, "sf_use_database_activity");
+  const cost = useCheck(p, "sf_chg_by_database_schema");
+  const la = useCheck(p, "sf_use_last_active", true);
   const allSchemas = levelRows(da.rows, "schema");
   const dbs = React.useMemo(() => [...new Set(allSchemas.map((r) => String(r.database_name || "")))].filter(Boolean).sort(), [da.rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const [db, setDb] = React.useState("");
@@ -284,6 +397,7 @@ export function ApActivitySchemas(p: ApPageProps) {
             }))} />
         ) : null}
       </Slot>
+      <UnusedScopes level="schema" scopes={schemas} da={da} cost={cost} la={la} />
     </div>
   );
 }

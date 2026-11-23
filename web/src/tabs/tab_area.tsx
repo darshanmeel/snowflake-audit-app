@@ -32,6 +32,7 @@ import { COMPUTE_PAGES, WarehouseHealth } from "../components/area_compute";
 import type { Dims, FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { GuideHelp } from "../components/guide_links";
 import { AreaSummary, FailuresPage, summaryAreas } from "../components/area_summary";
+import { ActivityLeaders } from "../components/area_activity";
 
 /** A column as GET /api/finding lists it. */
 type Col = { name: string; [key: string]: any };
@@ -502,10 +503,14 @@ AreaContent.register("failures", null, FailuresPage);
 
 // Warehouses' Summary adds one health row per warehouse under the cards.
 const SUMMARY_EXTRA: Record<string, (p: any) => React.JSX.Element> = { warehouses: WarehouseHealth };
+// Activity's Summary opens on its most and least active databases, schemas and tables.
+const SUMMARY_TOP: Record<string, (p: any) => React.JSX.Element> = { activity: ActivityLeaders };
 summaryAreas().forEach((area) => AreaContent.register(area, "summary", (props: any) => {
   const Extra = SUMMARY_EXTRA[area];
+  const Top = SUMMARY_TOP[area];
   return (
     <div>
+      {Top && <Top area={area} subtab="summary" {...props} />}
       <AreaSummary area={area} {...props} />
       {Extra && <div className="as-extra"><Extra area={area} subtab="summary" {...props} /></div>}
     </div>
