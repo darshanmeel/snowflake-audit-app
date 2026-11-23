@@ -6,7 +6,7 @@ Optional second environment: the same FastAPI API and React build, plus a loaded
 
 | Environment | Defined? | What it is | Source |
 |---|---|---|---|
-| Local machine | Yes, default | `python -m app.api` on 127.0.0.1, data in the OS data folder | README.md:69-70, 622; app/api/__main__.py:27-35 |
+| Local machine | Yes, default | `python -m app.api` on 127.0.0.1, data in the OS data folder | README.md:69-70, 622; app/api/__main__.py:28-38 |
 | Streamlit in Snowflake, warehouse runtime | Yes, default for deploy | v1 component in its own frame, `environment.yml` (Snowflake Conda channel), no compute pool | tools/streamlit_deploy/deploy.py:89-91, 137-140; README.md:626-627 |
 | Streamlit in Snowflake, container runtime | Yes, fallback | v2 component, `requirements.txt` from PyPI, needs a compute pool | tools/streamlit_deploy/deploy.py:92-95, 141-143; tools/streamlit_deploy/README.md:129-144 |
 | Dev / test / prod Snowflake accounts, CI, Docker, cloud hosting | Not defined | No pipeline, no environment config, no CI file | inferred: no CI or Dockerfile in the repo |

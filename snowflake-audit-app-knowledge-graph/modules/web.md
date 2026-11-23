@@ -13,11 +13,11 @@ flowchart LR
   DIST -->|served by| API[FastAPI app/api/app.py]
   API -->|index.html sets window.APP_BRAND / APP_HOSTED| MAIN[main.tsx]
   MAIN --> APP[App.tsx]
-  DEV[npm run dev] -->|proxy /api -> 127.0.0.1:8000| API
+  DEV[npm run dev] -->|proxy /api -> 127.0.0.1:8010| API
 ```
 
 - Scripts: `dev`, `build`, `test` (vitest), `typecheck` (`web/package.json:6-11`). Runtime deps are only `react` and `react-dom` 18.3.1 (`web/package.json:12-15`).
-- The build writes to `../app/web/dist`. The dev server proxies `/api` to `127.0.0.1:8000`. Tests run in jsdom (`web/vite.config.ts:41-47`).
+- The build writes to `../app/web/dist`. The dev server proxies `/api` to `127.0.0.1:8010`. Tests run in jsdom (`web/vite.config.ts:41-47`).
 - `sourceHash()` hashes every git-tracked file under `web/`, with CRLF read as LF, into `dist/source-hash.txt`. `tests/test_build_web.py` recomputes it, so a source change without a rebuild fails the tests (`web/vite.config.ts:11-28`).
 - `main.tsx` imports every stylesheet, then mounts on `#audit-root` (the Streamlit deploy) or else `#root` (`web/src/main.tsx:1-30`).
 - `BRAND_NAME` and `HOSTED` come from `window.APP_BRAND` and `window.APP_HOSTED`, which the server injects (`web/src/api.ts:6-10`). `HOSTED` hides Refresh and Settings (`web/src/App.tsx:276-278`, `490`, `646`).

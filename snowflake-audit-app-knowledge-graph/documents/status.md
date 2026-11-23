@@ -17,7 +17,7 @@ flowchart LR
 | Topic | Claim | Lines | Checked against code |
 |---|---|---|---|
 | Overall | POC feature-complete on `main`; ran on one small live trial account (3 days) plus fake and demo accounts | 6 | – |
-| Checks | 307 in `app/queries/checks` (52 deep) | 8 | README.md:8 says the same |
+| Checks | 313 in `app/queries/checks` (56 deep, run by default) | 8 | README.md:8 says the same |
 | Heaviest tables, full scans, own copies (`sources:`), table day by day | built; not yet run live | 9-12 | `apply_sources` named in app/core/config.py (not opened here) |
 | Activity, Last active, Access explorer | built; checked in browser on demo DB; Last active ran live on one small account | 13-15 | explorer route in app/api/explorer.py (not opened here) |
 | First live run | 152 ok, 122 empty, 4 not assessed, 1 failed (`sf_ai_model_serving_spend`, error 100038); prices from RATE_SHEET_DAILY ($3.00, $2.00) | 16 | – |

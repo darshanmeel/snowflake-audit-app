@@ -103,7 +103,7 @@ erDiagram
 | `tags_src.*` (temporary) | export `tags_src/*.parquet` (tools/load_results.py:396-417) | dropped at load end (422) | data/tags.md |
 | `tags.*` (8 tables) | tools/build_tags.build (tools/build_tags.py:96-380) | see tag slice | data/tags.md |
 | `<stem>.run_results.json` | loader (tools/load_results.py:283-307) | per check | data/export_meta.md |
-| `app/queries/manifest.json` | check headers (tools/build_manifest.py:84-100) | 307 checks, 7 domains | data/manifest.md |
+| `app/queries/manifest.json` | check headers (tools/build_manifest.py:84-100) | 313 checks, 7 domains | data/manifest.md |
 | check header | `-- field:` lines (tools/header_schema.py:14-48) | per .sql | data/check-header.md |
 
 ## Join rule in one line

@@ -1,6 +1,6 @@
 # snowflake-audit-app knowledge graph: index
 
-A read-only Snowflake account audit: 307 SQL checks read `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, the export writes the results to a local folder, a loader turns that folder into a DuckDB file, and a FastAPI + React app on the user's machine (or in Streamlit in Snowflake) shows them.
+A read-only Snowflake account audit: 313 SQL checks read `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, the export writes the results to a local folder, a loader turns that folder into a DuckDB file, and a FastAPI + React app on the user's machine (or in Streamlit in Snowflake) shows them.
 
 Built at commit `556a877`, cites last updated at commit `a1d6a32` (see [README.md](README.md) for counts and how to rebuild).
 
@@ -28,10 +28,10 @@ flowchart LR
 | What | Where |
 |---|---|
 | One command: venv, sign-in, 7-day export, load, open app | start.py:351 (`main`), args start.py:52-66 |
-| First run (export + load, 30 days) | tools/first_run.py:207 |
+| First run (export + load, 30 days) | tools/first_run.py:210 |
 | Export CLI | tools/export_results.py:1541 (`build_parser`), 1463 (`main`) |
 | Load CLI | tools/load_results.py:718 (`build_parser`), 727 (`main`) |
-| API server (`python -m app.api`) | app/api/__main__.py:35 (`uvicorn.run`) |
+| API server (`python -m app.api`) | app/api/__main__.py:38 (`uvicorn.run`) |
 | FastAPI app object and routers | app/api/app.py:134, 742-744 |
 | Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1479-1486 |
 | React root | web/src/main.tsx:30 |
@@ -65,7 +65,7 @@ flowchart LR
 | "–", "…", units, today partial, empty text | [logic/ui-number-rules.md](logic/ui-number-rules.md) |
 | Every HTTP route | [modules/api.md](modules/api.md) |
 | app/core modules | [modules/core.md](modules/core.md) |
-| The 307 checks, header format, includes | [modules/queries.md](modules/queries.md) |
+| The 313 checks, header format, includes | [modules/queries.md](modules/queries.md) |
 | Every tools/ script | [modules/tools.md](modules/tools.md) |
 | The React app (`web/src`) | [modules/web.md](modules/web.md) |
 | DuckDB data model (diagram) | [data/model.md](data/model.md) (machine-readable: [data/model.json](data/model.json)) |
@@ -88,7 +88,7 @@ flowchart LR
 
 | What | Count | Source |
 |---|---|---|
-| Checks | 307 | app/queries/manifest.json; 307 files in app/queries/checks/ |
+| Checks | 313 | app/queries/manifest.json; 313 files in app/queries/checks/ |
 | By domain | compute 22 · cost 62 · governance_access 102 · jobs_pipelines 35 · performance 35 · serving_ai 19 · storage 32 | app/queries/manifest.json |
 | Fallbacks | 85 (80 `-- shim: yes` stubs, 5 hand-written) | app/queries/fallback/ |
 | Shims (ACCOUNT_USAGE views rebuilt) | 53 (15 with `each:`) | app/queries/shims/ |

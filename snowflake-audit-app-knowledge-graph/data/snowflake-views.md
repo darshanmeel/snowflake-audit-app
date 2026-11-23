@@ -1,6 +1,6 @@
 # Snowflake views the checks read
 
-This page lists every `SNOWFLAKE.*` view the 307 checks read: how many checks read each one, and its edition, privilege and latency notes from the `snowflake-account-usage` skill catalog.
+This page lists every `SNOWFLAKE.*` view the 313 checks read: how many checks read each one, and its edition, privilege and latency notes from the `snowflake-account-usage` skill catalog.
 
 Sources:
 - `app/queries/manifest.json` (each check's `reads:`);

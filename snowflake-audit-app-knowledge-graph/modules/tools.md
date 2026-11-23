@@ -36,11 +36,11 @@ flowchart LR
 - Flags (tools/load_results.py:718-736): `SRC` (optional; default newest export in the data folder), `--db PATH` (outside the repo or under `data/`).
 
 ### first_run.py — export then load, one command
-- Purpose and exit codes: tools/first_run.py:1-27. Runs `export_results.py --out <data dir>/results/<UTC stamp>` then `load_results.py <that folder>`, stops at the first failure (tools/first_run.py:126-159, 207-247).
-- Flags (tools/first_run.py:70-107): `--windows DAYS`, `--credit-price`, `--ai-credit-price`, `--storage-price`, `--workers N`. Every flag is forwarded only when given (tools/first_run.py:135-155).
-- Rule: no flag may contain token/password/secret/credential; checked when the parser is built (tools/first_run.py:53-55, 108-114). Tests: tests/test_first_run.py:192-217.
+- Purpose and exit codes: tools/first_run.py:1-27. Runs `export_results.py --out <data dir>/results/<UTC stamp>` then `load_results.py <that folder>`, stops at the first failure (tools/first_run.py:130-162, 210-250).
+- Flags (tools/first_run.py:70-111): `--windows DAYS`, `--credit-price`, `--ai-credit-price`, `--storage-price`, `--workers N`. Every flag is forwarded only when given (tools/first_run.py:139-158).
+- Rule: no flag may contain token/password/secret/credential; checked when the parser is built (tools/first_run.py:53-55, 112-118). Tests: tests/test_first_run.py:192-217.
 - Folder name: `datasource.results_stamp`, e.g. `20260929T101500Z` (app/core/datasource.py:45-49).
-- `AUDIT_FROM_START` (set by start.py) silences the `.env` advice and the "open the app" lines (tools/first_run.py:228-229, 242-243).
+- `AUDIT_FROM_START` (set by start.py) silences the `.env` advice and the "open the app" lines (tools/first_run.py:231-232, 245-246).
 
 ### common.py — helpers shared by export and load
 - `window_plan`, `window_sources`, `window_aliases_map` (tools/common.py:22-44); `is_windowed` (41-45); `apply_masking` (48-63, used by load_results); `blank_unflagged_waste` (66-83); `git_commit` (86-91); `DEFAULT_MAX_ROWS = 50_000`, `WINDOW_LABELS = (7, 30, 90)` (18-19).

@@ -26,7 +26,7 @@ flowchart LR
 
 | Section | What it describes | Lines |
 |---|---|---|
-| Intro | 307 read-only checks on ACCOUNT_USAGE / ORGANIZATION_USAGE through one small warehouse; results in local DuckDB; only export and Refresh query Snowflake; "needs confirmation" until run on a busy account | 1-29 |
+| Intro | 313 read-only checks on ACCOUNT_USAGE / ORGANIZATION_USAGE through one small warehouse; results in local DuckDB; only export and Refresh query Snowflake; "needs confirmation" until run on a busy account | 1-29 |
 | Quick start | `python start.py`, 7 days, prompts, `.env`, `--refresh`, `--windows` | 31-57 |
 | What you need | Python 3.11+, a role, a small warehouse (4 workers), key pair / password / browser; probe of every source; Node not needed | 69-86 |
 | Make the key pair | openssl commands, passphrase variant, `RSA_PUBLIC_KEY` | 88-110 |
@@ -37,7 +37,7 @@ flowchart LR
 | Update to a new version | zip or pull, keep `.env` and `settings.local.yml`, reinstall, re-export | 653-665 |
 | What the app shows | 21 pages, global filters, URL hash state, "–" for not run, downloads, lenses (FinOps default, Data engineer, Governance, CTO, CFO), How it works | 667-738 |
 | What the numbers mean | dollars = credits × effective price, cloud services after 10% adjustment, 8 statuses, possible waste vs savings never added, query attribution is not a total, materiality floors, thresholds, windows, 50,000 row cap, visibility | 740-792 |
-| What it checks | 307 checks by area (62 cost, 102 access/security, 34 queries, 35 pipelines, 32 storage, 19 AI, 22 warehouses); ~170 sources; what no view holds | 794-811 |
+| What it checks | 313 checks by area (62 cost, 102 access/security, 34 queries, 35 pipelines, 32 storage, 19 AI, 22 warehouses); ~170 sources; what no view holds | 794-811 |
 | Settings | every `config/settings.yml` key; `settings.local.yml` overrides top-level keys, nested blocks replaced whole | 813-843 |
 | Export only / load only | split machines, export kit contents, `make_export_kit.py`, verify queries | 845-900 |
 | Masking names | on screen vs in export, kinds, salted tokens, system names kept, no unmask | 902-934 |

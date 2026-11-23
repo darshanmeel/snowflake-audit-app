@@ -1,6 +1,6 @@
 # manifest.json — two different files with one name
 
-One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (307 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1357-1389; tools/load_results.py:462-468).
+One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (313 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1357-1389; tools/load_results.py:462-468).
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,7 @@ flowchart LR
 - `sql_url` = `app/queries/checks/<qid>.sql` (tools/build_manifest.py:79). `learn_url` is not stored; registry resolves it (tools/build_manifest.py:26-27; app/core/registry.py:265, 290).
 - Never hand-edit: `--check` fails if stale, compared byte for byte with LF (tools/build_manifest.py:107-125).
 - Unknown domain fails the build (tools/build_manifest.py:89-94).
-- Counts now: compute 22, cost 62, governance_access 102, jobs_pipelines 35, performance 35, serving_ai 19, storage 32 = 307 (read from app/queries/manifest.json; STATUS.md:8 says the same).
+- Counts now: compute 22, cost 62, governance_access 102, jobs_pipelines 35, performance 35, serving_ai 19, storage 32 = 313 (read from app/queries/manifest.json; STATUS.md:8 says the same).
 - Example entry (`cost_audit_self_usage`): `windowed: true`, `params: [{name: period_days, default: 30, ...}]`, `reads` 4 ACCOUNT_USAGE views, `healthy` "n/a - coverage/inventory..." -> registry `is_finding` false (app/queries/manifest.json; app/core/registry.py:266-269).
 
 ### Registry rules (app/core/registry.py)

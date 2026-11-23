@@ -21,7 +21,7 @@ From `web/` with Node 20+ (README.md:1033-1040; web/package.json scripts):
 | Command | Does | Source |
 |---|---|---|
 | `npm ci` | install once | README.md:1036 |
-| `npm run dev` | Vite dev server on :5173, `/api` proxied to :8000 | web/package.json `dev`; web/vite.config.ts:45 |
+| `npm run dev` | Vite dev server on :5173, `/api` proxied to :8010 | web/package.json `dev`; web/vite.config.ts:45 |
 | `npx tsc --noEmit` / `npm run typecheck` | type check | web/package.json `typecheck` |
 | `npx vitest run` / `npm test` | UI tests (jsdom) | web/package.json `test`; web/vite.config.ts:46 |
 | `npm run build` | write `app/web/dist` (emptied first) | web/vite.config.ts:44 |
