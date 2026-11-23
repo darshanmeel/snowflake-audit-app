@@ -327,7 +327,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
 type Open = (kind: ProfileKind, id: string | null | undefined) => void;
 type RowsOf = (id: string) => Row[];
 
-function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number) {
+function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty?: string | null) {
   const id = t.id.toUpperCase();
   const links: Row[] = [...rowsOf("sf_lin_declared_links").map((r) => ({ ...r, how: "declared" })), ...rowsOf("sf_lin_copied_links").map((r) => ({ ...r, how: "written" })),
     ...rowsOf("sf_lin_table_flows").map((r) => ({ ...r, how: "written" }))];
@@ -336,7 +336,9 @@ function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number) {
     const s = String(l.source_fqn || "").toUpperCase(), g = String(l.target_fqn || "").toUpperCase();
     if (g === id && s) up.set(s, l.how); else if (s === id && g) down.set(g, l.how);
   });
-  if (!up.size && !down.size) return null;
+  if (!up.size && !down.size) {
+    return empty ? <Block title="Upstream and downstream" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}><div className="muted">{empty}</div></Block> : null;
+  }
   const list = (m: Map<string, string>) => Array.from(m.entries()).map(([fqn, how]) => (
     <li key={fqn}><button type="button" className="pf-link mono" onClick={() => open("table", fqn)}>{fqn}</button> <span className="muted">{how === "declared" ? "view or dependency" : "data written across"}</span></li>));
   return (
@@ -417,10 +419,30 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
       {flaggedN ? ` ${plural(flaggedN, "check")} flag it.` : " No check flags it."}
     </>
   );
+  const gbText = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : v >= 1 ? `${v.toFixed(1)} GB` : v > 0 ? `${(v * 1024).toFixed(0)} MB` : "0");
+  // Active, Time Travel, Fail-safe and clone bytes (from this export on): what the storage is made of.
+  const split = act && act.active_gb != null && act.time_travel_gb != null
+    ? [`active ${gbText(num(act.active_gb))}`, `Time Travel ${gbText(num(act.time_travel_gb))}`, `Fail-safe ${gbText(num(act.failsafe_gb))}`,
+      num(act.clone_gb) > 0 ? `kept for clones ${gbText(num(act.clone_gb))}` : null].filter(Boolean).join(" · ")
+    : null;
+  // Why a section is empty: its check did not run (a deep check in a standard export), or ran with no rows here.
+  const why = (id: string, what: string) => {
+    const f = findingsById[id];
+    if (!f) return `– ${what}: not in this export.`;
+    if (f.outcome === "not_assessed" || f.outcome === "error") {
+      const label = String((f.not_assessed && f.not_assessed.label) || "");
+      return /deep/i.test(label) || /deep_check/.test(String(f.not_assessed_reason || ""))
+        ? `– ${what}: a deep check, and this export ran without them. python start.py --refresh runs them (deep is the default).`
+        : `– ${what}: ${label || "did not run in this export"}.`;
+    }
+    return `No ${what.toLowerCase()} for this table in the last ${days} days${f.truncated ? " (the check kept only its busiest tables)" : ""}.`;
+  };
   const facts = [
     created ? `created ${day(created)}` : null,
     act && act.row_count != null ? `${fmtInt(num(act.row_count))} rows` : null,
     act && act.retention_time != null ? `Time Travel ${plural(num(act.retention_time), "day")}` : null,
+    act ? `${plural(num(act.ddl_queries), "DDL statement")}${act.last_ddl_at ? `, last ${day(act.last_ddl_at)}${act.last_ddl_user_name ? ` by ${act.last_ddl_user_name}` : ""}` : ""}` : null,
+    act ? `active ${fmtInt(num(act.active_days))} of ${fmtInt(days)} days` : null,
     act && act.clustering_key ? `clustered by ${act.clustering_key}` : null,
     act && act.is_transient ? "transient" : null,
     la && la.dependents != null && num(la.dependents) > 0 ? `${plural(num(la.dependents), "dependent")}` : null,
@@ -439,6 +461,12 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
     if (String(r.last_at || "") > x.last) x.last = String(r.last_at || "");
     byUser.set(u, x);
   });
+  const types = new Map<string, number>();
+  rowsOf("sf_use_top_query_shapes").filter((r) => r.row_level === "table" || r.table_fqn).forEach((r) => {
+    const k = String(r.query_type || "OTHER").toUpperCase().replace(/_/g, " ");
+    types.set(k, (types.get(k) || 0) + num(r.runs));
+  });
+  const byType: BarRow[] = [...types.entries()].map(([k, v]) => ({ key: k, label: k, value: v, text: `${fmtInt(v)} runs` })).sort((a, b) => b.value - a.value);
   const task = has("sf_task_failures") || /task/.test(kindWord);
   const body = (
     <>
@@ -448,34 +476,42 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
         <SummaryTile label={isTable ? "Writes" : "Runs"} value={fmtInt(isTable ? writes : num(oa && oa.executions) || writes)}
           base={act ? `${plural(num(act.writers), "writer")} · last ${day(act.last_write_at)}${num(act.dml_rows) ? ` · ${fmtInt(num(act.dml_rows))} rows changed` : ""}` : la ? `last run ${day(la.last_run_at)}` : "–"} />
         <SummaryTile label="Storage" value={gb ? `${gb >= 1024 ? (gb / 1024).toFixed(1) : gb.toFixed(gb < 1 ? 2 : 1)}` : "–"} unit={gb >= 1024 ? " TB" : " GB"}
-          base={stor != null ? `${money(stor)} a month` : "not priced"} kind="Storage / month" />
+          base={`${stor != null ? `${money(stor)} a month` : "not priced"}${split ? ` · ${split}` : ""}`} kind="Storage / month" />
         <SummaryTile label="Writing it" value={writeUsd != null ? money(writeUsd) : "–"}
           base={readUsd != null ? `${money(readUsd)} reading it · attributed compute, last ${days} days` : uw ? `${uw.written_by_task ? "a task" : String(uw.main_writer || "–")} writes it` : "attributed compute is not in this export"}
           kind="Spend" />
       </SummaryTileRow>
       <div className="pf-blocks">
-        {daily.length > 0 && (
+        {(daily.length > 0 || isTable) && (
           <Block title="Reads and writes per day" sub={`Distinct queries a day · ${fmtInt(daily.reduce((s, r) => s + num(r.dml_rows), 0))} rows changed in the window`} ids={["sf_use_table_daily"]} days={days} span>
-            <Cols points={daily.map((r) => ({ day: String(r.usage_date).slice(0, 10), v: num(r.read_queries) + num(r.write_queries) + num(r.ddl_queries) }))} unit="queries" />
+            {daily.length ? <Cols points={daily.map((r) => ({ day: String(r.usage_date).slice(0, 10), v: num(r.read_queries) + num(r.write_queries) + num(r.ddl_queries) }))} unit="queries" />
+              : <div className="muted">{why("sf_use_table_daily", "Daily reads and writes")}</div>}
           </Block>
         )}
-        {byUser.size > 0 && (
-          <Block title="Who uses it" sub="Users by queries on it, with the roles they used (deep)" ids={["sf_use_table_readers"]} days={days}>
-            <Bars aria="Users by queries" rows={Array.from(byUser.entries()).map(([u, x]) => ({ key: u, label: u, value: x.reads + x.writes,
-              text: `${fmtInt(x.reads)} reads${x.writes ? ` · ${fmtInt(x.writes)} writes` : ""}`, sub: `${Array.from(x.roles).slice(0, 3).join(", ") || "–"} · last ${day(x.last)}` })).sort((a, b) => b.value - a.value)} />
+        {isTable && (
+          <Block title="Who uses it" sub={`${plural(num(act && act.readers), "reader")} · ${plural(num(act && act.writers), "writer")} · top 3 by queries; all of them on Activity › Tables`} ids={["sf_use_table_readers"]} days={days}>
+            {byUser.size ? (
+              <Bars aria="Top users by queries" n={3} rows={Array.from(byUser.entries()).map(([u, x]) => ({ key: u, label: u, value: x.reads + x.writes,
+                text: `${fmtInt(x.reads)} reads${x.writes ? ` · ${fmtInt(x.writes)} writes` : ""}`, sub: `${Array.from(x.roles).slice(0, 2).join(", ") || "–"} · last ${day(x.last)}` })).sort((a, b) => b.value - a.value).slice(0, 3)} />
+            ) : <div className="muted">{why("sf_use_table_readers", "Users")}</div>}
           </Block>
         )}
-        {cols.length > 0 && (
+        {isTable && byType.length > 0 && (
+          <Block title="By statement type" sub="Runs of the shapes on it, by type: reads (SELECT) against writes and DDL" ids={["sf_use_top_query_shapes"]} days={days}>
+            <Bars aria="Statement types" rows={byType} />
+          </Block>
+        )}
+        {(cols.length > 0 || isTable) && (
           <Block title="How it is queried" sub="Columns in WHERE and JOIN, by queries · how well each prunes" ids={["sf_use_table_columns"]} days={days}>
-            <Bars aria="Columns by queries" rows={cols.map((r) => ({ key: `${r.column_name}|${r.access_type}`, label: <span className="mono">{String(r.column_name)}</span>, value: num(r.queries),
-              text: `${fmtInt(num(r.queries))} queries`, sub: `${String(r.access_type || "").toLowerCase().replace(/_/g, " ")}${r.prune_pct != null ? ` · prunes ${Math.round(num(r.prune_pct))}%` : ""}` })).sort((a, b) => b.value - a.value)} />
+            {!cols.length ? <div className="muted">{why("sf_use_table_columns", "WHERE and JOIN columns")}</div> : <Bars aria="Columns by queries" rows={cols.map((r) => ({ key: `${r.column_name}|${r.access_type}`, label: <span className="mono">{String(r.column_name)}</span>, value: num(r.queries),
+              text: `${fmtInt(num(r.queries))} queries`, sub: `${String(r.access_type || "").toLowerCase().replace(/_/g, " ")}${r.prune_pct != null ? ` · prunes ${Math.round(num(r.prune_pct))}%` : ""}` })).sort((a, b) => b.value - a.value)} />}
           </Block>
         )}
-        {related.length > 0 && (
+        {(related.length > 0 || isTable) && (
           <Block title="Read together with" sub="Other tables the same queries read: joins, unions, subqueries (deep)" ids={["sf_use_related_tables"]} days={days}>
-            <Bars aria="Related tables" rows={related.map((r) => ({ key: String(r.related_fqn), label: String(r.related_fqn), value: num(r.shared_queries),
+            {!related.length ? <div className="muted">{why("sf_use_related_tables", "Tables read with it")}</div> : <Bars aria="Related tables" rows={related.map((r) => ({ key: String(r.related_fqn), label: String(r.related_fqn), value: num(r.shared_queries),
               text: `${fmtInt(num(r.shared_queries))} queries`, sub: `${r.share_of_reads != null ? `${Math.round(num(r.share_of_reads) * 100)}% of its reads · ` : ""}${plural(num(r.users), "user")} · last ${day(r.last_at)}`,
-              onClick: () => open("table", String(r.related_fqn)) })).sort((a, b) => b.value - a.value)} />
+              onClick: () => open("table", String(r.related_fqn)) })).sort((a, b) => b.value - a.value)} />}
           </Block>
         )}
         {qshapes.length > 0 && (
@@ -503,7 +539,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
               sub: `${plural(num(r.calls), "call")} · last ${day(r.last_at)}`, onClick: () => open("table", String(r.table_fqn)) }))} />
           </Block>
         )}
-        {lineageBlock(t, rowsOf, open, days)}
+        {lineageBlock(t, rowsOf, open, days, isTable ? why("sf_lin_declared_links", "Lineage") : null)}
         <AccessBlock fqn={t.id} />
         {task && (
           <Block title="Task runs" sub="Every run, its state, duration and errors">

@@ -22,7 +22,8 @@
 --   capped to activity_rank <= top_n or size_rank <= top_n; class rows always cover every live table.
 --   last_ddl / last_ddl_user_name come from TABLES (LAST_DDL, LAST_DDL_BY); retention_time is the table's Time
 --   Travel days and clustering_key its key, from TABLES. storage_gb counts active,
---   Time Travel, Fail-safe and clone-retained bytes; active_gb only active bytes.
+--   Time Travel, Fail-safe and clone-retained bytes; active_gb, time_travel_gb, failsafe_gb and clone_gb are
+--   each part (table rows only).
 -- healthy: status = OK whenever ACCESS_HISTORY has rows; this check describes use and never flags.
 -- investigate_if: NOT_ASSESSED when ACCESS_HISTORY is empty (Standard edition or no activity). Flagging
 --   and dollars live in sf_storage_unused_tables, sf_storage_churn_unread and sf_use_unused_clones.
@@ -112,6 +113,8 @@ rows_t AS (
          is_dynamic, is_iceberg, table_owner, created, last_altered, last_ddl, last_ddl_user_name, row_count,
          retention_time, clustering_key,
          1 AS tables, total_bytes / POWER(1024, 3) AS storage_gb, active_bytes / POWER(1024, 3) AS active_gb,
+         time_travel_bytes / POWER(1024, 3) AS time_travel_gb, failsafe_bytes / POWER(1024, 3) AS failsafe_gb,
+         retained_for_clone_bytes / POWER(1024, 3) AS clone_gb,
          read_queries, write_queries, ddl_queries, readers, writers, dml_rows, active_days, last_read_at,
          last_write_at, last_ddl_at, activity_rank, size_rank
   FROM r
@@ -130,6 +133,7 @@ rows_c AS (
          CAST(NULL AS NUMBER) AS retention_time, CAST(NULL AS VARCHAR) AS clustering_key,
          COALESCE(g.tables, 0) AS tables, COALESCE(g.storage_gb, 0) AS storage_gb,
          COALESCE(g.active_gb, 0) AS active_gb,
+         CAST(NULL AS DOUBLE) AS time_travel_gb, CAST(NULL AS DOUBLE) AS failsafe_gb, CAST(NULL AS DOUBLE) AS clone_gb,
          CAST(NULL AS NUMBER) AS read_queries, CAST(NULL AS NUMBER) AS write_queries,
          CAST(NULL AS NUMBER) AS ddl_queries, CAST(NULL AS NUMBER) AS readers, CAST(NULL AS NUMBER) AS writers,
          COALESCE(g.dml_rows, 0) AS dml_rows, CAST(NULL AS NUMBER) AS active_days,
