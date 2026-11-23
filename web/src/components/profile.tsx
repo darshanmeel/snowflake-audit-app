@@ -579,7 +579,15 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const daily = rowsOf("sf_use_table_daily").slice().sort((a, b) => String(a.usage_date).localeCompare(String(b.usage_date)));
   const cols = rowsOf("sf_use_table_columns");
   const related = rowsOf("sf_use_related_tables").filter((r) => String(r.table_fqn).toUpperCase() === t.id.toUpperCase());
-  const qshapes = rowsOf("sf_use_top_query_shapes").filter((r) => r.row_level === "table" || r.table_fqn);
+  // One row per shape: the check splits a shape on a table by user and warehouse, so add those back up.
+  const qshapes = Array.from(rowsOf("sf_use_top_query_shapes").filter((r) => r.row_level === "table" || r.table_fqn)
+    .reduce((m, r) => {
+      const k = String(r.shape_hash), x = m.get(k), runs = num(r.runs);
+      if (!x) m.set(k, { ...r, runs, _t: num(r.avg_elapsed_s) * runs, _s: num(r.scan_pct) * runs, gb_spilled: num(r.gb_spilled) });
+      else { x.runs += runs; x._t += num(r.avg_elapsed_s) * runs; x._s += num(r.scan_pct) * runs; x.gb_spilled += num(r.gb_spilled); }
+      return m;
+    }, new Map<string, Row>()).values() as IterableIterator<Row>)
+    .map((x: Row): Row => ({ ...x, avg_elapsed_s: x.runs ? x._t / x.runs : 0, scan_pct: x.runs ? x._s / x.runs : x.scan_pct }));
   const byUser = new Map<string, { reads: number; writes: number; roles: Set<string>; last: string }>();
   readers.forEach((r) => {
     const u = String(r.user_name);
