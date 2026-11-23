@@ -53,6 +53,7 @@ flowchart LR
 | GET | /api/profile/search | `search` profile.py | up to 25 tables, objects, procedures, query tags and shapes whose name contains `q`, from the check tables; a missing check adds nothing. |
 | GET | /api/profile/checks | `checks` profile.py | every check with a column named in `match=col:value`: up to `limit` rows matching any pair, priced (`_disc`) and masked like `/api/finding`, with title and actions. |
 | GET | /api/profile/tables | `tables` profile.py | every table name the export holds (table activity, else last active), for the Table filter. |
+| GET | /api/profile/top | `top` profile.py | the `n` costliest tables from `sf_storage_table_compute_cost`: by compute in the window and by storage a month, discounted, two lists never added. |
 | GET/POST/DELETE | /api/fixes | fixes.py | fixes marked done, in `config/fixes.local.json` (git-ignored). |
 | GET | /api/access/names | `get_names` explorer.py:195-206 | users (masked when on), roles (admin flag, privileges, users who can use it), objects; 503 if `findings.f_sf_acc_grant_links` is missing (explorer.py:65-66). |
 | GET | /api/access/explore | `get_explore` explorer.py:210-246 | `kind=user|role|object`, `name`: grants with every path (max 10 kept, count kept), roles reached, holders; 404 unknown name, 422 bad kind. |
