@@ -121,7 +121,7 @@ Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:467
 | access | roles | `:316` | `ApAccessRoles` `area_governance.tsx:181` | |
 | access | users | `:326` | `ApAccessUsers` `area_governance.tsx:389` | |
 | access | perimeter | `:336` | `ApAccessPerimeter` `area_governance.tsx:507` | |
-| access | explorer | `:347` | `ApAccessExplorer` `area_access_explorer.tsx:439` | `GET /api/access/names` (`:451`), `GET /api/access/explore` (`:460`) |
+| access | explorer | `:347` | `ApAccessExplorer` `area_access_explorer.tsx:440` | `GET /api/access/names` (`:451`), `GET /api/access/explore` (`:460`) |
 | audit | admins | `:356` | `ApAuditAdmins` `area_governance.tsx:596` | |
 | audit | changes | `:361` | `ApAuditChanges` `area_governance.tsx:758` | |
 | pii (PII & policies) | sensitive | `:370` | `ApPiiSensitive` `area_governance.tsx:855` | |
