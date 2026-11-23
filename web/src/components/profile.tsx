@@ -610,7 +610,7 @@ function ProcBlocks({ name, days, tables }: { name: string; days: number; tables
             sub: `${w.role_name || "–"} · ${w.client || "–"}${w.via ? ` · inside ${w.via}` : ""} · last ${at(w.last_at)}` }))} /> : <div className="muted">{noLog}</div>}
         </Block>
         <Block title="Each call" sub="Newest first, up to 100 · compute attributed to the call and the statements it ran; idle time is not in it" ids={["sf_use_procedure_calls"]} days={days} span>
-          {!runs ? <div className="muted">– Time and cost per call are not in this export. Export again: python start.py --refresh (deep is the default).</div>
+          {!runs ? <div className="muted">– Time and cost per call are not in this export. Export again to add them.</div>
             : <>
               <Grid head={["Started (UTC)", "User", "Role", "Warehouse", "Time", "Cost"]} cols="minmax(110px, .8fr) minmax(130px, 1.3fr) minmax(130px, 1.3fr) minmax(130px, 1.2fr) minmax(70px, .5fr) minmax(90px, .6fr)"
                 rows={runs.map((r) => ({ key: String(r.query_id), cells: [at(r.started_at), String(r.user_name || "–"), String(r.role_name || "–"), String(r.warehouse_name || "–"), secs(r.elapsed_s),
@@ -724,7 +724,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
     if (f.outcome === "not_assessed" || f.outcome === "error") {
       const label = String((f.not_assessed && f.not_assessed.label) || "");
       return /deep/i.test(label) || /deep_check/.test(String(f.not_assessed_reason || ""))
-        ? `– ${what}: a deep check, and this export ran without them. python start.py --refresh runs them (deep is the default).`
+        ? `– ${what}: a deep check, and this export ran without them. Export again with the deep checks on.`
         : `– ${what}: ${label || "did not run in this export"}.`;
     }
     return `No ${what.toLowerCase()} for this table in the last ${days} days${f.truncated ? " (the check kept only its busiest tables)" : ""}.`;

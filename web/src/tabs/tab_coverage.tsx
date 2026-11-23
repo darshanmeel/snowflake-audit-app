@@ -129,7 +129,7 @@ export const CV_REASON: Record<string, string[]> = {
   timeout: ["timed out reading it", "Export again with --timeout-minutes 30."],
   not_exported: ["not run in this export", "Run the export again: this check produced no result last time."],
   unknown: ["failed in the export", "Run the export again and read its own error output for this source."],
-  "no export yet": ["no export yet", "Run python tools/first_run.py to export and load."],
+  "no export yet": ["no export yet", "Export the account and load it first."],
 };
 export function cvReasonText(info: CoverageSource) {
   const r = info.reason && CV_REASON[info.reason] ? CV_REASON[info.reason] : null;
@@ -366,7 +366,7 @@ export const CV_CAUSE: Record<string, string> = {
   view_missing: "not available in this account",
   timeout: "timed out",
   edition_too_low: "needs a higher Snowflake edition",
-  deep_check: "a deep check (export without --standard)",
+  deep_check: "a deep check (export with the deep checks on)",
   unknown: "failed",
 };
 

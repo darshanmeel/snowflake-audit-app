@@ -110,7 +110,7 @@ export function UnknownStateScreen({ brandName, state }: { brandName: string; st
     <FirstRunShell brandName={brandName} tone="error" title="Could not load">
       <div className="h-note">
         The app is not ready and did not say why (state: <span className="mono">{state || "unknown"}</span>).
-        Reload this page, or check the terminal running <span className="mono">python -m app.api</span> for
+        Reload this page, or check the terminal running the app for
         an error.
       </div>
     </FirstRunShell>

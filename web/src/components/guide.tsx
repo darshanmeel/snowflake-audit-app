@@ -1251,7 +1251,7 @@ export const GUIDE_NOT_ASSESSED_CODES = [
   { code: "not_in_show_warehouses / warehouse_not_visible", d: "The warehouse bills, but SHOW WAREHOUSES does not list it for this role. It is not deleted.", fix: "GRANT MONITOR on the warehouse." },
   { code: "monitor_not_visible / integrations_not_visible / integration_not_visible / stages_not_visible / tasks_not_visible / alerts_not_visible / streams_not_visible_or_none", d: "SHOW lists only what the role owns or can see, so a blind role cannot tell none from hidden.", fix: "Use a role that owns or can monitor the objects." },
   { code: "access_history_unavailable / edition_too_low", d: "The feature (for example ACCESS_HISTORY) needs a higher edition.", fix: "None on Standard edition; no grant helps." },
-  { code: "deep_check", d: "A deep check (role hierarchy, tags and sensitive data, lineage, who reads what): a standard export leaves it out on purpose.", fix: "Export again without --standard." },
+  { code: "deep_check", d: "A deep check (role hierarchy, tags and sensitive data, lineage, who reads what): a standard export leaves it out on purpose.", fix: "Export again with the deep checks on." },
   { code: "not_consumption", d: "The billing line is not consumption (for example a prepaid purchase), so it is not compared with metered credits.", fix: "None; it is left out on purpose." },
   { code: "unpriced", d: "No price exists for this product (for example archive storage), so its $ reads \"-\", never 0.", fix: "Read the credits or TB-days instead." },
   { code: "no_credential_record", d: "The user has no row in the credentials view, so key-pair age is not known.", fix: "Check the user in Snowsight." },
