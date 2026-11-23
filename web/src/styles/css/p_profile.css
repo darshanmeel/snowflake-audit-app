@@ -209,3 +209,4 @@ button.pf-flag { cursor: pointer; text-decoration: underline; text-underline-off
 .as-finds li:not(:has(button)) { display: block; padding-left: 18px; }
 .act-stack { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .act-stack .cx-dotlabel, .act-stack .cx-dotlabel * { overflow-wrap: anywhere; white-space: normal; }
+.pf-blocks > .card + .card { margin-top: 0; }
