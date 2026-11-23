@@ -35,5 +35,5 @@ flowchart TD
 ## Tensions with other documents
 
 - "Test only when asked" (CLAUDE.md:73) vs README telling contributors to run `python tools/gate.py` (README.md:1006-1009): different audiences (agent vs contributor), not a real conflict.
-- "No workflows and no background builder agents unless the user names them" (CLAUDE.md:79) also appears as a working preference (STATUS.md:69).
+- "No workflows and no background builder agents unless the user names them" (CLAUDE.md:79) also appears as a working preference (STATUS.md:70).
 - `app/queries/README.md:67` says ACCOUNT_USAGE lags "up to 3 hours", while CLAUDE.md:25 and README.md:580-581 use 8 h for query attribution; the 3 h is a general figure, attribution is the exception. Worth a line in app/queries/README.md.

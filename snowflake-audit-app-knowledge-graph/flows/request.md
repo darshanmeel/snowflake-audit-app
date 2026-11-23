@@ -8,7 +8,7 @@ How one page request travels through the backend, shown for GET /api/findings (t
 sequenceDiagram
   participant UI as Browser (web/src/api.ts)
   participant API as app.py
-  UI->>API: GET /api/status (app.py:460-487)
+  UI->>API: GET /api/status (app.py:462-489)
   alt state != ready
     API-->>UI: settings_invalid | no_database | build_incomplete -> friendly screen
   else ready
@@ -18,7 +18,7 @@ sequenceDiagram
   end
 ```
 
-- `/api/status` is called first and never raises (app.py:454-487; api.ts:196).
+- `/api/status` is called first and never raises (app.py:456-489; api.ts:197).
 - `open_window` = settings.default_window if this db has it, else the largest available window (app.py:218-224).
 
 ## GET /api/findings (list)
@@ -27,30 +27,30 @@ sequenceDiagram
 sequenceDiagram
   participant UI as Browser
   participant MW as cache middleware<br/>app.py:155-186
-  participant R as get_findings<br/>app.py:891-929
-  participant S as service.list_findings<br/>service.py:627-810
+  participant R as get_findings<br/>app.py:893-931
+  participant S as service.list_findings<br/>service.py:628-811
   participant D as data.py
   participant DB as DuckDB (read-only)
   UI->>MW: GET /api/findings?window=30
   Note over MW: not a cached prefix -> pass through
   MW->>R: request
-  R->>R: _resolve_window, _read_attribute_filters,<br/>_parse_tag_filter (app.py:907-912)
+  R->>R: _resolve_window, _read_attribute_filters,<br/>_parse_tag_filter (app.py:909-914)
   R->>S: list_findings(30, accounts, env, attributes, tag, owner, dims)
   alt same data_stamp + args seen before
-    S-->>R: deep copy from _LIST_CACHE (service.py:630-641)
+    S-->>R: deep copy from _LIST_CACHE (service.py:631-642)
   else
-    S->>D: run_results() once (service.py:679)
-    S->>S: failed -> model_failed; window not exported -> not_exported (service.py:680-695)
-    S->>D: finding_window_counts(pairs, filters) (service.py:703-705)
+    S->>D: run_results() once (service.py:680)
+    S->>S: failed -> model_failed; window not exported -> not_exported (service.py:681-696)
+    S->>D: finding_window_counts(pairs, filters) (service.py:704-706)
     D->>DB: one connection: columns of every findings.f_* table, summary counts,<br/>per check: count, effective-status GROUP BY, money SUM, entity counts (data.py:1001-1266)
     DB-->>D: rows
-    S->>D: not_assessed_status per check (service.py:713-720)
-    S->>S: build FindingRow per check (outcome ladder, service.py:722-800)
-    S->>D: visibility_summary, fallback_sources (service.py:723, 790)
-    S->>S: _mark_storage_overlap (service.py:809, 871-927)
+    S->>D: not_assessed_status per check (service.py:714-721)
+    S->>S: build FindingRow per check (outcome ladder, service.py:723-801)
+    S->>D: visibility_summary, fallback_sources (service.py:724, 791)
+    S->>S: _mark_storage_overlap (service.py:810, 872-928)
   end
   S-->>R: list[FindingRow]
-  R->>D: checks_ran_summary(), price_basis(), discount_info() (app.py:925-927)
+  R->>D: checks_ran_summary(), price_basis(), discount_info() (app.py:927-929)
   R-->>UI: JSON {window_days, count, checks_ran, price_basis, discount, findings[]}
 ```
 
@@ -60,8 +60,8 @@ sequenceDiagram
 sequenceDiagram
   participant UI as Browser
   participant MW as cache middleware
-  participant R as get_finding<br/>app.py:947-1095
-  participant S as service.load_outcome<br/>service.py:280-429
+  participant R as get_finding<br/>app.py:949-1097
+  participant S as service.load_outcome<br/>service.py:280-430
   participant D as data.py
   participant DB as DuckDB
   UI->>MW: GET /api/finding/sf_wh_idle_minutes?window=30&limit=200
@@ -82,14 +82,14 @@ sequenceDiagram
       S-->>R: ok_empty_filters or ok_rows (+ window_coverage)
     end
   end
-  R->>R: header params substituted (service.py:172-208), prose cleaned (app.py:937-944)
-  R->>R: ok_rows: pricing.apply(df, effective discount) -> *_disc columns,<br/>page slice, classify_columns, records (masking) (app.py:1054-1061)
+  R->>R: header params substituted (service.py:172-208), prose cleaned (app.py:939-946)
+  R->>R: ok_rows: pricing.apply(df, effective discount) -> *_disc columns,<br/>page slice, classify_columns, records (masking) (app.py:1056-1063)
   R-->>MW: 200 JSON
   MW->>MW: store if body <= cap (app.py:178-184)
   MW-->>UI: JSON
 ```
 
-- The API layer never builds finding SQL; paging is a Python slice of the already capped frame (app.py:1051-1056).
+- The API layer never builds finding SQL; paging is a Python slice of the already capped frame (app.py:1053-1058).
 - Filters a check cannot apply are ignored and reported (`scope.*_applied`, `dim_applied`), never an empty result (data.py:408-421, 572-599).
 
 ## Real example (tests/db_audit_test.duckdb, fake account, as of 2026-09-21)
@@ -131,7 +131,7 @@ Request: `GET /api/finding/sf_wh_idle_minutes/aggregate?window=30&agg=sum&value=
 ```
 
 - The list's `money.usd` (13,827.60) equals the aggregate `total_value` over WARN+CRITICAL rows; tests/test_totals_agree.py:101-128 checks this for every priced check.
-- `group=warehouse_name` on this check returns 422 `unknown group column` because the table carries `warehouse_id` only; names come from GET /api/dims (app.py:610-684; data.py:1418-1422).
+- `group=warehouse_name` on this check returns 422 `unknown group column` because the table carries `warehouse_id` only; names come from GET /api/dims (app.py:612-686; data.py:1418-1422).
 
 Request: `GET /api/finding/sf_org_dormant_accounts?window=30` (failed on purpose in the fixture, tests/fixtures/build_fixtures.py:46-48):
 

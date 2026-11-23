@@ -15,11 +15,11 @@ flowchart TD
   NA --> R[checks_ran_summary not_ran<br/>data.py:2261-2282]
 ```
 
-## 1. App state (GET /api/status, app.py:460-487)
+## 1. App state (GET /api/status, app.py:462-489)
 
 | state | When | Source |
 |---|---|---|
-| settings_invalid | `config/settings.yml` (+ local) fails to load; wins over every db state | app.py:469-480 |
+| settings_invalid | `config/settings.yml` (+ local) fails to load; wins over every db state | app.py:471-482 |
 | no_database | db file missing | data.py:201-219 |
 | build_incomplete | file unreadable/corrupt, or no `dims.dim_account` | data.py:201-219 |
 | ready | otherwise | data.py:201-219 |
@@ -27,7 +27,7 @@ flowchart TD
 - Examples (tests/test_api.py:228-273): unknown key `default_windw` on line 2 -> `settings_invalid`, `key "default_windw"`, `line 2`; a YAML syntax error on line 3 -> `line 3`, `key null`; a missing dim_account -> `build_incomplete` with "dim_account" in the detail.
 - Every other route answers a broken settings file with 503 `{state: "settings_invalid", key, line}` (app.py:192-202).
 
-## 2. Request outcome (one check, service.load_outcome service.py:280-429)
+## 2. Request outcome (one check, service.load_outcome service.py:280-430)
 
 - Vocabulary: `ok_rows`, `ok_empty_window`, `ok_empty_filters`, `not_assessed`, `error` (service.py:65-69; tests/test_api.py:37-38).
 - Order and examples: see logic/waste-and-totals.md "NOT_ASSESSED vs empty". Internal NA codes: `model_failed`, `not_built`, `not_exported`, `tag_models_not_built` (service.py:230-237).
@@ -39,7 +39,7 @@ flowchart TD
 - Read-time status is the effective one: materiality floor -> OK, report cap -> WARN (logic/materiality.md). Raw kept as `status_raw`.
 - `status_counts` on the findings list count effective status (data.py:1096-1109).
 - Example (test DB): `sf_wh_idle_minutes` 30d -> `{NOT_ASSESSED: 7, CRITICAL: 4, WARN: 1}`; 7 warehouses NOT_ASSESSED because the role sees only 6 of 12 billed warehouses (observed via /api/findings).
-- A check whose every row in scope is NOT_ASSESSED gets `not_assessed.code = "all_rows_not_assessed"` (service.py:782-790; data.py:2067-2069; tests/test_api.py:504-511).
+- A check whose every row in scope is NOT_ASSESSED gets `not_assessed.code = "all_rows_not_assessed"` (service.py:783-791; data.py:2067-2069; tests/test_api.py:504-511).
 
 ## 4. Why a check did not run (reason codes)
 

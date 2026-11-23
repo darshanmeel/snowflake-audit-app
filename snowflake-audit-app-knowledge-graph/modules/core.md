@@ -41,11 +41,11 @@ flowchart TD
 
 - Purpose: the five outcomes, the findings list, column kinds, JSON-safe rows (service.py:1-36).
 - Key functions:
-  - `load_outcome` service.py:280-429: one check's outcome in a fixed order (failed -> not exported -> table missing -> empty window -> empty by filters -> rows).
-  - `load_aggregate` service.py:464-529: reruns `load_outcome(limit=1)` so the aggregate and the detail never disagree, then `data.aggregate_finding`.
-  - `list_findings` service.py:627-641 (cached per data stamp, max 65 entries) -> `_list_findings_uncached` service.py:644-809.
-  - `_mark_storage_overlap` service.py:871-927: sets `money.overlap_usd` / `overlap_tables` so a table priced by two storage checks, or a warehouse saving from two resize checks, counts once.
-  - `classify_columns` service.py:966-986; `records` service.py:1019-1036 (masks person columns); `rows_csv` service.py:1064-1068.
+  - `load_outcome` service.py:280-430: one check's outcome in a fixed order (failed -> not exported -> table missing -> empty window -> empty by filters -> rows).
+  - `load_aggregate` service.py:465-530: reruns `load_outcome(limit=1)` so the aggregate and the detail never disagree, then `data.aggregate_finding`.
+  - `list_findings` service.py:628-642 (cached per data stamp, max 65 entries) -> `_list_findings_uncached` service.py:645-809.
+  - `_mark_storage_overlap` service.py:872-928: sets `money.overlap_usd` / `overlap_tables` so a table priced by two storage checks, or a warehouse saving from two resize checks, counts once.
+  - `classify_columns` service.py:967-987; `records` service.py:1020-1037 (masks person columns); `rows_csv` service.py:1065-1068.
   - `resolve_params` service.py:99-121 and `substitute_header_params` service.py:172-208: `:param` tokens in header prose -> `"<value> (<source>)"`.
 - Calls out: data.py, materiality.py, identity.py, pricing.py, registry.py, tags.py (service.py:57-63).
 - Called by: app.py routes, guide.py (`classify_columns`, `resolve_params`), `__main__._warm`.
@@ -85,7 +85,7 @@ flowchart TD
 - Key functions: `_effective` rollup.py:200-210; `_fetch_cost_paths` rollup.py:225-282 (untagged remainder = unit usd minus tagged work usd); `_resolve_cost_center_alias` rollup.py:72-92; `_resolve_account_scope` rollup.py:372-400; `_matching_unit_ids` rollup.py:414-459; `rollup` rollup.py:481-618; `_reconciliation` rollup.py:682-728; `_build_tree` rollup.py:819-873; `_build_by_value` rollup.py:876-908; `rollup_keys` rollup.py:933-933.
 - Reads: `tags.cost_unit`, `cost_unit_tag`, `cost_reconciliation`, `perf_unit`, `perf_unit_tag`, `tag_account` (rollup.py:60-66) and `findings.f_cost_dollarized_by_service_day` (rollup.py:665-679).
 - Stubs: `_source_status` and `_degraded_effect` always return "nothing degraded" (rollup.py:106-113).
-- Called by: app.py:784, 816, 836, 841.
+- Called by: app.py:786, 818, 838, 841.
 
 ## materiality.py (floors and severity cap)
 
@@ -119,7 +119,7 @@ flowchart TD
 
 - Purpose: replace chosen kinds of names with salted tokens in every parquet file and the manifest before anything is written (masking.py:1-22).
 - `parse_kinds` masking.py:118-129; `Masker.token` masking.py:177-187; `Masker.column_rule` masking.py:190-211; `Masker.cell` masking.py:217-240; `freeze`/`text` masking.py:251-271; `mask_folder` masking.py:342-361.
-- Called by: app.py `put_privacy_settings` (validation only, app.py:414) and `_privacy_body` (`MASK_KINDS`, app.py:392); the export (`tools/export_results.py`, tests/test_masking.py:172-176).
+- Called by: app.py `put_privacy_settings` (validation only, app.py:416) and `_privacy_body` (`MASK_KINDS`, app.py:394); the export (`tools/export_results.py`, tests/test_masking.py:172-176).
 
 ## tags.py (tag filter and tag index)
 

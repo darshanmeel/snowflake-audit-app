@@ -32,8 +32,8 @@ flowchart LR
 | Export CLI | tools/export_results.py:1541 (`build_parser`), 1463 (`main`) |
 | Load CLI | tools/load_results.py:718 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:38 (`uvicorn.run`) |
-| FastAPI app object and routers | app/api/app.py:140, 748-750 |
-| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1490-1497 |
+| FastAPI app object and routers | app/api/app.py:140, 750-752 |
+| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1492-1499 |
 | React root | web/src/main.tsx:31 |
 | Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:477-509 |
 | Check catalog generator | tools/build_manifest.py:107 |

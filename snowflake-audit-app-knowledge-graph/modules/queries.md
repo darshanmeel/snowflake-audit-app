@@ -2,7 +2,7 @@
 
 307 read-only SQL checks over `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, each one file with a comment header that drives the export, the manifest and every number the app shows.
 
-Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:61-298, 758-886, 1039-1262`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1126-1279`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-526`, `tools/check_registry_ids.py:1-72`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
+Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:61-298, 758-886, 1039-1262`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1149-1304`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-526`, `tools/check_registry_ids.py:1-72`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
 
 ## Folder layout
 
@@ -32,7 +32,7 @@ flowchart LR
 | `fallback/<query_id>.sql` | Same check from INFORMATION_SCHEMA, same columns; run when the role cannot read AU (or `--use-fallbacks`). 80 are `-- shim: yes` stubs, 5 are hand-written (`access_login_concentration`, `query_failed_queries_daily`, `query_queuing_waits`, `sf_qry_daily_by_warehouse`, `sf_storage_growth_by_database`). | `README.md:13-17`, `tools/export_results.py:115-123` |
 | `shims/<VIEW>.sql` | An AU view rebuilt from IS table functions / views / SHOW, with the view's columns (NULL where missing). Header: `reads`, `needs`, `note`, optional `each`, `show`, `columns`. | `README.md:18-24`, `shims/WAREHOUSE_METERING_HISTORY.sql:1-9`, `shims/TABLES.sql:1-5` |
 | `tag_sources/` | 5 aggregates written to `tags_src/` for the tag filters | `README.md:84-89` |
-| `verify/<section>.sql` | Paste-into-worksheet queries that recompute app figures by hand (ai, cost, governance, pipelines, queries, storage, warehouses) | `verify/cost.sql:1-5`, `STATUS.md:54` |
+| `verify/<section>.sql` | Paste-into-worksheet queries that recompute app figures by hand (ai, cost, governance, pipelines, queries, storage, warehouses) | `verify/cost.sql:1-5`, `STATUS.md:55` |
 | `manifest.json` | Domain-keyed list of every check's parsed header; never hand-edited | `tools/build_manifest.py:2-8, 85-100` |
 
 ## Lifecycle of one check
@@ -118,7 +118,7 @@ flowchart LR
 ## Windows
 
 - `WINDOW_LABELS = (7, 30, 90)`; `window_plan(30)` -> `[(7,7),(30,30),(90,30)]`; `window_sources` runs each distinct day count once at its smallest label (`tools/common.py:19, 22-38`).
-- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1544-1548`, `tools/common.py:27-30`). Deep-tier checks run by default; with `--standard` they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1095-1097, 1209-1217`; `app/core/data.py:1901`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1205`).
+- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1544-1548`, `tools/common.py:27-30`). Deep-tier checks run by default; with `--standard` they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1095-1097, 1209-1217`; `app/core/data.py:1926`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1205`).
 - Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:53-54`). The export overwrites `window_days` with the label (`tools/export_results.py:856-858`).
 - 220 of 313 checks are `windowed: yes` (manifest.json).
 
@@ -135,11 +135,11 @@ flowchart LR
 ```
 
 - `money:` names the one headline column (59 of 313 checks declare one); others fall back to name maps (`app/core/finding_columns.py:25-51, 139-156`).
-- Kinds are never added together; waste/saving/gap count flagged rows only (`app/core/finding_columns.py:15-24, 55`; `app/core/data.py:1140-1150`).
-- Unpriced: no non-null amount -> `reason: unpriced`, `usd: None`, never $0 (`app/core/data.py:1178-1193`).
+- Kinds are never added together; waste/saving/gap count flagged rows only (`app/core/finding_columns.py:15-24, 55`; `app/core/data.py:1163-1173`).
+- Unpriced: no non-null amount -> `reason: unpriced`, `usd: None`, never $0 (`app/core/data.py:1201-1216`).
 - Export blanks `est_wasted_*`, `est_saving_*`, `est_idle_usd*` on rows that are not WARN/CRITICAL (`tools/common.py:72-89`, called at `tools/export_results.py:859`).
-- `is_total_row` rows are left out of sums and entity counts; `is_alt_basis` rows are left out of the money sum only (`app/core/finding_columns.py:60-67`; `app/core/data.py:1145-1149, 1160-1161`). 10 checks set `is_total_row`, 3 set `is_alt_basis` (grep).
-- `entity:` gives the "N of M" count; with no header the most specific id column wins (task before warehouse, table before schema) (`app/core/finding_columns.py:71-99, 173-194`). Rows named `(...)` (remainders such as `(unallocated idle)`) stay in money but are not entities (`app/core/data.py:1225-1231`). When a check lists only flagged rows, M comes from the dim table (`app/core/data.py:1244-1271`).
+- `is_total_row` rows are left out of sums and entity counts; `is_alt_basis` rows are left out of the money sum only (`app/core/finding_columns.py:60-67`; `app/core/data.py:1168-1172, 1183-1184`). 10 checks set `is_total_row`, 3 set `is_alt_basis` (grep).
+- `entity:` gives the "N of M" count; with no header the most specific id column wins (task before warehouse, table before schema) (`app/core/finding_columns.py:71-99, 173-194`). Rows named `(...)` (remainders such as `(unallocated idle)`) stay in money but are not entities (`app/core/data.py:1248-1254`). When a check lists only flagged rows, M comes from the dim table (`app/core/data.py:1267-1296`).
   - Example: `sf_secx_password_policy_posture` declares `entity: password policies = policy_name` (`checks/sf_secx_password_policy_posture.sql:4`).
 - `status` in OK / WARN / CRITICAL / NOT_ASSESSED, with `not_assessed_reason` (`README.md:62`).
 

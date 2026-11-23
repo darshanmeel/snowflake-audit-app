@@ -33,7 +33,7 @@ flowchart TD
 - Matching (tags.py:460-568): the first non-NULL allocating `tags.tag_entity.tag_value` along the chain wins; no match = `__untagged__`. Value None -> `<> '__untagged__'`; `__untagged__` -> `= '__untagged__'`.
 - Never half-applied:
   - row_tags with `__untagged__`, or with more than one tag name -> not applicable, finding unfiltered, reason given (tags.py:645-652; data.py:642-652);
-  - tags.tag_entity missing under an entity chain -> NOT_ASSESSED `tag_models_not_built`, never unfiltered rows (data.py:627-635; service.py:373-378, 739-743).
+  - tags.tag_entity missing under an entity chain -> NOT_ASSESSED `tag_models_not_built`, never unfiltered rows (data.py:627-635; service.py:373-378, 740-744).
 - Every row gets `tag_match_value`, `tag_match_level`, `tag_match_source` columns when a filter applies (tags.py:513-530).
 - `tag_spend.py` is a stub (tag_spend.py:1-22): no check is re-priced over the tagged dollars, so a filtered spend check lists its rows whose entity carries the tag, it does not split shared dollars.
 
@@ -60,7 +60,7 @@ flowchart TD
 
 ## 3. Which key means "cost center" (cost_center.py)
 
-- Setting `cost_center_tag_keys` (default `["cost_center"]`, 1-5 non-empty strings; tests/test_config_cost_center.py:26-42). PUT /api/settings/cost-center writes only `config/settings.local.yml` (app.py:369-377; tests/test_config_cost_center.py:50-60).
+- Setting `cost_center_tag_keys` (default `["cost_center"]`, 1-5 non-empty strings; tests/test_config_cost_center.py:26-42). PUT /api/settings/cost-center writes only `config/settings.local.yml` (app.py:371-379; tests/test_config_cost_center.py:50-60).
 - Default and `dims.dim_account.cost_center` exists -> nothing overridden (cost_center.py:49-84).
 - Otherwise, per account, the first configured key that has a `tags.tag_account` row wins; `__untagged__` -> `not_tagged`, `__mixed__` -> `mixed` (cost_center.py:87-120).
   - Example (inferred from code): keys `["cc", "costcentre"]`, account A has rows for both -> the `cc` value; account B has neither and its base value is not `no_usage` -> `not_tagged` with reason "no usage row on this workspace carried any of the configured cost-center tag key(s)" (cost_center.py:140-155).
@@ -70,7 +70,7 @@ flowchart TD
   - the rollup when asked for `cost_center` (rollup.py:72-92).
 - Example (test DB): `/api/accounts[0].cost_center == "DATA_PLATFORM"` (tests/test_core_changes.py:186-188).
 - `suggestions` lists tag keys from tags.tag_index by credits then object count (cost_center.py:185-220).
-- An attribute key's filter is offered only if at least one account has a real value or `mixed` (not `not_tagged`/`no_usage`) (app.py:324-344).
+- An attribute key's filter is offered only if at least one account has a real value or `mixed` (not `not_tagged`/`no_usage`) (app.py:326-346).
 
 ## 4. Required-tag compliance (GET /api/tags/compliance, tag_compliance.py)
 

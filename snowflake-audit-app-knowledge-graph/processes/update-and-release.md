@@ -18,12 +18,12 @@ flowchart TD
 
 ## Maintainer side
 
-- Commit and push to `main` after every finished change; it is a POC (CLAUDE.md:75; STATUS.md:65).
+- Commit and push to `main` after every finished change; it is a POC (CLAUDE.md:75; STATUS.md:66).
 - Commit with the project's fixed author email via `git -c user.email=... commit` and end the message with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` line (CLAUDE.md:76-77). Recent commits follow it (git log 556a877, 22b7644, d2fe712).
 - Before every commit run the name grep in `tasks/START-HERE.md` (git-ignored; not opened here) and add any real name seen in an export to it (CLAUDE.md:58-61).
 - Planning notes, reviews and exports stay out of git: `tasks/`, `data/`, `.env`, `config/settings.local.yml`, `*.p8`, test DBs (CLAUDE.md:62; .gitignore:1-24).
 - After a push, list the changed files, because the user runs from the zip (CLAUDE.md:78).
-- Default check is a compile check only; tests and browser review at the end of a batch (CLAUDE.md:73, 80; STATUS.md:68).
+- Default check is a compile check only; tests and browser review at the end of a batch (CLAUDE.md:73, 80; STATUS.md:69).
 - Keep `STATUS.md` up to date (CLAUDE.md:9).
 - Commit messages: short, no task ids or dates in code (CLAUDE.md:64-67).
 
@@ -32,7 +32,7 @@ flowchart TD
 | Trigger | Command | Guard test | Source |
 |---|---|---|---|
 | any `web/` change | commit source → `cd web && npm run build` → commit `app/web/dist` | tests/test_build_web.py:33-38 | CLAUDE.md:74; web/vite.config.ts:11-38 |
-| any SQL in `app/queries`, a check, or README "Roles and privileges" | `python tools/make_export_kit.py` | tests/test_export_kit.py:38-42 | README.md:908-909; STATUS.md:56; tools/make_export_kit.py:1-8 |
+| any SQL in `app/queries`, a check, or README "Roles and privileges" | `python tools/make_export_kit.py` | tests/test_export_kit.py:38-42 | README.md:908-909; STATUS.md:57; tools/make_export_kit.py:1-8 |
 | the masking code | same command: the kit holds a copy of `app/core/masking.py` between markers | tests/test_export_kit.py:38-42 | tools/make_export_kit.py:134-167 |
 | check headers | `python tools/build_manifest.py --check` in the gate | tools/gate.py:55 | tools/gate.py:52-60 |
 

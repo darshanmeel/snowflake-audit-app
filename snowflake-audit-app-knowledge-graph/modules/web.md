@@ -56,10 +56,10 @@ flowchart TD
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:397-499` |
 | `area_pages.tsx` | `AREA_CHART_PAGES` map plus `ApPanel` (one check → one chart, or the reason there is none) | `web/src/components/area_pages.tsx:60-93`, `181-190` |
-| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2124-2204` |
+| `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2125-2205` |
 | `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:1977-1984` |
 | `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:54-84`, `327-330`, `1301-1305` |
-| `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1271-1274` |
+| `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1272-1275` |
 | `access_log_page.tsx` | Activity › Access log: left panel (Overview, One object, One person), UTC-offset slider, shared `ByCard` and `StatementsCard` | `web/src/components/access_log_page.tsx` |
 | `area_access_log.tsx` | PII › Tags, and the suggested-tags and downloads blocks of PII | `web/src/components/area_access_log.tsx` |
 | `area_policies.tsx` | PII › Masking & row policies blocks (who saw clear text, who can bypass, policy use) and Audit › Changes policy changes | `web/src/components/area_policies.tsx` |
@@ -101,7 +101,7 @@ sequenceDiagram
 - `App` calls `Api.status()` first and loads the rest only when `state === "ready"` (`web/src/App.tsx:905-928`). On `meta` it sets the cost cut-off and opens on `meta.open_window` unless the hash named a window (`web/src/App.tsx:913-919`).
 - Findings are re-fetched when the window, the accounts or any filter key changes. Each finding gets `export_price` (`web/src/App.tsx:960-971`).
 - `Api` is a thin `fetch` wrapper. Only Settings and Tags write, with `PUT`, and only to local config (`web/src/api.ts:32-65`, `197-287`).
-- The tag, owner and warehouse/database/schema filters live in module-level state. `App` sets them during its own render, before any child fetches (`web/src/api.ts:81-158`, `web/src/App.tsx:897-900`). They ride along on `findings`, `finding`, `aggregate` and the CSV download (`web/src/api.ts:162-166`, `245-286`). A task-scoped `finding` drops the tag and owner filters (`web/src/api.ts:241-256`). Test: `web/src/test/filters.test.ts:17-45`.
+- The tag, owner and warehouse/database/schema filters live in module-level state. `App` sets them during its own render, before any child fetches (`web/src/api.ts:81-159`, `web/src/App.tsx:897-900`). They ride along on `findings`, `finding`, `aggregate` and the CSV download (`web/src/api.ts:163-167`, `245-286`). A task-scoped `finding` drops the tag and owner filters (`web/src/api.ts:242-257`). Test: `web/src/test/filters.test.ts:17-45`.
   - Example: tag `{cost:center:[fin,ops], team:[]}`, owner `"  alice "`, warehouse `WH_A`, schema `DB.S` → `/api/finding/q1?window=30&account_ids=acct1&tag=cost%3Acenter:fin&tag=cost%3Acenter:ops&tag=team&owner=alice&warehouse=WH_A&schema=DB.S` (`web/src/test/filters.test.ts:20-32`).
 - The data hooks return `{phase, outcome, data, error}`. The memo key includes every filter key, so a filter change refetches (`web/src/components/hooks.tsx:90-159`, `web/src/types.ts:59-64`).
 - An API error becomes `"<status> <detail>"`. Example: 404 with `{detail:"unknown check"}` → `"404 unknown check"` (`web/src/api.ts:32-45`, `web/src/test/filters.test.ts:52-55`).
@@ -157,6 +157,6 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 
 - **Dead code:** `StateNote` and `NoDataBlock` were removed, but their CSS rules remain in `web/src/styles/styles.css` (not verified line by line).
 - **summaryOnly is never true:** `App` always passes `summaryOnly={false}` (`App.tsx:1194`), so `AreaPage`'s summary mode and `summaryGoTo` (`primitives.tsx:766-768`, `906-916`) never run. `setCanDrill(true)` is constant (`App.tsx:903`). The comment saying the CTO lens picks "summary or full drill-down" is stale (`App.tsx:113-115`).
-- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:65`), yet the UI keeps old-hash redirects (`tab_registry.tsx:559-567`, `App.tsx:740-756`) and the Databricks-era names (`api.ts:67-67`).
+- **STATUS.md conflict:** STATUS.md says "don't keep compatibility with older versions" (`STATUS.md:66`), yet the UI keeps old-hash redirects (`tab_registry.tsx:559-567`, `App.tsx:740-756`) and the Databricks-era names (`api.ts:67-67`).
 - **Hash key clash (inferred):** the Access explorer reads `open=` as "schema box to open" (`area_access_explorer.tsx:32-33`), while `DrawerBus` reads the same `open=` as the drawer's check id (`drawer.tsx:37-38`). A shared explorer link therefore also sets the drawer target. It is harmless while the value is not a query id, because no finding matches (`primitives.tsx:743`).
 - **Registry comment wrong:** the header says every id sits in exactly one sub-tab (`tab_registry.tsx:4`). `sf_use_query_profile` and `sf_use_top_query_shapes` sit in both Activity › Tables `ids` and Activity › Users `refIds` (`tab_registry.tsx:405`, `415`). `QUERY_HOME` keeps the first, Tables (`tab_registry.tsx:591`).
