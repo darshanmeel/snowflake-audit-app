@@ -1192,7 +1192,12 @@ export function ApPiiQuality(p: ApPageProps) {
             return (
               <div>
                 <CxStat>{<span>{zero.length ? `${plural(zero.length, "database")} ${zero.length === 1 ? "is" : "are"} at ` : ""}{zero.length ? <b>0%</b> : null}{zero.length ? "; " : ""}{"account-wide it is "}<b>{fmtShare(pctOf(cov, all))}</b>{"."}</span>}</CxStat>
-                {zero.length > 0 && <div className="cx-stat cx-muted cx-dblist">{zero.map((x) => x.label).join(" · ")}</div>}
+                {zero.length > 0 && (
+                  <ul className="gv-bullets mono-list">
+                    {zero.slice(0, 10).map((x) => <li key={x.key}>{x.label}<span className="faint">{` · ${x.rest} tables`}</span></li>)}
+                    {zero.length > 10 && <li className="faint">{`and ${plural(zero.length - 10, "more database")} (Open check for all)`}</li>}
+                  </ul>
+                )}
                 {some.length > 0 && <div className="cx-block"><CxRanked items={some} max={100} layout="above" ariaLabel="Share of base tables watched by database" /></div>}
               </div>
             );
