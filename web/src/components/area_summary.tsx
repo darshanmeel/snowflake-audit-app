@@ -29,6 +29,35 @@ interface Props {
 const worst = (x: CkRow, y: CkRow) => (LIST_RANK[x.band] ?? 5) - (LIST_RANK[y.band] ?? 5)
   || Math.abs(y.impact ?? 0) - Math.abs(x.impact ?? 0);
 
+const MONEY_WORD: Record<string, string> = {
+  spend: "Spend", context: "Spend", waste: "Possible waste", saving: "Possible saving",
+  saving_month: "Possible saving / month", spend_month: "Storage / month", change: "Change",
+};
+
+// 1-3 key facts for a sub-tab, from findings already loaded: the lead check's money and count, then the
+// biggest money of another kind. Different kinds are never added; a check that did not run gives none.
+function keyFacts(rows: CkRow[], lead?: string): string[] {
+  const ran = rows.filter((r) => !["NOT_ASSESSED", "ERROR"].includes(r.band));
+  if (!ran.length) return [];
+  const money = (r: CkRow) => r.impact ?? r.scope;
+  const kindOf = (r: CkRow) => String(moneyKindOf(r.f) || "");
+  const abs = (r: CkRow) => Math.abs(money(r) ?? 0);
+  const pick = (ran.find((r) => r.f.query_id === lead)
+    || [...ran].filter((r) => money(r) != null).sort((a, b) => abs(b) - abs(a))[0]
+    || [...ran].sort((a, b) => (b.f.row_count ?? 0) - (a.f.row_count ?? 0))[0]) as CkRow;
+  const out: string[] = [];
+  const m = money(pick);
+  const word = MONEY_WORD[kindOf(pick)];
+  if (m != null && word) out.push(`${word} ${moneyText(pick.f.money, m)}${["spend", "context"].includes(kindOf(pick)) ? " in the window" : ""}`);
+  const a = pick.f.affected;
+  if (a && numOrZero(a.total) > 0) out.push(`${fmtInt(a.total)} ${a.noun} · ${fmtInt(a.flagged)} flagged`);
+  else if (pick.f.row_count) out.push(`${fmtInt(pick.f.row_count)} rows`);
+  const other = ran.filter((r) => r !== pick && money(r) != null && MONEY_WORD[kindOf(r)] && MONEY_WORD[kindOf(r)] !== MONEY_WORD[kindOf(pick)])
+    .sort((a2, b2) => abs(b2) - abs(a2))[0];
+  if (other) out.push(`${MONEY_WORD[kindOf(other)]} ${moneyText(other.f.money, money(other)!)}`);
+  return out.slice(0, 3);
+}
+
 export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, setVerdict }: Props) {
   const index = allFindingsIndex || null;
   const findings = index ? Object.values(index) : null;
@@ -41,7 +70,7 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
     const ran = rows.filter((r) => r.band !== "NOT_ASSESSED" && r.band !== "ERROR").length;
     // Ran but found nothing in the window: "no data", never "nothing flagged".
     const withData = rows.filter((r) => !["NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(r.band)).length;
-    return { s, rows, flagged, ran, withData, counts: countsForIds(owned, s.ids) };
+    return { s, rows, flagged, ran, withData, facts: keyFacts(rows, s.lead), counts: countsForIds(owned, s.ids) };
   });
 
   const totalFlagged = cards.reduce((n, c) => n + c.flagged.length, 0);
@@ -61,7 +90,7 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
 
   return (
     <div className="cj-charts-2 as-grid">
-      {cards.map(({ s, flagged, ran, withData, counts }) => {
+      {cards.map(({ s, flagged, ran, withData, facts, counts }) => {
         // Critical and warning apart, so the card agrees with the sub-tab's badge (critical only).
         const split = [counts.critical ? `${fmtInt(counts.critical)} critical` : null, counts.warn ? `${fmtInt(counts.warn)} warning` : null]
           .filter(Boolean).join(" · ");
@@ -72,6 +101,7 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
         return (
           <PatternCard key={s.key} title={s.label} sub={sub}
             link={canDrill ? `Open ${s.label} →` : null} onLink={() => open(s.key)}>
+            {index && facts.length > 0 && <div className="as-facts">{facts.map((t) => <span key={t}>{t}</span>)}</div>}
             {index && ran > 0 && (flagged.length ? (
               <ul className="as-list">
                 {flagged.slice(0, TOP).map((r) => {
@@ -98,7 +128,7 @@ export function AreaSummary({ area, allFindingsIndex, goTo, canDrill = true, set
                 {flagged.length > TOP && <li className="as-more">{`+ ${fmtInt(flagged.length - TOP)} more flagged`}</li>}
               </ul>
             ) : <div className="as-clean">{withData
-              ? `Nothing flagged · ${fmtInt(withData)} of ${fmtInt(s.ids.length)} checks had data`
+              ? `Nothing flagged in ${fmtInt(withData)} of ${fmtInt(s.ids.length)} checks`
               : `No data in this window · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran and found nothing`}</div>)}
           </PatternCard>
         );
