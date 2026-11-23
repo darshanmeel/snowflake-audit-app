@@ -34,7 +34,7 @@ const MONEY_WORD: Record<string, string> = {
 };
 
 // Checks whose money is not the window's (whole months): never a Summary card's "in the window" figure.
-const NOT_WINDOW = new Set(["cost_monthly_actuals", "cost_invoiced_billed_spend"]);
+const NOT_WINDOW = new Set(["cost_monthly_actuals", "sf_cost_month_end_forecast"]);
 
 // 1-3 key facts for a sub-tab, from findings already loaded: the worst flagged check (else the lead) with its
 // money and count, then the biggest money of another kind. Kinds are never added; a check that did not run gives none.
