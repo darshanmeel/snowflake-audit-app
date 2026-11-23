@@ -4,7 +4,7 @@
 // the page reads the inventory checks into a header, cards and blocks, and lists the rest as checks it trips.
 import React from "react";
 import { Api, getJson } from "../api";
-import { DrawerBus } from "./drawer";
+import { CheckDrawer, DrawerBus, useDrawer } from "./drawer";
 import { fmtDayShort, fmtInt, fmtMoney, fmtMoneyOf } from "../format";
 import { HashState } from "./hash_state";
 import { PageIntro, StatusPill } from "./primitives";
@@ -239,6 +239,13 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
   const pick = (x: Target) => setTarget(x);
   const open = (kind: ProfileKind, id: string | null | undefined) => { if (id) setTarget({ kind, id: String(id) }); };
   React.useEffect(() => () => { HashState.set({ pk: null, pid: null }); }, []);
+  // A check opened from here (a group's rows, a lineage side) opens in the same full-width window as on area pages.
+  const drawer = useDrawer();
+  const drawerFinding = drawer ? findingsById[drawer.id] || null : null;
+  const win = drawer && drawerFinding ? (
+    <CheckDrawer target={drawer} finding={drawerFinding} filters={filters} goTo={goTo} onClose={() => DrawerBus.close()}
+      areaLabel="Object profile" findingsIndex={findingsById} meta={meta} />
+  ) : null;
 
   const head = (title: React.ReactNode, overline: string, lede?: React.ReactNode) => (
     <PageIntro overline={overline} title={title} verdict={lede} scope="Everything this export knows about one object, query shape or query tag, from every check that names it." />
@@ -249,6 +256,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
         {head("Object profile", `Object profile · last ${days} days`, "Pick a table, view, procedure, stage, pipe, task, app, query shape or query tag to see who uses it, how, what it costs and what is wrong with it.")}
         <Search windowDays={filters.window} onPick={pick} />
         <TopTables window={filters.window} days={days} onPick={pick} />
+        {win}
       </div>
     );
   }
@@ -293,6 +301,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
 
   return (
     <div className="pf">
+      {win}
       {head(<span className="pf-name">{name}</span>, overline, loading ? "…" : error ? `Could not load this profile: ${error}` : lede)}
       <Search windowDays={filters.window} onPick={pick} />
       {t.kind === "shape" && <div className="pf-basis">{`Money is query-attributed compute at list price: idle time and queries under ~100 ms are not in it · #${t.id}`}</div>}

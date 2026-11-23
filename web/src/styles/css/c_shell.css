@@ -209,3 +209,10 @@ table.findings > thead > tr > th, table.data th {
 /* object names are long unbroken words: let a note break inside them rather than widen the page */
 .c-main .chart-note-oneline, .c-main .as-detail, .c-main .cx-muted, .c-main .page-intro-verdict { overflow-wrap: anywhere; }
 .c-main { overflow-wrap: break-word; }
+/* Loading: a bar moving along the top edge of the top bar and a "Loading…" label while any request is in flight. */
+.busy { position: absolute; left: 0; right: 0; top: 0; height: 3px; pointer-events: none; z-index: 5; overflow: visible; }
+.busy-bar { position: absolute; top: 0; height: 3px; width: 30%; background: var(--c1); animation: busy-move 1.1s ease-in-out infinite; }
+.busy-text { position: absolute; top: 58px; right: 16px; font-size: 12px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 2px 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+@keyframes busy-move { 0% { left: -30%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .busy-bar { animation: none; left: 0; width: 100%; opacity: .5; } }
+@media print { .busy { display: none; } }

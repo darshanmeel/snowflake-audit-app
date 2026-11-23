@@ -702,13 +702,18 @@ function AppDetail({ p, go, app, onPick, otype, setOtype }: { p: ApPageProps; go
   const apps: Row[] = d?.apps || [];
   const days = d ? allDays(String(d.start), String(d.end)) : [];
   const live = (d?.shares || []).filter((r: Row) => !r.revoked_at && r.privilege === "USAGE");
+  const [q, setQ] = React.useState("");
+  const shown = q ? apps.filter((r) => String(r.app_name).toUpperCase().includes(q.trim().toUpperCase())) : apps;
   return (
     <>
       <TypePick otype={otype} setOtype={setOtype} />
       <div className="al-pick">
+        <input className="ax-input al-find" type="search" value={q} placeholder={`Filter ${fmtInt(apps.length)} apps…`} aria-label="Filter Streamlit apps" onChange={(e) => setQ(e.target.value)} />
         <select className="ax-input" value={d?.app || ""} aria-label="Streamlit app" onChange={(e) => onPick(e.target.value)}>
-          {apps.map((r) => <option key={String(r.app_name)} value={String(r.app_name)}>{`${r.app_name} · ${plural(numOrZero(r.users), "user")}`}</option>)}
+          {shown.map((r) => <option key={String(r.app_name)} value={String(r.app_name)}>{`${r.app_name} · ${plural(numOrZero(r.users), "user")}`}</option>)}
+          {d?.app && !shown.some((r) => r.app_name === d.app) && <option value={String(d.app)}>{String(d.app)}</option>}
         </select>
+        {q && <span className="cx-muted">{`${fmtInt(shown.length)} of ${fmtInt(apps.length)}`}</span>}
         {ap.loading && <span className="cx-muted">…</span>}
       </div>
       {ap.err && <CxStat>{`– ${ap.err}`}</CxStat>}

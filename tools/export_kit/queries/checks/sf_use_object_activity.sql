@@ -10,12 +10,13 @@
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition for
 --   read, write and DDL counts (task runs and pipe loads work on every edition)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :top_n (default 200) objects: the most active objects kept per kind, the kind totals are exact
+--   date; :top_n (default 200) objects: every object used in the window is kept, plus this many unused ones
+--   per kind (most recently changed first), so an object missing here had no reads; the kind totals are exact
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. Which objectDomain values ACCESS_HISTORY records for
 --   functions, procedures and streams is to be confirmed on docs.snowflake.com.
 -- read_this: one row = one object, or one object kind as a total row. row_level = object: one stage,
---   view, function, procedure, pipe, task or stream (the top_n most active per kind); read_queries, write_queries and ddl_queries count the queries that
+--   view, function, procedure, pipe, task or stream (every one used in the window, plus top_n unused per kind); read_queries, write_queries and ddl_queries count the queries that
 --   read, wrote or changed it (ACCESS_HISTORY), users the distinct people, executions the task runs or
 --   the files a pipe loaded. row_level = domain (is_total_row): one row per object kind over all objects,
 --   exact, with objects (live count from the inventory, NULL for kinds with no inventory here such as
@@ -268,7 +269,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, 'object' AS ro
        IFF(s.access_rows = 0 AND o2.object_domain NOT IN ('TASK', 'PIPE'), 'NOT_ASSESSED', 'OK') AS status
 FROM o2
 CROSS JOIN seen s
-WHERE o2.activity_rank <= :top_n
+WHERE (o2.is_active OR o2.activity_rank <= :top_n)
   AND o2.object_domain IN ('VIEW', 'STAGE', 'FUNCTION', 'PROCEDURE', 'STREAM', 'PIPE', 'TASK', 'SEQUENCE',
                            'FILE FORMAT', 'ALERT')
 UNION ALL

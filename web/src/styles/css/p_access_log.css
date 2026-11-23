@@ -167,3 +167,4 @@
 @media (max-width: 760px) { .al-flag { grid-template-columns: 64px minmax(0, 1fr); } }
 .al-control { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: -4px 0 14px; font-size: 12.5px; }
 .al-flag .al-meta, .al-flag b { white-space: normal; overflow: visible; text-overflow: clip; }
+.al-find { max-width: 260px; }

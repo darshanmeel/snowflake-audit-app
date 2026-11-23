@@ -9,7 +9,7 @@
 // picked accounts sends this rather than [] (this app's own "no filter = every account" convention).
 import React from "react";
 import { setAuditRange, setWindowCoverage } from "./range_store";
-import { Api, acctId, BRAND_NAME, HOSTED } from "./api";
+import { Api, acctId, BRAND_NAME, Busy, HOSTED } from "./api";
 import { LOCALE, fmtInt, fmtMoneyShort } from "./format";
 import { HashState } from "./components/hash_state";
 import { setCanDrill } from "./components/names";
@@ -150,6 +150,20 @@ export function sidebarKeysForRole(role: string) {
 export function clampTabForRole(tab: string, role: string) {
   if (tab === "profile") return tab;
   return sidebarKeysForRole(role).includes(tab) ? tab : homeForRole(role);
+}
+
+// While any data is loading: a moving bar along the top and "Loading…", shown after a short delay so quick
+// requests do not flicker.
+function BusyBar() {
+  const n = React.useSyncExternalStore(Busy.subscribe, Busy.count, Busy.count);
+  const [shown, setShown] = React.useState(false);
+  React.useEffect(() => {
+    if (!n) { setShown(false); return undefined; }
+    const t = setTimeout(() => setShown(true), 250);
+    return () => clearTimeout(t);
+  }, [n > 0]);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!shown || !n) return null;
+  return <div className="busy" role="status" aria-live="polite"><span className="busy-bar" /><span className="busy-text">Loading…</span></div>;
 }
 
 // ─────────── Theme: light or dark; with nothing stored it follows the OS. ───────────
@@ -510,6 +524,7 @@ export function TopBar(props: FilterControlProps & { onOpenNavDrawer: () => void
   }, []);
   return (
     <div className="topbar" ref={barRef}>
+      <BusyBar />
       <button type="button" className="topbar-menu-btn" onClick={onOpenNavDrawer} aria-label="Open areas menu">☰</button>
       <div className="brand topbar-brand">
         <BrandMark />

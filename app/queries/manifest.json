@@ -9963,12 +9963,12 @@
         {
           "name": "top_n",
           "default": 200,
-          "meaning": "objects: the most active objects kept per kind, the kind totals are exact"
+          "meaning": "objects: every object used in the window is kept, plus this many unused ones per kind (most recently changed first), so an object missing here had no reads"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. Which objectDomain values ACCESS_HISTORY records for functions, procedures and streams is to be confirmed on docs.snowflake.com.",
-      "read_this": "one row = one object, or one object kind as a total row. row_level = object: one stage, view, function, procedure, pipe, task or stream (the top_n most active per kind); read_queries, write_queries and ddl_queries count the queries that read, wrote or changed it (ACCESS_HISTORY), users the distinct people, executions the task runs or the files a pipe loaded. row_level = domain (is_total_row): one row per object kind over all objects, exact, with objects (live count from the inventory, NULL for kinds with no inventory here such as streams, tables, schemas or warehouses) and active_objects (objects with any activity). An object seen in ACCESS_HISTORY but missing from the inventory shows with in_inventory = FALSE (a stream has no ACCOUNT_USAGE view). Procedure overloads are merged into one row per name.",
+      "read_this": "one row = one object, or one object kind as a total row. row_level = object: one stage, view, function, procedure, pipe, task or stream (every one used in the window, plus top_n unused per kind); read_queries, write_queries and ddl_queries count the queries that read, wrote or changed it (ACCESS_HISTORY), users the distinct people, executions the task runs or the files a pipe loaded. row_level = domain (is_total_row): one row per object kind over all objects, exact, with objects (live count from the inventory, NULL for kinds with no inventory here such as streams, tables, schemas or warehouses) and active_objects (objects with any activity). An object seen in ACCESS_HISTORY but missing from the inventory shows with in_inventory = FALSE (a stream has no ACCOUNT_USAGE view). Procedure overloads are merged into one row per name.",
       "healthy": "status = OK; this check only shows use and never flags. Unused views are flagged in sf_lin_unused_views, stale pipes in sf_pipe_inactive and stale tasks in sf_task_suspended_or_stale.",
       "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY has no rows in the window.",
       "actions": [
@@ -17810,7 +17810,8 @@
       },
       "fix_sql": null,
       "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
       "params": [
@@ -17827,7 +17828,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one table and one stored procedure that touched it in the window. procedure_name is the procedure whose statement read or wrote the table (the CALL its parent_query_id points to); root_procedure_name is the outermost CALL when procedures call procedures. reads, writes and ddl_statements count the procedure's statements on the table (a TRUNCATE, INSERT, MERGE or COPY is a write); calls counts the distinct outer CALLs, users the users who ran them, last_at the newest. A statement whose CALL is not in the window reads procedure_name '(call before the window)'.",
+      "read_this": "one row = one table and one stored procedure that touched it in the window. procedure_name is the procedure whose statement read or wrote the table (the CALL its parent_query_id points to); root_procedure_name is the outermost CALL when procedures call procedures. reads, writes and ddl_statements count the procedure's statements on the table (a TRUNCATE, INSERT, MERGE or COPY is a write); calls counts the distinct outer CALLs, users the users who ran them, last_at the newest. statement_types lists the statements by type with their count, most first (e.g. INSERT 30, TRUNCATE_TABLE 30), from QUERY_HISTORY. A statement whose CALL is not in the window reads procedure_name '(call before the window)'.",
       "healthy": "n/a - inventory: which procedures load and read each table, never a finding by itself.",
       "investigate_if": "n/a - inventory. Use it to find what fills a table that nobody reads (sf_storage_unread_table_writes) or what truncates a table before each load.",
       "actions": [],

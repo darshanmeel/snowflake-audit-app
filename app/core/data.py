@@ -1279,7 +1279,7 @@ def finding_window_counts(
                         w = con.execute(
                             f'SELECT CAST("{name_col}" AS VARCHAR) AS nm, {id_sql} AS oid, SUM({mon}) AS usd FROM {filtered_table} '
                             f"WHERE {where_sql} AND {is_flagged} AND {ent_sql}{alt} GROUP BY 1, 2 "
-                            f"ORDER BY {'3 DESC NULLS LAST, ' if mcol else ''}MAX(CASE WHEN ({status_col}) = 'CRITICAL' THEN 1 ELSE 0 END) DESC, 1 LIMIT 1",
+                            f"ORDER BY {'3 DESC NULLS LAST, ' if mcol else ''}MAX(CASE WHEN ({status_col}) = 'CRITICAL' THEN 1 ELSE 0 END) DESC, COUNT(*) DESC, 1 LIMIT 1",
                             params,
                         ).fetchone()
                         if w and w[0] is not None:

@@ -29,8 +29,22 @@ export function qs(params?: Params | null) {
   return parts.length ? `?${parts.join("&")}` : "";
 }
 
+// Requests in flight, so the shell can show it is loading instead of an empty page.
+let inFlight = 0;
+const busySubs = new Set<() => void>();
+const setBusy = (d: number) => { inFlight = Math.max(0, inFlight + d); busySubs.forEach((f) => f()); };
+export const Busy = {
+  count: () => inFlight,
+  subscribe: (f: () => void) => { busySubs.add(f); return () => { busySubs.delete(f); }; },
+};
+
+async function tracked(url: string, init?: RequestInit) {
+  setBusy(1);
+  try { return await fetch(url, init); } finally { setBusy(-1); }
+}
+
 export async function getJson(path: string, params?: Params) {
-  const res = await fetch(path + qs(params), { headers: { Accept: "application/json" } });
+  const res = await tracked(path + qs(params), { headers: { Accept: "application/json" } });
   if (!res.ok) {
     let detail = res.statusText;
     try {
