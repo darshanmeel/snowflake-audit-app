@@ -156,7 +156,7 @@ flowchart TD
 ## snowflake_docs.py (docs links)
 
 - `parse_docs` snowflake_docs.py:29-45 (only `https://docs.snowflake.com/` URLs, unique keys); `load_docs` snowflake_docs.py:51-64 (cached on mtime/size).
-- Called by: guide.py:522, registry.py:252.
+- Called by: guide.py:534, registry.py:252.
 
 ## config/*.yml read by these modules
 

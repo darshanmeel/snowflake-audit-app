@@ -62,7 +62,7 @@ flowchart LR
   - `overview_spend_estimate` sums credits only where `usage_unit = 'CREDITS'`, and sums $ separately (`checks/overview_spend_estimate.sql:22-27`).
 - **App:**
   - One headline column per check, with one kind (`app/core/finding_columns.py:15-55, 139-156`).
-  - Total and tie-out rows (`is_total_row`) and second-basis rows (`is_alt_basis`) are left out of the money sum (`app/core/finding_columns.py:60-67`, `app/core/data.py:1168-1184`).
+  - Total and tie-out rows (`is_total_row`) and second-basis rows (`is_alt_basis`) are left out of the money sum (`app/core/finding_columns.py:60-67`, `app/core/data.py:1200-1216`).
 - **Example** (`tests/test_totals_agree.py:151-165`): `cost_period_over_period` has current, previous and change columns. Its headline is `est_change_usd_list` (kind `change`), and the test asserts the headline is not change + current.
 - **Example** (`checks/overview_spend_estimate.sql:24-25`): one row with 1,000 credits and 2 TB-days of storage gives `total_net_credits = 1000` and `net_list_cost_usd = 1000*3.00 + 2*23/30.4 = 3001.51`. The credits column never includes TB.
 
@@ -111,7 +111,7 @@ flowchart LR
   - Idle = compute minus attributed, only for hours older than 8 h with a non-NULL `credits_attributed_compute_queries` (`checks/sf_cost_warehouse_idle_credits_daily.sql:29-42`). A day with no attributed hours reads `NOT_ASSESSED`, `no_query_attribution` (`checks/sf_cost_warehouse_idle_credits_daily.sql:62-66`). 6 checks emit `no_query_attribution` and 17 read `credits_attributed_compute_queries` (grep).
   - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:75-76`).
   - The per-query credit include keeps every attributed query with an OUTER join to QUERY_HISTORY, and labels the missing context `(no query history row)` (`common/sf_chg_query_credits.sql:1-30`).
-  - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1235-1245`).
+  - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1267-1277`).
   - The INFORMATION_SCHEMA stand-in returns NULL attribution, which reads "not assessed", never idle (`shims/WAREHOUSE_METERING_HISTORY.sql:5-8`).
   - The export's default cut-off already trails by `LAG_HOURS = 8` when today is excluded (`tools/export_results.py:891-938`).
 - **Example:** an hour with compute 2.0 and attributed 1.5 gives idle 0.5. The same hour on an adaptive warehouse (attributed NULL) gives idle NULL, and the day reads NOT_ASSESSED.

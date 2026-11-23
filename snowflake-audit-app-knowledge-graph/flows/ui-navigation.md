@@ -46,7 +46,7 @@ flowchart TD
 | Rail: brand, Lens, grouped pages with one count each, theme | `Rail` `App.tsx:653-671`, `SideNav` `App.tsx:618-650`, `navCountFor` `App.tsx:552-576` | (uses findings and meta) |
 | Open page's sub-tabs nested under its rail entry, each with its critical count; none when the lit entry is itself a sub-tab, and never one the lens lists as its own entry. The page's own sub-tab bar then hides above 900px; print keeps only the open sub-tab | `NavSubtabs` `App.tsx:587-616`, `navSubtabKeys` `lens_nav.ts:87-98`, `subtabRowsFor` `primitives.tsx:421-433`, CSS `c_shell.css:118-120` | (uses findings) |
 | Top bar: window, export status, Filters, Copy link, Save as PDF | `TopBar` `App.tsx:514-544` | `/api/meta` |
-| Filters popover: attributes, tag, owner, warehouse/db/schema, accounts | `FiltersControl` `App.tsx:461-511` | `/api/tags` (`api.ts:250`), `/api/rollup` (`tag_picker.tsx:172`), `/api/warehouses`, `/api/databases` (`api.ts:242-243`) |
+| Filters popover: attributes, tag, owner, warehouse/db/schema, accounts | `FiltersControl` `App.tsx:461-511` | `/api/tags` (`api.ts:251`), `/api/rollup` (`tag_picker.tsx:172`), `/api/warehouses`, `/api/databases` (`api.ts:243-244`) |
 | Refresh | `RefreshButton` `App.tsx:298-355` | `GET /api/refresh` (polled every 3 s while running), `POST /api/refresh?days=` (`App.tsx:303-311`, `334`) |
 | Settings gear (not when HOSTED) | `SettingsGearButton` `settings_panel.tsx:112` | `GET/PUT /api/settings/cost-center`, `GET/PUT /api/settings/privacy` (`api.ts:216-223`) |
 | Hide the rail on a wide screen: « in the rail hides it, ☰ in the top bar brings it back; the page goes full width, the sub-tab bar shows again, and the choice is kept in localStorage `rail` | `railOpen`, `openNav` `App.tsx:828-841`, button `App.tsx:662`, CSS `c_shell.css:127-132` | (none) |
@@ -68,8 +68,8 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 | `money` | CFO home; linkable from any lens | `MoneyTab` `tab_money.tsx:344` | finding/aggregate: `cost_dollarized_by_service_day`, `cost_monthly_actuals`, `sf_cost_month_end_forecast`, `sf_cost_contract_balance_burn`, `sf_cost_invoice_vs_metered`... ; `/api/rollup` |
 | `actions` ("Fix these first" / CFO "What to do") | all lenses | `AreaPage` → `ActionsPanel` `tab_actions.tsx:640`, registered `tab_actions.tsx:857` | aggregate `cost_dollarized_by_service_day` (`tab_actions.tsx:648`), finding `sf_cost_contract_balance_burn`; `/api/rollup` (`useActions` `tab_actions.tsx:310`). |
 | `findings` (All findings) | all lenses | `AreaPage` → `AllFindingsPanel` `tab_findings.tsx:136`, registered `:277` | none of its own: reads `allFindingsIndex` |
-| `tags` | finops, cto | `TagsRoute` `App.tsx:799-815` → `TagsPage` `tab_tags.tsx:285` | `GET /api/tags/compliance`, `GET/PUT /api/settings/required-tags` (`api.ts:245-248`) |
-| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2824-2870` | `GET /api/guide` (`guide.tsx:2830`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2482`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:46-58`, with the page's window) |
+| `tags` | finops, cto | `TagsRoute` `App.tsx:799-815` → `TagsPage` `tab_tags.tsx:285` | `GET /api/tags/compliance`, `GET/PUT /api/settings/required-tags` (`api.ts:246-249`) |
+| `guide` (How it works) | all lenses; also before ready | `GuideTab` `guide.tsx:2824-2870` | `GET /api/guide` (`guide.tsx:2830`), `GET /api/guide/sql/{id}` when the SQL is opened (`guide.tsx:2482`); the same route behind every sub-tab's and drawer's Run in Snowflake (`run_in_snowflake.tsx:56-68`, with the page's window) |
 
 ### Guide routing (`focus=`)
 
