@@ -347,7 +347,7 @@ function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty
 }
 
 const LIN_SHOWN = 8;
-const LIN_ROW = 40;
+const LIN_ROW = 46;
 
 /** This object in the middle, what it reads from on the left, what it feeds on the right; each name opens its profile. */
 function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string>; down: Map<string, string>; open: Open }) {
@@ -363,8 +363,8 @@ function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string
   // Curves in a 0..100 wide box, stretched to the card; the strokes keep their width.
   const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const node = (fqn: string, how: string, top: number, cls: string) => (
-    <button key={fqn} type="button" className={`ln-node ${cls}`} style={{ top: top - 14 }} title={`${fqn} · ${how === "declared" ? "view or dependency" : "data written across"}`} onClick={() => open("table", fqn)}>
-      <span className="ln-db">{fqn.split(".").slice(0, -1).join(".")}</span>{short(fqn)}
+    <button key={fqn} type="button" className={`ln-node ${cls}`} style={{ top: top - 19 }} title={`${fqn} · ${how === "declared" ? "view or dependency" : "data written across"}`} onClick={() => open("table", fqn)}>
+      <span className="ln-name">{short(fqn)}</span><span className="ln-db">{fqn.split(".").slice(0, -1).join(".")}</span>
     </button>
   );
   const nL = L.shown.length + (L.more ? 1 : 0), nR = R.shown.length + (R.more ? 1 : 0);
@@ -375,12 +375,12 @@ function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string
         {R.shown.map(([f, how], i) => <path key={f} d={curve(62, mid, 69, y(i, nR))} className={how === "declared" ? "" : "ln-dash"} vectorEffect="non-scaling-stroke" />)}
       </svg>
       {L.shown.map(([f, how], i) => node(f, how, y(i, nL), "ln-left"))}
-      {L.more > 0 && <span className="ln-node ln-left ln-more" style={{ top: y(L.shown.length, nL) - 14 }}>{`+${fmtInt(L.more)} more`}</span>}
-      {!up.size && <span className="ln-node ln-left ln-none" style={{ top: mid - 14 }}>Nothing upstream</span>}
-      <span className="ln-node ln-self" style={{ top: mid - 14 }} title={id}><span className="ln-db">{id.split(".").slice(0, -1).join(".")}</span>{short(id)}</span>
+      {L.more > 0 && <span className="ln-node ln-left ln-more" style={{ top: y(L.shown.length, nL) - 19 }}>{`+${fmtInt(L.more)} more`}</span>}
+      {!up.size && <span className="ln-node ln-left ln-none" style={{ top: mid - 19 }}>Nothing upstream</span>}
+      <span className="ln-node ln-self" style={{ top: mid - 19 }} title={id}><span className="ln-name">{short(id)}</span><span className="ln-db">{id.split(".").slice(0, -1).join(".")}</span></span>
       {R.shown.map(([f, how], i) => node(f, how, y(i, nR), "ln-right"))}
-      {R.more > 0 && <span className="ln-node ln-right ln-more" style={{ top: y(R.shown.length, nR) - 14 }}>{`+${fmtInt(R.more)} more`}</span>}
-      {!down.size && <span className="ln-node ln-right ln-none" style={{ top: mid - 14 }}>Nothing downstream</span>}
+      {R.more > 0 && <span className="ln-node ln-right ln-more" style={{ top: y(R.shown.length, nR) - 19 }}>{`+${fmtInt(R.more)} more`}</span>}
+      {!down.size && <span className="ln-node ln-right ln-none" style={{ top: mid - 19 }}>Nothing downstream</span>}
     </div>
   );
 }
