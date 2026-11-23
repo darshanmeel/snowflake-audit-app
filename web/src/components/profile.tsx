@@ -339,15 +339,49 @@ function lineageBlock(t: Target, rowsOf: RowsOf, open: Open, days: number, empty
   if (!up.size && !down.size) {
     return empty ? <Block title="Upstream and downstream" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}><div className="muted">{empty}</div></Block> : null;
   }
-  const list = (m: Map<string, string>) => Array.from(m.entries()).map(([fqn, how]) => (
-    <li key={fqn}><button type="button" className="pf-link mono" onClick={() => open("table", fqn)}>{fqn}</button> <span className="muted">{how === "declared" ? "view or dependency" : "data written across"}</span></li>));
   return (
-    <Block title="Upstream and downstream" sub="Declared dependencies (views, dynamic tables) and data written from one table into another" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days}>
-      <div className="pf-two">
-        <div><div className="pf-eyebrow">{`Reads from · ${fmtInt(up.size)}`}</div><ul className="pf-list">{up.size ? list(up) : <li className="muted">Nothing upstream in this export</li>}</ul></div>
-        <div><div className="pf-eyebrow">{`Feeds · ${fmtInt(down.size)}`}</div><ul className="pf-list">{down.size ? list(down) : <li className="muted">Nothing downstream in this export</li>}</ul></div>
-      </div>
+    <Block title="Upstream and downstream" sub="Solid: declared (a view or dynamic table on it) · dashed: data written from one table into another" ids={["sf_lin_declared_links", "sf_lin_copied_links"]} days={days} span>
+      <LineageMap id={t.id} up={up} down={down} open={open} />
     </Block>
+  );
+}
+
+const LIN_SHOWN = 8;
+const LIN_ROW = 40;
+
+/** This object in the middle, what it reads from on the left, what it feeds on the right; each name opens its profile. */
+function LineageMap({ id, up, down, open }: { id: string; up: Map<string, string>; down: Map<string, string>; open: Open }) {
+  const side = (m: Map<string, string>) => {
+    const all = Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    return { shown: all.slice(0, LIN_SHOWN), more: Math.max(0, all.length - LIN_SHOWN) };
+  };
+  const L = side(up), R = side(down);
+  const rows = Math.max(1, L.shown.length + (L.more ? 1 : 0), R.shown.length + (R.more ? 1 : 0));
+  const h = rows * LIN_ROW;
+  const y = (i: number, n: number) => (h - n * LIN_ROW) / 2 + i * LIN_ROW + LIN_ROW / 2;
+  const mid = h / 2;
+  // Curves in a 0..100 wide box, stretched to the card; the strokes keep their width.
+  const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+  const node = (fqn: string, how: string, top: number, cls: string) => (
+    <button key={fqn} type="button" className={`ln-node ${cls}`} style={{ top: top - 14 }} title={`${fqn} · ${how === "declared" ? "view or dependency" : "data written across"}`} onClick={() => open("table", fqn)}>
+      <span className="ln-db">{fqn.split(".").slice(0, -1).join(".")}</span>{short(fqn)}
+    </button>
+  );
+  const nL = L.shown.length + (L.more ? 1 : 0), nR = R.shown.length + (R.more ? 1 : 0);
+  return (
+    <div className="ln-map" style={{ height: h }} role="img" aria-label={`${id} reads from ${up.size} and feeds ${down.size} objects`}>
+      <svg className="ln-wires" viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        {L.shown.map(([f, how], i) => <path key={f} d={curve(31, y(i, nL), 38, mid)} className={how === "declared" ? "" : "ln-dash"} vectorEffect="non-scaling-stroke" />)}
+        {R.shown.map(([f, how], i) => <path key={f} d={curve(62, mid, 69, y(i, nR))} className={how === "declared" ? "" : "ln-dash"} vectorEffect="non-scaling-stroke" />)}
+      </svg>
+      {L.shown.map(([f, how], i) => node(f, how, y(i, nL), "ln-left"))}
+      {L.more > 0 && <span className="ln-node ln-left ln-more" style={{ top: y(L.shown.length, nL) - 14 }}>{`+${fmtInt(L.more)} more`}</span>}
+      {!up.size && <span className="ln-node ln-left ln-none" style={{ top: mid - 14 }}>Nothing upstream</span>}
+      <span className="ln-node ln-self" style={{ top: mid - 14 }} title={id}><span className="ln-db">{id.split(".").slice(0, -1).join(".")}</span>{short(id)}</span>
+      {R.shown.map(([f, how], i) => node(f, how, y(i, nR), "ln-right"))}
+      {R.more > 0 && <span className="ln-node ln-right ln-more" style={{ top: y(R.shown.length, nR) - 14 }}>{`+${fmtInt(R.more)} more`}</span>}
+      {!down.size && <span className="ln-node ln-right ln-none" style={{ top: mid - 14 }}>Nothing downstream</span>}
+    </div>
   );
 }
 
@@ -362,20 +396,36 @@ function AccessBlock({ fqn }: { fqn: string }) {
   }, [fqn]);
   const users = (st.rows || []).filter((r) => r.kind === "user");
   const roles = (st.rows || []).filter((r) => r.kind !== "user");
-  const cls = (c: string) => users.filter((u) => u.cls === c).map((u) => u.name);
   const uniq = (a: string[]) => Array.from(new Set(a));
+  const all = uniq(users.map((u) => String(u.name)));
+  const ofCls = (c: string) => uniq(users.filter((u) => u.cls === c).map((u) => String(u.name)));
+  const admins = uniq(users.filter((u) => u.admin).map((u) => String(u.name)));
+  // The role holding the grant is the last step before the object on each path: count the users each one brings.
+  const via = new Map<string, Set<string>>();
+  users.forEach((u) => (u.paths || []).forEach((p: string[]) => {
+    const r = p.length >= 3 ? p[p.length - 2] : null;
+    if (r) { if (!via.has(r)) via.set(r, new Set()); via.get(r)!.add(String(u.name)); }
+  }));
+  const byRole: BarRow[] = [...via.entries()].map(([r, set]) => ({ key: r, label: r, value: set.size, text: plural(set.size, "user") })).sort((a, b) => b.value - a.value);
+  const names = (n: string[]) => n.join(", ");
   return (
     <Block title="Who can access it" sub="Grants on the object, followed through every role to each user (deep)" ids={["sf_acc_grant_links"]}
-      more={<a className="pf-link" href={`#tab=access&subtab=explorer&explore=object:${encodeURIComponent(fqn)}`}>Every path in Who can access what →</a>}>
+      more={<a className="pf-link" href={`#tab=access&subtab=explorer&explore=object:${encodeURIComponent(fqn)}`}>Every user and path in Who can access what →</a>}>
       {st.why ? <div className="muted">{`– ${st.why}`}</div> : !st.rows ? <div className="muted">…</div> : (
-        <div className="pf-facts">
-          <div><b>{fmtInt(uniq(users.map((u) => u.name)).length)}</b> users through <b>{fmtInt(uniq(roles.map((r) => r.name)).length)}</b> roles</div>
-          {["read", "write", "own"].map((c) => {
-            const n = uniq(cls(c));
-            return n.length ? <div key={c}>{`${c === "read" ? "Read" : c === "write" ? "Write" : "Own or manage"}: ${n.slice(0, 6).join(", ")}${n.length > 6 ? ` and ${fmtInt(n.length - 6)} more` : ""}`}</div> : null;
-          })}
-          {users.some((u) => u.admin) && <div className="muted">Admin roles included.</div>}
-        </div>
+        <>
+          <div className="pf-nums">
+            {[["Users", all], ["Can read", ofCls("read")], ["Can write", ofCls("write")], ["Own or manage", ofCls("own")]].map(([k, v]) => (
+              <div key={k as string}><b>{fmtInt((v as string[]).length)}</b><span>{k as string}</span></div>))}
+            <div><b>{fmtInt(uniq(roles.map((r) => String(r.name))).length)}</b><span>Roles</span></div>
+          </div>
+          {all.length <= 10 ? <div className="pf-facts">{all.length ? <div>{names(all)}</div> : <div className="muted">No user holds a grant on it.</div>}</div> : (
+            <>
+              <div className="pf-eyebrow">Roles that grant it, by users they bring</div>
+              <Bars aria="Roles that grant access, by users" n={5} rows={byRole.slice(0, 5)} />
+            </>
+          )}
+          {admins.length > 0 && <div className="muted">{`${plural(admins.length, "user")} reach it through an admin role.`}</div>}
+        </>
       )}
     </Block>
   );
@@ -391,6 +441,12 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const owner = (act && act.table_owner) || (la && la.object_owner) || (oa && oa.object_owner);
   const created = (act && act.created) || (la && la.created) || (oa && oa.created);
   const reads = act ? num(act.read_queries) : oa ? num(oa.read_queries) : 0;
+  // A view or other object missing from object activity: its last read (a year of history) tells 0 from "not kept".
+  const asOf = meta && meta.as_of_date ? Date.parse(`${String(meta.as_of_date).slice(0, 10)}T00:00:00Z`) : NaN;
+  const lastRead = la && la.last_read_at ? Date.parse(String(la.last_read_at).slice(0, 10)) : NaN;
+  const readInWindow = Number.isFinite(lastRead) && Number.isFinite(asOf) && lastRead >= asOf - days * 86400000;
+  const oaRan = !!findingsById.sf_use_object_activity && findingsById.sf_use_object_activity.outcome === "ok_rows";
+  const runs = /task|procedure|pipe|function|alert/.test(String((oa && oa.object_domain) || (la && la.object_kind) || "").toLowerCase());
   const writes = act ? num(act.write_queries) : oa ? num(oa.write_queries) : 0;
   const lastAt = (la && la.last_active_at) || (oa && oa.last_activity_at) || (act && (act.last_read_at || act.last_write_at));
   const price = (() => { const f = findingsById.sf_use_table_activity || Object.values(findingsById)[0]; return f && f.export_price ? f.export_price.storage_price_usd_tb_month : null; })();
@@ -472,9 +528,17 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
     <>
       {facts && <div className="pf-basis">{facts}</div>}
       <SummaryTileRow compact>
-        <SummaryTile label="Reads" value={fmtInt(reads)} base={act ? `${plural(num(act.readers), "reader")} · last ${day(act.last_read_at)}` : oa ? `${plural(num(oa.users), "user")}` : "not in this export"} />
-        <SummaryTile label={isTable ? "Writes" : "Runs"} value={fmtInt(isTable ? writes : num(oa && oa.executions) || writes)}
-          base={act ? `${plural(num(act.writers), "writer")} · last ${day(act.last_write_at)}${num(act.dml_rows) ? ` · ${fmtInt(num(act.dml_rows))} rows changed` : ""}` : la ? `last run ${day(la.last_run_at)}` : "–"} />
+        <SummaryTile label="Reads" value={act || oa ? fmtInt(reads) : la && (!readInWindow || oaRan) ? "0" : "–"}
+          base={act ? `${plural(num(act.readers), "reader")} · last ${day(act.last_read_at)}`
+            : oa ? `${plural(num(oa.users), "user")} · queries that named it, last ${days} days`
+            : la ? (Number.isFinite(lastRead) ? `last read ${day(la.last_read_at)}${readInWindow && !oaRan ? " · count not in this export" : ""}` : "no read in the last year of history")
+            : "not in this export"} />
+        {isTable || runs ? (
+          <SummaryTile label={isTable ? "Writes" : "Runs"} value={fmtInt(isTable ? writes : num(oa && oa.executions) || writes)}
+            base={act ? `${plural(num(act.writers), "writer")} · last ${day(act.last_write_at)}${num(act.dml_rows) ? ` · ${fmtInt(num(act.dml_rows))} rows changed` : ""}` : la ? `last run ${day(la.last_run_at)}` : "–"} />
+        ) : (
+          <SummaryTile label="Built on it" value={la && la.dependents != null ? fmtInt(num(la.dependents)) : "–"} base="live views and tables that depend on it" />
+        )}
         <SummaryTile label="Storage" value={gb ? `${gb >= 1024 ? (gb / 1024).toFixed(1) : gb.toFixed(gb < 1 ? 2 : 1)}` : "–"} unit={gb >= 1024 ? " TB" : " GB"}
           base={`${stor != null ? `${money(stor)} a month` : "not priced"}${split ? ` · ${split}` : ""}`} kind="Storage / month" />
         <SummaryTile label="Writing it" value={writeUsd != null ? money(writeUsd) : "–"}
