@@ -54,12 +54,12 @@ flowchart TD
 | `AreaPage` | Generic frame for every area: PageIntro, SubTabs, notes, the registered Content, ChecksList and the drawer | `web/src/components/primitives.tsx:656-828` |
 | `AreaContent` | Registry of `(area, subtab) -> Component`. Each tab module registers itself when it loads | `web/src/area_content.ts:1-16` |
 | `tab_registry` | `AREA_REGISTRY` (area → sub-tabs → owned `ids` and reference `refIds`), `AREA_ORDER`, `WASTE_ITEMS`, `QUERY_HOME`, old-key redirects | `web/src/components/tab_registry.tsx:1-9`, `484-589` |
-| `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:396-498` |
+| `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:397-499` |
 | `area_pages.tsx` | `AREA_CHART_PAGES` map plus `ApPanel` (one check → one chart, or the reason there is none) | `web/src/components/area_pages.tsx:60-93`, `181-190` |
 | `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2119-2199` |
 | `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:1977-1984` |
 | `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:54-84`, `327-330`, `1301-1305` |
-| `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1142-1145` |
+| `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1256-1259` |
 | `access_log_page.tsx` | Activity › Access log: left panel (Overview, One object, One person), UTC-offset slider, shared `ByCard` and `StatementsCard` | `web/src/components/access_log_page.tsx` |
 | `area_access_log.tsx` | PII › Tags, and the suggested-tags and downloads blocks of PII | `web/src/components/area_access_log.tsx` |
 | `area_policies.tsx` | PII › Masking & row policies blocks (who saw clear text, who can bypass, policy use) and Audit › Changes policy changes | `web/src/components/area_policies.tsx` |
