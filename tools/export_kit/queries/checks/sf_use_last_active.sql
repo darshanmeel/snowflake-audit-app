@@ -12,7 +12,8 @@
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database (or GOVERNANCE_VIEWER, OBJECT_VIEWER and
 --   USAGE_VIEWER); Enterprise edition
 -- params: :lookback_days (default 365) days of history it looks back, which is all ACCESS_HISTORY keeps;
---   :top_n (default 2000) objects: kept per kind and band, largest tables and oldest other objects; the band totals are exact
+--   :top_n (default 100000) objects: kept per kind and band, largest tables and oldest other objects; the band totals are exact;
+--   :row_cap (default 1000000) rows: the export keeps at most this many rows per window
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a busy account.
 -- read_this: one row = one live table or object (row_level = 'object'), or a total per kind, band and

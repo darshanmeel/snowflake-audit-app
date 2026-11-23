@@ -6,7 +6,7 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.USERS, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS,
 --   SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
--- params: none
+-- params: :row_cap (default 2000000) rows: the export keeps at most this many rows per window
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one live grant link (user_role, role_role, role_object) or one user (user).

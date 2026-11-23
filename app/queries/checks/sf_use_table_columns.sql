@@ -6,7 +6,8 @@
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.COLUMN_QUERY_PRUNING_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :top_n (default 200) tables: only the tables with the most such queries are kept;
+--   date; :top_n (default 100000) tables: every table with such queries; :row_cap (default 2000000)
+--   rows: the export keeps at most this many rows per window;
 --   :top_columns (default 10) columns: kept per table and access type
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.

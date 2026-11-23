@@ -8,7 +8,8 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :top_n (default 100) tables: only the busiest tables by query count are listed; :top_users
+--   date; :top_n (default 100000) tables: every table with a query, busiest first; :row_cap (default
+--   2000000) rows: the export keeps at most this many rows per window; :top_users
 --   (default 25) users: at most this many user x role rows per table
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.

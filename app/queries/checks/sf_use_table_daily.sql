@@ -7,7 +7,8 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS, SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30, capped at 90) days of history the check looks at, counted back from the export
---   date; :top_n (default 50) tables kept, ranked by distinct queries then DML rows over the window
+--   date; :top_n (default 100000) tables kept, ranked by distinct queries then DML rows over the window, so
+--   every table with activity is in it; :row_cap (default 3000000) rows: the export keeps at most this many rows per window
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one of the :top_n busiest tables on one day, with zero-usage days included so a

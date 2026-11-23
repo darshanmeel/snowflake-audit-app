@@ -5,7 +5,8 @@
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition
--- params: :period_days (default 30) days of history the check looks at, counted back from the export date
+-- params: :period_days (default 30) days of history the check looks at, counted back from the export date;
+--   :row_cap (default 1000000) rows: the export keeps at most this many rows per window
 -- empty_if: edition_too_low, role_cannot_see, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.

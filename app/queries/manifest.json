@@ -5367,7 +5367,13 @@
         "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
-      "params": [],
+      "params": [
+        {
+          "name": "row_cap",
+          "default": 2000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one live grant link (user_role, role_role, role_object) or one user (user). The Access explorer walks these links to show every path from a user through roles to an object. Database roles are nodes named DATABASE.ROLE; application roles are objects.",
@@ -7326,6 +7332,11 @@
           "name": "period_days",
           "default": 30,
           "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         }
       ],
       "confidence": "needs_confirmation",
@@ -7367,7 +7378,13 @@
         "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (OBJECT_VIEWER)",
-      "params": [],
+      "params": [
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one object (target_fqn) built on another (source_fqn), as Snowflake records it. The Lineage explorer walks these links with sf_lin_copied_links to show everything upstream and downstream of one table.",
@@ -9822,8 +9839,13 @@
         },
         {
           "name": "top_n",
-          "default": 2000,
+          "default": 100000,
           "meaning": "objects: kept per kind and band, largest tables and oldest other objects"
+        },
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         }
       ],
       "confidence": "needs_confirmation",
@@ -9994,8 +10016,13 @@
         },
         {
           "name": "top_n",
-          "default": 100,
-          "meaning": "tables: only the busiest tables by query count are listed"
+          "default": 100000,
+          "meaning": "tables: every table with a query, busiest first"
+        },
+        {
+          "name": "row_cap",
+          "default": 2000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         },
         {
           "name": "top_users",
@@ -14222,7 +14249,7 @@
         },
         {
           "name": "top_n",
-          "default": 25,
+          "default": 500,
           "meaning": "tables and users: the busiest of each by queries, as in sf_use_query_profile"
         },
         {
@@ -16993,8 +17020,13 @@
         },
         {
           "name": "max_tables",
-          "default": 5000,
+          "default": 100000,
           "meaning": "tables listed one by one, costliest first"
+        },
+        {
+          "name": "row_cap",
+          "default": 500000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         }
       ],
       "confidence": "needs_confirmation",
@@ -17274,13 +17306,18 @@
         },
         {
           "name": "top_n",
-          "default": 1000,
-          "meaning": "rows: table rows kept per ranking (most active, largest unread)"
+          "default": 100000,
+          "meaning": "rows: table rows kept per ranking (most active, largest unread), so every table is listed"
+        },
+        {
+          "name": "row_cap",
+          "default": 500000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one live table (row_level = 'table') or one usage class (row_level = 'class'). Class rows are total rows with uncapped totals of tables, storage_gb, active_gb and dml_rows (queries and readers are NULL there: distinct counts cannot be summed). usage_class: active = read in the newer half of the window; cooling = read only in the older half; written_never_read = written (ACCESS_HISTORY or TABLE_DML_HISTORY) but not read; new = created inside the window and not used yet; idle = nothing in the window. read/write/ddl_queries are distinct queries from ACCESS_HISTORY (reads also through views); dml_rows = rows added + removed + updated. activity_rank orders tables with any use by total queries (1 = busiest, NULL = no use); size_rank orders the tables that are not active or cooling by bytes (1 = largest). Table rows are capped to activity_rank <= top_n or size_rank <= top_n; class rows always cover every live table. last_ddl / last_ddl_user_name come from TABLES (LAST_DDL, LAST_DDL_BY). storage_gb counts active, Time Travel, Fail-safe and clone-retained bytes; active_gb only active bytes.",
+      "read_this": "one row = one live table (row_level = 'table') or one usage class (row_level = 'class'). Class rows are total rows with uncapped totals of tables, storage_gb, active_gb and dml_rows (queries and readers are NULL there: distinct counts cannot be summed). usage_class: active = read in the newer half of the window; cooling = read only in the older half; written_never_read = written (ACCESS_HISTORY or TABLE_DML_HISTORY) but not read; new = created inside the window and not used yet; idle = nothing in the window. read/write/ddl_queries are distinct queries from ACCESS_HISTORY (reads also through views); dml_rows = rows added + removed + updated. activity_rank orders tables with any use by total queries (1 = busiest, NULL = no use); size_rank orders the tables that are not active or cooling by bytes (1 = largest). Table rows are capped to activity_rank <= top_n or size_rank <= top_n; class rows always cover every live table. last_ddl / last_ddl_user_name come from TABLES (LAST_DDL, LAST_DDL_BY); retention_time is the table's Time Travel days and clustering_key its key, from TABLES. storage_gb counts active, Time Travel, Fail-safe and clone-retained bytes; active_gb only active bytes.",
       "healthy": "status = OK whenever ACCESS_HISTORY has rows; this check describes use and never flags.",
       "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY is empty (Standard edition or no activity). Flagging and dollars live in sf_storage_unused_tables, sf_storage_churn_unread and sf_use_unused_clones.",
       "actions": [
@@ -17384,8 +17421,13 @@
         },
         {
           "name": "top_n",
-          "default": 200,
-          "meaning": "tables: only the tables with the most such queries are kept"
+          "default": 100000,
+          "meaning": "tables: every table with such queries"
+        },
+        {
+          "name": "row_cap",
+          "default": 2000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         },
         {
           "name": "top_columns",
@@ -17442,8 +17484,13 @@
         },
         {
           "name": "top_n",
-          "default": 50,
-          "meaning": "tables kept, ranked by distinct queries then DML rows over the window"
+          "default": 100000,
+          "meaning": "tables kept, ranked by distinct queries then DML rows over the window, so every table with activity is in it"
+        },
+        {
+          "name": "row_cap",
+          "default": 3000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
         }
       ],
       "confidence": "needs_confirmation",
@@ -17458,6 +17505,58 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_use_table_daily.sql"
+    },
+    {
+      "query_id": "sf_use_table_procedures",
+      "title": "Tables that stored procedures read, write or truncate, and which procedures",
+      "domain": "storage",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one table and one stored procedure that touched it in the window. procedure_name is the procedure whose statement read or wrote the table (the CALL its parent_query_id points to); root_procedure_name is the outermost CALL when procedures call procedures. reads, writes and ddl_statements count the procedure's statements on the table (a TRUNCATE, INSERT, MERGE or COPY is a write); calls counts the distinct outer CALLs, users the users who ran them, last_at the newest. A statement whose CALL is not in the window reads procedure_name '(call before the window)'.",
+      "healthy": "n/a - inventory: which procedures load and read each table, never a finding by itself.",
+      "investigate_if": "n/a - inventory. Use it to find what fills a table that nobody reads (sf_storage_unread_table_writes) or what truncates a table before each load.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_storage_unread_table_writes",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_use_table_procedures.sql"
     },
     {
       "query_id": "sf_use_unused_clones",

@@ -5,7 +5,7 @@
 -- windowed: no
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database (OBJECT_VIEWER)
--- params: none
+-- params: :row_cap (default 1000000) rows: the export keeps at most this many rows per window
 -- empty_if: role_cannot_see, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.

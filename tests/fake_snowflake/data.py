@@ -1452,6 +1452,22 @@ class World:
                 query_id=r["query_id"], query_start_time=r["start_time"], user_name=r["user_name"],
                 direct_objects_accessed=direct, base_objects_accessed=base, objects_modified=modified,
                 policies_referenced=pols, root_query_id=r["query_id"]))
+        # A nightly stored procedure: its CALL names it, and its TRUNCATE and INSERT link back by root_query_id.
+        target = "ANALYTICS_DB.CORE.ORDERS"
+        src = next((k for k, v in sorted(tid.items()) if "." in k and k != target and v["type"] == "BASE TABLE"), None)
+        if src:
+            for i, d in enumerate(self.days(20)):
+                call = f"01proc-{i:05d}"
+                at = dt.datetime.combine(d, dt.time(2, 0), tzinfo=dt.timezone.utc)
+                self.au("ACCESS_HISTORY", dict(
+                    query_id=call, query_start_time=at, user_name="SVC_ETL",
+                    direct_objects_accessed=[{"objectDomain": "Procedure", "objectName": "ANALYTICS_DB.CORE.LOAD_ORDERS(VARCHAR)"}],
+                    base_objects_accessed=[], objects_modified=[], policies_referenced=[], root_query_id=call))
+                for j, (read, kind) in enumerate([(False, "truncate"), (True, "insert")]):
+                    self.au("ACCESS_HISTORY", dict(
+                        query_id=f"{call}-{j}", query_start_time=at + dt.timedelta(seconds=5 + j), user_name="SVC_ETL",
+                        direct_objects_accessed=[obj(src)] if read else [], base_objects_accessed=[obj(src)] if read else [],
+                        objects_modified=[obj(target)], policies_referenced=[], parent_query_id=call, root_query_id=call))
         if self.demo:
             self.demo_access(demo_q, obj)
         # table DML history

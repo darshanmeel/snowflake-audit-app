@@ -8,7 +8,7 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :top_n (default 25) tables and users: the busiest of each by queries, as in
+--   date; :top_n (default 500) tables and users: the busiest of each by queries, as in
 --   sf_use_query_profile; :top_shapes (default 10) shapes kept per table or user for each ranking
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.

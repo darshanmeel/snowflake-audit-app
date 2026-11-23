@@ -758,7 +758,9 @@
     "ACCOUNT_USAGE.GRANTS_TO_USERS",
     "ACCOUNT_USAGE.GRANTS_TO_ROLES"
    ],
-   "params": {},
+   "params": {
+    "row_cap": 2000000
+   },
    "needs_enterprise": false
   },
   "sf_acc_readonly_roles_write": {
@@ -2611,7 +2613,9 @@
    "sources": [
     "ACCOUNT_USAGE.ACCESS_HISTORY"
    ],
-   "params": {},
+   "params": {
+    "row_cap": 1000000
+   },
    "needs_enterprise": true
   },
   "sf_lin_declared_links": {
@@ -2622,7 +2626,9 @@
    "sources": [
     "ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
    ],
-   "params": {},
+   "params": {
+    "row_cap": 1000000
+   },
    "needs_enterprise": false
   },
   "sf_lin_table_flows": {
@@ -4878,7 +4884,8 @@
     "ACCOUNT_USAGE.TABLES"
    ],
    "params": {
-    "max_tables": 5000
+    "max_tables": 100000,
+    "row_cap": 500000
    },
    "needs_enterprise": true
   },
@@ -5374,7 +5381,8 @@
    ],
    "params": {
     "lookback_days": 365,
-    "top_n": 2000
+    "top_n": 100000,
+    "row_cap": 1000000
    },
    "needs_enterprise": true
   },
@@ -5462,7 +5470,8 @@
     "ACCOUNT_USAGE.TABLE_DML_HISTORY"
    ],
    "params": {
-    "top_n": 1000
+    "top_n": 100000,
+    "row_cap": 500000
    },
    "needs_enterprise": true
   },
@@ -5493,7 +5502,8 @@
     "ACCOUNT_USAGE.COLUMN_QUERY_PRUNING_HISTORY"
    ],
    "params": {
-    "top_n": 200,
+    "top_n": 100000,
+    "row_cap": 2000000,
     "top_columns": 10
    },
    "needs_enterprise": false
@@ -5510,7 +5520,8 @@
     "ACCOUNT_USAGE.TABLES"
    ],
    "params": {
-    "top_n": 50
+    "top_n": 100000,
+    "row_cap": 3000000
    },
    "needs_enterprise": false
   },
@@ -5550,6 +5561,19 @@
    },
    "needs_enterprise": false
   },
+  "sf_use_table_procedures": {
+   "domain": "storage",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY"
+   ],
+   "params": {
+    "row_cap": 1000000
+   },
+   "needs_enterprise": true
+  },
   "sf_use_table_readers": {
    "domain": "governance_access",
    "tier": "deep",
@@ -5563,7 +5587,8 @@
     "ACCOUNT_USAGE.TABLES"
    ],
    "params": {
-    "top_n": 100,
+    "top_n": 100000,
+    "row_cap": 2000000,
     "top_users": 25
    },
    "needs_enterprise": true
@@ -5581,7 +5606,7 @@
     "ACCOUNT_USAGE.TABLES"
    ],
    "params": {
-    "top_n": 25,
+    "top_n": 500,
     "top_shapes": 10
    },
    "needs_enterprise": true
@@ -6213,5 +6238,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "35c52a3c6b545a3378ae4cfff4bc1e05987a24b9397eb964b396852c03cc1bd7"
+ "queries_sha256": "5a46a6fb2b183fcd27db6daa7c1e4fa305b3b48533a81dda9826493681a3da61"
 }

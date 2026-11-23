@@ -7,7 +7,8 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLES, SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :top_n (default 1000) rows: table rows kept per ranking (most active, largest unread)
+--   date; :top_n (default 100000) rows: table rows kept per ranking (most active, largest unread), so every
+--   table is listed; :row_cap (default 500000) rows: the export keeps at most this many rows per window
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one live table (row_level = 'table') or one usage class (row_level = 'class').
@@ -19,7 +20,8 @@
 --   dml_rows = rows added + removed + updated. activity_rank orders tables with any use by total queries (1 = busiest, NULL = no use);
 --   size_rank orders the tables that are not active or cooling by bytes (1 = largest). Table rows are
 --   capped to activity_rank <= top_n or size_rank <= top_n; class rows always cover every live table.
---   last_ddl / last_ddl_user_name come from TABLES (LAST_DDL, LAST_DDL_BY). storage_gb counts active,
+--   last_ddl / last_ddl_user_name come from TABLES (LAST_DDL, LAST_DDL_BY); retention_time is the table's Time
+--   Travel days and clustering_key its key, from TABLES. storage_gb counts active,
 --   Time Travel, Fail-safe and clone-retained bytes; active_gb only active bytes.
 -- healthy: status = OK whenever ACCESS_HISTORY has rows; this check describes use and never flags.
 -- investigate_if: NOT_ASSESSED when ACCESS_HISTORY is empty (Standard edition or no activity). Flagging
@@ -108,6 +110,7 @@ rows_t AS (
   SELECT 'table' AS row_level, FALSE AS is_total_row, usage_class, database_name, database_id, schema_name,
          table_name, table_id, table_fqn, UPPER(table_fqn) AS lineage_fqn, table_type, is_transient,
          is_dynamic, is_iceberg, table_owner, created, last_altered, last_ddl, last_ddl_user_name, row_count,
+         retention_time, clustering_key,
          1 AS tables, total_bytes / POWER(1024, 3) AS storage_gb, active_bytes / POWER(1024, 3) AS active_gb,
          read_queries, write_queries, ddl_queries, readers, writers, dml_rows, active_days, last_read_at,
          last_write_at, last_ddl_at, activity_rank, size_rank
@@ -124,6 +127,7 @@ rows_c AS (
          CAST(NULL AS VARCHAR) AS table_owner, CAST(NULL AS TIMESTAMP_LTZ) AS created,
          CAST(NULL AS TIMESTAMP_LTZ) AS last_altered, CAST(NULL AS TIMESTAMP_LTZ) AS last_ddl,
          CAST(NULL AS VARCHAR) AS last_ddl_user_name, CAST(NULL AS NUMBER) AS row_count,
+         CAST(NULL AS NUMBER) AS retention_time, CAST(NULL AS VARCHAR) AS clustering_key,
          COALESCE(g.tables, 0) AS tables, COALESCE(g.storage_gb, 0) AS storage_gb,
          COALESCE(g.active_gb, 0) AS active_gb,
          CAST(NULL AS NUMBER) AS read_queries, CAST(NULL AS NUMBER) AS write_queries,

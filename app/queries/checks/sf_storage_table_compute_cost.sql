@@ -8,7 +8,8 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS, SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :max_tables (default 5000) tables listed one by one, costliest first; the rest are one
+--   date; :max_tables (default 100000) tables listed one by one, costliest first; :row_cap (default
+--   500000) rows: the export keeps at most this many rows per window; the rest are one
 --   "(other tables)" row so the totals still add up
 -- empty_if: edition_too_low, view_missing, role_cannot_see, no_activity
 -- confidence: needs_confirmation
