@@ -861,14 +861,14 @@ export function App() {
   // Safety net for every path that can hand a role a page it does not list (a pasted link, browser
   // back/forward): it lands on the role's home.
   React.useEffect(() => {
-    if (!sidebarKeysForRole(role).includes(nav.tab)) {
+    if (clampTabForRole(nav.tab, role) !== nav.tab) {
       setNav((prev) => ({ ...prev, tab: homeForRole(role), subtab: null, focusQueryId: null }));
     }
   }, [role, nav.tab]);
   React.useEffect(() => {
     HashState.set({ role: role === "finops" ? null : role });
     // Switching to a role that does not show the current page goes to that role's home page.
-    if (!sidebarKeysForRole(role).includes(nav.tab)) {
+    if (clampTabForRole(nav.tab, role) !== nav.tab) {
       setNav((prev) => ({ ...prev, tab: homeForRole(role), subtab: null, focusQueryId: null }));
     }
   }, [role]);
