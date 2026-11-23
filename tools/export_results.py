@@ -661,13 +661,15 @@ def busy(what: str | None) -> None:
 
 
 def _heartbeat(every: int = 60) -> None:
+    """Once a minute, while anything has run a minute or more: every busy worker, longest first, and on what."""
     while True:
         time.sleep(every)
         now = time.monotonic()
-        waits = sorted(((now - since, what) for what, since in list(_BUSY.values())), reverse=True)
+        waits = sorted(((now - since, name, what) for name, (what, since) in list(_BUSY.items())), reverse=True)
         if waits and waits[0][0] >= every:
-            more = f" (and {len(waits) - 1} more)" if len(waits) > 1 else ""
-            print(f"[{time.strftime('%H:%M:%S')}] still waiting {int(waits[0][0])} s on: {waits[0][1]}{more}", flush=True)
+            print(f"[{time.strftime('%H:%M:%S')}] still running, longest first:", flush=True)
+            for secs, name, what in waits:
+                print(f"    {name:<10} {int(secs):>5} s  {what}", flush=True)
 
 
 def step(msg: str) -> None:
@@ -787,9 +789,13 @@ def _block_result(cur, sql: str) -> str | None:
     """The query id of `sql`, run once per export (never fetched: the result stays in Snowflake)."""
     with _BLOCK_GUARD:
         lock = _BLOCK_LOCKS.setdefault(sql, threading.Lock())
+    label = " ".join(sql.split())[5:90]
+    if lock.locked():
+        # another worker is running this block: say this one waits for it, not that it is stuck
+        busy(f"waiting for a shared block another worker runs: {label}")
     with lock:
         if sql not in _BLOCK_IDS:
-            busy("a shared block: " + " ".join(sql.split())[5:90])
+            busy("a shared block: " + label)
             try:
                 assert_read_only(sql)
                 cur.execute(app_config.apply_sources(sql, _SOURCES))
@@ -1303,7 +1309,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 for qid, text in checks.items():
                     run_one(qid, text)
             else:
-                with ThreadPoolExecutor(max_workers=workers) as pool:
+                with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="worker") as pool:
                     for f in [pool.submit(run_one, q, t) for q, t in checks.items()]:
                         f.result()
         finally:
