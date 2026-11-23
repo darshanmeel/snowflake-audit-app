@@ -45,7 +45,7 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 ### Rule 2: "…" while loading, never interim values
 
 - `ApPanel` shows `…` while `state.phase === "loading"` (`area_pages.tsx:73`). Test: a fetch that never resolves shows `…` (`honesty.test.tsx:51-55`).
-- Tiles show `…` while loading or while the finding is missing (`overview_tile.tsx:236`). Page ledes show `…` while their checks load (`area_ai_storage.tsx:330-334`).
+- Tiles show `…` while loading or while the finding is missing (`overview_tile.tsx:236`). Page ledes show `…` while their checks load (`area_ai_storage.tsx:333-337`).
 - The checks-ran count shows `…` until `/api/meta` answers. It is never worked out from findings (`primitives.tsx:238-250`, `App.tsx:257-265`).
 - Shell: `…` before `/api/status` and before `/api/findings` (`App.tsx:1102-1111`, `1108`). Guide: `…` before `/api/guide` (`guide.tsx:2847-2849`).
 - Partial totals are held back until they are complete. The below-floor waste note stays `null` until every item has settled (`waste_total.tsx:170-185`).
