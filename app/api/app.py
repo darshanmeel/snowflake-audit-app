@@ -287,14 +287,16 @@ def dim_scope(
     warehouse: list[str] = Query(default=[]),
     database: list[str] = Query(default=[]),
     schema: list[str] = Query(default=[]),
+    table: list[str] = Query(default=[]),
 ) -> "app_core_data.DimFilter | None":
-    """The warehouse, database and schema filters (names, repeatable; a schema is DATABASE.SCHEMA)."""
-    return app_core_data.DimFilter.of(warehouse, database, schema)
+    """The warehouse, database, schema and table filters (names, repeatable; a schema is DATABASE.SCHEMA,
+    a table DATABASE.SCHEMA.TABLE)."""
+    return app_core_data.DimFilter.of(warehouse, database, schema, table)
 
 
 def _dims_json(dims: "app_core_data.DimFilter | None") -> dict:
     return {"warehouses": list(dims.warehouses) if dims else [], "databases": list(dims.databases) if dims else [],
-            "schemas": list(dims.schemas) if dims else []}
+            "schemas": list(dims.schemas) if dims else [], "tables": list(dims.tables) if dims else []}
 
 
 # -------------------------------------------------------------------------------------------

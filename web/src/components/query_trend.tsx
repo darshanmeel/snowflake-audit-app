@@ -32,8 +32,8 @@ const HEAT_ROWS = 10;
 const NOISE_PCT = 5;
 
 /** One warehouse's sums for one day; p95 is the day's own (it cannot be added up). */
-interface Sums { queries: number; failed: number; total: number; qOver: number; qProv: number; spillR: number; spillL: number; scanned: number; cacheB: number; p95: number | null }
-const zero = (): Sums => ({ queries: 0, failed: 0, total: 0, qOver: 0, qProv: 0, spillR: 0, spillL: 0, scanned: 0, cacheB: 0, p95: null });
+interface Sums { queries: number; failed: number; total: number; qOver: number; qProv: number; comp: number; blocked: number; spillR: number; spillL: number; scanned: number; cacheB: number; p95: number | null }
+const zero = (): Sums => ({ queries: 0, failed: 0, total: 0, qOver: 0, qProv: 0, comp: 0, blocked: 0, spillR: 0, spillL: 0, scanned: 0, cacheB: 0, p95: null });
 
 type Unit = "count" | "dur" | "sec" | "bytes" | "pct";
 // dir: 1 = a rise is bad, -1 = a rise is good, 0 = neither.
@@ -50,6 +50,8 @@ const MEASURES: Measure[] = [
   { key: "total", label: "Total time", unit: "dur", dir: 1, what: "Elapsed time of all queries added up.", val: sumOf("total") },
   { key: "qover", label: "Queued overload", unit: "dur", dir: 1, what: "Time queries waited because the warehouse was full. More clusters or a split workload cut it.", val: sumOf("qOver") },
   { key: "qprov", label: "Queued provisioning", unit: "dur", dir: 1, what: "Time queries waited for the warehouse to resume or resize.", val: sumOf("qProv") },
+  { key: "comp", label: "Compile time", unit: "dur", dir: 1, what: "Time spent compiling statements; high on complex views or many small queries.", val: sumOf("comp") },
+  { key: "blocked", label: "Blocked on locks", unit: "dur", dir: 1, what: "Time statements waited for another transaction's lock, often DML on the same table.", val: sumOf("blocked") },
   { key: "spillr", label: "Remote spill", unit: "bytes", dir: 1, what: "Data written to remote storage when memory and local disk ran out; the slowest kind of spill.", val: sumOf("spillR") },
   { key: "spilll", label: "Local spill", unit: "bytes", dir: 1, what: "Data written to the warehouse's local disk when memory ran out.", val: sumOf("spillL") },
   { key: "cache", label: "Cache %", unit: "pct", dir: -1, what: "Share of scanned bytes read from the warehouse cache; it drops after the warehouse suspends.",
@@ -88,15 +90,20 @@ export function QTrend(p: ApPageProps) {
   const s = useFindingAgg(f ? QID : null, p.filters.window, p.filters.accountIds, GROUP, "sum", "queries",
     { also: ALSO, pick: ["warehouse_name"] }) as FetchState;
   // One row per group, so the sum is the day's own p95.
-  const sP95 = useFindingAgg(f ? QID : null, p.filters.window, p.filters.accountIds, GROUP, "sum", "p95_elapsed_s") as FetchState;
+  // Compile and blocked time ride along on the p95 call; an older export without them reads 0.
+  const sP95 = useFindingAgg(f ? QID : null, p.filters.window, p.filters.accountIds, GROUP, "sum", "p95_elapsed_s", { also: ["compilation_s", "blocked_s"] }) as FetchState;
   const note = aggNote(s, p.meta, p.filters.window, !!f) || aggNote(sP95, p.meta, p.filters.window, !!f);
   const m = MEASURES.find((x) => x.key === mKey && !(x.dayOnly && grain === "month")) || MEASURES[0];
 
   const whs = React.useMemo((): Wh[] | null => {
     if (note || !s.data || !sP95.data) return null;
     const p95 = new Map<string, number>();
+    const waits = new Map<string, Row>();
     (sP95.data.groups || []).forEach((g: Row) => {
-      if (g.key && g.key[1] != null && g.key[2] != null && g.value != null) p95.set(`${g.key[0] ?? ""}|${g.key[1]}|${String(g.key[2]).slice(0, 10)}`, Number(g.value));
+      if (!g.key || g.key[1] == null || g.key[2] == null) return;
+      const k = `${g.key[0] ?? ""}|${g.key[1]}|${String(g.key[2]).slice(0, 10)}`;
+      if (g.value != null) p95.set(k, Number(g.value));
+      if (g.also) waits.set(k, g.also);
     });
     const out = new Map<string, Wh>();
     (s.data.groups || []).forEach((g: Row) => {
@@ -114,6 +121,8 @@ export function QTrend(p: ApPageProps) {
       const q = numOrZero(g.value), scanned = numOrZero(a.bytes_scanned);
       c.queries += q; c.failed += numOrZero(a.failed_queries); c.total += numOrZero(a.total_elapsed_s);
       c.qOver += numOrZero(a.queued_overload_s); c.qProv += numOrZero(a.queued_provisioning_s);
+      const wt = waits.get(`${key}|${day}`) || {};
+      c.comp += numOrZero(wt.compilation_s); c.blocked += numOrZero(wt.blocked_s);
       c.spillR += numOrZero(a.bytes_spilled_remote); c.spillL += numOrZero(a.bytes_spilled_local);
       c.scanned += scanned; c.cacheB += (scanned * numOrZero(a.cache_scan_pct)) / 100;
       // a day with no queries has no p95, not a p95 of 0

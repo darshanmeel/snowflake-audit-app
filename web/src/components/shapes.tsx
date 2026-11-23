@@ -123,7 +123,9 @@ export function shapeName(hash: string | null | undefined, info: ShapeInfo | nul
   const h8 = h ? `#${h.slice(0, 8)}` : "";
   const r = row || {};
   const type = typeWord((info && info.query_type) || r.query_type || r.statement_type);
-  const tag = (info && info.main_query_tag) || r.main_query_tag;
+  // A tag names the shape only when most of its runs carry it, not one stray tagged run.
+  const tagged = info && info.main_query_tag && Number((info as Row).tagged_runs || 0) * 2 >= Number(info.runs || 0);
+  const tag = (tagged ? info!.main_query_tag : null) || (!info ? r.main_query_tag : null);
   if (tag) return { name: tagName(String(tag)), sub: `${type} ${h8} · named from its query tag`, source: "tag", kind: "shape", id: h };
   const task = (info && info.task_full_name) || r.task_full_name;
   if (task) return { name: `Task · ${task}`, sub: `${type} ${h8} · named from the task that runs it`, source: "task", kind: "shape", id: h };

@@ -11,8 +11,8 @@ export const HOSTED: boolean = !!(window as unknown as { APP_HOSTED?: boolean })
 
 type Params = Record<string, any>;
 type AccountIds = string[] | null | undefined;
-type DimKey = "warehouse" | "database" | "schema";
-type DimFilter = { warehouse: string[]; database: string[]; schema: string[]; [dim: string]: string[] };
+type DimKey = "warehouse" | "database" | "schema" | "table";
+type DimFilter = { warehouse: string[]; database: string[]; schema: string[]; table: string[]; [dim: string]: string[] };
 
 
 export function qs(params?: Params | null) {
@@ -120,8 +120,8 @@ export function _ownerParams() {
 // The warehouse, database and schema filters (contract 11.5): module-level like the two above, read from
 // the hash on load ("wh", "db", "sch", "|"-separated so a name with a comma survives). A warehouse or
 // database is its name, a schema is DATABASE.SCHEMA. filters.tsx's pickers write them.
-export const DIM_PARAM: Record<DimKey, string> = { warehouse: "wh", database: "db", schema: "sch" };
-export let _dimFilter: DimFilter = { warehouse: [], database: [], schema: [] };
+export const DIM_PARAM: Record<DimKey, string> = { warehouse: "wh", database: "db", schema: "sch", table: "tbl" };
+export let _dimFilter: DimFilter = { warehouse: [], database: [], schema: [], table: [] };
 try {
   const hp = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
   (Object.keys(DIM_PARAM) as DimKey[]).forEach((dim) => {
@@ -135,7 +135,7 @@ export function dimFilter() {
 }
 
 export function setDimFilter(next: Partial<Record<DimKey, string[] | null>> | null | undefined) {
-  const clean: DimFilter = { warehouse: [], database: [], schema: [] };
+  const clean: DimFilter = { warehouse: [], database: [], schema: [], table: [] };
   (Object.keys(clean) as DimKey[]).forEach((dim) => { clean[dim] = ((next && next[dim]) || []).filter(Boolean); });
   _dimFilter = clean;
   try {
@@ -147,7 +147,7 @@ export function setDimFilter(next: Partial<Record<DimKey, string[] | null>> | nu
 }
 
 export function dimFilterKey() {
-  return JSON.stringify([_dimFilter.warehouse, _dimFilter.database, _dimFilter.schema]);
+  return JSON.stringify([_dimFilter.warehouse, _dimFilter.database, _dimFilter.schema, _dimFilter.table]);
 }
 
 export function _dimParams() {
@@ -155,6 +155,7 @@ export function _dimParams() {
   if (_dimFilter.warehouse.length) out.warehouse = _dimFilter.warehouse;
   if (_dimFilter.database.length) out.database = _dimFilter.database;
   if (_dimFilter.schema.length) out.schema = _dimFilter.schema;
+  if (_dimFilter.table.length) out.table = _dimFilter.table;
   return out;
 }
 

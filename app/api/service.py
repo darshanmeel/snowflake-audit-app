@@ -321,7 +321,7 @@ def load_outcome(
     # One read for the whole call: _not_exported_reason and window_coverage() below share it.
     exported_coverage = app_core_data.exported_window_coverage()
     scope: dict = {"has_account_id": None, "tag": None, "owner_applied": None,
-                   "warehouse_applied": None, "database_applied": None, "schema_applied": None}
+                   "warehouse_applied": None, "database_applied": None, "schema_applied": None, "table_applied": None}
 
     # "not_built" is deliberately NOT treated as bad here: it only means the run results have no
     # entry for this check. If the table really is absent, count_finding below raises
@@ -391,6 +391,7 @@ def load_outcome(
     scope["warehouse_applied"] = applied.get("warehouse")
     scope["database_applied"] = applied.get("database")
     scope["schema_applied"] = applied.get("schema")
+    scope["table_applied"] = applied.get("table")
 
     if result.rows_total == 0:
         # Only the status scope matched nothing: the check ran and flagged nothing, no user filter.

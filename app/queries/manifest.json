@@ -1189,6 +1189,60 @@
       "sql_url": "app/queries/checks/sf_wh_resume_churn.sql"
     },
     {
+      "query_id": "sf_wh_run_intervals",
+      "title": "When each warehouse ran: every start and stop in the window",
+      "domain": "compute",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "warehouses",
+        "columns": [
+          "warehouse_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (or USAGE_VIEWER)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 500000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one run of one warehouse: started_at is its resume, stopped_at the suspend that ended it, minutes the time between. started_by and stopped_by are the event reasons (auto-resume, a person's resume, auto-suspend, a person's suspend, a resource monitor). A run still going at the end of the window has stopped_at NULL and still_running TRUE; one that started before the window shows from its first stop with started_at NULL. Clusters of a multi-cluster warehouse are not split out.",
+      "healthy": "n/a - inventory: the timeline behind sf_wh_starts_resumes, never a finding by itself.",
+      "investigate_if": "n/a - inventory. Many short runs mean something wakes the warehouse often; one long run through the night means something kept it awake.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_wh_starts_resumes",
+          "if": ""
+        },
+        {
+          "query_id": "sf_wh_idle_minutes",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_wh_run_intervals.sql"
+    },
+    {
       "query_id": "sf_wh_snowpark_optimized_fit",
       "title": "Snowpark-optimized warehouses that run plain SQL",
       "domain": "compute",
@@ -9928,6 +9982,67 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_use_object_activity.sql"
+    },
+    {
+      "query_id": "sf_use_related_tables",
+      "title": "Tables read together in the same query, and how often",
+      "domain": "governance_access",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "max_tables_per_query",
+          "default": 12,
+          "meaning": "tables: a query reading more tables than this adds no pairs, so one wide report query does not make every table look related"
+        },
+        {
+          "name": "top_n",
+          "default": 50,
+          "meaning": "related tables kept per table, most shared queries first"
+        },
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one table and one other table that queries read together in the window (a join, a UNION, a subquery or a view over both). shared_queries counts the queries that read both, users the users who ran them, last_at the newest; share_of_reads is shared_queries over all queries that read table_fqn. Each pair is listed from both sides, so the profile of either table shows it. Reads through a view count as reads of the tables under it.",
+      "healthy": "n/a - inventory: which tables are used together, never a finding by itself.",
+      "investigate_if": "n/a - inventory. Tables always read together are candidates for one clustering plan, or a join that could be precomputed when the pair is read often.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_use_table_columns",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_use_related_tables.sql"
     },
     {
       "query_id": "sf_use_streamlit_access",

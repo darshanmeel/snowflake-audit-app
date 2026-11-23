@@ -79,24 +79,60 @@ def search(q: str = Query(min_length=2, max_length=200), window: int = Query(def
     return {"q": q, "matches": out[:LIMIT], "more": max(0, len(out) - LIMIT)}
 
 
+# The checks whose rows the profile page draws; every other check sends only its summary.
+ROW_IDS = {
+    "sf_use_table_activity", "sf_use_last_active", "sf_use_object_activity", "sf_storage_unread_table_writes",
+    "sf_storage_table_compute_cost", "sf_use_table_procedures", "sf_use_table_readers", "sf_use_table_daily",
+    "sf_use_table_columns", "sf_use_top_query_shapes", "sf_use_related_tables", "sf_lin_declared_links",
+    "sf_lin_copied_links", "sf_lin_table_flows", "sf_query_shape_names", "query_top_by_cost", "sf_query_shape_daily",
+}
+
+
 @router.get("/api/profile/checks")
-def checks(match: list[str] = Query(default=[]), window: int = Query(default=30), limit: int = Query(default=20, ge=1, le=200)) -> dict:
+def checks(match: list[str] = Query(default=[]), window: int = Query(default=30), limit: int = Query(default=20, ge=1, le=500)) -> dict:
+    """Every check with rows for the object. Money, status counts and the worst object come from the same
+    summary as GET /api/findings (flagged rows, floors, the discount), so the $ agrees with every page."""
     pairs = [tuple(m.split(":", 1)) for m in match if ":" in m]
     cols = {c for c, _ in pairs}
-    have = app_core_data.finding_columns_batch([s.query_id for s in registry.load_registry()])
+    specs = {s.query_id: s for s in registry.load_registry()}
+    have = app_core_data.finding_columns_batch(list(specs))
+    ids = sorted(q for q, names in have.items() if cols & set(names))
+    wins = {q: service.window_for(specs[q], window) for q in ids}
+    summary = app_core_data.finding_window_counts([(q, wins[q]) for q in ids], match=pairs) if ids else {}
     discount = app_core_data.discount_info(app_config.load_settings()["discount_pct"])["effective"]
     out = []
-    for qid, names in sorted(have.items()):
-        if not cols & set(names):
+    for qid in ids:
+        sm = summary.get(qid) or {}
+        if not sm.get("rows_total"):
             continue
-        try:
-            o = service.load_outcome(qid, window, limit=limit, match=pairs)
-        except Exception:  # noqa: BLE001 -- one unreadable check never hides the others
-            continue
-        if o.outcome != service.OUTCOME_OK_ROWS:
-            continue
-        df = app_identity.mask_dataframe(app_pricing.apply(o.df, discount))
-        head = service.substitute_header_params(o.spec, o.window_days)
-        out.append({"query_id": qid, "title": o.spec.title, "actions": head.get("actions"), "rows_total": o.rows_total,
-                    "window_days": o.window_days, "rows": service.records(df, service.classify_columns(list(df.columns), discount))})
+        rows: list = []
+        if qid in ROW_IDS:
+            try:
+                o = service.load_outcome(qid, window, limit=limit, match=pairs)
+                if o.outcome == service.OUTCOME_OK_ROWS:
+                    df = app_identity.mask_dataframe(app_pricing.apply(o.df, discount))
+                    rows = service.records(df, service.classify_columns(list(df.columns), discount))
+            except Exception:  # noqa: BLE001 -- one unreadable check never hides the others
+                rows = []
+        head = service.substitute_header_params(specs[qid], wins[qid])
+        out.append({"query_id": qid, "title": specs[qid].title, "actions": head.get("actions"), "window_days": wins[qid],
+                    "rows_total": sm.get("rows_total"), "status_counts": sm.get("status_counts"), "money": sm.get("money"),
+                    "affected": sm.get("affected"), "rows": rows})
     return {"match": [list(p) for p in pairs], "checks": out}
+
+
+@router.get("/api/profile/tables")
+def tables() -> dict:
+    """Every table the export names, for the Table filter: from table activity, else last active."""
+    con = app_core_data._connect()
+    try:
+        names: set[str] = set()
+        for sql in ("SELECT DISTINCT table_fqn FROM findings.f_sf_use_table_activity WHERE row_level = 'table'",
+                    "SELECT DISTINCT object_fqn FROM findings.f_sf_use_last_active WHERE lower(object_kind) = 'table'"):
+            try:
+                names.update(r[0] for r in con.execute(sql).fetchall() if r[0])
+            except duckdb.Error:
+                pass
+    finally:
+        con.close()
+    return {"tables": sorted(names)[:100000]}

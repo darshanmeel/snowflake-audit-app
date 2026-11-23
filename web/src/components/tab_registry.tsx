@@ -176,7 +176,7 @@ export const WAREHOUSE_SUBTABS: SubtabDef[] = [
   {
     key: "load", label: "Load & scaling",
     ids: ["sf_wh_starts_resumes", "sf_wh_load_utilization", "sf_wh_multicluster_scaling", "sf_wh_mixed_workload_contention", "sf_wh_query_acceleration_eligible", "sf_wh_query_acceleration_spend", "sf_wh_adaptive_attribution"],
-    refIds: ["sf_wh_state_daily", "sf_wh_spend_monthly"],
+    refIds: ["sf_wh_state_daily", "sf_wh_spend_monthly", "sf_wh_run_intervals"],
   },
 ];
 
@@ -403,7 +403,7 @@ export const ACTIVITY_SUBTABS: SubtabDef[] = [
   { key: "databases", label: "Databases", ids: ["sf_use_database_activity"], refIds: [] },
   // Reads the schema rows of sf_use_database_activity, homed on Databases.
   { key: "schemas", label: "Schemas", ids: [], refIds: [] },
-  { key: "tables", label: "Tables", ids: ["sf_use_table_activity", "sf_use_table_daily", "sf_use_table_heaviest", "sf_use_table_perf_daily", "sf_use_table_columns", "sf_use_query_profile", "sf_use_top_query_shapes", "sf_use_table_procedures"], refIds: [] },
+  { key: "tables", label: "Tables", ids: ["sf_use_table_activity", "sf_use_table_daily", "sf_use_table_heaviest", "sf_use_table_perf_daily", "sf_use_table_columns", "sf_use_query_profile", "sf_use_top_query_shapes", "sf_use_table_procedures", "sf_use_related_tables"], refIds: [] },
   { key: "lastactive", label: "Last active", ids: ["sf_use_last_active"], refIds: [] },
   { key: "users", label: "Users & roles", ids: ["sf_use_user_activity", "sf_use_user_data_io", "sf_use_table_readers"], refIds: ["sf_use_query_profile", "sf_use_top_query_shapes"] },
   { key: "objects", label: "Stages & other objects", ids: ["sf_use_object_activity", "sf_lin_unused_views"], refIds: ["sf_acct_object_counts"] },

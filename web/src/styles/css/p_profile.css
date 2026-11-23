@@ -79,3 +79,16 @@
 .fx-done { font-size: 12.5px; color: var(--st-ok-ink); }
 .fx-form { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
 .fx-form input { font: inherit; padding: 4px 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); min-height: 32px; }
+/* Warehouses > Load & scaling: when one warehouse ran (wh_timeline.tsx). */
+.wt-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.wt-pick { font-size: 13px; color: var(--text-2); }
+.wt-pick select { font: inherit; padding: 4px 6px; min-height: 32px; max-width: 100%; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); }
+.wt-note { font-size: 12.5px; color: var(--text-3); margin-bottom: 10px; }
+.wt-grid { display: grid; gap: 3px; }
+.wt-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 48px; gap: 8px; align-items: center; font-size: 11.5px; }
+.wt-day, .wt-total { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.wt-total { text-align: right; }
+.wt-track { position: relative; height: 14px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.wt-run { position: absolute; top: 0; bottom: 0; background: var(--c1); opacity: .8; }
+.wt-run.live { background: var(--c2); }
+.wt-hours { display: flex; justify-content: space-between; color: var(--text-3); }

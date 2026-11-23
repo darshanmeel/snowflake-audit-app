@@ -369,19 +369,20 @@ def _no_account_clause(col_names) -> str | None:
 
 @dataclass(frozen=True)
 class DimFilter:
-    """The warehouse, database and schema filters. Warehouse and database are names (a trailing
-    "(id)" is ignored); a schema is "DATABASE.SCHEMA" (or a bare name)."""
+    """The warehouse, database, schema and table filters. Warehouse and database are names (a trailing
+    "(id)" is ignored); a schema is "DATABASE.SCHEMA" (or a bare name); a table is "DATABASE.SCHEMA.TABLE"."""
     warehouses: tuple = ()
     databases: tuple = ()
     schemas: tuple = ()
+    tables: tuple = ()
 
     def __bool__(self) -> bool:
-        return bool(self.warehouses or self.databases or self.schemas)
+        return bool(self.warehouses or self.databases or self.schemas or self.tables)
 
     @classmethod
-    def of(cls, warehouses=None, databases=None, schemas=None) -> "DimFilter | None":
+    def of(cls, warehouses=None, databases=None, schemas=None, tables=None) -> "DimFilter | None":
         clean = lambda values: tuple(dict.fromkeys(v.strip() for v in (values or []) if v and v.strip()))  # noqa: E731
-        out = cls(clean(warehouses), clean(databases), clean(schemas))
+        out = cls(clean(warehouses), clean(databases), clean(schemas), clean(tables))
         return out if out else None
 
 
@@ -389,6 +390,20 @@ class DimFilter:
 _WAREHOUSE_COLUMNS = ("warehouse_name", "warehouse", "main_warehouse_name", "query_warehouse")
 _DATABASE_COLUMNS = ("database_name", "table_catalog", "view_catalog")
 _SCHEMA_COLUMNS = ("schema_name", "table_schema", "view_schema")
+# A table is named by a full-name column, else by database, schema and table name together.
+_TABLE_FQN_COLUMNS = ("table_fqn", "lineage_fqn", "object_fqn")
+_TABLE_NAME_COLUMNS = ("table_name", "object_name")
+
+
+def _table_sql(cols) -> str | None:
+    """The lower-case DATABASE.SCHEMA.TABLE a check's row names, or None when it names no table."""
+    fqn = _first(cols, _TABLE_FQN_COLUMNS)
+    if fqn:
+        return f'lower(CAST("{fqn}" AS VARCHAR))'
+    db, sch, tbl = _first(cols, _DATABASE_COLUMNS), _first(cols, _SCHEMA_COLUMNS), _first(cols, _TABLE_NAME_COLUMNS)
+    if db and sch and tbl:
+        return f"lower(CAST(\"{db}\" AS VARCHAR) || '.' || CAST(\"{sch}\" AS VARCHAR) || '.' || CAST(\"{tbl}\" AS VARCHAR))"
+    return None
 _STRIP_ID = r"'\s*\([^)]*\)\s*$'"
 
 
@@ -408,7 +423,7 @@ def _first(col_names, candidates) -> str | None:
 def dim_applicability(col_names, dims: "DimFilter | None") -> dict:
     """{"warehouse", "database", "schema"}: True when the check has a column the filter can use, False
     when it was asked for and the check has none (it stays unfiltered and says so), None when not asked."""
-    out: dict = {"warehouse": None, "database": None, "schema": None}
+    out: dict = {"warehouse": None, "database": None, "schema": None, "table": None}
     if not dims:
         return out
     cols = set(col_names or [])
@@ -418,6 +433,8 @@ def dim_applicability(col_names, dims: "DimFilter | None") -> dict:
         out["database"] = bool(_first(cols, _DATABASE_COLUMNS) or "schema_fqn" in cols)
     if dims.schemas:
         out["schema"] = bool(_first(cols, _SCHEMA_COLUMNS) or "schema_fqn" in cols)
+    if dims.tables:
+        out["table"] = _table_sql(cols) is not None
     return out
 
 
@@ -476,6 +493,11 @@ def _dim_clauses(col_names, dims: "DimFilter | None") -> tuple[list[str], list]:
                 params.extend(bare)
         if parts:
             clauses.append("(" + " OR ".join(parts) + ")")
+    if dims.tables:
+        expr = _table_sql(cols)
+        if expr:
+            clauses.append(f"{expr} IN ({', '.join('?' for _ in dims.tables)})")
+            params.extend(v.strip().lower() for v in dims.tables)
     return clauses, params
 
 
@@ -965,6 +987,7 @@ def finding_window_counts(
     tag_filter: "app_core_tags.TagFilter | app_core_tags.TagFilterSet | None" = None,
     owner: str | None = None,
     dims: "DimFilter | None" = None,
+    match: "list[tuple[str, str]] | None" = None,
 ) -> dict[str, dict]:
     """Bulk twin of count_finding, for a LIST of (query_id, window_days) pairs, opening exactly
     ONE read-only connection for the whole batch instead of one per pair.
@@ -1091,7 +1114,7 @@ def finding_window_counts(
                 window_days, account_ids, env, None, has_account_id, has_tag, attributes,
                 tag_filter=effective_tag_filter, table_sql=filtered_table, col_names=col_names,
                 domain=specs_by_id[query_id].domain, query_id=query_id, con=con, owner=owner,
-                tag_prefiltered=spend_table is not None, dims=dims,
+                tag_prefiltered=spend_table is not None, dims=dims, match=match,
             )
             # No filter at all: the load-time summary already holds these counts.
             unfiltered = raw_counts is not None and spend_table is None and where_sql == "window_days = ?"
@@ -1251,10 +1274,12 @@ def finding_window_counts(
                         mon = f'TRY_CAST("{mcol}" AS DOUBLE)' if mcol else "NULL"
                         id_col = entity["columns"][0] if len(entity["columns"]) > 1 else None
                         id_sql = f'CAST("{id_col}" AS VARCHAR)' if id_col else "NULL"
+                        # One object, all its flagged rows summed: the same grouping the opened check lists.
+                        alt = ' AND NOT COALESCE("is_alt_basis", FALSE)' if "is_alt_basis" in col_names else ""
                         w = con.execute(
-                            f'SELECT CAST("{name_col}" AS VARCHAR), {id_sql}, {mon} FROM {filtered_table} '
-                            f"WHERE {where_sql} AND {is_flagged} AND {ent_sql} "
-                            f"ORDER BY {mon + ' DESC NULLS LAST, ' if mcol else ''}(({status_col}) = 'CRITICAL') DESC LIMIT 1",
+                            f'SELECT CAST("{name_col}" AS VARCHAR) AS nm, {id_sql} AS oid, SUM({mon}) AS usd FROM {filtered_table} '
+                            f"WHERE {where_sql} AND {is_flagged} AND {ent_sql}{alt} GROUP BY 1, 2 "
+                            f"ORDER BY {'3 DESC NULLS LAST, ' if mcol else ''}MAX(CASE WHEN ({status_col}) = 'CRITICAL' THEN 1 ELSE 0 END) DESC, 1 LIMIT 1",
                             params,
                         ).fetchone()
                         if w and w[0] is not None:

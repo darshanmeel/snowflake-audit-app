@@ -794,7 +794,8 @@ export function AreaPage({
       <PageIntro
         overline={pageEyebrow(role, title, meta, filters.window, snapshot)}
         title={title}
-        scope={scopeText}
+        // The money basis takes the scope line's place, so a page says which money it shows once.
+        scope={AREA_BASIS[areaKey] || scopeText}
         guideTab={areaKey}
         // A Content reports its own richer verdict via setVerdict/onVerdict (contentVerdict), or
         // renders it inline itself (page-intro-verdict) and leaves this null -- either way this
@@ -802,7 +803,6 @@ export function AreaPage({
         // shows "Nothing is placed on this screen yet." above content that is very much there.
         verdict={contentVerdict != null ? contentVerdict : (Content ? null : genericVerdict(ownedFindings))}
       />
-      {AREA_BASIS[areaKey] && <div className="page-basis">{AREA_BASIS[areaKey]}</div>}
       {!summaryOnly && subtabs.length > 1 && (
         <SubTabs
           tabs={subtabRows} active={active ? active.key : null} onChange={onSelect}

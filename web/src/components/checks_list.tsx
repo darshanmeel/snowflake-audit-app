@@ -139,7 +139,8 @@ function WorstLine({ f }: { f: Finding }) {
   const nm = kind ? resolveName(kind, null, w.name) : null;
   // Names as plain text: "WH_ETL (1001)", a shape by its name, else the value itself.
   const text = col && PROFILE_COLS[col] === "shape" ? shapeNameOf(String(w.name)).name
-    : nm && String(nm) !== String(w.name) ? `${nm} (${w.name})` : String(w.name);
+    : w.id != null && String(w.id) !== String(w.name) ? `${w.name} (${w.id})`
+      : nm && String(nm) !== String(w.name) ? `${nm} (${w.name})` : String(w.name);
   return (
     <span className="cx-ck-worst">
       {"worst "}{text}

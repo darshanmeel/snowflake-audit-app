@@ -4,6 +4,7 @@
 // the storage of never-used schemas, which sf_use_database_activity carries.
 // Registered into AREA_CHART_PAGES by area_pages.tsx.
 import React from "react";
+import { Api } from "../api";
 import { ApActivityAccessLog } from "./access_log_page";
 import { fmtDayShort, fmtDuration, fmtInt, fmtMoney } from "../format";
 import { coveredDays } from "../range_store";
@@ -602,7 +603,7 @@ export function ApActivityTables(p: ApPageProps) {
               const days = coveredDays(p.filters.window);
               return (
                 <div className="act-one">
-                  <div className="chart-note-oneline"><b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>{` · owner ${r.table_owner || "–"} · created ${dayYear(r.created, p)} · `}<button type="button" className="pf-link" onClick={() => openProfile(p.goTo, "table", focus)}>Full profile →</button></div>
+                  <div className="chart-note-oneline"><b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>{` · owner ${r.table_owner || "–"} · created ${dayYear(r.created, p)} · `}<button type="button" className="pf-link" onClick={() => openProfile(p.goTo, "table", focus)}>Full profile →</button>{" · "}<button type="button" className="pf-link" title="Set the Table filter, so every page and check shows only this table" onClick={() => Api.setDimFilter({ ...Api.dimFilter(), table: [String(focus)] })}>Filter every page to it</button></div>
                   <SummaryTileRow compact>
                     <SummaryTile label="Reads" value={fmtInt(numOrZero(r.read_queries))}
                       base={`${plural(numOrZero(r.readers), "reader")} · ${last(r.last_read_at)}`} />

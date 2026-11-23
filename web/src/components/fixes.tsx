@@ -54,7 +54,8 @@ export function MarkDone({ finding, asOf }: { finding: Finding; asOf?: string | 
     setErr(null);
     send("POST", "/api/fixes", {
       check_id: finding.query_id, title: getCheckLabel(finding.query_id, finding.title).title, object, object_column: finding.affected ? finding.affected.column : null,
-      usd: w && w.usd != null ? w.usd : finding.money ? finding.money.usd : null, kind: finding.money ? finding.money.kind : null, done_on: on, note,
+      // Only the object's own $: the check's total would overstate what one fix is worth.
+      usd: w && w.usd != null ? w.usd : null, kind: finding.money ? finding.money.kind : null, done_on: on, note,
     }).then(() => setForm(false)).catch((e: Error) => setErr(e.message));
   };
   return (

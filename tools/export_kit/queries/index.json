@@ -5486,6 +5486,21 @@
    },
    "needs_enterprise": false
   },
+  "sf_use_related_tables": {
+   "domain": "governance_access",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY"
+   ],
+   "params": {
+    "max_tables_per_query": 12,
+    "top_n": 50,
+    "row_cap": 1000000
+   },
+   "needs_enterprise": true
+  },
   "sf_use_streamlit_access": {
    "domain": "governance_access",
    "tier": "deep",
@@ -6138,6 +6153,19 @@
    },
    "needs_enterprise": false
   },
+  "sf_wh_run_intervals": {
+   "domain": "compute",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY"
+   ],
+   "params": {
+    "row_cap": 500000
+   },
+   "needs_enterprise": false
+  },
   "sf_wh_snowpark_optimized_fit": {
    "domain": "compute",
    "tier": "standard",
@@ -6282,5 +6310,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "649cf5bf9018da6795e75a22e5d310e6e7f7160dde3c07455817d37ba2aca825"
+ "queries_sha256": "4588e8c2f4aae4e804c885b096143482847e6653de426f14d878c087bd50795b"
 }

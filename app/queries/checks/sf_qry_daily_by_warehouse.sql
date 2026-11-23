@@ -22,6 +22,7 @@
 -- actions: n/a - reference feed, nothing to act on
 -- next: query_queuing_waits
 -- caveats: only statements that ran on a warehouse, the same scope as the queue-wait check, so query counts agree.
+--   compilation_s is time spent compiling, blocked_s time waiting on another transaction's lock, both summed.
 --   Days are UTC (DATE of start_time). p95_elapsed_s is approximate (APPROX_PERCENTILE). QUERY_HISTORY lags up
 --   to 45 minutes and keeps 365 days, so the last day can be partial. warehouse_name is the latest name
 --   the warehouse had in the window. Rows run busiest warehouse first, so a row cap drops whole quiet ones.
@@ -32,6 +33,8 @@ WITH q AS (
          COALESCE(total_elapsed_time, 0) / 1000 AS elapsed_s,
          COALESCE(queued_overload_time, 0) / 1000 AS q_over_s,
          COALESCE(queued_provisioning_time, 0) / 1000 AS q_prov_s,
+         COALESCE(compilation_time, 0) / 1000 AS compile_s,
+         COALESCE(transaction_blocked_time, 0) / 1000 AS blocked_s,
          COALESCE(bytes_spilled_to_local_storage, 0) AS spill_local,
          COALESCE(bytes_spilled_to_remote_storage, 0) AS spill_remote,
          COALESCE(bytes_scanned, 0) AS scanned,
@@ -61,6 +64,8 @@ d AS (
          APPROX_PERCENTILE(elapsed_s, 0.95) AS p95_elapsed_s,
          SUM(q_over_s) AS queued_overload_s,
          SUM(q_prov_s) AS queued_provisioning_s,
+         SUM(compile_s) AS compilation_s,
+         SUM(blocked_s) AS blocked_s,
          SUM(spill_local) AS bytes_spilled_local,
          SUM(spill_remote) AS bytes_spilled_remote,
          COUNT_IF(spill_remote > 0) AS queries_spilling_remote,
@@ -78,6 +83,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, g.usage_date,
        d.avg_elapsed_s, d.p95_elapsed_s,
        COALESCE(d.queued_overload_s, 0) AS queued_overload_s,
        COALESCE(d.queued_provisioning_s, 0) AS queued_provisioning_s,
+       COALESCE(d.compilation_s, 0) AS compilation_s,
+       COALESCE(d.blocked_s, 0) AS blocked_s,
        COALESCE(d.bytes_spilled_local, 0) AS bytes_spilled_local,
        COALESCE(d.bytes_spilled_remote, 0) AS bytes_spilled_remote,
        COALESCE(d.queries_spilling_remote, 0) AS queries_spilling_remote,

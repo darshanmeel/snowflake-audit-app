@@ -68,6 +68,7 @@ flowchart TD
 | `profile.tsx` | Object profile (tab `profile`, hash `pk`/`pid`): search, then one table, object, query shape or query tag from `/api/profile/checks`; `openProfile`, `ProfileLink`, `PROFILE_COLS` (columns whose value opens a profile, used by the rows sheet) | `web/src/components/profile.tsx` |
 | `shapes.tsx` | Query-shape names: `useShapeNames` loads `sf_query_shape_names` + `sf_query_shape_objects` once per window; `shapeName` picks tag, task, table, then a description; `ShapeLabel` shows the hash in grey | `web/src/components/shapes.tsx` |
 | `check_inline.tsx` | A check opened under its row in `ChecksList`: in short, worst flagged objects (under $50 folded into one line), fixes cheapest first, how to read, All rows / Run in Snowflake / CSV / Mark done | `web/src/components/check_inline.tsx` |
+| `wh_timeline.tsx` | Warehouses › Load & scaling "When it ran": one warehouse's runs (`sf_wh_run_intervals`, fetched with `match=warehouse_id:<id>`) as 14 day rows of UTC hour bars | `web/src/components/wh_timeline.tsx` |
 | `fixes.tsx` | Fixes marked done (`/api/fixes`): `MarkDone`, `FixesToTrack` on Cost › Before & after; hidden when hosted | `web/src/components/fixes.tsx` |
 | `drawer.tsx` | `DrawerBus` (one open drawer, mirrored to `open=`), `CheckDrawer` | `web/src/components/drawer.tsx:28-57`, `87` |
 | `run_in_snowflake.tsx` | Run in Snowflake: button on each sub-tab (`AreaPage`, all its check ids) and each check drawer; a side panel with a how-to, the query picker, where the window ends (export, today, a picked day plus days back; the page's window unless days back is picked, and a snapshot check's own look-back), Copy and the SQL (the two ALTER SESSION statements, then SHOW steps, then the query) | `web/src/components/run_in_snowflake.tsx:30-150` |
@@ -122,7 +123,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 | `attr_<key>` | account attribute filters | `HashState.setGroup` `App.tsx:986-992` | `App.tsx:713-716` |
 | `tags` | tag filter, JSON `[[key,display,values,(1=all)]]` | `App.tsx:994-998` | `App.tsx:717-721` |
 | `owner` | owner filter text | `App.tsx:901` | `App.tsx:832`, `821-822` |
-| `wh`, `db`, `sch` | warehouse/database/schema filter, `|`-separated | `setDimFilter` `api.ts:136-146` | `api.ts:124-130` |
+| `wh`, `db`, `sch`, `tbl` | warehouse/database/schema/table filter, `|`-separated | `setDimFilter` `api.ts:136-146` | `api.ts:124-130` |
 | `open`, `ocol`, `oval`, `olabel` | open drawer check and row filter | `DrawerBus` `drawer.tsx:32-53` | `drawer.tsx:34-40` |
 | `task` | open task panel | `names.tsx:132` | `names.tsx:136` |
 | `explore`, `to`, `open` | Access explorer start (read once at module load) | links | `area_access_explorer.tsx:27-33` |

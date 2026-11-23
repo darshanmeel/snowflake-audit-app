@@ -4,7 +4,7 @@
 // the page reads the inventory checks into a header, cards and blocks, and lists the rest as checks it trips.
 import React from "react";
 import { getJson } from "../api";
-import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtDayShort, fmtInt, fmtMoney, fmtMoneyOf } from "../format";
 import { HashState } from "./hash_state";
 import { PageIntro, StatusPill } from "./primitives";
 import { SummaryTile, SummaryTileRow } from "./overview_tile";
@@ -19,7 +19,9 @@ import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 
 export type ProfileKind = "table" | "object" | "shape" | "tag";
 interface Target { kind: ProfileKind; id: string }
-interface CheckRows { query_id: string; title: string; actions?: string[] | null; rows_total: number; window_days: number; rows: Row[] }
+// Each check's summary for the object, as GET /api/findings computes it; rows only for the checks the page draws.
+interface CheckRows { query_id: string; title: string; actions?: string[] | null; rows_total: number; window_days: number; rows: Row[];
+  status_counts?: Record<string, number> | null; money?: Row | null; affected?: Row | null }
 
 // The open profile lives in the hash (pk, pid), so a profile link can be shared.
 function readTarget(): Target | null {
@@ -89,15 +91,7 @@ export function fixesOf(actions: (string | null | undefined)[]): { tag: string; 
   return out.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true))).sort((a, b) => order.indexOf(a.tag) - order.indexOf(b.tag));
 }
 
-/** The $ of a check's rows in its money column (net of discount when the row carries one). */
-function rowsMoney(f: Finding | null | undefined, rows: Row[]): number | null {
-  const col = f && f.money && f.money.column;
-  if (!col || f!.money!.unit === "currency") return null;
-  const vals = rows.filter((r) => !r.is_total_row).map((r) => (r[`${col}_disc`] != null ? r[`${col}_disc`] : r[col]));
-  return vals.some((v) => v != null && Number.isFinite(Number(v))) ? vals.reduce((s, v) => s + num(v), 0) : null;
-}
 const KIND_WORD: Record<string, string> = { waste: "Possible waste", saving: "Possible saving", saving_month: "Saving / month", spend: "Spend", spend_month: "Storage / month", change: "Change", context: "Context" };
-const worst = (rows: Row[]) => (rows.some((r) => r.status === "CRITICAL") ? "critical" : rows.some((r) => r.status === "WARN") ? "warn" : rows.some((r) => r.status === "NOT_ASSESSED") ? "not_assessed" : "ok");
 
 // ── blocks ──────────────────────────────────────────────────────────────────────────────────────
 function Block({ title, sub, ids, days, span, children, more }: { title: string; sub?: React.ReactNode; ids?: string[]; days?: number; span?: boolean; children: React.ReactNode; more?: React.ReactNode }) {
@@ -267,11 +261,12 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
   }
   // Every check with rows for it, flagged first, then by $: the ones the blocks above read are listed too.
   const checks = Object.values(B).map((c) => {
-    const f = findingsById[c.query_id];
-    const rows = c.rows.filter((x) => !x.is_total_row);
-    const usd = rowsMoney(f, rows);
-    return { c, f, rows, sev: worst(rows), usd, kind: f && f.money ? String(f.money.kind || "") : "" };
-  }).filter((x) => x.rows.length);
+    const sc = c.status_counts || {};
+    const sev = sc.CRITICAL ? "critical" : sc.WARN ? "warn" : sc.NOT_ASSESSED ? "not_assessed" : "ok";
+    const m = c.money;
+    const usd = m && m.usd != null && !m.reason && !m.mixed_currency ? Number(m.usd) : null;
+    return { c, m, sev, usd, kind: m ? String(m.kind || "") : "" };
+  }).filter((x) => x.c.rows_total > 0);
   const rank: Record<string, number> = { critical: 0, warn: 1, not_assessed: 2, ok: 3 };
   checks.sort((a, b) => rank[a.sev] - rank[b.sev] || (b.usd || 0) - (a.usd || 0));
   const flagged = checks.filter((x) => x.sev === "critical" || x.sev === "warn");
@@ -305,7 +300,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
                     <button type="button" className="pf-link" onClick={() => goTo({ ...(home || { tab: "findings", subtab: null }), focusQueryId: x.c.query_id })}>
                       {getCheckLabel(x.c.query_id, x.c.title).title} →</button>,
                     fmtInt(x.c.rows_total),
-                    x.usd != null ? <span>{money(x.usd)} <span className="pf-kind">{KIND_WORD[x.kind] || x.kind}</span></span> : <span className="muted">Not priced</span>,
+                    x.usd != null ? <span>{x.m && x.m.unit === "currency" ? fmtMoneyOf(x.m as any, x.usd, 0) : money(x.usd)} <span className="pf-kind">{KIND_WORD[x.kind] || x.kind}</span></span> : <span className="muted">{x.m ? "Not priced" : "–"}</span>,
                   ],
                 };
               })} />
@@ -397,7 +392,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const onTable = procs.filter((r) => String(r.table_fqn).toUpperCase() === t.id.toUpperCase());
   const readers = rowsOf("sf_use_table_readers");
   const people = Array.from(new Set(readers.map((r) => String(r.user_name))));
-  const flaggedN = Object.values(B).filter((c) => c.rows.some((r) => r.status === "CRITICAL" || r.status === "WARN")).length;
+  const flaggedN = Object.values(B).filter((c) => !!(c.status_counts && (c.status_counts.CRITICAL || c.status_counts.WARN))).length;
 
   const lede = (
     <>
@@ -420,6 +415,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
 
   const daily = rowsOf("sf_use_table_daily").slice().sort((a, b) => String(a.usage_date).localeCompare(String(b.usage_date)));
   const cols = rowsOf("sf_use_table_columns");
+  const related = rowsOf("sf_use_related_tables").filter((r) => String(r.table_fqn).toUpperCase() === t.id.toUpperCase());
   const qshapes = rowsOf("sf_use_top_query_shapes").filter((r) => r.row_level === "table" || r.table_fqn);
   const byUser = new Map<string, { reads: number; writes: number; roles: Set<string>; last: string }>();
   readers.forEach((r) => {
@@ -460,6 +456,13 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
           <Block title="How it is queried" sub="Columns in WHERE and JOIN, by queries · how well each prunes" ids={["sf_use_table_columns"]} days={days}>
             <Bars aria="Columns by queries" rows={cols.map((r) => ({ key: `${r.column_name}|${r.access_type}`, label: <span className="mono">{String(r.column_name)}</span>, value: num(r.queries),
               text: `${fmtInt(num(r.queries))} queries`, sub: `${String(r.access_type || "").toLowerCase().replace(/_/g, " ")}${r.prune_pct != null ? ` · prunes ${Math.round(num(r.prune_pct))}%` : ""}` })).sort((a, b) => b.value - a.value)} />
+          </Block>
+        )}
+        {related.length > 0 && (
+          <Block title="Read together with" sub="Other tables the same queries read: joins, unions, subqueries (deep)" ids={["sf_use_related_tables"]} days={days}>
+            <Bars aria="Related tables" rows={related.map((r) => ({ key: String(r.related_fqn), label: String(r.related_fqn), value: num(r.shared_queries),
+              text: `${fmtInt(num(r.shared_queries))} queries`, sub: `${r.share_of_reads != null ? `${Math.round(num(r.share_of_reads) * 100)}% of its reads · ` : ""}${plural(num(r.users), "user")} · last ${day(r.last_at)}`,
+              onClick: () => open("table", String(r.related_fqn)) })).sort((a, b) => b.value - a.value)} />
           </Block>
         )}
         {qshapes.length > 0 && (
@@ -509,7 +512,7 @@ function shapeParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, day
   const usd = info && info.est_usd_list != null ? num((info as Row).est_usd_list_disc ?? info.est_usd_list) : top ? num(top.est_cost_usd_list_disc ?? top.est_cost_usd_list) : null;
   const runs = num((info && info.runs) ?? (top && top.runs));
   const share = top && top.share_of_warehouse_cost != null ? num(top.share_of_warehouse_cost) : null;
-  const flagged = Object.values(B).filter((c) => c.rows.some((r) => r.status === "CRITICAL" || r.status === "WARN"));
+  const flagged = Object.values(B).filter((c) => !!(c.status_counts && (c.status_counts.CRITICAL || c.status_counts.WARN)));
   const lede = (
     <>
       {`${n.name} ran ${plural(runs, "time")} in the last ${days} days`}

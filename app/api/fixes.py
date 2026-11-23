@@ -24,10 +24,16 @@ def _path():
     return app_config._config_dir() / "fixes.local.json"
 
 
-def _read() -> list[dict]:
+def _read(strict: bool = False) -> list[dict]:
+    """The fixes; a missing file is none. A file that will not parse reads empty for a list, but a write
+    refuses it (strict) so it is never overwritten and lost."""
     try:
         return json.loads(_path().read_text(encoding="utf-8")).get("fixes", [])
+    except FileNotFoundError:
+        return []
     except (OSError, ValueError):
+        if strict:
+            raise HTTPException(409, f"{_path().name} could not be read; fix or move it, then try again")
         return []
 
 
@@ -53,13 +59,13 @@ def add_fix(body: dict = Body(...)) -> dict:
         raise HTTPException(422, "done_on must be a date, YYYY-MM-DD")
     fix = {k: body.get(k) for k in FIELDS}
     fix.update({"id": uuid.uuid4().hex[:10], "done_on": done.isoformat(), "note": str(body.get("note") or "")[:500]})
-    _write(_read() + [fix])
+    _write(_read(strict=True) + [fix])
     return fix
 
 
 @router.delete("/api/fixes/{fix_id}")
 def delete_fix(fix_id: str) -> dict:
-    fixes = _read()
+    fixes = _read(strict=True)
     left = [f for f in fixes if f.get("id") != fix_id]
     if len(left) == len(fixes):
         raise HTTPException(404, "no such fix")

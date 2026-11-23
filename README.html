@@ -60,7 +60,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 <h1>See where every Snowflake credit goes, and what to fix first.</h1>
 <p class="lead">One export reads your account's own usage views. A local app turns them into the bill, the waste, the failures and the risks, priced at your rate, with the object to change and the fix next to each finding.</p>
 <div class="chips">
-  <span class="chip"><b>313</b> checks</span>
+  <span class="chip"><b>315</b> checks</span>
   <span class="chip"><b>Read-only</b>: SELECT and SHOW, nothing else</span>
   <span class="chip"><b>Local</b>: your data never leaves your laptop</span>
   <span class="chip"><b>Zero config</b>: any Snowflake account</span>
@@ -82,7 +82,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 
 <h2 id="how">How it works</h2>
 <div class="steps">
-  <div class="step"><h3>Export</h3><p>A read-only role runs 313 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
+  <div class="step"><h3>Export</h3><p>A read-only role runs 315 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
   <div class="step"><h3>Load</h3><p>The results load into a local DuckDB file. Nothing is sent anywhere. A zip of the export can be moved to another machine and loaded there.</p></div>
   <div class="step"><h3>Explore</h3><p>Open the app in a browser. Start on Overview, then Fix these first, then drill into any area, warehouse, task, table or user.</p></div>
 </div>

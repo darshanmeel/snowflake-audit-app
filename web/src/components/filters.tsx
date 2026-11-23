@@ -9,7 +9,7 @@
 // The component is self-contained: it takes the account rows, the populated-key list, the caller's
 // own {key: Set(values)} selection and an onChange(key, nextSet) callback.
 import React from "react";
-import { Api } from "../api";
+import { Api, getJson } from "../api";
 import { fmtInt } from "../format";
 import { usePopoverClose } from "./tag_picker";
 import { Badge } from "./primitives";
@@ -236,6 +236,8 @@ export function useDimFilterKey() {
 
 // One searchable multi-select over {value, label} options. A selected value the list no longer has
 // (another account, an older link) stays listed so it can be cleared.
+// A long list (thousands of tables) lists this many matches, so the popup stays quick.
+const MAX_SHOWN = 300;
 export function DimPicker({ label, options, selected, onChange, loadState, emptyText, foot }: {
   label: string; options: DimOption[]; selected: string[]; onChange: (next: string[]) => void;
   loadState: string; emptyText: React.ReactNode; foot?: React.ReactNode;
@@ -261,10 +263,11 @@ export function DimPicker({ label, options, selected, onChange, loadState, empty
           <input className="ws-search" autoFocus placeholder={`Search ${label.toLowerCase()}...`} value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="ws-actions"><button onClick={() => onChange([])}>All</button></div>
           <div className="ws-list">
+            {shown.length > MAX_SHOWN && <div className="ws-empty">{`${fmtInt(shown.length)} match: type more of the name.`}</div>}
             {loadState === "loading" && <div className="ws-empty">…</div>}
             {loadState === "error" && <div className="ws-empty">{emptyText}</div>}
             {loadState === "ready" && shown.length === 0 && <div className="ws-empty">{q ? `No ${label.toLowerCase()} matches "${q}".` : emptyText}</div>}
-            {shown.map((o) => (
+            {shown.slice(0, MAX_SHOWN).map((o) => (
               <label key={o.value} className="ws-row" title={o.title || o.label}>
                 <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
                 <span className="ws-name">{o.label}</span>
@@ -311,7 +314,14 @@ export function DimFilters({ accountIds }: { accountIds: string[] | null | undef
       .catch(() => { if (live) setDbs({ state: "error", list: [] }); });
     return () => { live = false; };
   }, []);
-  const set = (dim: "warehouse" | "database" | "schema") => (vals: string[]) => Api.setDimFilter({ ...Api.dimFilter(), [dim]: vals });
+  const [tbls, setTbls] = React.useState<{ state: string; list: string[] }>({ state: "loading", list: [] });
+  React.useEffect(() => {
+    let live = true;
+    getJson("/api/profile/tables").then((d: any) => { if (live) setTbls({ state: "ready", list: d.tables || [] }); })
+      .catch(() => { if (live) setTbls({ state: "error", list: [] }); });
+    return () => { live = false; };
+  }, []);
+  const set = (dim: "warehouse" | "database" | "schema" | "table") => (vals: string[]) => Api.setDimFilter({ ...Api.dimFilter(), [dim]: vals });
   const dbOptions = dbs.list.map((d) => ({ value: d.database_name, label: d.label || d.database_name }));
   // Schemas of the chosen databases, or of every database when none is chosen.
   const chosen = new Set(cur.database.map((x) => x.toUpperCase()));
@@ -320,6 +330,12 @@ export function DimFilters({ accountIds }: { accountIds: string[] | null | undef
     if (chosen.size && !chosen.has(String(d.database_name).toUpperCase())) return;
     (d.schemas || []).forEach((sc: Row) => schemaOptions.push({ value: sc.fqn, label: sc.fqn }));
   });
+  // Tables of the chosen schemas or databases, or every table when none is chosen.
+  const schemaSet = new Set(cur.schema.map((x) => x.toUpperCase()));
+  const tableOptions: DimOption[] = tbls.list.filter((t) => {
+    const p = t.toUpperCase().split(".");
+    return (!chosen.size || chosen.has(p[0])) && (!schemaSet.size || schemaSet.has(`${p[0]}.${p[1]}`));
+  }).map((t) => ({ value: t, label: t }));
   return (
     <React.Fragment>
       <DimPicker label="Warehouse" options={wh.list} selected={cur.warehouse} onChange={set("warehouse")} loadState={wh.state}
@@ -328,6 +344,8 @@ export function DimFilters({ accountIds }: { accountIds: string[] | null | undef
         emptyText="No databases in this export." foot={`${fmtInt(dbOptions.length)} databases`} />
       <DimPicker label="Schema" options={schemaOptions} selected={cur.schema} onChange={set("schema")} loadState={dbs.state}
         emptyText="No schemas in this export." foot={`${fmtInt(schemaOptions.length)} schemas`} />
+      <DimPicker label="Table" options={tableOptions} selected={cur.table || []} onChange={set("table")} loadState={tbls.state}
+        emptyText="No tables in this export." foot={`${fmtInt(tableOptions.length)} tables`} />
     </React.Fragment>
   );
 }
@@ -336,12 +354,12 @@ export function DimFilters({ accountIds }: { accountIds: string[] | null | undef
 // finding row's dim_applied, or a finding response's scope.{warehouse,database,schema}_applied.
 export function dimNotApplied(dimApplied: DimApplied) {
   const out: string[] = [];
-  ["warehouse", "database", "schema"].forEach((d) => { if (dimApplied && dimApplied[d] === false) out.push(d); });
+  ["warehouse", "database", "schema", "table"].forEach((d) => { if (dimApplied && dimApplied[d] === false) out.push(d); });
   return out;
 }
 export function dimAppliedFromScope(scope: Row | null | undefined): DimApplied {
   if (!scope) return null;
-  return { warehouse: scope.warehouse_applied, database: scope.database_applied, schema: scope.schema_applied };
+  return { warehouse: scope.warehouse_applied, database: scope.database_applied, schema: scope.schema_applied, table: scope.table_applied };
 }
 export function DimNotAppliedChip({ dimApplied }: { dimApplied: DimApplied }) {
   const off = dimNotApplied(dimApplied);

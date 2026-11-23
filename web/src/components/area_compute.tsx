@@ -35,6 +35,7 @@ import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
 import { coveredDays } from "../range_store";
 import { shapeNameOf, useShapeNames } from "./shapes";
+import { WhTimeline } from "./wh_timeline";
 
 // ═══════════════════════ shared plumbing ═══════════════════════
 
@@ -2200,6 +2201,6 @@ export function WarehouseHealth(p: ApPageProps) {
 }
 
 export const COMPUTE_PAGES: Record<string, Record<string, (p: ApPageProps) => React.JSX.Element>> = {
-  warehouses: { idle: WhIdle, sizing: WhSizing, load: WhLoad },
+  warehouses: { idle: WhIdle, sizing: WhSizing, load: (p: ApPageProps) => <><WhLoad {...p} /><WhTimeline {...p} /></> },
   queries: { heavy: QHeavy, efficiency: QEfficiency, failures: QFailures, waiting: QWaiting, team: QTeam, trend: QTrend },
 };
