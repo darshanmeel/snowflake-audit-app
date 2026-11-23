@@ -26,8 +26,8 @@ flowchart TD
 | Command | What it does | Default days | Source |
 |---|---|---|---|
 | `python start.py` | venv + .env + sign-in check + export + load + app | 7 | start.py:4-13, 54 |
-| `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 135-155; tools/export_results.py:1538 |
-| `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1535-1565 |
+| `python tools/first_run.py` | export + load (no venv, no prompt, no app) | export's own default, 30 | tools/first_run.py:4-13, 135-155; tools/export_results.py:1544 |
+| `python tools/export_results.py --out DIR` | export only | 30 | tools/export_results.py:1541-1571 |
 | `python tools/load_results.py [DIR or .zip]` | load only (newest export if none given) | – | tools/load_results.py:718-813 |
 | `python -m app.api` | start FastAPI on 127.0.0.1:8000 | – | app/api/__main__.py:27-35 |
 
@@ -78,18 +78,18 @@ flowchart LR
 - Without `IMPORTED PRIVILEGES`, the four database roles open 258 of 307 checks (278 with an org role); the 10 task checks need `TASK_VERSIONS` which none of the four opens (README.md:219-220, 288, 293).
 - No bulk `MONITOR` on warehouses or resource monitors exists; grant per object (README.md:320-323).
 - Check a role before a run: `USE ROLE AUDIT_ROLE; USE WAREHOUSE AUDIT_WH; SELECT COUNT(*) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY;` (README.md:188-194).
-- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:451-461; tools/export_results.py:1594-1618).
-  - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1608-1613).
+- Dry run, nothing exported: `python tools/export_results.py --out <folder outside the repo> --windows 7 --validate` → `validate.md`; exit 1 only on a real SQL error (README.md:451-461; tools/export_results.py:1600-1624).
+  - Expected line: `validated N statements: A ok, B not readable by this role or account, C SQL errors`, then one GRANT line per cause (tools/export_results.py:1614-1619).
 
 ## 4. Export
 
 - `first_run.py` makes `<data dir>/results/<UTC stamp>` such as `results/20260929T101500Z` (tools/first_run.py:122-129; app/core/datasource.py:45-49).
 - Data dir: `AUDIT_DATA_DIR`, else Windows `%LOCALAPPDATA%\snowflake-audit`, macOS `~/Library/Application Support/snowflake-audit`, Linux `$XDG_DATA_HOME` or `~/.local/share/snowflake-audit` (app/core/datasource.py:16-33; README.md:603-609).
-- An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:1080-1081, 1417; app/core/datasource.py:36-38).
+- An `--out` inside the repo is refused: exit 2 "is inside the repository; choose a folder outside it" (tools/export_results.py:1086-1087, 1423; app/core/datasource.py:36-38).
 - Every statement must be one `SELECT`/`WITH`/`SHOW` or it is refused (tools/export_results.py:280-285).
-- Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 300 default (5 minutes; `--statement-timeout SECONDS` on the export, `--timeout-minutes` on start.py and first_run.py) (tools/export_results.py:61, 319-320, 1550).
-- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:446; tools/export_results.py:1568-1577), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1641-1648).
-- Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1635-1649); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 225-230).
+- Session: `TIMEZONE=UTC`, `QUERY_TAG` from settings `query_source`, `STATEMENT_TIMEOUT_IN_SECONDS` 300 default (5 minutes; `--statement-timeout SECONDS` on the export, `--timeout-minutes` on start.py and first_run.py) (tools/export_results.py:61, 319-320, 1556).
+- Expected output: one line per check, `[12/307] check_id: ok, 34 rows, 1.2s` (README.md:446; tools/export_results.py:1574-1583), then `wrote <folder>: N empty, N ok, ...` and `next: python tools/load_results.py <folder> --db PATH` (tools/export_results.py:1647-1654).
+- Exit codes: 2 config error, 1 connection error, 0 ok (tools/export_results.py:1641-1655); `first_run.py` passes the first failing step's code on, 130 = interrupted (tools/first_run.py:21-22, 225-230).
 - Prices: CLI flag → `RATE_SHEET_DAILY` → 90-day `USAGE_IN_CURRENCY_DAILY` rate → `config/settings.yml` 3.00 / 2.00 (README.md:503-511).
   - Example: `python tools/first_run.py --credit-price 3.0 --storage-price 23` (README.md:513-515).
 - Main options: `--windows`, `--deep`, `--all-windows`, `--max-rows` (50,000), `--statement-timeout` (code default 300; README's table still says 900), `--workers` (4), `--only`, `--mask`, `--mask-salt`, `--use-fallbacks`, `--validate` (README.md:467-478).

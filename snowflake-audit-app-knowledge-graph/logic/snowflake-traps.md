@@ -36,10 +36,10 @@ flowchart LR
 | Price joined twice | Yes, by design | `tools/export_results.py:232-248` (price is a pasted literal) |
 | Units added together | Yes | `common/cost_lines.sql:4-9`, `app/core/finding_columns.py:15-55` |
 | Days with zero usage skipped | Partly | `checks/cost_daily_spikes.sql:47-65` (9 checks with a GENERATOR spine) |
-| Two "todays" | Yes in checks; doc gap in `verify/` | `tools/export_results.py:232-241, 929-932` |
+| Two "todays" | Yes in checks; doc gap in `verify/` | `tools/export_results.py:232-241, 935-938` |
 | Cloud services 10% | Yes | `common/sf_cs_billed_ratio.sql:1-12` |
 | Attribution is not a total | Yes | `checks/sf_cost_warehouse_idle_credits_daily.sql:29-66`, `common/sf_chg_query_credits.sql:1-30` |
-| Role visibility | Yes | `tools/export_results.py:718-773, 1200-1272` |
+| Role visibility | Yes | `tools/export_results.py:720-775, 1206-1278` |
 | Fail-safe NULL names | Yes | `common/sf_storage_live_tables.sql:25-28`, `checks/sf_storage_dropped_not_purged.sql:45-73` |
 | POLICY_REFERENCES gaps | Yes | `checks/sf_secx_session_policy_coverage.sql:13-14, 65-79`, `checks/sf_secx_password_policy_posture.sql:6-22` |
 | TABLE_ID / BASE_TABLE_ID | Yes | `checks/sf_storage_search_optimization_value.sql:38-46` |
@@ -49,7 +49,7 @@ flowchart LR
 
 - **Rule:** a $/credit is multiplied in once. It never comes from a join that can repeat rows.
 - **How:**
-  - The export resolves each price once per run, in this order: CLI, `RATE_SHEET_DAILY`, 90-day `USAGE_IN_CURRENCY_DAILY` average, `config/settings.yml` (`tools/export_results.py:522-584`, `STATUS.md:40`).
+  - The export resolves each price once per run, in this order: CLI, `RATE_SHEET_DAILY`, 90-day `USAGE_IN_CURRENCY_DAILY` average, `config/settings.yml` (`tools/export_results.py:522-584`, `STATUS.md:41`).
   - `render` pastes it as a literal (`__CREDIT_PRICE__`, `__AI_CREDIT_PRICE__`, `__STORAGE_PRICE_TB_MONTH__`) (`tools/export_results.py:246-249`). The 96 checks that use `__CREDIT_PRICE__` (grep) never join a price table.
   - OU checks that price per account first reduce the rate to one row per account, then LEFT JOIN it (`checks/sf_org_warehouse_spend_across_accounts.sql:62-77`: `rate` is `GROUP BY account_locator`).
 - **Example** (`tests/test_totals_agree.py:21-55`): on the fake account, `cost_chargeback_by_account.usd_list`, `cost_chargeback_by_service.usd_list`, `cost_period_over_period.est_current_usd_list` and `cost_daily_spikes.est_day_usd_list` must give the same total at 7, 30 and 90 days (`rel=1e-6`). They do because all of them read `common/cost_lines.sql`, which has one rate per line (`common/cost_lines.sql:1-3, 13-16`).
@@ -80,7 +80,7 @@ flowchart LR
 
 - **Rule:** every window ends at one `__AS_OF_DATE__`, which is exclusive.
 - **How:**
-  - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:929-932, 1079`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
+  - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:935-938, 1085`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
   - `render` turns `__AS_OF_DATE__` into `CAST('<as_of>' AS DATE)` (`tools/export_results.py:241`). The window filter is `>= DATEADD(day, -:period_days, __AS_OF_DATE__) AND < __AS_OF_DATE__` (`README.md:54`).
 - **Deliberate uses of "now" in the checks** (inferred safe):
   - `DATEADD(hour, -8, CURRENT_TIMESTAMP())` as the attribution-lag guard, e.g. `checks/sf_cost_warehouse_idle_credits_daily.sql:34-35`.
@@ -113,13 +113,13 @@ flowchart LR
   - The per-query credit include keeps every attributed query with an OUTER join to QUERY_HISTORY, and labels the missing context `(no query history row)` (`common/sf_chg_query_credits.sql:1-30`).
   - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1201-1211`).
   - The INFORMATION_SCHEMA stand-in returns NULL attribution, which reads "not assessed", never idle (`shims/WAREHOUSE_METERING_HISTORY.sql:5-8`).
-  - The export's default cut-off already trails by `LAG_HOURS = 8` when today is excluded (`tools/export_results.py:885-932`).
+  - The export's default cut-off already trails by `LAG_HOURS = 8` when today is excluded (`tools/export_results.py:891-938`).
 - **Example:** an hour with compute 2.0 and attributed 1.5 gives idle 0.5. The same hour on an adaptive warehouse (attributed NULL) gives idle NULL, and the day reads NOT_ASSESSED.
 
 ## 7. SHOW and role-filtered views show only what the role can see
 
-- **Before the run:** `probe_visibility` opens every source with `SELECT 1 ... LIMIT 0`, runs each `pre:` SHOW, and compares the warehouses that billed in the last 30 days with SHOW WAREHOUSES (`tools/export_results.py:718-763`).
-- **Per check** (`tools/export_results.py:1201-1272`):
+- **Before the run:** `probe_visibility` opens every source with `SELECT 1 ... LIMIT 0`, runs each `pre:` SHOW, and compares the warehouses that billed in the last 30 days with SHOW WAREHOUSES (`tools/export_results.py:720-765`).
+- **Per check** (`tools/export_results.py:1207-1278`):
   - edition too low -> `not_assessed`, `edition_too_low`;
   - unreadable with a fallback -> run the INFORMATION_SCHEMA version;
   - unreadable with no fallback -> `not_assessed`, `role_cannot_see`, never "empty".
@@ -128,7 +128,7 @@ flowchart LR
   - `sf_cost_resource_monitor_coverage` emits `monitor_not_visible` (`checks/sf_cost_resource_monitor_coverage.sql:103-105`).
   - 98 checks declare `empty_if: role_cannot_see` (grep; vocabulary at `tools/header_schema.py:53-61`).
 - **Test:** `tests/test_sql_smoke.py:214` (`test_not_assessed_rows_say_why`).
-- **Example:** the role lacks MONITOR on 2 of 10 billing warehouses. The probe records `metered: 10, missing_from_show: 2` (`tools/export_results.py:748-760`), and `sf_cost_resource_monitor_coverage` rows for those warehouses read NOT_ASSESSED.
+- **Example:** the role lacks MONITOR on 2 of 10 billing warehouses. The probe records `metered: 10, missing_from_show: 2` (`tools/export_results.py:750-762`), and `sf_cost_resource_monitor_coverage` rows for those warehouses read NOT_ASSESSED.
 
 ## 8. Fail-safe tables have NULL names and can pass as live
 

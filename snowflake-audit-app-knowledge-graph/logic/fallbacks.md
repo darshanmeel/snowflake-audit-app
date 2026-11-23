@@ -19,10 +19,10 @@ flowchart TD
 
 ## 1. When a fallback runs
 
-- Selected fallbacks: those whose check has an unreadable source, or all with `--use-fallbacks` (tools/export_results.py:1153, 1157-1158).
-- Per check: `(blocked or use_fallbacks) and qid in fallbacks and ctx["info_schema_db"]` (tools/export_results.py:1222).
-- The entry gets `source = information_schema`, `source_reads`, `source_note` (the shim notes plus any lost hours or objects) and the `unreadable` list (tools/export_results.py:1225-1231, 1260-1262).
-- Any fallback error reads `not_assessed` / `role_cannot_see` with "the INFORMATION_SCHEMA fallback failed too", never `empty` (tools/export_results.py:1247-1254).
+- Selected fallbacks: those whose check has an unreadable source, or all with `--use-fallbacks` (tools/export_results.py:1159, 1163-1164).
+- Per check: `(blocked or use_fallbacks) and qid in fallbacks and ctx["info_schema_db"]` (tools/export_results.py:1228).
+- The entry gets `source = information_schema`, `source_reads`, `source_note` (the shim notes plus any lost hours or objects) and the `unreadable` list (tools/export_results.py:1231-1237, 1266-1268).
+- Any fallback error reads `not_assessed` / `role_cannot_see` with "the INFORMATION_SCHEMA fallback failed too", never `empty` (tools/export_results.py:1253-1260).
 - Which database: the session's current one, else the first from `SHOW TERSE DATABASES` that is not `SNOWFLAKE`; none means no fallback (tools/export_shared.py:27-42).
 
 ## 2. Shim stubs: the check's own SQL with views swapped
@@ -51,7 +51,7 @@ flowchart TD
 3. Fill per item `__ITEM__`, `__ITEM_LITERAL__`, `__ITEM_NAME__`, `__ITEM_DB__`, `__ITEM_KIND__` (tools/export_shared.py:201-203).
 4. Run all `show:` statements at once; bodies then read their SHOW with `RESULT_SCAN`, 50 per UNION statement (tools/export_shared.py:103-142, 198-203; tools/export_shared.py:330, 427-428).
 5. Join each shim's parts 100 results per statement until one id is left; a failed join loses the whole shim (tools/export_shared.py:439-450).
-6. A part that fails drops only that object; `shim_gaps` says e.g. "3 of 40 (database) could not be read: ..." and the check's `source_note` repeats it (tools/export_shared.py:467-469; tools/export_results.py:1229-1231).
+6. A part that fails drops only that object; `shim_gaps` says e.g. "3 of 40 (database) could not be read: ..." and the check's `source_note` repeats it (tools/export_shared.py:467-469; tools/export_results.py:1235-1237).
 7. Small results (<= 5,000 rows) are passed as literal `VALUES`, because Snowflake aborts with internal error 300010 when one statement reads table-function rows through a CTE used twice (tools/export_shared.py:218, 237-255; README.md:562-564).
 
 Example (COPY_HISTORY, `each: database`): 3 databases -> 3 `LOAD_HISTORY` statements -> one UNION join -> one result id the COPY checks read; if database 2 fails: note "1 of 3 (database) could not be read" (logic from tools/export_shared.py:387-469; header app/queries/shims/COPY_HISTORY.sql:1-5).
@@ -60,8 +60,8 @@ Example (COPY_HISTORY, `each: database`): 3 databases -> 3 `LOAD_HISTORY` statem
 
 Not to be confused with `tools/gate.py`, the pre-commit check runner (tools/gate.py:1-13).
 
-- **MONITOR USAGE:** the metering/storage table functions return no rows without it, not an error. Tested once: a `DATABASE_STORAGE_USAGE_HISTORY` count over 3 days > 0 (tools/export_shared.py:45-54). Recorded as manifest `monitor_usage` (tools/export_results.py:1362).
-- **MANAGE GRANTS:** SHOW lists only objects the role holds a privilege on. `account_privileges` returns `{"ACCOUNTADMIN"}` if active, adds MANAGE GRANTS for SECURITYADMIN, plus account grants from `SHOW GRANTS ON ACCOUNT` to the session's roles (tools/export_shared.py:57-72). Manifest `manage_grants` (tools/export_results.py:1363).
+- **MONITOR USAGE:** the metering/storage table functions return no rows without it, not an error. Tested once: a `DATABASE_STORAGE_USAGE_HISTORY` count over 3 days > 0 (tools/export_shared.py:45-54). Recorded as manifest `monitor_usage` (tools/export_results.py:1368).
+- **MANAGE GRANTS:** SHOW lists only objects the role holds a privilege on. `account_privileges` returns `{"ACCOUNTADMIN"}` if active, adds MANAGE GRANTS for SECURITYADMIN, plus account grants from `SHOW GRANTS ON ACCOUNT` to the session's roles (tools/export_shared.py:57-72). Manifest `manage_grants` (tools/export_results.py:1369).
 - **APPLY MASKING / ROW ACCESS / PROJECTION / AGGREGATION POLICY:** for policy references (one shim, `needs:` lists all four; see `grep needs: app/queries/shims`).
 - `fallback_blocked(head, ctx)`: any `needs` item missing and not ACCOUNTADMIN -> "role_cannot_see: the INFORMATION_SCHEMA fallback (...) needs ACCOUNTADMIN or the X privilege, and without it returns only part or nothing" (tools/export_shared.py:75-87).
 - Example: role without MONITOR USAGE, check `sf_cost_*` with fallback reading METERING_DAILY_HISTORY shim (`needs: MONITOR USAGE`, app/queries/shims/METERING_DAILY_HISTORY.sql:3) -> fallback header gets `needs: MONITOR USAGE` -> `not_assessed`, never $0.
@@ -77,14 +77,14 @@ Not to be confused with `tools/gate.py`, the pre-commit check runner (tools/gate
 ## 7. Your own copies (`sources:`)
 
 - Settings `sources:` maps a SNOWFLAKE schema or one view to a copy; only plain or double-quoted identifiers pass, because the names are spliced into SQL (app/core/config.py:368-390).
-- `apply_sources` swaps `SNOWFLAKE.<schema>.<view>`: the view's own entry first, then its schema's (app/core/config.py:393-409). Applied in `render`, `run_sql` and the probe (tools/export_results.py:276, 433, 732).
+- `apply_sources` swaps `SNOWFLAKE.<schema>.<view>`: the view's own entry first, then its schema's (app/core/config.py:393-409). Applied in `render`, `run_sql` and the probe (tools/export_results.py:276, 433, 734).
 - Example (tests/test_sources.py:22-30): `{ACCOUNT_USAGE: MY_DB.AU, ACCOUNT_USAGE.QUERY_HISTORY: 'MY_DB.AUDIT."Q H"'}` -> `QUERY_HISTORY` -> `MY_DB.AUDIT."Q H"`, `TABLES` -> `MY_DB.AU.TABLES`, `ORGANIZATION_USAGE.RATE_SHEET_DAILY` unchanged, `QUERY_HISTORY_X` -> `MY_DB.AU.QUERY_HISTORY_X`.
 - Refused (tests/test_sources.py:33-43): schema -> 3-part name, view -> 2-part name, `A.B; DROP TABLE X`, a key with a space, a list.
 - The full export reads it from settings only; the kit takes `--source VIEW=COPY` only (tools/export_kit/run_export.py:1754-1756, 1768). Not yet run live (STATUS.md).
 
 ## 7b. When the fallback itself fails
 
-- A role gap (a `fallback_blocked` reason, or `role_cannot_see`) reads `not_assessed` / `role_cannot_see`; a timeout or SQL fault reads `failed` with `cause` and `error_code` (tools/export_results.py:1247-1259). The kit does the same, adding `is_access_error` (tools/export_kit/run_export.py:1397, 1610).
+- A role gap (a `fallback_blocked` reason, or `role_cannot_see`) reads `not_assessed` / `role_cannot_see`; a timeout or SQL fault reads `failed` with `cause` and `error_code` (tools/export_results.py:1253-1265). The kit does the same, adding `is_access_error` (tools/export_kit/run_export.py:1397, 1610).
 - A skipped shim records why in `ctx["shim_errors"][view]`, so each check that needs it names the missing privilege (tools/export_kit/run_export.py:813).
 - `info_schema_db` prefers a STANDARD-kind database, not a shared or imported one (tools/export_shared.py:27-42, copied into tools/export_kit/run_export.py:456).
 
@@ -94,5 +94,5 @@ Not to be confused with `tools/gate.py`, the pre-commit check runner (tools/gate
 
 ## Issues found
 
-- A shim's `MANAGE GRANTS` or `APPLY ... POLICY` need is not copied into the expanded fallback header; only MONITOR USAGE is (tools/export_results.py:182-183). The shim is still skipped and its reason kept in `shim_errors` (tools/export_shared.py:382-385), so render raises "the INFORMATION_SCHEMA stand-in for X did not run: role_cannot_see: ... needs ACCOUNTADMIN or the X privilege" (tools/export_results.py:268-270) and the check reads `not_assessed` / `role_cannot_see` naming the privilege (tools/export_results.py:1247-1254).
+- A shim's `MANAGE GRANTS` or `APPLY ... POLICY` need is not copied into the expanded fallback header; only MONITOR USAGE is (tools/export_results.py:182-183). The shim is still skipped and its reason kept in `shim_errors` (tools/export_shared.py:382-385), so render raises "the INFORMATION_SCHEMA stand-in for X did not run: role_cannot_see: ... needs ACCOUNTADMIN or the X privilege" (tools/export_results.py:268-270) and the check reads `not_assessed` / `role_cannot_see` naming the privilege (tools/export_results.py:1253-1260).
 - No unit test calls `fallback_blocked`, `run_shims`, `expand_shims` or `run_query_feed` directly (grep over tests/ finds none); coverage comes from tests/test_sql_smoke.py:111-116, tests/test_load_results.py:160 and the live run in STATUS.md.

@@ -1,6 +1,6 @@
 # dims.* — names for ids, and the "of M" count bases
 
-One-line summary: five small tables, one SQL file each in `app/queries/dims/`, run by the export into `dims/<name>.parquet` and loaded as `dims.<name>`; a dim that is missing becomes an empty stub so the app still starts and shows ids instead of names (tools/export_results.py:195-196, 1334-1341; tools/load_results.py:42-58, 601-636).
+One-line summary: five small tables, one SQL file each in `app/queries/dims/`, run by the export into `dims/<name>.parquet` and loaded as `dims.<name>`; a dim that is missing becomes an empty stub so the app still starts and shows ids instead of names (tools/export_results.py:195-196, 1340-1347; tools/load_results.py:42-58, 601-636).
 
 ```mermaid
 flowchart LR

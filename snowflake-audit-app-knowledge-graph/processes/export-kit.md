@@ -55,8 +55,8 @@ sequenceDiagram
 
 | Topic | Full export | Kit | Cite |
 |---|---|---|---|
-| Copies of views | settings `sources:` | `--source` flag | tools/export_results.py:965-977; tools/export_kit/run_export.py:1754-1768 |
-| Sessions | `--workers` (4, or 1 with browser) | one session | tools/export_results.py:1180-1194 |
+| Copies of views | settings `sources:` | `--source` flag | tools/export_results.py:971-983; tools/export_kit/run_export.py:1754-1768 |
+| Sessions | `--workers` (4, or 1 with browser) | one session | tools/export_results.py:1186-1200 |
 | `--validate` | yes | no | tools/make_export_kit.py:117-124 |
 | Zip | no | `<out>.zip` | tools/export_kit/run_export.py:1778-1780 |
 | Ctrl+C | not caught | report still written | tools/export_kit/run_export.py:1601-1607 |
