@@ -83,7 +83,7 @@ All area content calls `GET /api/finding/{query_id}` (via `useFindingData`, `hoo
 
 ## Area tabs and sub-tabs
 
-Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:467-502`) → `AreaSubtabContent` (`tab_area.tsx:399-462`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2128-2208` or `AREA_CHART_PAGES` `area_pages.tsx:100-109`), then `ChecksList` (`primitives.tsx:827`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
+Every row: the sub-tab is registered by `registerAreaContent` (`tab_area.tsx:467-502`) → `AreaSubtabContent` (`tab_area.tsx:399-462`). That renders the page component below (from `COMPUTE_PAGES` `area_compute.tsx:2128-2219` or `AREA_CHART_PAGES` `area_pages.tsx:100-109`), then `ChecksList` (`primitives.tsx:827`). Sub-tab ownership is in `tab_registry.tsx` at the line given. Endpoints: always `GET /api/finding/{id}`. "+agg" means the page also uses `/aggregate`.
 
 | Area (`tab=`) | Sub-tab (`subtab=`) | Registry line | Page component | Extra endpoints |
 |---|---|---|---|---|
