@@ -115,7 +115,9 @@ def checks(match: list[str] = Query(default=[]), window: int = Query(default=30)
             except Exception:  # noqa: BLE001 -- one unreadable check never hides the others
                 rows = []
         head = service.substitute_header_params(specs[qid], wins[qid])
-        out.append({"query_id": qid, "title": specs[qid].title, "actions": head.get("actions"), "window_days": wins[qid],
+        # The column that named the object, so a link can open the check narrowed to it.
+        match_col = next((c for c, _ in pairs if c in have[qid]), None)
+        out.append({"query_id": qid, "title": specs[qid].title, "actions": head.get("actions"), "window_days": wins[qid], "match_col": match_col,
                     "rows_total": sm.get("rows_total"), "status_counts": sm.get("status_counts"), "money": sm.get("money"),
                     "affected": sm.get("affected"), "rows": rows})
     return {"match": [list(p) for p in pairs], "checks": out}

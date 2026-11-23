@@ -3,7 +3,8 @@
 // from any name in the app. One request (/api/profile/checks) brings every check's rows for the object;
 // the page reads the inventory checks into a header, cards and blocks, and lists the rest as checks it trips.
 import React from "react";
-import { getJson } from "../api";
+import { Api, getJson } from "../api";
+import { DrawerBus } from "./drawer";
 import { fmtDayShort, fmtInt, fmtMoney, fmtMoneyOf } from "../format";
 import { HashState } from "./hash_state";
 import { PageIntro, StatusPill } from "./primitives";
@@ -20,7 +21,7 @@ import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 export type ProfileKind = "table" | "object" | "shape" | "tag";
 interface Target { kind: ProfileKind; id: string }
 // Each check's summary for the object, as GET /api/findings computes it; rows only for the checks the page draws.
-interface CheckRows { query_id: string; title: string; actions?: string[] | null; rows_total: number; window_days: number; rows: Row[];
+interface CheckRows { query_id: string; title: string; actions?: string[] | null; rows_total: number; window_days: number; rows: Row[]; match_col?: string | null;
   status_counts?: Record<string, number> | null; money?: Row | null; affected?: Row | null }
 
 // The open profile lives in the hash (pk, pid), so a profile link can be shared.
@@ -267,6 +268,18 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
     const usd = m && m.usd != null && !m.reason && !m.mixed_currency ? Number(m.usd) : null;
     return { c, m, sev, usd, kind: m ? String(m.kind || "") : "" };
   }).filter((x) => x.c.rows_total > 0);
+  // A check opened from here shows this object's rows only: a table sets the Table filter, anything else
+  // opens the check narrowed to the column that named it.
+  const openCheckFor = (c: CheckRows, home: { tab: string; subtab: string | null } | undefined) => {
+    const to = home || { tab: "findings", subtab: null };
+    if (t.kind === "table" && (c.match_col === "table_fqn" || c.match_col === "lineage_fqn" || c.match_col === "object_fqn")) {
+      Api.setDimFilter({ ...Api.dimFilter(), table: [t.id] });
+      goTo({ ...to, focusQueryId: c.query_id });
+      return;
+    }
+    goTo({ ...to, focusQueryId: null });
+    if (c.match_col) setTimeout(() => DrawerBus.open({ id: c.query_id, col: c.match_col, val: t.id, label: name }), 0);
+  };
   const rank: Record<string, number> = { critical: 0, warn: 1, not_assessed: 2, ok: 3 };
   checks.sort((a, b) => rank[a.sev] - rank[b.sev] || (b.usd || 0) - (a.usd || 0));
   const flagged = checks.filter((x) => x.sev === "critical" || x.sev === "warn");
@@ -297,7 +310,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
                   key: x.c.query_id,
                   cells: [
                     <StatusPill kind={x.sev} />,
-                    <button type="button" className="pf-link" onClick={() => goTo({ ...(home || { tab: "findings", subtab: null }), focusQueryId: x.c.query_id })}>
+                    <button type="button" className="pf-link" onClick={() => openCheckFor(x.c, home)}>
                       {getCheckLabel(x.c.query_id, x.c.title).title} →</button>,
                     fmtInt(x.c.rows_total),
                     x.usd != null ? <span>{x.m && x.m.unit === "currency" ? fmtMoneyOf(x.m as any, x.usd, 0) : money(x.usd)} <span className="pf-kind">{KIND_WORD[x.kind] || x.kind}</span></span> : <span className="muted">{x.m ? "Not priced" : "–"}</span>,
