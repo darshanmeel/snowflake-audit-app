@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Role reach fix</title><style>
+:root{--bg:#f3efe6;--surface:#fff;--ink:#1c1b18;--ink2:#4a463e;--mute:#5f5b52;--line:#e5dfd1;--link:#2356a0;--bad:#a8261d;--good:#2f6b4b}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#171614;--surface:#211f1c;--ink:#ece8df;--ink2:#cfc9bc;--mute:#a29d92;--line:#3a3833;--link:#8fb3ec}}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:36px 16px 64px}
+h1,h2{font-family:"Newsreader",Georgia,serif;font-weight:500;line-height:1.2;margin:0} h1{font-size:36px} h2{font-size:24px;margin:40px 0 8px}
+.lead{font-family:Georgia,serif;font-size:19px;margin:12px 0 0;max-width:780px} p,li{color:var(--ink2)}
+.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);margin:12px 0;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:500}
+.n{text-align:right;font-variant-numeric:tabular-nums} .bad{color:var(--bad);font-weight:600} .good{color:var(--good);font-weight:600}
+pre{background:#1e1d1b;color:#ece8df;border-radius:10px;padding:14px 16px;overflow-x:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px} .card h3{margin:0 0 4px;font-size:16px}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font:13px/1.6 ui-monospace,Consolas,monospace;overflow-x:auto;white-space:pre}
+</style></head><body><main>
+<div class="eyebrow">Snowflake audit &middot; deep export &middot; role hierarchy</div>
+<h1>Why the role hierarchy timed out, and the fix</h1>
+<p class="lead">The old query listed every path through the role graph, and paths multiply with each level. The new one keeps one row per pair of roles, so it grows with the number of roles, not the number of routes between them. It gives the same answers.</p>
+
+<h2>What went wrong</h2>
+<p>On a large account the deep export ran the shared role-hierarchy block for over 14 minutes on a Medium warehouse and hit the 15-minute limit. The 19 checks that need it then ran the same walk themselves and timed out too: admin sign-ins, user auth state, role hygiene, sensitive reach and others.</p>
+
+<h2>The old query</h2>
+<p>A recursive walk: start from every role, follow each role-to-role grant one level at a time, and carry the whole route as a text <code>path</code>. Every distinct route is its own row.</p>
+<pre>-- Role hierarchy from live role-to-role grants: every role a role inherits (itself at depth 0), and
+-- every role a user can use through a direct grant. A child role is NAME, its parent GRANTEE_NAME.
+-- The role-to-role grants, read once: a recursive step that reads the view itself re-reads it per level.
+-- A database role is named DATABASE.ROLE, as in the Access Explorer, so it never clashes with an account role.
+sf_sec_role_edges AS (
+  SELECT IFF(granted_on = &#x27;DATABASE_ROLE&#x27; AND NOT CONTAINS(name, &#x27;.&#x27;), table_catalog || &#x27;.&#x27; || name, name) AS child,
+         IFF(granted_to = &#x27;DATABASE_ROLE&#x27; AND NOT CONTAINS(grantee_name, &#x27;.&#x27;),
+             table_catalog || &#x27;.&#x27; || grantee_name, grantee_name) AS parent
+  FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES
+  WHERE granted_on IN (&#x27;ROLE&#x27;, &#x27;DATABASE_ROLE&#x27;) AND granted_to IN (&#x27;ROLE&#x27;, &#x27;ACCOUNT ROLE&#x27;, &#x27;DATABASE_ROLE&#x27;)
+    AND privilege = &#x27;USAGE&#x27; AND deleted_on IS NULL
+),
+sf_sec_role_reach AS (
+  SELECT name AS top_role, name AS role_name, 0 AS depth, CAST(name AS VARCHAR) AS path
+  FROM SNOWFLAKE.ACCOUNT_USAGE.ROLES
+  WHERE deleted_on IS NULL
+  UNION ALL
+  SELECT r.top_role, g.child, r.depth + 1, r.path || &#x27; &gt; &#x27; || g.child
+  FROM sf_sec_role_reach r
+  JOIN sf_sec_role_edges g ON g.parent = r.role_name
+  -- Snowflake forbids cycles; the cap only guards against a malformed history.
+  WHERE r.depth &lt; 20
+),
+sf_sec_user_roles AS (
+  SELECT gu.grantee_name AS user_name, gu.role AS granted_role, r.role_name, r.depth, r.path
+  FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS gu
+  JOIN sf_sec_role_reach r ON r.top_role = gu.role
+  WHERE gu.deleted_on IS NULL
+)
+</pre>
+<p><b>Why it is slow.</b> If role A reaches role Z through 8 different middle roles, it makes 8 rows for (A, Z), and each of those spreads again at the next level. Rows grow with the number of <i>paths</i>, which multiplies per level: on real accounts most roles sit under SYSADMIN and shared access roles are granted through many routes. Each row also carries a growing path string.</p>
+<div class="fig">SYSADMIN -+- ANALYST_1 -+- READ_SALES -+
+          +- ANALYST_2 -+               +- DB_READER    one pair (SYSADMIN, DB_READER)
+          +- ANALYST_3 -+- READ_FIN ----+               old query: 3 x 2 = 6 rows, new query: 1 row</div>
+
+<h2>Measured on test role graphs</h2>
+<p>Run on DuckDB with the same SQL as Snowflake runs. Rows are what each query produces.</p>
+<table>
+<tr><th>Role graph</th><th class="n">Roles</th><th class="n">Grants</th><th class="n">Old query rows</th><th class="n">New query rows</th></tr>
+<tr><td>Layered: every role granted to every role one level up</td><td class="n">42</td><td class="n">265</td><td class="n bad">117,691</td><td class="n good">763</td></tr>
+<tr><td>The same with one more level of 8 roles</td><td class="n">50</td><td class="n">329</td><td class="n bad">941,571</td><td class="n good">1,107</td></tr>
+<tr><td>Random layered graph</td><td class="n">42</td><td class="n">166</td><td class="n bad">18,764</td><td class="n good">664</td></tr>
+<tr><td>Random layered graph</td><td class="n">30</td><td class="n">79</td><td class="n bad">16,849</td><td class="n good">400</td></tr>
+</table>
+<p>One more level of 8 roles multiplied the old query's rows by 8; the new query grew by 344 rows. A real account with hundreds or thousands of roles goes past any timeout on the old query.</p>
+
+<h2>The new query</h2>
+<p>No recursion. It starts from every direct grant (1 hop) and joins the result to itself 5 times: reach in up to 2, 4, 8, 16 and 32 hops, capped at 20 as before. After every join it keeps <b>one row per (role, inherited role)</b>: the shortest depth, the longest depth and one shortest path. Other routes are dropped as soon as they are found, so the rows never exceed the number of role pairs.</p>
+<pre>-- Role hierarchy from live role-to-role grants: every role a role inherits (itself at depth 0), and
+-- every role a user can use through a direct grant. A child role is NAME, its parent GRANTEE_NAME.
+-- A database role is named DATABASE.ROLE, as in the Access Explorer, so it never clashes with an account role.
+-- One row per (role, inherited role), never one per path: a recursive walk lists every path, and on a large
+-- hierarchy (many roles under SYSADMIN, shared access roles) the paths multiply past any timeout. Instead the
+-- reach is squared 5 times (paths of up to 2, 4, 8, 16, 32 roles), each step keeping one row per pair:
+-- depth is the shortest chain, max_depth the longest (both capped at 20), path one shortest chain.
+sf_sec_role_edges AS (
+  SELECT DISTINCT
+         IFF(granted_on = &#x27;DATABASE_ROLE&#x27; AND NOT CONTAINS(name, &#x27;.&#x27;), table_catalog || &#x27;.&#x27; || name, name) AS child,
+         IFF(granted_to = &#x27;DATABASE_ROLE&#x27; AND NOT CONTAINS(grantee_name, &#x27;.&#x27;),
+             table_catalog || &#x27;.&#x27; || grantee_name, grantee_name) AS parent
+  FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES
+  WHERE granted_on IN (&#x27;ROLE&#x27;, &#x27;DATABASE_ROLE&#x27;) AND granted_to IN (&#x27;ROLE&#x27;, &#x27;ACCOUNT ROLE&#x27;, &#x27;DATABASE_ROLE&#x27;)
+    AND privilege = &#x27;USAGE&#x27; AND deleted_on IS NULL
+),
+-- every role at depth 0 and every grant at depth 1; tail is the path after the first role
+sf_sec_role_r0 AS (
+  SELECT name AS top_role, name AS role_name, 0 AS depth, 0 AS max_depth, CAST(&#x27;&#x27; AS VARCHAR) AS tail
+  FROM SNOWFLAKE.ACCOUNT_USAGE.ROLES
+  WHERE deleted_on IS NULL
+  UNION
+  SELECT parent, parent, 0, 0, &#x27;&#x27; FROM sf_sec_role_edges
+  UNION
+  SELECT child, child, 0, 0, &#x27;&#x27; FROM sf_sec_role_edges
+  UNION
+  SELECT parent, child, 1, 1, &#x27; &gt; &#x27; || child FROM sf_sec_role_edges
+),
+sf_sec_role_r1 AS (
+  SELECT a.top_role, b.role_name, a.depth + b.depth AS depth,
+         LEAST(MAX(a.max_depth + b.max_depth) OVER (PARTITION BY a.top_role, b.role_name), 20) AS max_depth,
+         a.tail || b.tail AS tail
+  FROM sf_sec_role_r0 a
+  JOIN sf_sec_role_r0 b ON b.top_role = a.role_name
+  -- Snowflake forbids cycles; the cap only guards against a malformed history.
+  WHERE a.depth + b.depth &lt;= 20
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY a.top_role, b.role_name ORDER BY a.depth + b.depth, a.tail || b.tail) = 1
+),
+sf_sec_role_r2 AS (
+  SELECT a.top_role, b.role_name, a.depth + b.depth AS depth,
+         LEAST(MAX(a.max_depth + b.max_depth) OVER (PARTITION BY a.top_role, b.role_name), 20) AS max_depth,
+         a.tail || b.tail AS tail
+  FROM sf_sec_role_r1 a
+  JOIN sf_sec_role_r1 b ON b.top_role = a.role_name
+  -- Snowflake forbids cycles; the cap only guards against a malformed history.
+  WHERE a.depth + b.depth &lt;= 20
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY a.top_role, b.role_name ORDER BY a.depth + b.depth, a.tail || b.tail) = 1
+),
+sf_sec_role_r3 AS (
+  SELECT a.top_role, b.role_name, a.depth + b.depth AS depth,
+         LEAST(MAX(a.max_depth + b.max_depth) OVER (PARTITION BY a.top_role, b.role_name), 20) AS max_depth,
+         a.tail || b.tail AS tail
+  FROM sf_sec_role_r2 a
+  JOIN sf_sec_role_r2 b ON b.top_role = a.role_name
+  -- Snowflake forbids cycles; the cap only guards against a malformed history.
+  WHERE a.depth + b.depth &lt;= 20
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY a.top_role, b.role_name ORDER BY a.depth + b.depth, a.tail || b.tail) = 1
+),
+sf_sec_role_r4 AS (
+  SELECT a.top_role, b.role_name, a.depth + b.depth AS depth,
+         LEAST(MAX(a.max_depth + b.max_depth) OVER (PARTITION BY a.top_role, b.role_name), 20) AS max_depth,
+         a.tail || b.tail AS tail
+  FROM sf_sec_role_r3 a
+  JOIN sf_sec_role_r3 b ON b.top_role = a.role_name
+  -- Snowflake forbids cycles; the cap only guards against a malformed history.
+  WHERE a.depth + b.depth &lt;= 20
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY a.top_role, b.role_name ORDER BY a.depth + b.depth, a.tail || b.tail) = 1
+),
+sf_sec_role_r5 AS (
+  SELECT a.top_role, b.role_name, a.depth + b.depth AS depth,
+         LEAST(MAX(a.max_depth + b.max_depth) OVER (PARTITION BY a.top_role, b.role_name), 20) AS max_depth,
+         a.tail || b.tail AS tail
+  FROM sf_sec_role_r4 a
+  JOIN sf_sec_role_r4 b ON b.top_role = a.role_name
+  -- Snowflake forbids cycles; the cap only guards against a malformed history.
+  WHERE a.depth + b.depth &lt;= 20
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY a.top_role, b.role_name ORDER BY a.depth + b.depth, a.tail || b.tail) = 1
+),
+sf_sec_role_reach AS (
+  SELECT r.top_role, r.role_name, r.depth, r.max_depth, r.top_role || r.tail AS path
+  FROM sf_sec_role_r5 r
+  WHERE r.top_role IN (SELECT name FROM SNOWFLAKE.ACCOUNT_USAGE.ROLES WHERE deleted_on IS NULL)
+),
+sf_sec_user_roles AS (
+  SELECT gu.grantee_name AS user_name, gu.role AS granted_role, r.role_name, r.depth, r.path
+  FROM SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS gu
+  JOIN sf_sec_role_reach r ON r.top_role = gu.role
+  WHERE gu.deleted_on IS NULL
+)
+</pre>
+<p>It still runs once per export as a shared block; every check reads its result back instead of recomputing it. The 9 admin and sign-in checks now use the separate, small walk up from the 5 admin roles only, which already finished on the large account.</p>
+
+<h2>What it keeps, and does it miss anything</h2>
+<div class="cards">
+<div class="card"><h3>Every role a role inherits</h3><p>The same (role, inherited role) pairs, and the same roles each user can use. Checked against the old query and an independent Python walk on 4 test graphs: identical.</p></div>
+<div class="card"><h3>Shortest and longest depth</h3><p><code>depth</code> is the shortest chain, as before. The new <code>max_depth</code> is the longest chain, which role hygiene reads (it used to take the max over all path rows). Identical to the old values on every test graph.</p></div>
+<div class="card"><h3>A path to show</h3><p><code>path</code> is now one shortest chain per pair. Before, a check could pick any of many paths. Every path kept is a real chain from the role to the inherited role, and the shortest one.</p></div>
+<div class="card"><h3>What is no longer there</h3><p>The full list of every route between two roles. No check counted or listed all routes: they read which roles are reachable, the depths and one example path. So no check result changes, except that an example path is now a shortest one.</p></div>
+</div>
+<p>On the fake demo accounts, all 19 affected checks and the 4 standard admin checks give the same rows and statuses before and after.</p>
+
+<h2>Still to confirm</h2>
+<ul>
+<li>The speed on Snowflake itself. Each step joins its result to itself; this is fast when Snowflake computes that step once, which is expected but not yet seen on a live account. The next <code>--rerun --deep</code> shows it, and the per-worker status lines name any check that still runs long.</li>
+<li>If it is still slow, the next step is what the Access Explorer does: read the grant list once (thousands of rows) and compute the reach on the laptop, in seconds.</li>
+</ul>
+</main></body></html>
