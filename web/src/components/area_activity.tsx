@@ -560,7 +560,8 @@ export function ApActivityTables(p: ApPageProps) {
         <Slot c={th} title="Heaviest tables" subtitle="Most query time, partitions read, full scans or spill in the window · select one for its days">
           {(rows) => {
             const [, word, val, rankCol, text] = HEAVY_BY.find((x) => x[0] === heavyBy) || HEAVY_BY[0];
-            const items: CxRankItem[] = rows.filter((r) => inDb(r.table_fqn) && r[rankCol] != null && val(r) > 0)
+            // A picked table narrows the list to itself; "Show all" goes back to the filters.
+            const items: CxRankItem[] = rows.filter((r) => inDb(r.table_fqn) && (!focus || String(r.table_fqn) === focus) && r[rankCol] != null && val(r) > 0)
               .sort((a, b) => numOrZero(a[rankCol]) - numOrZero(b[rankCol])).map((r) => ({
                 key: String(r.table_fqn), label: <CxObjName full={String(r.table_fqn)} id={r.table_id} />, value: val(r),
                 strong: text(r), rest: `${plural(numOrZero(r.queries), "query", "queries")} · ${fmtDuration(r.avg_exec_s)} each`,
@@ -571,8 +572,10 @@ export function ApActivityTables(p: ApPageProps) {
                 <div className="cx-seg" role="group" aria-label="Heaviest by">
                   {HEAVY_BY.map(([k, w]) => <button key={k} type="button" className={heavyBy === k ? "on" : ""} aria-pressed={heavyBy === k} onClick={() => setHeavyBy(k)}>{w}</button>)}
                 </div>
+                {focus && <div className="chart-note-oneline">{`Only ${focus} · `}<button type="button" className="flat-pick" onClick={() => setFocus(null)}>Show all</button></div>}
                 {items.length ? <div className="cx-block"><RankedAbove key={heavyBy} items={items} noun="tables" ariaLabel={`Heaviest tables by ${word}`} />
                   <div className="cx-foot">{HEAVY_FOOT[heavyBy]}</div></div>
+                  : focus ? okNote(`${focus} is not among the heaviest by ${word.toLowerCase()} in the window.`)
                   : okNote(db ? `No table in ${db} is among the heaviest by ${word.toLowerCase()} in the window.`
                     : heavyBy === "full" ? "No query read most of a large table in the window." : heavyBy === "spill" ? "No query that read these tables spilled in the window." : "No query read a table in the window.")}
               </div>
@@ -582,28 +585,36 @@ export function ApActivityTables(p: ApPageProps) {
       </>
       {focus && (
         <div id="act-table-one">
-          <Slot c={ta} title={`This table: ${focus}`} subtitle="Reads, writes and DDL in the window, who did them and when last, and what it costs · from the tables the export listed">
+          <Slot c={ta} title={`This table: ${focus}`} subtitle="In the window">
             {(_rows, c) => {
               const r = (c.allRows || []).find((x) => x.row_level === "table" && String(x.table_fqn) === focus);
               if (!r) return okNote("Not among the tables this export listed (the most active and the largest), so its activity is not in it.");
-              const line = (label: string, n: any, who: any, last: any) => `${label}: ${fmtInt(numOrZero(n))}${numOrZero(who) ? ` by ${plural(numOrZero(who), label === "Reads" ? "reader" : "writer")}` : ""}${last ? `, last ${lastDay(last)}` : ""}`;
+              // Cost: storage a month at the export's price; writing compute from the unread-writes check when it has the table.
+              const price = c.f && c.f.export_price ? c.f.export_price.storage_price_usd_tb_month : null;
+              const stor = price != null ? (numOrZero(r.storage_gb) / 1024) * Number(price) * (1 - c.disc) : null;
+              const w = (uw.rows || []).find((x) => [x.database_name, x.schema_name, x.table_name].filter(Boolean).join(".") === focus);
+              const wUsd = w && w.est_write_usd_list != null ? numOrZero(w.est_write_usd_list) * (1 - uw.disc) : null;
+              const last = (v: any) => (v ? `last ${lastDay(v)}` : "none in the window");
+              const money = (v: number) => (v > 0 && v < 0.01 ? "under $0.01" : fmtMoney(v, v < 10 ? 2 : 0));
+              const days = coveredDays(p.filters.window);
               return (
                 <div className="act-one">
-                  <CxStat>{<b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>}{` · ${fmtSize(numOrZero(r.storage_gb))} · owner ${r.table_owner || "–"}`}</CxStat>
-                  <div className="chart-note-oneline">{line("Reads", r.read_queries, r.readers, r.last_read_at)}</div>
-                  <div className="chart-note-oneline">{`${line("Writes", r.write_queries, r.writers, r.last_write_at)}${numOrZero(r.dml_rows) ? ` · ${fmtInt(numOrZero(r.dml_rows))} rows changed` : ""}`}</div>
-                  <div className="chart-note-oneline">{`DDL: ${fmtInt(numOrZero(r.ddl_queries))}${r.last_ddl_at ? `, last ${lastDay(r.last_ddl_at)}${r.last_ddl ? ` (${r.last_ddl}${r.last_ddl_user_name ? ` by ${r.last_ddl_user_name}` : ""})` : ""}` : ""}`}</div>
-                  <div className="chart-note-oneline">{`Active on ${plural(numOrZero(r.active_days), "day")} · created ${lastDay(r.created)}.${td.f && td.why ? " The day by day below needs a deep export." : ""}`}</div>
-                  {(() => {
-                    // Cost: storage a month at the export's price; writing compute from the unread-writes check when it has the table.
-                    const price = c.f && c.f.export_price ? c.f.export_price.storage_price_usd_tb_month : null;
-                    const stor = price != null ? (numOrZero(r.storage_gb) / 1024) * Number(price) * (1 - c.disc) : null;
-                    const w = (uw.rows || []).find((x) => [x.database_name, x.schema_name, x.table_name].filter(Boolean).join(".") === focus);
-                    const wUsd = w && w.est_write_usd_list != null ? numOrZero(w.est_write_usd_list) * (1 - uw.disc) : null;
-                    const parts = [stor != null ? `storage ${fmtMoney(stor, stor < 10 ? 2 : 0)} a month` : null,
-                      wUsd != null ? `writing ${fmtMoney(wUsd, 0)} of compute in the window (${w!.written_by_task ? "a task" : String(w!.main_writer || "–")}, ${String(w!.main_query_type || "")})` : null].filter(Boolean);
-                    return parts.length ? <div className="chart-note-oneline"><b>Cost: </b>{parts.join(" · ")}</div> : null;
-                  })()}
+                  <div className="chart-note-oneline"><b>{CLASS_WORD[String(r.usage_class)] || String(r.usage_class || "")}</b>{` · owner ${r.table_owner || "–"} · created ${dayYear(r.created, p)}`}</div>
+                  <SummaryTileRow compact>
+                    <SummaryTile label="Reads" value={fmtInt(numOrZero(r.read_queries))}
+                      base={`${plural(numOrZero(r.readers), "reader")} · ${last(r.last_read_at)}`} />
+                    <SummaryTile label="Writes" value={fmtInt(numOrZero(r.write_queries))}
+                      base={`${plural(numOrZero(r.writers), "writer")} · ${last(r.last_write_at)}${numOrZero(r.dml_rows) ? ` · ${fmtInt(numOrZero(r.dml_rows))} rows changed` : ""}`} />
+                    <SummaryTile label="DDL" value={fmtInt(numOrZero(r.ddl_queries))}
+                      base={r.last_ddl_at ? `${last(r.last_ddl_at)}${r.last_ddl_user_name ? ` by ${r.last_ddl_user_name}` : ""}` : "none in the window"} />
+                    <SummaryTile label="Active days" value={fmtInt(numOrZero(r.active_days))} unit={` of ${fmtInt(days)}`}
+                      base="days with a read, write or DDL" />
+                    <SummaryTile label="Storage" value={fmtSize(numOrZero(r.storage_gb))}
+                      base={stor != null ? `${money(stor)} a month` : "not priced"} />
+                    {wUsd != null && <SummaryTile label="Writing it" value={fmtMoney(wUsd, 0)} unit=" compute"
+                      base={`in the window · ${w!.written_by_task ? "a task" : String(w!.main_writer || "–")}`} />}
+                  </SummaryTileRow>
+                  {td.f && td.why && <div className="cx-foot">The day by day below needs a deep export.</div>}
                 </div>
               );
             }}
