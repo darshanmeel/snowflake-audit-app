@@ -714,9 +714,13 @@ Node is only needed to change it.
   A check's details have a Copy link button.
 - **Money basis:** a line under each page's headline says which money it shows (billed spend,
   warehouse compute with idle time, or query-attributed compute), since all three are correct and differ.
-- **Checks open in place:** each check row names its worst object and opens under itself: the check
-  in short, its worst flagged objects (those under $50 folded into one line, still counted), the fix
-  cheapest first (Free, Config, Spend), how to read it, All rows, Run in Snowflake and CSV. Mark done
+- **Checks open in their own window:** each check row names its worst object; a click opens the check
+  full width (no side panel), with its own link and "Open in a new tab": the check in short, its worst
+  flagged objects (those under $50 folded into one line, still counted), the fix cheapest first (Free,
+  Config, Spend), how to read it, Run in Snowflake, CSV, then every row. A check the filters cannot narrow
+  says "not filtered by …".
+- **Summary pages** draw each sub-tab as a card: its key numbers, its top objects as bars and its checks
+  as one status bar (critical, warning, OK, no data, did not run). Mark done
   records a fix on this machine (`config/fixes.local.json`); Cost › Before & after compares the days
   before and after once 7 days follow it.
 - **Query shapes by name:** a statement shape reads as its query tag (`dbt · sales.fct_orders`), the

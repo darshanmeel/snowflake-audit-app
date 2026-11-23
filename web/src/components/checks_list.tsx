@@ -12,7 +12,8 @@ import { notJudgedNote, upToWord } from "../tabs/tab_area";
 import type { Filters, Finding, GoToFn, Meta } from "../types";
 import { GuideHelp } from "./guide_links";
 import { coveredDays } from "../range_store";
-import { CheckInline } from "./check_inline";
+import { DrawerBus } from "./drawer";
+import { dimNotApplied } from "./filters";
 import { cellRefKind } from "./finding_detail";
 import { resolveName, useNames } from "./names";
 import { PROFILE_COLS } from "./profile";
@@ -151,8 +152,6 @@ function WorstLine({ f }: { f: Finding }) {
 
 export function ChecksList({ findings, refIds, filters, meta, goTo, openId, title: listTitle = "Checks on this tab", limit, summary }: ChecksListProps) {
   const [all, setAll] = React.useState(false);
-  // One check open in place at a time; the first is open until the reader picks another or closes it.
-  const [open, setOpen] = React.useState<string | null | undefined>(undefined);
   if (!findings.length) return null;
   const refs = new Set(refIds || []);
   const rows = findings.map((f) => rowOf(f, refs));
@@ -170,8 +169,7 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
   const maxOf = (g: Group) => Math.max(0, ...rows.filter((r) => r.group === g).map((r) => Math.abs(r.impact || 0)));
   const max: Record<string, number> = { priced: maxOf("priced"), change: maxOf("change") };
   const win = `${coveredDays(filters.window)} d`;
-  const openRow = open === undefined ? (shown[0] ? shown[0].f.query_id : null) : open;
-  const toggle = (id: string) => setOpen(openRow === id ? null : id);
+
   return (
     <div className="card ck-card cx-ck">
       <div className="ck-head">
@@ -201,16 +199,17 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
                 const m = f.money;
                 const a = f.affected;
                 const pct = r.impact != null && max[g] > 0 ? Math.max(2, (100 * Math.abs(r.impact)) / max[g]) : 0;
-                const isOpen = openRow === f.query_id;
+                const isOpen = openId === f.query_id;
                 return (
                   <React.Fragment key={f.query_id}>
                   {/* A div, not a button, so the row can hold the Guide link beside the name. */}
                   <div role="row" tabIndex={0} className={`cx-ck-tr${openId === f.query_id || isOpen ? " selected" : ""}`}
-                    onClick={() => toggle(f.query_id)} aria-expanded={isOpen} aria-label={`${title}: ${isOpen ? "close" : "open"} its detail here`}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(f.query_id); } }}>
+                    onClick={() => DrawerBus.open({ id: f.query_id })} aria-label={`${title}: open it in its own window`}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); DrawerBus.open({ id: f.query_id }); } }}>
                     <span role="cell" className="cx-ck-sev"><SevCell sev={r.sev} /></span>
                     <span role="cell" className="cx-ck-name">{title} <GuideHelp id={f.query_id} label={title} /></span>
-                    <span role="cell" className="cx-ck-found">{foundWithFact(f, r.band)}<WorstLine f={f} /></span>
+                    <span role="cell" className="cx-ck-found">{foundWithFact(f, r.band)}<WorstLine f={f} />
+                      {dimNotApplied(f.dim_applied).length > 0 && <span className="cx-ck-worst">{`not filtered by ${dimNotApplied(f.dim_applied).join(" or ")}`}</span>}</span>
                     {r.impact != null ? (
                       <span role="cell" className="cx-ck-impact">
                         {g === "priced" && <span className="cx-ck-track" aria-hidden="true"><span className={`cx-ck-fill k-${kind}`} style={{ width: `${pct}%` }} /></span>}
@@ -228,9 +227,8 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
                         </React.Fragment>
                       ) : "–"}
                     </span>
-                    <span role="cell" className="ck-rows" aria-hidden="true">{isOpen ? "▴" : "▾"}</span>
+                    <span role="cell" className="ck-rows">{"Open →"}</span>
                   </div>
-                  {isOpen && <CheckInline finding={f} filters={filters} title={title} />}
                   </React.Fragment>
                 );
               })}

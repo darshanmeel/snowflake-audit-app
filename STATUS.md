@@ -9,7 +9,7 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
 - **Redesign, first pass (23 Nov 2026):** from a design handoff, kept in the app's own look:
   - **Object profile** (`web/src/components/profile.tsx`, tab `profile`, hash `pk`/`pid`): one table, view, procedure, stage, pipe, task, app, query shape or query tag, from `/api/profile/checks` (every check's rows for it, server-side `match=column:value`) and `/api/profile/search`. In the Data engineer and Governance sidebars; any lens opens it from a name.
   - **Query shapes by name** (`shapes.tsx`): tag, then task, then table, then a description; hash in grey. Three deep checks feed it: `sf_query_shape_names`, `sf_query_shape_objects`, `sf_query_shape_daily`.
-  - **Checks open in place** (`check_inline.tsx`) with a worst object per check (`affected.worst` in `/api/findings`), fixes cheapest first, how to read it; objects under $50 are folded into one line, never dropped from totals.
+  - **Checks open in their own window** (`drawer.tsx`, with `check_inline.tsx` inside; no side panel) with a worst object per check (`affected.worst` in `/api/findings`), fixes cheapest first, how to read it; objects under $50 are folded into one line, never dropped from totals.
   - **Money basis line** per area (`AREA_BASIS` in `primitives.tsx`) and a money-kind tag on tiles (`SummaryTile kind`).
   - **Fix tracking** (`fixes.tsx`, `/api/fixes`, `config/fixes.local.json`): Mark done in an opened check; Cost › Before & after lists the fixes and compares once 7 days follow.
   - Deep export is the default (`--standard` opts out); the app port is 8010 (`--port`).

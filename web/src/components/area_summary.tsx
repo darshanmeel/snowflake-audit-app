@@ -1,5 +1,5 @@
 // web/src/components/area_summary.tsx -- an area's Summary sub-tab: one card per sub-tab with its key
-// numbers, its top items and how many of its checks are flagged, as plain text: a summary, not links.
+// numbers, its top objects as bars and its checks as one status bar: a summary to read, not links.
 // Built from the registry alone, so every area with checks on two or more sub-tabs gets one.
 import React from "react";
 import { fmtInt } from "../format";
@@ -13,7 +13,6 @@ import type { Filters, Finding, GoToFn, Row } from "../types";
 import { numOrZero, taskName, useFindingData } from "./hooks";
 import { errorCode, fmtMoney } from "../format";
 
-const TOP = 3;
 
 interface Props {
   area: string;
@@ -59,7 +58,7 @@ function keyFacts(rows: CkRow[], lead?: string): { facts: string[]; lead: string
 }
 
 // Name columns a check's rows can carry, most specific first.
-const NAME_COLS = ["warehouse_name", "task_name", "pipe_name", "table_fqn", "object_fqn", "user_name", "role_name",
+const NAME_COLS = ["task_name", "pipe_name", "table_fqn", "object_fqn", "warehouse_name", "user_name", "role_name",
   "service_type", "query_tag", "policy_name", "share_name", "account_name", "name"];
 const rowName = (r: Row): string | null => {
   for (const c of NAME_COLS) if (r[c] != null && r[c] !== "") return String(r[c]);
@@ -68,25 +67,62 @@ const rowName = (r: Row): string | null => {
   return k ? String(r[k]) : null;
 };
 
-/** The lead check's top three rows by its money (else its first rows), as plain text. */
-function TopItems({ id, f, filters }: { id: string; f: Finding; filters?: Filters }) {
+// A count column to rank by when the check has no money column, most telling first.
+const COUNT_COLS = ["failed_runs", "failures", "failed_queries", "errors", "flagged_rows", "runs", "queries", "read_queries",
+  "credits", "minutes", "hours", "files", "rows_changed", "row_count"];
+const TOP_BARS = 5;
+
+/** The lead check's top objects as bars: summed per name by its money (else a count column, else rows). */
+function TopBars({ id, f, filters }: { id: string; f: Finding; filters?: Filters }) {
   const st = useFindingData(id, filters ? filters.window : 30, filters ? filters.accountIds : undefined, 5000) as any;
   const disc = st.phase === "ready" && st.data ? numOrZero(st.data.discount_pct) : 0;
   const rows: Row[] = st.phase === "ready" && st.data && st.data.rows ? st.data.rows.filter((r: Row) => !r.is_total_row) : [];
-  const col = f.money && f.money.column;
-  const named = rows.map((r) => ({ r, name: rowName(r) })).filter((x) => x.name);
-  const top = (col ? [...named].sort((a, b) => Math.abs(numOrZero(b.r[col])) - Math.abs(numOrZero(a.r[col]))) : named)
-    .filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i).slice(0, TOP);
+  if (st.phase === "loading") return <div className="as-bars-wait">…</div>;
+  const money = f.money && f.money.column && f.money.unit !== "currency" ? f.money.column : null;
+  const cnt = money ? null : COUNT_COLS.find((c) => rows.some((r) => r[c] != null && Number.isFinite(Number(r[c]))));
+  const by = new Map<string, number>();
+  rows.forEach((r) => {
+    const n = rowName(r);
+    if (!n) return;
+    const v = money ? numOrZero(r[money]) * (1 - disc) : cnt ? numOrZero(r[cnt]) : 1;
+    by.set(n, (by.get(n) || 0) + v);
+  });
+  const top = [...by.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, TOP_BARS);
   if (!top.length) return null;
+  const max = top[0][1] || 1;
+  const unit = money ? "" : cnt ? ` ${cnt.replace(/_/g, " ")}` : " rows";
+  const fmt = (v: number) => (money ? fmtMoney(v, v < 10 ? 2 : 0) : `${fmtInt(Math.round(v))}${unit}`);
   return (
-    <ul className="as-top">
-      {top.map(({ r, name }) => (
-        <li key={name!}>
-          <span className="as-name">{name}</span>
-          {col && r[col] != null && <span className="as-found">{fmtMoney(numOrZero(r[col]) * (1 - disc), 0)}</span>}
-        </li>
+    <div className="as-bars" role="img" aria-label={top.map(([n, v]) => `${n}: ${fmt(v)}`).join("; ")}>
+      {top.map(([n, v]) => (
+        <div key={n} className="as-bar">
+          <span className="as-bar-name" title={n}>{n}</span>
+          <span className="as-bar-track"><span className="as-bar-fill" style={{ width: `${Math.max(2, (100 * v) / max)}%` }} /></span>
+          <span className="as-bar-val">{fmt(v)}</span>
+        </div>
       ))}
-    </ul>
+    </div>
+  );
+}
+
+/** The card's checks as one stacked bar: critical, warning, OK, no data, did not run. */
+function StatusBar({ rows }: { rows: CkRow[] }) {
+  const n = (f: (r: CkRow) => boolean) => rows.filter(f).length;
+  const parts = [
+    { k: "crit", label: "critical", v: n((r) => r.band === "CRITICAL") },
+    { k: "warn", label: "warning", v: n((r) => r.band === "WARN") },
+    { k: "ok", label: "OK", v: n((r) => !["CRITICAL", "WARN", "NOT_ASSESSED", "ERROR", "EMPTY_WINDOW", "EMPTY_FILTERS"].includes(r.band)) },
+    { k: "empty", label: "no data", v: n((r) => r.band === "EMPTY_WINDOW" || r.band === "EMPTY_FILTERS") },
+    { k: "na", label: "did not run", v: n((r) => r.band === "NOT_ASSESSED" || r.band === "ERROR") },
+  ].filter((x) => x.v > 0);
+  const total = rows.length || 1;
+  return (
+    <div className="as-status">
+      <div className="as-status-bar" role="img" aria-label={parts.map((x) => `${x.v} ${x.label}`).join(", ")}>
+        {parts.map((x) => <span key={x.k} className={`as-seg s-${x.k}`} style={{ width: `${(100 * x.v) / total}%` }} />)}
+      </div>
+      <div className="as-status-legend">{parts.map((x) => <span key={x.k}><i className={`as-dot s-${x.k}`} />{`${fmtInt(x.v)} ${x.label}`}</span>)}</div>
+    </div>
   );
 }
 
@@ -119,7 +155,7 @@ export function AreaSummary({ area, allFindingsIndex, filters, setVerdict }: Pro
 
   return (
     <div className="cj-charts-2 as-grid">
-      {cards.map(({ s, flagged, ran, withData, facts, lead, counts }) => {
+      {cards.map(({ s, rows, flagged, ran, withData, facts, lead, counts }) => {
         // Critical and warning apart, so the card agrees with the sub-tab's badge (critical only).
         const split = [counts.critical ? `${fmtInt(counts.critical)} critical` : null, counts.warn ? `${fmtInt(counts.warn)} warning` : null]
           .filter(Boolean).join(" · ");
@@ -130,29 +166,12 @@ export function AreaSummary({ area, allFindingsIndex, filters, setVerdict }: Pro
         return (
           <PatternCard key={s.key} title={s.label} sub={sub}>
             {index && facts.length > 0 && <div className="as-facts">{facts.map((t) => <span key={t}>{t}</span>)}</div>}
-            {index && lead && index[lead] && <TopItems id={lead} f={index[lead]} filters={filters} />}
-            {index && ran > 0 && (flagged.length ? (
-              <ul className="as-list">
-                {flagged.slice(0, TOP).map((r) => {
-                  const title = getCheckLabel(r.f.query_id, r.f.title).title;
-                  const kind = String(moneyKindOf(r.f) || "");
-                  const body = (
-                    <React.Fragment>
-                      <SevCell sev={r.sev} />
-                      <span className="as-name">{title}</span>
-                      <span className="as-found">
-                        {foundWithFact(r.f, r.band)}
-                        {r.impact != null && ` · ${moneyText(r.f.money, r.impact)} ${IMPACT_WORD[kind] || ""}`}
-                      </span>
-                    </React.Fragment>
-                  );
-                  return <li key={r.f.query_id}><div className="as-row">{body}</div></li>;
-                })}
-                {flagged.length > TOP && <li className="as-more">{`+ ${fmtInt(flagged.length - TOP)} more flagged`}</li>}
-              </ul>
-            ) : <div className="as-clean">{withData
-              ? `Nothing flagged in ${fmtInt(withData)} of ${fmtInt(s.ids.length)} checks`
-              : `No data in this window · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran and found nothing`}</div>)}
+            {index && lead && index[lead] && <TopBars id={lead} f={index[lead]} filters={filters} />}
+            {index && <StatusBar rows={rows} />}
+            {index && ran > 0 && flagged.length > 0 && (
+              <div className="as-worst">{`Worst: ${getCheckLabel(flagged[0].f.query_id, flagged[0].f.title).title} · ${foundWithFact(flagged[0].f, flagged[0].band)}`}</div>
+            )}
+            {index && ran > 0 && !flagged.length && !withData && <div className="as-clean">{`No data in this window · ${fmtInt(ran)} check${ran === 1 ? "" : "s"} ran and found nothing`}</div>}
           </PatternCard>
         );
       })}

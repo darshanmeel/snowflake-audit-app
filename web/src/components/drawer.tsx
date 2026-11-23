@@ -22,6 +22,7 @@ import {
 } from "./finding_detail";
 import type { FindingData } from "./finding_detail";
 import { RunInSnowflakeButton } from "./run_in_snowflake";
+import { CheckInline } from "./check_inline";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { coveredDays } from "../range_store";
 
@@ -164,19 +165,24 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
   const worst = summary && summary.list.length > 1 ? sortEntityGroups(summary.list, plan.keyMetric, hasStatus).slice(0, 5) : [];
   const noun = (plan.entityNoun && plan.entityNoun.p) || "objects";
 
-  return (
-    <aside className="dr" aria-label={`${label.title}: detail`}>
+  // The check in its own full-width window (no side panel): summary, fix and how to read it, then every row.
+  return createPortal(
+    <div className="dr-sheet-back" onClick={onClose}>
+    <div className="dr-sheet dr-page" role="dialog" aria-modal="true" aria-label={`${label.title}: detail`} onClick={(e) => e.stopPropagation()}>
       <div className="dr-head">
         <div className="dr-chips">
           {areaLabel && <KindChip>{areaLabel}</KindChip>}
           {kind && <KindChip>{(KIND_WORD[kind] || kind).replace(/ per month| vs previous period|, not counted/, "")}</KindChip>}
           {band && <StatusPill kind={bandPillKind(band)} word={band === "EMPTY_WINDOW" || band === "EMPTY_FILTERS" ? "No data" : undefined} />}
         </div>
-        <button type="button" ref={closeRef} className="dr-close" aria-label="Close" onClick={onClose}>×</button>
+        <span className="dr-head-links">
+          <a className="dr-link" href={window.location.href} target="_blank" rel="noopener noreferrer" title="Open this check in a new browser tab">Open in a new tab ↗</a>
+          <button type="button" ref={closeRef} className="dr-close" aria-label="Close" onClick={onClose}>×</button>
+        </span>
       </div>
       <h2 className="dr-title">{narrowed && target.label ? target.label : label.title}</h2>
       {baseLine && <div className="dr-base">{baseLine}</div>}
-      <div className="ris-bar dr-ris"><RunInSnowflakeButton ids={[target.id]} pageDays={filters.window} title={label.title} /></div>
+      {narrowed && <div className="ris-bar dr-ris"><RunInSnowflakeButton ids={[target.id]} pageDays={filters.window} title={label.title} /></div>}
       {state.phase === "loading" && <div className="dr-loading">…</div>}
       {state.phase === "error" && <div className="dr-note">{`Could not load this check: ${state.error || "unknown error"}`}</div>}
       {figs.length > 0 && <div className="dr-figs">{figs}</div>}
@@ -186,9 +192,10 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
       {data && data.outcome === "error" && <ErrorCard data={data} />}
       {data && data.outcome === "ok_empty_window" && <EmptyWindowCard data={data} />}
       {data && data.outcome === "ok_empty_filters" && <EmptyFiltersCard data={data} />}
-      {okRows && fix && <FixSection text={fix.full} />}
+      {!narrowed && finding && <CheckInline finding={finding} filters={filters} title={label.title} />}
+      {narrowed && okRows && fix && <FixSection text={fix.full} />}
       {okRows && data && data.header && data.header.fix_sql && <FixSqlSection template={data.header.fix_sql} rows={rows} />}
-      {okRows && worst.length > 0 && (
+      {narrowed && okRows && worst.length > 0 && (
         <div className="dr-section">
           <div className="dr-eyebrow">{`Where · worst ${fmtInt(worst.length)} of ${fmtInt(summary!.list.length)} ${noun} · each counts all its rows, flagged or not`}</div>
           <div className="dr-where" role="list">
@@ -208,24 +215,17 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
         </div>
       )}
       <div className="dr-links">
-        {okRows && <button type="button" className="dr-link" onClick={() => setAllRows(true)}>{`All ${fmtInt(data!.rows_total)} rows →`}</button>}
-        {okRows && <RowsCsvButton queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds} className="dr-link" label="CSV" />}
+        {okRows && narrowed && <RowsCsvButton queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds} className="dr-link" label="CSV" />}
         {goTo && <button type="button" className="dr-link" onClick={() => goTo({ tab: "guide", focusQueryId: target.id })}>{"How it's worked out →"}</button>}
       </div>
-      {allRows && createPortal(
-        // The rows get the page's width: summary on top, the table under it, CSV in its header.
-        <div className="dr-sheet-back" onClick={() => setAllRows(false)}>
-          <div className="dr-sheet" role="dialog" aria-modal="true" aria-label={`${label.title}: rows`} onClick={(e) => e.stopPropagation()}>
-            <div className="dr-sheet-head">
-              <button type="button" className="dr-link" onClick={() => setAllRows(false)}>← Back</button>
-              <button type="button" className="dr-close" aria-label="Close rows" onClick={() => setAllRows(false)}>×</button>
-            </div>
-            <FindingDetail queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds}
-              onJumpTo={(id) => DrawerBus.open({ id, rows: true })} findingsIndex={findingsIndex} />
-          </div>
-        </div>,
-        document.body,
+      {okRows && (
+        <div className="dr-rows">
+          <FindingDetail queryId={target.id} windowDays={filters.window} accountIds={filters.accountIds}
+            onJumpTo={(id) => DrawerBus.open({ id })} findingsIndex={findingsIndex} />
+        </div>
       )}
-    </aside>
+    </div>
+    </div>,
+    document.body,
   );
 }

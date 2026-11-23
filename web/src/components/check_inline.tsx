@@ -8,7 +8,6 @@ import { planColumns } from "./columns";
 import { buildEntitySummary, findDayColumn, metricValueText, RowsCsvButton, sortEntityGroups, statusColorVar } from "./finding_detail";
 import type { FindingData } from "./finding_detail";
 import { NameId } from "./blocks_2";
-import { DrawerBus } from "./drawer";
 import { RunInSnowflakeButton } from "./run_in_snowflake";
 import { fixesOf } from "./profile";
 import { MarkDone } from "./fixes";
@@ -89,7 +88,7 @@ export function CheckInline({ finding, filters, title }: { finding: Finding; fil
         </div>
       )}
       <div className="ci-bar">
-        {ok && <button type="button" className="dr-link" onClick={() => DrawerBus.open({ id, rows: true })}>{`All ${fmtInt(data!.rows_total)} rows →`}</button>}
+        {ok && <span className="ci-rows-note">{`All ${fmtInt(data!.rows_total)} rows below`}</span>}
         <RunInSnowflakeButton ids={[id]} pageDays={filters.window} title={title} />
         {ok && <RowsCsvButton queryId={id} windowDays={filters.window} accountIds={filters.accountIds} className="dr-link" label="CSV" />}
         {flagged.length > 0 && <MarkDone finding={finding} />}

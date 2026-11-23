@@ -817,7 +817,7 @@ export function AreaPage({
       {(areaKey === "overview" || areaKey === "actions") && <FreshnessLine findingsById={allFindingsIndex} goTo={goTo} />}
       <FilterReachNote />
       {!summaryOnly && <TabScopeNote findings={scopedFindings} meta={meta} filters={filters} />}
-      <div className={`dr-layout${drawerFinding ? " open" : ""}`}>
+      <div className="dr-layout">
         <div className="dr-main">
           {!summaryOnly && ownedFindings.length > 0 && <CoverageStrip findings={ownedFindings} goTo={goTo} />}
           {emptyTab ? <div className="card empty-tab-card"><span className="muted">{emptyTab}</span></div>
