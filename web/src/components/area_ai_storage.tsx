@@ -171,11 +171,14 @@ export function MoneyTile({ c, label, badge = true, cause, cur = false }: {
       const period = moneyPeriodWord(m.column, m.kind);
       const part = m.basis === "all" && m.usd_flagged != null && a && a.flagged > 0 && a.flagged < a.total;
       const kindWord = MONEY_KIND_WORD[moneyKindOf(f) as string] || "";
+      // The summary may not carry the currency; the rows do (one code across them, or none).
+      const codes = new Set(rows.map((r) => r.currency).filter(Boolean).map(String));
+      const code = m.currency || (codes.size === 1 ? [...codes][0] : null);
       return {
         ...pop,
-        headline: cur && m.unit === "currency" ? `${upToWord(f)}${cxMoney(m.currency, numOrZero(part ? m.usd_flagged : m.usd))}` : tileMoney(f),
+        headline: cur && m.unit === "currency" ? `${upToWord(f)}${cxMoney(code, numOrZero(part ? m.usd_flagged : m.usd))}` : tileMoney(f),
         unit: period === "per month" ? "/mo" : undefined,
-        cause: <>{cause ? cause(rows) : (part ? `of ${cur && m.unit === "currency" ? cxMoney(m.currency, numOrZero(m.usd)) : fmtMoneyOf(m, m.usd, 0)} ${kindWord}` : kindWord)}{notJudgedNote(f)}</>,
+        cause: <>{cause ? cause(rows) : (part ? `of ${cur && m.unit === "currency" ? cxMoney(code, numOrZero(m.usd)) : fmtMoneyOf(m, m.usd, 0)} ${kindWord}` : kindWord)}{notJudgedNote(f)}</>,
       };
     }} />
   );
