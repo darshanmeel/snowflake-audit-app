@@ -610,7 +610,7 @@ export function ApActivityTables(p: ApPageProps) {
                     <SummaryTile label="Active days" value={fmtInt(numOrZero(r.active_days))} unit={` of ${fmtInt(days)}`}
                       base="days with a read, write or DDL" />
                     <SummaryTile label="Storage" value={fmtSize(numOrZero(r.storage_gb))}
-                      base={stor != null ? `${money(stor)} a month` : "not priced"} />
+                      base={`${r.row_count != null ? `${fmtInt(numOrZero(r.row_count))} rows · ` : ""}${stor != null ? `${money(stor)} a month` : "not priced"}`} />
                     {wUsd != null && <SummaryTile label="Writing it" value={fmtMoney(wUsd, 0)} unit=" compute"
                       base={`in the window · ${w!.written_by_task ? "a task" : String(w!.main_writer || "–")}`} />}
                   </SummaryTileRow>
