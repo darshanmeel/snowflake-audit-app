@@ -25,6 +25,8 @@ export interface CxBarItem {
   strong?: boolean;
   onClick?: (() => void) | null;
   title?: string;
+  /** Shown right under this row (an opened row's breakdown). */
+  after?: React.ReactNode;
 }
 
 // Ranked bars, either the label above each bar ("above") or a fixed grid label | bar | value, so every
@@ -43,9 +45,10 @@ export function CxBars({ items, layout = "grid", ariaLabel, labelWidth }: { item
         const body = layout === "above"
           ? <><span className="cx-bar-top"><span className="cx-bar-label">{it.label}</span>{val}</span>{bar}</>
           : <><span className={`cx-bar-label${it.strong ? " strong" : ""}`}>{it.label}</span>{bar}{val}</>;
-        return it.onClick
-          ? <button type="button" role="listitem" key={it.key} className="cx-bar-row clickable" onClick={it.onClick} title={it.title}>{body}</button>
+        const row = it.onClick
+          ? <button type="button" role="listitem" key={it.key} className="cx-bar-row clickable" onClick={it.onClick} title={it.title} aria-expanded={it.after ? true : undefined}>{body}</button>
           : <div role="listitem" key={it.key} className="cx-bar-row" title={it.title}>{body}</div>;
+        return it.after ? <React.Fragment key={it.key}>{row}{it.after}</React.Fragment> : row;
       })}
     </div>
   );

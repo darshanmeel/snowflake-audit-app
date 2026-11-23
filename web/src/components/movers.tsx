@@ -15,6 +15,6 @@ export function MoverBySwitch({ value, onChange }: { value: MoverBy; onChange: (
 export function moverBar(by: MoverBy, g: { prev: number; cur: number; delta: number }) {
   const signed = `${g.delta >= 0 ? "+" : "−"}${fmtMoney(Math.abs(g.delta), 0)}`;
   return by === "amount"
-    ? { value: g.cur, valueText: fmtMoney(g.cur, 0), share: `${signed} from ${fmtMoneyShort(g.prev)}`, tone: "c1" as const }
+    ? { value: g.cur, valueText: fmtMoney(g.cur, 0), share: `${signed} from ${fmtMoney(g.prev, 0)}`, tone: "c1" as const }
     : { value: g.delta, valueText: signed, share: `${fmtMoneyShort(g.prev)} → ${fmtMoneyShort(g.cur)}`, tone: g.delta >= 0 ? "c2" as const : "c3" as const };
 }

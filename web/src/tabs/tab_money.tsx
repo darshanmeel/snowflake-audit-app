@@ -67,11 +67,11 @@ export function buildSpendMovers(rows: Row[] | null | undefined, discountPct: un
 const isWarehouseService = (svc: string | null | undefined) => /WAREHOUSE/i.test(String(svc || ""));
 
 // The top 3 behind one service's change: warehouses for warehouse metering, else accounts.
-export function MoverDetail({ svc, periodRows, discountPct, filters }: { svc: string; periodRows: Row[]; discountPct: unknown; filters: Filters }) {
+export function MoverDetail({ svc, periodRows, discountPct, filters, by }: { svc: string; periodRows: Row[]; discountPct: unknown; filters: Filters; by?: MoverBy }) {
   useNames();
   const wh = isWarehouseService(svc);
   const whState = useFindingData(wh ? "cost_chargeback_by_warehouse" : null, filters.window, filters.accountIds, 5000);
-  let items: { name: string; value: number }[] | null = null;
+  let items: { name: string; value: number; cur?: number; prev?: number }[] | null = null;
   let note: React.ReactNode = null;
   if (wh) {
     if (whState.phase !== "ready") return <div className="money-mover-detail muted">…</div>;
@@ -80,10 +80,16 @@ export function MoverDetail({ svc, periodRows, discountPct, filters }: { svc: st
     const priced = whState.data!.rows.filter((r: Row) => r.status !== "NOT_ASSESSED" && r.change_usd_list != null);
     // Warehouse ids are unique only within an account, and each account has its own pooled row.
     const whAccts = new Set(priced.map((r: Row) => String(acctId(r)))).size > 1;
-    items = groupSum(priced.map((r: Row) => {
+    // Each warehouse's spend now and before, so its change reads against its size.
+    const byName = new Map<string, { name: string; value: number; cur: number; prev: number }>();
+    priced.forEach((r: Row) => {
       const base = r.is_other ? "Other warehouses" : `${resolveName("warehouse", acctId(r), r.warehouse_id) || r.warehouse_id} (${r.warehouse_id})`;
-      return { name: whAccts ? `${base} · ${moneyAcctName(acctId(r))}` : base, v: numOrZero(r.change_usd_list) * net };
-    }), (r) => r.name, "v");
+      const name = whAccts ? `${base} · ${moneyAcctName(acctId(r))}` : base;
+      const x = byName.get(name) || { name, value: 0, cur: 0, prev: 0 };
+      x.value += numOrZero(r.change_usd_list) * net; x.cur += numOrZero(r.usd_list) * net; x.prev += numOrZero(r.prev_usd_list) * net;
+      byName.set(name, x);
+    });
+    items = [...byName.values()];
   } else {
     const net = 1 - numOrZero(discountPct);
     // An unpriced change is unknown, not $0: leave it out.
@@ -91,7 +97,7 @@ export function MoverDetail({ svc, periodRows, discountPct, filters }: { svc: st
     items = groupSum(rows.map((r) => ({ name: moneyAcctName(acctId(r)), v: numOrZero(r.est_change_usd_list) * net })), (r) => r.name, "v");
     if (items.length <= 1) note = "One account: this export has no finer split for this service.";
   }
-  const top = [...(items || [])].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 3);
+  const top = [...(items || [])].sort((a, b) => (by === "amount" && a.cur != null && b.cur != null ? b.cur - a.cur : Math.abs(b.value) - Math.abs(a.value))).slice(0, 3);
   if (!note && !top.length) note = `– No priced ${wh ? "warehouse" : "account"} change behind this service in this window.`;
   return (
     <div className="money-mover-detail">
@@ -99,7 +105,11 @@ export function MoverDetail({ svc, periodRows, discountPct, filters }: { svc: st
       {!note && top.map((it) => (
         <div key={it.name} className="money-mover-detail-row">
           <span className="money-mover-detail-name" title={it.name}>{it.name}</span>
-          <span className={`mono tone-${it.value >= 0 ? "up" : "down"}`}>{`${it.value >= 0 ? "+" : "-"}${fmtMoney(Math.abs(it.value), 0)}`}</span>
+          <span className="mono">
+            {it.cur != null && <b>{`${fmtMoney(it.cur, 0)} · `}</b>}
+            <span className={`tone-${it.value >= 0 ? "up" : "down"}`}>{`${it.value >= 0 ? "+" : "−"}${fmtMoney(Math.abs(it.value), 0)}`}</span>
+            {it.prev != null && <span className="faint">{` from ${fmtMoney(it.prev, 0)}`}</span>}
+          </span>
         </div>
       ))}
     </div>
@@ -154,7 +164,7 @@ export function SpendMoversCard({ periodState, filters, title, sub, link, onLink
       + `${fmtPct(share * 100, 0)} of the ${fmtMoneyShort(Math.abs(movers.totalDelta))} ${movers.totalDelta >= 0 ? "increase" : "decrease"}.`
     : null;
   const renderDetail = filters
-    ? (svc: string) => <MoverDetail svc={svc} periodRows={all} discountPct={periodState.data!.discount_pct} filters={filters} />
+    ? (svc: string) => <MoverDetail svc={svc} periodRows={all} discountPct={periodState.data!.discount_pct} filters={filters} by={by} />
     : null;
   // A service opens on its warehouses (warehouse metering) or, with several accounts, its accounts.
   const multiAcct = new Set(all.map((r: Row) => String(acctId(r)))).size > 1;
@@ -169,6 +179,7 @@ export function SpendMoversCard({ periodState, filters, title, sub, link, onLink
       {serviceWords(g.id === "__none__" ? null : g.id) + (g.prev < 1 && g.cur >= 1 ? " · new" : "")}</>,
     ...moverBar(by, g),
     onClick: canOpen(g.id) ? () => setOpenSvc(openSvc === g.id ? null : g.id) : null,
+    after: openSvc === g.id && renderDetail ? renderDetail(g.id) : null,
   }));
   if (movers.othersCount > 0) {
     items.push({ key: "__others__", label: `${fmtInt(movers.othersCount)} other service${movers.othersCount === 1 ? "" : "s"}`,
@@ -184,7 +195,6 @@ export function SpendMoversCard({ periodState, filters, title, sub, link, onLink
         <MoverBySwitch value={by} onChange={setBy} />
       </div>
       <CxBars items={items} ariaLabel={by === "amount" ? "Spend by service" : "Change in spend by service"} />
-      {openSvc && renderDetail && renderDetail(openSvc)}
       {note && <div className="cx-moved-note">{note}</div>}
     </div>,
   );

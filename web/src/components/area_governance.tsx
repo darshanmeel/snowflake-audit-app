@@ -281,16 +281,30 @@ export function ApAccessRoles(p: ApPageProps) {
                 if (isTrue(r.is_managed_access)) cur.value += 1;
                 by.set(k, cur);
               });
-              // Databases with no managed schema read as one sentence; the rest as shares.
-              const none = [...by.entries()].filter(([, v]) => v.value === 0).map(([k]) => k).sort();
+              // Databases with no managed schema as a list, most schemas first; the rest as shares.
+              const none = [...by.entries()].filter(([, v]) => v.value === 0).sort((x, y) => y[1].total - x[1].total || x[0].localeCompare(y[0]));
               const some: CxRankItem[] = [...by.entries()].filter(([, v]) => v.value > 0)
                 .map(([k, v]) => ({ key: k, label: k, value: pctOf(v.value, v.total) ?? 0, strong: fmtShare(pctOf(v.value, v.total)), rest: `${fmtInt(v.value)} of ${plural(v.total, "schema")}` }))
                 .sort((x, y) => x.value - y.value);
-              const named = none.slice(0, 6);
+              const named = none.slice(0, 8);
               return (
                 <div>
                   <CxStat>{<span><b>{`${fmtInt(managed)} of ${plural(rows.length, "schema")}`}</b>{" use managed access."}</span>}</CxStat>
-                  {none.length > 0 && <CxStat>{`None of the schemas in ${named.join(", ")}${none.length > named.length ? ` or ${plural(none.length - named.length, "more database")}` : ""} use${none.length === 1 ? "s" : ""} managed access.`}</CxStat>}
+                  <div className="cx-eyebrow">Why it matters</div>
+                  <ul className="gv-bullets">
+                    <li>In a normal schema, whoever owns a table can grant it to any role, so access spreads table by table and no one reviews it.</li>
+                    <li>In a managed-access schema only the schema owner (or a role with MANAGE GRANTS) can grant, so every grant goes through one owner.</li>
+                    <li>Turning it on keeps today's grants: <span className="mono">ALTER SCHEMA … ENABLE MANAGED ACCESS</span>, best on schemas that hold sensitive or shared data first.</li>
+                  </ul>
+                  {none.length > 0 && (
+                    <>
+                      <div className="cx-eyebrow">{`${plural(none.length, "database")} with no managed schema`}</div>
+                      <ul className="gv-bullets mono-list">
+                        {named.map(([k, v]) => <li key={k}>{k}<span className="faint">{` · ${plural(v.total, "schema")}`}</span></li>)}
+                        {none.length > named.length && <li className="faint">{`and ${plural(none.length - named.length, "more database")} (Open check for all)`}</li>}
+                      </ul>
+                    </>
+                  )}
                   {some.length > 0 && <div className="cx-block"><CxRanked items={some} max={100} layout="above" ariaLabel="Managed-access share by database" /></div>}
                 </div>
               );
