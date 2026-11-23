@@ -229,8 +229,9 @@ export const Api = {
   guide: () => getJson("/api/guide"),
   // The check's own read-only SQL with its params filled in; the window ends at the export, today
   // (live) or on a picked day (end); `window` is the page's, `days` a picked days back.
-  guideSql: (queryId: string, opts: { live?: boolean; end?: string; days?: number; window?: number } = {}) =>
-    getJson(`/api/guide/sql/${encodeURIComponent(queryId)}${qs({ live: opts.live || undefined, end: opts.end, days: opts.days, window: opts.window })}`),
+  guideSql: (queryId: string, opts: { live?: boolean; end?: string; days?: number; window?: number; match?: string[] | null; dims?: boolean } = {}) =>
+    getJson(`/api/guide/sql/${encodeURIComponent(queryId)}`, { live: opts.live || undefined, end: opts.end, days: opts.days, window: opts.window,
+      match: opts.match || undefined, ...(opts.dims ? _dimParams() : {}) }),
   setTagFilter,
   tagFilterKey,
   tagParams: _tagParams,

@@ -67,7 +67,7 @@ export function WhTimeline(p: ApPageProps) {
             {whs.map((w) => <option key={String(w.warehouse_id)} value={String(w.warehouse_id)}>{`${w.warehouse_name || w.warehouse_id} (${w.warehouse_id}) · ${fmtInt(Number(w.resumes))} resumes`}</option>)}
           </select>
         </label>
-        <RunInSnowflakeButton ids={["sf_wh_run_intervals"]} title="When it ran" pageDays={p.filters.window} />
+        <RunInSnowflakeButton ids={["sf_wh_run_intervals"]} title="When it ran" pageDays={p.filters.window} only={cur ? { match: [`warehouse_id:${cur}`], label: String((wh && wh.warehouse_name) || cur) } : null} />
       </div>
       {!rows && !st.why && <div className="muted">…</div>}
       {st.why && st.key === key && <div className="muted">{`– ${st.why}`}</div>}

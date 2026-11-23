@@ -438,6 +438,33 @@ def dim_applicability(col_names, dims: "DimFilter | None") -> dict:
     return out
 
 
+def worksheet_clauses(col_names, dims: "DimFilter | None", match: "list[tuple[str, str]] | None") -> list[str]:
+    """The same filters as Snowflake WHERE clauses, for a check's SQL run in a worksheet: match is any-of."""
+    cols = set(col_names or [])
+    lit = lambda v: "'" + str(v).replace("\\", "\\\\").replace("'", "''") + "'"  # noqa: E731
+    among = lambda expr, values: f"{expr} IN ({', '.join(lit(v) for v in values)})"  # noqa: E731
+    low = lambda c: f"LOWER(TO_VARCHAR({c}))"  # noqa: E731
+    out: list[str] = []
+    hits = [(c, v) for c, v in match or [] if c in cols]
+    if hits:
+        out.append("(" + " OR ".join(f"UPPER(TO_VARCHAR({c})) = {lit(v.upper())}" for c, v in hits) + ")")
+    if not dims:
+        return out
+    wh, db, sch = _first(cols, _WAREHOUSE_COLUMNS), _first(cols, _DATABASE_COLUMNS), _first(cols, _SCHEMA_COLUMNS)
+    if dims.warehouses and wh:
+        out.append(among(low(wh), [_norm_dim_value(v) for v in dims.warehouses]))
+    if dims.databases and db:
+        out.append(among(low(db), [_norm_dim_value(v) for v in dims.databases]))
+    if dims.schemas and sch and db:
+        out.append(among(f"{low(db)} || '.' || {low(sch)}", [_norm_dim_value(v) for v in dims.schemas]))
+    if dims.tables:
+        fqn, tbl = _first(cols, _TABLE_FQN_COLUMNS), _first(cols, _TABLE_NAME_COLUMNS)
+        expr = low(fqn) if fqn else f"{low(db)} || '.' || {low(sch)} || '.' || {low(tbl)}" if db and sch and tbl else None
+        if expr:
+            out.append(among(expr, [v.strip().lower() for v in dims.tables]))
+    return out
+
+
 def _dim_clauses(col_names, dims: "DimFilter | None") -> tuple[list[str], list]:
     """WHERE clauses (and bound values) for the warehouse, database and schema filters, on whichever
     column each check carries; a filter the check cannot apply adds nothing."""
@@ -978,6 +1005,11 @@ def _finding_counts_summary(con: duckdb.DuckDBPyConnection) -> dict[str, dict[in
     return out
 
 
+# Checks whose rows are only the flagged objects (their header: "status = OK never appears").
+LISTED_ONLY = {"sf_lin_unused_views", "sf_obj_broken_views", "sf_acc_redundant_role_grants", "sf_query_long_running",
+               "sf_sec_stale_users"}
+
+
 def finding_window_counts(
     specs: list[tuple[str, int]],
     account_ids: list[str] | None = None,
@@ -1301,6 +1333,19 @@ def finding_window_counts(
                     affected = {"column": None, "columns": None, "noun": app_finding_columns.row_noun(col_names),
                                 "flagged": flagged, "total": rows_n, "flagged_other": other_n, "not_assessed": na_n}
 
+            # A check that returns only what it flags has no total of its own: "N of N" would read as all of them.
+            if affected and query_id in LISTED_ONLY:
+                total = None
+                if query_id == "sf_lin_unused_views" and not (dims or match or owner or tag_filter or env or attributes):
+                    try:
+                        total = con.execute("SELECT MAX(objects) FROM findings.f_sf_use_object_activity WHERE row_level = 'domain' "
+                                            "AND object_domain = 'VIEW'").fetchone()[0]
+                    except duckdb.Error:
+                        total = None
+                if total and total >= affected["flagged"]:
+                    affected["total"] = int(total)
+                else:
+                    affected["listed_only"] = True
             out[query_id] = {
                 "rows_in_window": rows_in_window,
                 "rows_total": rows_total,

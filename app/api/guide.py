@@ -8,7 +8,7 @@ from datetime import date
 
 import duckdb
 import yaml
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.api import service
 from app.core import config as app_config
@@ -452,13 +452,14 @@ def _literal(value) -> str:
 
 
 def sql_text(query_id: str, live: bool = False, end: str | None = None, days: int | None = None,
-             window: int | None = None) -> dict:
+             window: int | None = None, match: list[str] | None = None, dims=None) -> dict:
     """The check's own read-only SQL (the audit's statement, never customer query text), includes
     expanded and every :param filled with the value in effect. live=True ends the window today, for a
     fresh answer in a worksheet; `end` (YYYY-MM-DD) ends it on that day; otherwise it ends at the
     export's as-of date, matching the page. `window` is the page's window (a windowed check's
     period_days); `days` overrides the check's window param: period_days, or a snapshot check's
-    lookback_days.
+    lookback_days. `match` ("col:value", any of them) and `dims` (the page's filters) narrow the rows to the
+    object picked on the page; `narrowed` says whether the check has a column to narrow on.
     Raises KeyError for an unknown id, ValueError for a bad end or days."""
     spec = next((s for s in registry.load_registry() if s.query_id == query_id and s.executable), None)
     if spec is None:
@@ -506,12 +507,23 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
             text = text.replace(key, value)
         return text.strip().rstrip(";")
 
+    body = fill(spec.body)
+    narrowed = None
+    if match or dims:
+        # only columns the check's own SQL returns, never one the load added
+        cols = [c for c in app_core_data.finding_columns_batch([query_id]).get(query_id, [])
+                if re.search(rf"\b{re.escape(c)}\b", body, re.I)]
+        clauses = app_core_data.worksheet_clauses(cols, dims, [tuple(m.split(":", 1)) for m in match or [] if ":" in m])
+        narrowed = bool(clauses)
+        if clauses:
+            body = f"SELECT *\nFROM (\n{body}\n)\nWHERE " + "\n  AND ".join(clauses)
+
     return {
         "query_id": query_id,
         # Run first in the worksheet: the page's UTC days, and the audit's tag so the run counts as its cost.
         "session": ["ALTER SESSION SET TIMEZONE = 'UTC'", f"ALTER SESSION SET QUERY_TAG = {_literal(app_config.query_source())}"],
         "pre": [fill(p) for p in spec.pre],
-        "sql": fill(spec.body),
+        "sql": body, "narrowed": narrowed,
         "params": dict(resolved), "live": live, "as_of": end_day or (None if live else as_of),
         "days_param": days_param,
         "note": "The audit's own read-only statement with the values in effect filled in; it never holds customer query text.",
@@ -520,10 +532,12 @@ def sql_text(query_id: str, live: bool = False, end: str | None = None, days: in
 
 @router.get("/api/guide/sql/{query_id}")
 def get_guide_sql(query_id: str, live: bool = False, end: str | None = None, days: int | None = None,
-                  window: int | None = None) -> dict:
+                  window: int | None = None, match: list[str] = Query(default=[]), warehouse: list[str] = Query(default=[]),
+                  database: list[str] = Query(default=[]), schema: list[str] = Query(default=[]),
+                  table: list[str] = Query(default=[])) -> dict:
     """GET /api/guide/sql/{query_id}: the check's own SQL, params filled with the values in effect."""
     try:
-        return sql_text(query_id, live, end, days, window)
+        return sql_text(query_id, live, end, days, window, match, app_core_data.DimFilter.of(warehouse, database, schema, table))
     except KeyError:
         raise HTTPException(status_code=404, detail=f"No check named {query_id}") from None
     except ValueError as e:

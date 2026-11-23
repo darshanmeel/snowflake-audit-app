@@ -162,12 +162,12 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
     }
   }
   if (!notRun && a && !narrowed) {
-    figs.push(<FigBox key="n" eyebrow="Flagged" value={`${fmtInt(a.flagged)} of ${fmtInt(a.total)}`} sub={a.noun} />);
+    figs.push(<FigBox key="n" eyebrow="Flagged" value={a.listed_only ? fmtInt(a.flagged) : `${fmtInt(a.flagged)} of ${fmtInt(a.total)}`} sub={a.noun} />);
   }
 
   const baseLine = notRun ? null : narrowed
     ? (okRows ? `${fmtInt(rows.length)} row${rows.length === 1 ? "" : "s"} · ${label.title} · ${windowWord}` : null)
-    : [a ? `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun} flagged` : finding && finding.row_count != null ? `${fmtInt(finding.row_count)} rows` : null, windowWord].filter(Boolean).join(" · ");
+    : [a ? `${fmtInt(a.flagged)}${a.listed_only ? "" : ` of ${fmtInt(a.total)}`} ${a.noun} flagged` : finding && finding.row_count != null ? `${fmtInt(finding.row_count)} rows` : null, windowWord].filter(Boolean).join(" · ");
   const fix = data && data.header ? firstAction(data.header) : null;
   const worst = summary && summary.list.length > 1 ? sortEntityGroups(summary.list, plan.keyMetric, hasStatus).slice(0, 5) : [];
   const noun = (plan.entityNoun && plan.entityNoun.p) || "objects";
@@ -191,7 +191,7 @@ export function CheckDrawer({ target, finding, filters, goTo, areaLabel, onClose
       </div>
       <h2 className="dr-title">{narrowed && target.label ? target.label : label.title}</h2>
       {baseLine && <div className="dr-base">{baseLine}</div>}
-      {narrowed && <div className="ris-bar dr-ris"><RunInSnowflakeButton ids={[target.id]} pageDays={filters.window} title={label.title} /></div>}
+      {narrowed && <div className="ris-bar dr-ris"><RunInSnowflakeButton ids={[target.id]} pageDays={filters.window} title={label.title} only={{ match: [`${target.col}:${target.val}`], label: target.label || String(target.val) }} /></div>}
       {state.phase === "loading" && <div className="dr-loading">…</div>}
       {state.phase === "error" && <div className="dr-note">{`Could not load this check: ${state.error || "unknown error"}`}</div>}
       {figs.length > 0 && <div className="dr-figs">{figs}</div>}

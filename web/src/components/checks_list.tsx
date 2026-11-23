@@ -84,7 +84,7 @@ function foundText(f: Finding, band: string): string {
   const a = f.affected;
   if (a) {
     const other = a.flagged_other > 0 ? ` + ${fmtInt(a.flagged_other)} other flagged row${a.flagged_other === 1 ? "" : "s"}` : "";
-    return `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun}${other}`;
+    return `${fmtInt(a.flagged)}${a.listed_only ? "" : ` of ${fmtInt(a.total)}`} ${a.noun}${other}`;
   }
   return f.row_count != null ? `${fmtInt(f.row_count)} row${f.row_count === 1 ? "" : "s"}` : "–";
 }

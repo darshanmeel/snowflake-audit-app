@@ -6,7 +6,11 @@ import { Api } from "../api";
 import { getCheckLabel } from "./labels";
 
 type Mode = "export" | "now" | "pick";
-type Sql = { phase: string; text: string; steps: number; daysNow: number | null; error: string | null };
+/** The object a screen is about: its rows only, unless "All objects" is picked. match is any-of "column:value". */
+export interface OnlyObject { match: string[]; label: string }
+export const OnlyContext = React.createContext<OnlyObject | null>(null);
+
+type Sql = { narrowed?: boolean | null; phase: string; text: string; steps: number; daysNow: number | null; error: string | null };
 
 const DAYS = [7, 30, 90, 365];
 // the viewer's own calendar day, not UTC
@@ -27,13 +31,19 @@ function copyText(text: string, done: () => void) {
 }
 
 // `pageDays` is the page's window, so "At the export" matches what the page shows.
-export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: string[]; title?: string; pageDays?: number; onClose: () => void }) {
+export function RunInSnowflakePanel({ ids, title, pageDays, only, onClose }: { ids: string[]; title?: string; pageDays?: number; only?: OnlyObject | null; onClose: () => void }) {
   const [id, setId] = React.useState(ids[0]);
   const [mode, setMode] = React.useState<Mode>("export");
   const [end, setEnd] = React.useState(todayIso());
   // null: the check's own window (the page's, or its own look-back) until a days back is picked
   const [days, setDays] = React.useState<number | null>(null);
   const [sql, setSql] = React.useState<Sql>({ phase: "loading", text: "", steps: 1, daysNow: null, error: null });
+  const [everything, setEverything] = React.useState(false);
+  // The page's own filters (warehouse, database, schema, table) count as a pick too.
+  const dims = Api.dimFilter();
+  const picked = [...(only ? [only.label] : []), ...dims.table, ...dims.schema, ...dims.database, ...dims.warehouse];
+  const narrow = picked.length > 0 && !everything;
+  const matchKey = only ? only.match.join("|") : "";
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
@@ -47,15 +57,16 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
     let live = true;
     setSql((s) => ({ ...s, phase: "loading" }));
     const opts = mode === "now" ? { live: true } : mode === "pick" ? { end, days: days ?? undefined } : {};
-    Api.guideSql(id, { ...opts, window: pageDays })
+    Api.guideSql(id, { ...opts, window: pageDays, match: narrow && only ? only.match : null, dims: narrow })
       .then((d) => {
         if (!live) return;
         const all = [...(d.session || []), ...(d.pre || []), d.sql].map((s: string) => `${String(s).trim()};`);
-        setSql({ phase: "ready", text: all.join("\n\n"), steps: all.length, daysNow: d.days_param ? Number(d.params[d.days_param]) : null, error: null });
+        setSql({ phase: "ready", text: all.join("\n\n"), steps: all.length, narrowed: d.narrowed, daysNow: d.days_param ? Number(d.params[d.days_param]) : null, error: null });
       })
       .catch((e) => live && setSql({ phase: "error", text: "", steps: 1, daysNow: null, error: e.message || String(e) }));
     return () => { live = false; };
-  }, [id, mode, end, days, pageDays]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, mode, end, days, pageDays, narrow, matchKey]);
 
   const copy = () => copyText(sql.text, () => { setCopied(true); setTimeout(() => setCopied(false), 1200); });
   const label = (q: string) => getCheckLabel(q).title;
@@ -93,6 +104,17 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
               </select>
             </label>
           )}
+          {picked.length > 0 && (
+            <div className="ris-field">
+              <span>Rows for</span>
+              <div className="cx-seg" role="group" aria-label="Rows for">
+                <button type="button" className={narrow ? "on" : ""} aria-pressed={narrow} title={picked.join(", ")} onClick={() => setEverything(false)}>{picked.length === 1 ? "Only this object" : `Only these ${picked.length}`}</button>
+                <button type="button" className={narrow ? "" : "on"} aria-pressed={!narrow} onClick={() => setEverything(true)}>All objects</button>
+              </div>
+              {narrow && <span className="muted gd-small mono" style={{ overflowWrap: "anywhere" }}>{picked.slice(0, 5).join(", ")}{picked.length > 5 ? ` and ${picked.length - 5} more` : ""}</span>}
+            </div>
+          )}
+          {narrow && sql.phase === "ready" && sql.narrowed === false && <p className="muted gd-small">This query has no column that names it, so it returns every object.</p>}
           <div className="ris-field">
             <span>Window ends</span>
             <div className="cx-seg" role="group" aria-label="Window ends">
@@ -134,7 +156,8 @@ export function RunInSnowflakePanel({ ids, title, pageDays, onClose }: { ids: st
   );
 }
 
-export function RunInSnowflakeButton({ ids, title, pageDays }: { ids: string[]; title?: string; pageDays?: number }) {
+export function RunInSnowflakeButton({ ids, title, pageDays, only }: { ids: string[]; title?: string; pageDays?: number; only?: OnlyObject | null }) {
+  const ctx = React.useContext(OnlyContext);
   const [open, setOpen] = React.useState(false);
   const close = React.useCallback(() => setOpen(false), []);
   if (!ids.length) return null;
@@ -144,7 +167,7 @@ export function RunInSnowflakeButton({ ids, title, pageDays }: { ids: string[]; 
         Run in Snowflake
       </button>
       {/* on the page body, so the check drawer's stacking never puts the top bar over it */}
-      {open && createPortal(<RunInSnowflakePanel ids={ids} title={title} pageDays={pageDays} onClose={close} />, document.body)}
+      {open && createPortal(<RunInSnowflakePanel ids={ids} title={title} pageDays={pageDays} only={only || ctx} onClose={close} />, document.body)}
     </React.Fragment>
   );
 }

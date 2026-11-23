@@ -40,7 +40,8 @@ export function CheckInline({ finding, filters, title }: { finding: Finding; fil
   const big = isUsd ? list.filter((g) => Number(g.agg) >= SMALL_USD) : list;
   const small = isUsd ? list.filter((g) => !(Number(g.agg) >= SMALL_USD)) : [];
   const shown = (big.length ? big : list).slice(0, 5);
-  const rest = list.length - shown.length;
+  // the rows are capped; the check's own summary counts them all
+  const rest = Math.max(list.length - shown.length, finding.affected ? Number(finding.affected.flagged) - (flagged.length - (list.length - shown.length)) : 0);
   const smallUsd = small.reduce((s, g) => s + (Number(g.agg) || 0), 0);
   const fixes = fixesOf(Array.isArray(h.actions) ? h.actions : h.actions ? [h.actions] : []).slice(0, 3);
   const noun = (plan.entityNoun && plan.entityNoun.p) || "rows";

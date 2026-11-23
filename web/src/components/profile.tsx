@@ -12,8 +12,9 @@ import { SummaryTile, SummaryTileRow } from "./overview_tile";
 import { getCheckLabel } from "./labels";
 import { QUERY_HOME } from "./tab_registry";
 import { TaskFocus } from "./names";
-import { RunInSnowflakeButton } from "./run_in_snowflake";
+import { OnlyContext, RunInSnowflakeButton } from "./run_in_snowflake";
 import { ShapeLabel, shapeName, shapeNameOf, tagName, useShapeNames, useTagShapes } from "./shapes";
+import type { OnlyObject } from "./run_in_snowflake";
 import type { ShapeInfo } from "./shapes";
 import { coveredDays } from "../range_store";
 import { StorageSplit, gbText, splitOf } from "./storage_mix";
@@ -99,12 +100,12 @@ export function fixesOf(actions: (string | null | undefined)[]): { tag: string; 
 const KIND_WORD: Record<string, string> = { waste: "Possible waste", saving: "Possible saving", saving_month: "Saving / month", spend: "Spend", spend_month: "Storage / month", change: "Change", context: "Context" };
 
 // ── blocks ──────────────────────────────────────────────────────────────────────────────────────
-function Block({ id, title, sub, ids, days, span, children, more }: { id?: string; title: string; sub?: React.ReactNode; ids?: string[]; days?: number; span?: boolean; children: React.ReactNode; more?: React.ReactNode }) {
+function Block({ id, title, sub, ids, days, span, children, more, only }: { only?: OnlyObject; id?: string; title: string; sub?: React.ReactNode; ids?: string[]; days?: number; span?: boolean; children: React.ReactNode; more?: React.ReactNode }) {
   return (
     <section id={id} className={`card pf-block${span ? " span2" : ""}`} aria-label={title}>
       <div className="pf-block-head">
         <div><div className="card-title">{title}</div>{sub && <div className="pf-sub">{sub}</div>}</div>
-        {ids && ids.length > 0 && <RunInSnowflakeButton ids={ids} title={title} pageDays={days} />}
+        {ids && ids.length > 0 && <RunInSnowflakeButton ids={ids} title={title} pageDays={days} only={only} />}
       </div>
       {children}
       {more && <div className="pf-more">{more}</div>}
@@ -332,7 +333,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
       {!loading && !error && !checks.length && (
         <div className="card"><span className="muted">{`No check in this export names ${name} for the last ${days} days. A deep export (the default) adds readers, columns, lineage and procedures.`}</span></div>
       )}
-      {body}
+      <OnlyContext.Provider value={match ? { match, label: name } : null}>{body}</OnlyContext.Provider>
       {!loading && !error && checks.length > 0 && (
         <div className="pf-blocks">
           {fixes.length > 0 && (
@@ -534,7 +535,7 @@ function AccessBlock({ fqn }: { fqn: string }) {
   const byRole: BarRow[] = [...via.entries()].map(([r, set]) => ({ key: r, label: r, value: set.size, text: plural(set.size, "user") })).sort((a, b) => b.value - a.value);
   const names = (n: string[]) => n.join(", ");
   return (
-    <Block title="Who can access it" sub="Grants on the object, followed through every role to each user (deep)" ids={["sf_acc_grant_links"]}
+    <Block title="Who can access it" sub="Grants on the object, followed through every role to each user (deep)" ids={["sf_acc_grant_links"]} only={{ match: [`name:${fqn}`], label: fqn }}
       more={<a className="pf-link" href={`#tab=access&subtab=explorer&explore=object:${encodeURIComponent(fqn)}`}>Every user and path in Who can access what →</a>}>
       {st.why ? <div className="muted">{`– ${st.why}`}</div> : !st.rows ? <div className="muted">…</div> : (
         <>
@@ -645,7 +646,7 @@ function AppBlocks({ name, days, open }: { name: string; days: number; open: Ope
           {who.length ? <Bars aria="Viewers" n={8} rows={who.map((w) => ({ key: String(w.user_name), label: String(w.user_name), value: num(w.runs), text: plural(num(w.runs), "run"),
             sub: `${w.roles || "–"} · ${plural(num(w.days), "day")} · last ${at(w.last_at)}` }))} /> : <div className="muted">Nobody opened it in this window.</div>}
         </Block>
-        <Block title="What it reads and writes" sub="Objects its queries touched" ids={["sf_use_access_log"]}>
+        <Block title="What it reads and writes" sub="Objects its queries touched" ids={["sf_use_access_log"]} only={{ match: [`via:streamlit ${name.toUpperCase()}`], label: name }}>
           {objs.length ? <Bars aria="Objects" n={8} rows={objs.map((r) => ({ key: String(r.object_fqn), label: String(r.object_fqn), value: num(r.reads) + num(r.writes) + num(r.ddl),
             text: [num(r.reads) ? plural(num(r.reads), "read") : null, num(r.writes) ? plural(num(r.writes), "write") : null, num(r.ddl) ? `${fmtInt(num(r.ddl))} DDL` : null].filter(Boolean).join(" · "),
             sub: `${String(r.object_domain || "").toLowerCase()} · last ${at(r.last_at)}`,
