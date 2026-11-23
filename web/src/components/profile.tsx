@@ -243,6 +243,7 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
       <div className="pf">
         {head("Object profile", `Object profile · last ${days} days`, "Pick a table, view, procedure, stage, pipe, task, app, query shape or query tag to see who uses it, how, what it costs and what is wrong with it.")}
         <Search windowDays={filters.window} onPick={pick} />
+        <TopTables window={filters.window} days={days} onPick={pick} />
       </div>
     );
   }
@@ -363,6 +364,35 @@ function StorageSplit({ parts }: { parts: Part[] }) {
         {parts.filter((p) => p.v > 0).map((p) => <li key={p.k}><i className={p.c} />{p.k}<b>{gbText(p.v)}</b></li>)}
       </ul>
       {kept > 2 * act && kept >= 1 && <div className="pf-split-note">{`Time Travel and Fail-safe hold ${act > 0 ? `${Math.round(kept / act)}×` : "more than"} the live data`}</div>}
+    </div>
+  );
+}
+
+/** Before anything is picked: the ten costliest tables to query and to store, each opening its profile. */
+function TopTables({ window, days, onPick }: { window: number; days: number; onPick: (x: Target) => void }) {
+  const [d, setD] = React.useState<Row | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    let gone = false;
+    setD(null);
+    getJson("/api/profile/top", { window, n: 10 }).then((x: Row) => { if (!gone) setD(x); }).catch((e: Error) => { if (!gone) setErr(e.message); });
+    return () => { gone = true; };
+  }, [window]);
+  const list = (rows: Row[] | null | undefined, sub: (r: Row) => string): React.ReactNode => {
+    if (!d) return <div className="muted">{err ? `– ${err}` : "…"}</div>;
+    if (rows == null) return <div className="muted">– Not in this export (sf_storage_table_compute_cost).</div>;
+    if (!rows.length) return <div className="muted">{`No priced table in the last ${days} days.`}</div>;
+    return <Bars aria="Costliest tables" n={10} rows={rows.map((r) => ({ key: String(r.fqn), label: short(String(r.fqn)), value: num(r.usd), text: money(num(r.usd)),
+      sub: `${String(r.fqn).split(".").slice(0, -1).join(".")} · ${sub(r)}`, onClick: () => onPick({ kind: "table", id: String(r.fqn) }) }))} />;
+  };
+  return (
+    <div className="pf-blocks">
+      <Block title="Costliest to query" sub={`Compute that read or wrote each table, last ${days} days · query attribution, so idle time is not in it`} ids={["sf_storage_table_compute_cost"]} days={days}>
+        {list(d && d.compute, (r) => `${fmtInt(num(r.read_queries))} reads · ${fmtInt(num(r.write_queries))} writes`)}
+      </Block>
+      <Block title="Costliest to store" sub="A month, at your storage price: live, Time Travel and Fail-safe bytes" ids={["sf_storage_table_compute_cost"]}>
+        {list(d && d.storage, (r) => `${num(r.storage_gb) >= 1024 ? `${(num(r.storage_gb) / 1024).toFixed(1)} TB` : `${num(r.storage_gb).toFixed(1)} GB`}`)}
+      </Block>
     </div>
   );
 }

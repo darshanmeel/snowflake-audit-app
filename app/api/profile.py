@@ -138,3 +138,28 @@ def tables() -> dict:
     finally:
         con.close()
     return {"tables": sorted(names)[:100000]}
+
+
+@router.get("/api/profile/top")
+def top(window: int = Query(default=30), n: int = Query(default=10, ge=1, le=50)) -> dict:
+    """The costliest tables, for the profile before an object is picked: by compute that read or wrote them
+    in the window, and by what they cost to store a month. Two lists, never added together."""
+    d = app_core_data.discount_info(app_config.load_settings()["discount_pct"])["effective"]
+    con = app_core_data._connect()
+    out: dict = {"window": window, "compute": [], "storage": []}
+    try:
+        name = "database_name || '.' || schema_name || '.' || table_name"
+        for key, col in (("compute", "est_compute_usd_list"), ("storage", "est_storage_usd_month")):
+            try:
+                rows = con.execute(
+                    f"SELECT {name} AS fqn, {col} * (1 - ?) AS usd, read_queries, write_queries, storage_gb "
+                    f"FROM findings.f_sf_storage_table_compute_cost WHERE row_level = 'table' AND NOT COALESCE(table_dropped, FALSE) "
+                    f"AND window_days = (SELECT MAX(window_days) FROM findings.f_sf_storage_table_compute_cost WHERE window_days <= ?) "
+                    f"AND {col} > 0 ORDER BY {col} DESC LIMIT ?", [d, window, n]).fetchall()
+            except duckdb.Error:
+                out[key] = None  # the check is not in this export
+                continue
+            out[key] = [{"fqn": r[0], "usd": r[1], "read_queries": r[2], "write_queries": r[3], "storage_gb": r[4]} for r in rows]
+    finally:
+        con.close()
+    return out

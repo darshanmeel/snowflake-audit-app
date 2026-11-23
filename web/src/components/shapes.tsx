@@ -96,6 +96,16 @@ export function tagName(tag: string): string {
       const what = j.dashboard || j.report || j.workbook || j.dag || j.job || j.name;
       if (tool && what) return `${toolWord(String(tool))} · ${what}`;
       if (what) return String(what);
+      // A tool's own envelope, e.g. Tableau's {"tableau-query-origins": {...}}: the tool, plus any workbook,
+      // dashboard, view or data source name inside; ids and user names never name a shape.
+      const keys = Object.keys(j);
+      const toolKey = keys.find((k) => TOOLS[k.toLowerCase().split(/[-_ ]/)[0]]);
+      if (toolKey) {
+        const inner = j[toolKey] && typeof j[toolKey] === "object" ? j[toolKey] : {};
+        const nm = Object.keys(inner).find((k) => /(workbook|dashboard|view|sheet|datasource|data-source|report)[-_ ]?name/i.test(k) && inner[k]);
+        return `${toolWord(toolKey.toLowerCase().split(/[-_ ]/)[0])}${nm ? ` · ${inner[nm]}` : ""}`;
+      }
+      return keys.length ? `Tag · ${keys[0]}` : "Tag";
     } catch (e) { /* not JSON after all: read it as text */ }
   }
   if (/[=;]/.test(t)) {
@@ -126,7 +136,13 @@ export function shapeName(hash: string | null | undefined, info: ShapeInfo | nul
   // A tag names the shape only when most of its runs carry it, not one stray tagged run.
   const tagged = info && info.main_query_tag && Number((info as Row).tagged_runs || 0) * 2 >= Number(info.runs || 0);
   const tag = (tagged ? info!.main_query_tag : null) || (!info ? r.main_query_tag : null);
-  if (tag) return { name: tagName(String(tag)), sub: `${type} ${h8} · named from its query tag`, source: "tag", kind: "shape", id: h };
+  if (tag) {
+    // A tag that names only the tool (every Tableau query carries the same one) adds the table it reads.
+    const nm = tagName(String(tag));
+    const obj = info && (info.main_written_object || info.main_read_object);
+    const named = nm.includes(" · ") || !obj ? nm : `${nm} · ${type} on ${short(String(obj))}`;
+    return { name: named, sub: `${type} ${h8} · named from its query tag`, source: "tag", kind: "shape", id: h };
+  }
   const task = (info && info.task_full_name) || r.task_full_name;
   if (task) return { name: `Task · ${task}`, sub: `${type} ${h8} · named from the task that runs it`, source: "task", kind: "shape", id: h };
   const wrote = info && info.main_written_object, read = info && info.main_read_object;
