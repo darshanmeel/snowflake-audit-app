@@ -49,7 +49,7 @@ Defaults: `--database AUDIT_APP`, `--schema PUBLIC`, `--stage AUDIT_APP_STAGE`, 
 - **The stage folder is cleared first**: `REMOVE @stage/app_src/`, then one PUT per folder, or one PUT per file where a folder has subfolders or dotfiles (tools/streamlit_deploy/deploy.py:120-134).
 - **Paths with `'`, `[` or `]` are refused** before REMOVE, since PUT has no documented escape (tools/streamlit_deploy/deploy.py:187-189).
 - **Runtime is named even for warehouse** (`SYSTEM$WAREHOUSE_RUNTIME`), because omitting it now means container runtime on commercial accounts (tools/streamlit_deploy/deploy.py:137-148).
-- **Refresh and settings saves are off in the app**: `POST /api/refresh` and any `PUT` answer 409 (tools/streamlit_deploy/streamlit_app.py:126-133); the UI hides them when `window.APP_HOSTED` (web/src/api.ts:10; web/src/App.tsx:281, 496, 695).
+- **Refresh and settings saves are off in the app**: `POST /api/refresh` and any `PUT` answer 409 (tools/streamlit_deploy/streamlit_app.py:126-133); the UI hides them when `window.APP_HOSTED` (web/src/api.ts:10; web/src/App.tsx:295, 510, 710).
 - **Message cap**: responses are packed into ≤ 24 MB per batch (warehouse runtime caps 32 MB); one response over it → 413, others wait for the next batch (tools/streamlit_deploy/streamlit_app.py:34-35, 145-165).
 
 ## Packages

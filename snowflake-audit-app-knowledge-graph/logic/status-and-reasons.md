@@ -15,17 +15,17 @@ flowchart TD
   NA --> R[checks_ran_summary not_ran<br/>data.py:2261-2282]
 ```
 
-## 1. App state (GET /api/status, app.py:462-489)
+## 1. App state (GET /api/status, app.py:463-490)
 
 | state | When | Source |
 |---|---|---|
-| settings_invalid | `config/settings.yml` (+ local) fails to load; wins over every db state | app.py:471-482 |
+| settings_invalid | `config/settings.yml` (+ local) fails to load; wins over every db state | app.py:472-483 |
 | no_database | db file missing | data.py:201-219 |
 | build_incomplete | file unreadable/corrupt, or no `dims.dim_account` | data.py:201-219 |
 | ready | otherwise | data.py:201-219 |
 
 - Examples (tests/test_api.py:228-273): unknown key `default_windw` on line 2 -> `settings_invalid`, `key "default_windw"`, `line 2`; a YAML syntax error on line 3 -> `line 3`, `key null`; a missing dim_account -> `build_incomplete` with "dim_account" in the detail.
-- Every other route answers a broken settings file with 503 `{state: "settings_invalid", key, line}` (app.py:192-202).
+- Every other route answers a broken settings file with 503 `{state: "settings_invalid", key, line}` (app.py:193-203).
 
 ## 2. Request outcome (one check, service.load_outcome service.py:280-430)
 

@@ -23,7 +23,7 @@ flowchart LR
 ## Settings and API
 
 - `privacy.mask_user_identities: false` and `privacy.mask_fields: []` (config/settings.yml:43-48). Never on by default (CLAUDE.md rule; identity.py:3-6).
-- GET/PUT `/api/settings/privacy` (app.py:382-423): PUT accepts a bool and a kinds list (validated by `masking.parse_kinds`), writes `config/settings.local.yml`; the body also says what the loaded export masked (`loaded_masked`, from `direct_export_meta.masked`, app.py:395-396; data.py:1676-1677).
+- GET/PUT `/api/settings/privacy` (app.py:383-424): PUT accepts a bool and a kinds list (validated by `masking.parse_kinds`), writes `config/settings.local.yml`; the body also says what the loaded export masked (`loaded_masked`, from `direct_export_meta.masked`, app.py:396-397; data.py:1676-1677).
 - `mask_user_identities` applies on the next page refresh; `mask_fields` on the next export or Refresh (config/settings.yml:42-48).
 
 ## On-screen rule (identity.py)
@@ -37,7 +37,7 @@ flowchart LR
 - Where it runs:
   - finding rows (`service.records`, service.py:1027);
   - CSV (`service.rows_csv`, service.py:1069);
-  - aggregate group keys and `pick` values (service.py:549; app.py:1266);
+  - aggregate group keys and `pick` values (service.py:549; app.py:1267);
   - Access explorer user names (explorer.py:107-116, 197, 212);
   - missing-tag user examples (tag_compliance.py:220-221).
 - The explorer accepts a masked name back: `_real_user` maps a masked name to the real user so links still work (explorer.py:111-116).

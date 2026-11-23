@@ -85,7 +85,7 @@ flowchart TD
 - Key functions: `_effective` rollup.py:200-210; `_fetch_cost_paths` rollup.py:225-282 (untagged remainder = unit usd minus tagged work usd); `_resolve_cost_center_alias` rollup.py:72-92; `_resolve_account_scope` rollup.py:372-400; `_matching_unit_ids` rollup.py:414-459; `rollup` rollup.py:481-618; `_reconciliation` rollup.py:682-728; `_build_tree` rollup.py:819-873; `_build_by_value` rollup.py:876-908; `rollup_keys` rollup.py:933-933.
 - Reads: `tags.cost_unit`, `cost_unit_tag`, `cost_reconciliation`, `perf_unit`, `perf_unit_tag`, `tag_account` (rollup.py:60-66) and `findings.f_cost_dollarized_by_service_day` (rollup.py:665-679).
 - Stubs: `_source_status` and `_degraded_effect` always return "nothing degraded" (rollup.py:106-113).
-- Called by: app.py:786, 818, 838, 841.
+- Called by: app.py:787, 819, 839, 841.
 
 ## materiality.py (floors and severity cap)
 
@@ -119,7 +119,7 @@ flowchart TD
 
 - Purpose: replace chosen kinds of names with salted tokens in every parquet file and the manifest before anything is written (masking.py:1-22).
 - `parse_kinds` masking.py:118-129; `Masker.token` masking.py:177-187; `Masker.column_rule` masking.py:190-211; `Masker.cell` masking.py:217-240; `freeze`/`text` masking.py:251-271; `mask_folder` masking.py:342-361.
-- Called by: app.py `put_privacy_settings` (validation only, app.py:416) and `_privacy_body` (`MASK_KINDS`, app.py:394); the export (`tools/export_results.py`, tests/test_masking.py:172-176).
+- Called by: app.py `put_privacy_settings` (validation only, app.py:417) and `_privacy_body` (`MASK_KINDS`, app.py:395); the export (`tools/export_results.py`, tests/test_masking.py:172-176).
 
 ## tags.py (tag filter and tag index)
 

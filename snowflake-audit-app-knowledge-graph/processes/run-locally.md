@@ -39,7 +39,7 @@ flowchart TD
   - Example: edit `requirements.txt` → next `python start.py` prints "Installing packages (a few minutes the first time) ..." again; unchanged → skipped (start.py:88-91).
 - By hand: `py -3.12 -m venv .venv`, activate, `python -m pip install -r requirements.txt`, `copy .env.example .env` (README.md:339-364).
 - Runtime packages: duckdb 1.5.1, snowflake-connector-python >=3.12,<5, sqlglot, pyarrow, pyyaml, pandas 3.0.3, fastapi, uvicorn, httpx (requirements.txt:1-9).
-- Node is not needed: the built UI is committed in `app/web/dist` (README.md:91; app/api/app.py:1492-1499).
+- Node is not needed: the built UI is committed in `app/web/dist` (README.md:91; app/api/app.py:1495-1502).
 
 ## 2. Key pair and sign-in
 
@@ -111,7 +111,7 @@ flowchart LR
 - Which DB opens, first match wins: `AUDIT_DB` → `current_db.txt` pointer → `<data dir>/audit.duckdb` (app/core/data.py:103-112).
   - Example: after `load_results.py` into the data dir and no `AUDIT_DB`, the pointer names that file.
 - `start.py` picks 8010 (or `--port`) or the next free of 50 ports by binding, and opens the browser when the port answers (start.py:228-247, 343-348).
-- `GET /` serves `app/web/dist/index.html` with the brand injected; any non-file path falls back to index.html; no build → 404 "The UI is not built. Run: cd web && npm ci && npm run build" (app/api/app.py:1449-1499).
+- `GET /` serves `app/web/dist/index.html` with the brand injected; any non-file path falls back to index.html; no build → 404 "The UI is not built. Run: cd web && npm ci && npm run build" (app/api/app.py:1452-1502).
 
 ## 7. Later runs
 
