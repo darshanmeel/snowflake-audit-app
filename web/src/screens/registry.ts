@@ -1,5 +1,5 @@
 // web/src/screens/registry.ts -- the redesigned screens, by topic. A file `<topic>.screen.tsx` in this folder
-// exports `screen`; its parts take the place of the topic's old pages, and `replaces` says where each old page
+// exports `screen` (or one file per area exports `screens`); its parts take the place of the topic's old pages, and `replaces` says where each old page
 // went, so every saved link still lands. Nothing else has to be edited to add one.
 import type React from "react";
 import type { Filters, Finding, GoToFn, Meta } from "../types";

@@ -2,4 +2,4 @@
 import { registerScreen } from "./registry";
 import type { Screen } from "./registry";
 
-Object.values(import.meta.glob("./*.screen.tsx", { eager: true }) as Record<string, { screen: Screen }>).forEach((m) => registerScreen(m.screen));
+Object.values(import.meta.glob("./*.screen.tsx", { eager: true }) as Record<string, { screen?: Screen; screens?: Screen[] }>).forEach((m) => [...(m.screen ? [m.screen] : []), ...(m.screens || [])].forEach(registerScreen));
