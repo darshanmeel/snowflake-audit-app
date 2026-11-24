@@ -1,10 +1,12 @@
 // web/src/screens/today_data.ts -- what Today reads from the checks, as pure functions of rows: the dated items (a stream
-// that goes stale, a monitor near its quota, the contract, an MFA bypass), what is broken, the waits and the people who
-// sign in with a password only. Nothing is typed here that a column does not carry; a list cut by the export gives no total.
+// that goes stale, a monitor near or past its quota, the contract, an MFA bypass), what is broken, the waits, the failover
+// copies and the people who sign in with a password only. Nothing is typed here that a column does not carry; a list cut by
+// the export gives no total.
 import { fmtDayShort } from "../format";
 import type { Row } from "../types";
 
 export const isFlagged = (r: Row) => r.status === "CRITICAL" || r.status === "WARN";
+export const isOn = (v: unknown) => v === true || v === "true" || v === 1;
 export const num = (v: unknown): number | null => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 export const day10 = (v: unknown): string | null => (v ? String(v).slice(0, 10) : null);
 const DAY = 86400000;
@@ -26,42 +28,77 @@ export interface DateItem {
   /** Days from the data cut-off; null when it has no number (already lost). */
   days: number | null; passed: boolean; lost: boolean; when: string | null; detail: string;
   check: string; col?: string; val?: string; row: Row | null;
+  /** A monitor: the warehouses it would stop (null when the coverage check was not read). */
+  stops?: number | null;
+}
+
+/** How a stream was last read, from its own columns: a date, "not read in N days", or "reads not recorded". */
+export function lastReadText(r: Row): string {
+  const idle = num(r.idle_days), reads = num(r.read_queries);
+  if (r.last_read_at) return `last read ${fmtDayShort(day10(r.last_read_at))}${reads != null ? `, ${Math.round(reads)} reads in ${idle != null ? Math.round(idle) : "the"} days` : ""}`;
+  if (/not read in/i.test(String(r.reasons || ""))) return idle != null ? `never read in the last ${Math.round(idle)} days` : "never read in the check's window";
+  return "reads not recorded";
 }
 
 export function streamItems(rows: Row[] | null): DateItem[] {
   return (rows || []).filter(isFlagged).map((r) => {
-    const d = num(r.days_to_stale), lost = r.is_stale === true || r.is_stale === "true" || (d != null && d <= 0);
-    const idle = num(r.idle_days);
+    const d = num(r.days_to_stale), lost = isOn(r.is_stale) || (d != null && d <= 0);
     return {
       key: `stream|${r.stream_fqn || r.stream_name}`, kind: "lost" as DateKind, name: String(r.stream_name || r.stream_fqn), id: r.stream_fqn ? String(r.stream_fqn) : null,
       days: lost ? null : d, passed: false, lost, when: day10(r.stale_after),
-      detail: idle != null ? `not read for ${Math.round(idle)} days` : "reads not recorded", check: "sf_stream_stale", col: "stream_fqn", val: String(r.stream_fqn || r.stream_name), row: r,
+      detail: lastReadText(r), check: "sf_stream_stale", col: "stream_fqn", val: String(r.stream_fqn || r.stream_name), row: r,
     };
   });
 }
 
-export function monitorItems(rows: Row[] | null): DateItem[] {
-  return (rows || []).filter((r) => isFlagged(r) && (num(r.days_to_quota) != null || (num(r.used_pct) ?? 0) >= 100)).map((r) => {
-    const d = num(r.days_to_quota), used = num(r.used_pct), passed = (used != null && used >= 100) || (d != null && d <= 0);
-    const quota = num(r.credit_quota), credits = num(r.used_credits);
-    return {
-      key: `monitor|${r.monitor_name}`, kind: "limit" as DateKind, name: String(r.monitor_name), id: String(r.monitor_name), days: passed ? 0 : d, passed, lost: false, when: day10(r.next_reset),
-      detail: `${credits != null && quota != null ? `${Math.round(credits).toLocaleString("en-US")} of ${Math.round(quota).toLocaleString("en-US")} credits used` : used != null ? `${Math.round(used)}% used` : "use not recorded"}, ${r.has_suspend ? "suspends" : "only notifies"} at its limit`,
-      check: "sf_cost_resource_monitor_projection", col: "monitor_name", val: String(r.monitor_name), row: r,
-    };
+/** A monitor already at or past its quota is passed whatever its status: the projection check reads OK there on purpose. */
+export const isPassedMonitor = (r: Row) => { const u = num(r.used_pct), d = num(r.days_to_quota); return (u != null && u >= 100) || (d != null && d <= 0 && u != null); };
+
+function monitorItem(r: Row, stops: number | null): DateItem {
+  const d = num(r.days_to_quota), used = num(r.used_pct), passed = isPassedMonitor(r);
+  const quota = num(r.credit_quota), credits = num(r.used_credits);
+  const where = stops == null ? "" : stops === 0 ? ", no warehouse attached" : stops === 1 ? ", stops 1 warehouse" : `, stops ${stops} warehouses`;
+  return {
+    key: `monitor|${r.monitor_name}`, kind: "limit", name: String(r.monitor_name), id: String(r.monitor_name), days: passed ? 0 : d, passed, lost: false, when: day10(r.next_reset), stops,
+    detail: `${credits != null && quota != null ? `${Math.round(credits).toLocaleString("en-US")} of ${Math.round(quota).toLocaleString("en-US")} credits used` : used != null ? `${Math.round(used)}% used` : "use not recorded"}${isOn(r.has_suspend) ? `, suspends at its limit${where}` : ", only notifies at its limit"}`,
+    check: "sf_cost_resource_monitor_projection", col: "monitor_name", val: String(r.monitor_name), row: r,
+  };
+}
+
+/**
+ * The monitors the screens count, in one place. A monitor is hot when it is past its quota (whatever its status) or flagged
+ * with a date. `items` are the hot ones that would stop a warehouse; `idle` are hot ones that only notify or have no
+ * warehouse attached: they are not a deadline. `of` counts the monitors the check judged, `notJudged` the others.
+ */
+export function monitorsOf(proj: Row[] | null, cov: Row[] | null): { items: DateItem[]; idle: DateItem[]; of: number; notJudged: number } | null {
+  if (!proj) return null;
+  const judged = proj.filter((r) => r.status !== "NOT_ASSESSED");
+  const stopsBy = new Map<string, Set<string>>();
+  (cov || []).filter((r) => r.monitor_name != null && isOn(r.has_suspend) && r.status !== "NOT_ASSESSED").forEach((r) => {
+    const m = String(r.monitor_name);
+    if (!stopsBy.has(m)) stopsBy.set(m, new Set());
+    stopsBy.get(m)!.add(`${r.account_id}|${r.warehouse_id ?? r.warehouse_name}`);
   });
+  const hot = judged.filter((r) => isPassedMonitor(r) || (isFlagged(r) && num(r.days_to_quota) != null));
+  const items: DateItem[] = [], idle: DateItem[] = [];
+  hot.forEach((r) => {
+    const stops = cov ? (stopsBy.get(String(r.monitor_name))?.size ?? 0) : null;
+    const it = monitorItem(r, stops);
+    if (!isOn(r.has_suspend) || stops === 0) idle.push(it); else items.push(it);
+  });
+  return { items: rankDates(items), idle: rankDates(idle), of: judged.length, notJudged: proj.length - judged.length };
 }
 
 export function bypassItems(rows: Row[] | null, cutoff: string | null): DateItem[] {
   const base = cutoff ? Date.parse(`${cutoff}T00:00:00Z`) + DAY : null;
-  return (rows || []).filter((r) => (r.mfa_bypass_active === true || r.mfa_bypass_active === "true") && r.mfa_bypass_until).map((r) => {
+  return (rows || []).filter((r) => isOn(r.mfa_bypass_active) && r.mfa_bypass_until).map((r) => {
     const raw = String(r.mfa_bypass_until), until = Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(raw) ? raw : `${raw.replace(" ", "T")}Z`);
     const d = base != null && Number.isFinite(until) ? (until - base) / DAY : null;
     return {
       key: `bypass|${r.user_name}`, kind: "bypass" as DateKind, name: String(r.user_name), id: String(r.user_name), days: d, passed: d != null && d <= 0, lost: false, when: day10(r.mfa_bypass_until),
       detail: `MFA bypass runs to ${fmtDayShort(day10(r.mfa_bypass_until))}`, check: "sf_secx_user_auth_state", col: "user_name", val: String(r.user_name), row: r,
     };
-  });
+  }).sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9) || a.name.localeCompare(b.name));
 }
 
 /** Already lost first, then passed, then the nearest. A tie goes by name. */
@@ -71,7 +108,10 @@ export function rankDates(items: DateItem[]): DateItem[] {
 }
 
 // ─────────── Broken
-export interface BrokenItem { key: string; sort: number; crit: boolean; kind: "task" | "pipe" | "stopped"; name: string; id: string | null; detail: string; failed: number | null; runs: number | null; row: Row; check: string; col: string; val: string }
+export interface BrokenItem {
+  key: string; sort: number; crit: boolean; kind: "task" | "pipe" | "load" | "stopped"; name: string; id: string | null; detail: string;
+  failed: number | null; runs: number | null; partial: number; row: Row; check: string; col: string; val: string;
+}
 const ago = (t: unknown) => (t ? String(t).slice(0, 16).replace("T", " ") : null);
 
 export function taskItems(rows: Row[] | null): BrokenItem[] {
@@ -79,32 +119,45 @@ export function taskItems(rows: Row[] | null): BrokenItem[] {
     const failed = num(r.failed_runs), runs = num(r.runs), row = num(r.consecutive_failures), code = r.last_error_code ? String(r.last_error_code) : null;
     return {
       key: `task|${r.task_full_name}`, sort: (r.status === "CRITICAL" ? 1e6 : 0) + (row ?? 0) * 1000 + (num(r.failure_rate_pct) ?? 0), crit: r.status === "CRITICAL", kind: "task" as const,
-      name: String(r.task_name || r.task_full_name), id: r.task_full_name ? String(r.task_full_name) : null, failed, runs,
+      name: String(r.task_name || r.task_full_name), id: r.task_full_name ? String(r.task_full_name) : null, failed, runs, partial: 0,
       detail: [failed != null && runs != null ? `${failed} of ${runs} runs failed` : null, row ? `${row} in a row` : null, code ? `error ${code}` : null, r.last_success_time ? `last good ${ago(r.last_success_time)}` : "no good run in the window"].filter(Boolean).join(", "),
       row: r, check: "sf_task_failures", col: "task_full_name", val: String(r.task_full_name),
     };
   }).sort((a, b) => b.sort - a.sort || a.name.localeCompare(b.name));
 }
 
+/** A pipe has a pipe name; a bulk COPY into a table has none and is counted apart as a load. Failed and partial files are two counts. */
 export function pipeItems(rows: Row[] | null): BrokenItem[] {
-  const by = new Map<string, { r: Row; failed: number; files: number; crit: boolean }>();
+  const by = new Map<string, { r: Row; failed: number; partial: number; files: number; crit: boolean; pipe: boolean }>();
   (rows || []).filter(isFlagged).forEach((r) => {
-    const k = String(r.pipe_full_name || r.table_full_name || "");
-    const cur = by.get(k) || { r, failed: 0, files: 0, crit: false };
-    cur.failed += num(r.failed_files) ?? 0; cur.files += num(r.files) ?? 0; cur.crit = cur.crit || r.status === "CRITICAL";
+    const pipe = !!r.pipe_full_name && r.load_kind !== "bulk_copy";
+    const k = `${pipe ? "pipe" : "load"}|${String(pipe ? r.pipe_full_name : r.table_full_name || "")}`;
+    const cur = by.get(k) || { r, failed: 0, partial: 0, files: 0, crit: false, pipe };
+    cur.failed += num(r.failed_files) ?? 0; cur.partial += num(r.partial_files) ?? 0; cur.files += num(r.files) ?? 0; cur.crit = cur.crit || r.status === "CRITICAL";
     by.set(k, cur);
   });
-  return [...by.entries()].map(([k, v]) => ({
-    key: `pipe|${k}`, sort: v.failed, crit: v.crit, kind: "pipe" as const, name: k ? k.split(".").pop()! : "table not recorded", id: k || null, failed: v.failed, runs: v.files || null,
-    detail: `${v.failed.toLocaleString("en-US")}${v.files ? ` of ${v.files.toLocaleString("en-US")}` : ""} files failed${v.r.last_error_time ? `, last ${ago(v.r.last_error_time)}` : ""}`,
-    row: v.r, check: "sf_load_copy_errors", col: v.r.pipe_full_name ? "pipe_full_name" : "table_full_name", val: k,
-  })).sort((a, b) => b.sort - a.sort || a.name.localeCompare(b.name));
+  return [...by.entries()].map(([k, v]) => {
+    const id = k.slice(k.indexOf("|") + 1);
+    const files = v.files ? ` of ${v.files.toLocaleString("en-US")} files` : " files";
+    return {
+      key: `${v.pipe ? "pipe" : "load"}|${id}`, sort: v.failed * 1000 + v.partial, crit: v.crit, kind: v.pipe ? "pipe" as const : "load" as const, name: id ? id.split(".").pop()! : "table not recorded", id: id || null,
+      failed: v.failed, runs: v.files || null, partial: v.partial,
+      detail: `${v.failed.toLocaleString("en-US")} failed${v.partial ? ` and ${v.partial.toLocaleString("en-US")} partly loaded` : ""}${files}${v.r.last_error_time ? `, last ${ago(v.r.last_error_time)}` : ""}`,
+      row: v.r, check: "sf_load_copy_errors", col: v.pipe ? "pipe_full_name" : "table_full_name", val: id,
+    };
+  }).sort((a, b) => b.sort - a.sort || a.name.localeCompare(b.name));
 }
 
-/** Failed runs of root tasks that notify nobody: the sum of the flagged rows, from a list the export did not cut. */
+/** What fails now (the check's CRITICAL rows) and what fails in part, counted apart per kind. */
+export function brokenCounts(tasks: BrokenItem[], pipes: BrokenItem[]) {
+  const c = (l: BrokenItem[], k: BrokenItem["kind"], crit: boolean) => l.filter((x) => x.kind === k && x.crit === crit).length;
+  return { tasks: c(tasks, "task", true), pipes: c(pipes, "pipe", true), loads: c(pipes, "load", true), tasksPart: c(tasks, "task", false), pipesPart: c(pipes, "pipe", false), loadsPart: c(pipes, "load", false) };
+}
+
+/** Failed runs of root tasks that notify nobody: only the rows the check calls silent failures, from a list the export did not cut. */
 export function silentOf(rows: Row[] | null): { roots: number; runs: number; worst: Row | null } | null {
   if (!rows) return null;
-  const f = rows.filter(isFlagged);
+  const f = rows.filter((r) => r.finding === "silent_failures" || (r.finding == null && (num(r.failed_runs_in_graph) ?? 0) > 0 && !isOn(r.has_error_integration) && !isOn(r.has_finalizer) && isFlagged(r)));
   return { roots: f.length, runs: f.reduce((a, r) => a + (num(r.failed_runs_in_graph) ?? 0), 0), worst: [...f].sort((a, b) => (num(b.failed_runs_in_graph) ?? 0) - (num(a.failed_runs_in_graph) ?? 0))[0] || null };
 }
 
@@ -118,18 +171,55 @@ export function waitsOf(rows: Row[] | null): WaitsT | null {
     top: { lock: top("blocked_s_sum"), full: top("waiting_at_capacity_s_sum"), start: top("waiting_for_compute_s_sum") } };
 }
 
+// ─────────── Failover and replication copies
+export type FailoverKind = "no_copy" | "failed" | "behind";
+export interface FailoverItem { name: string; kind: FailoverKind; lag: number | null; schedule: number | null; over: number | null; row: Row }
+/** "10 MINUTE" is 10 minutes; a cron schedule or nothing is not compared. Hours, or null. */
+export function scheduleHours(v: unknown): number | null {
+  const m = /^\s*(\d+)\s*(MINUTES?|HOURS?|DAYS?)?\s*$/i.exec(String(v ?? ""));
+  if (!m) return null;
+  const n = Number(m[1]), u = (m[2] || "MINUTE").toUpperCase();
+  return u.startsWith("HOUR") ? n : u.startsWith("DAY") ? n * 24 : n / 60;
+}
+/**
+ * The copies that need a repair: a secondary with no completed copy, one whose latest refresh failed, or one behind its own
+ * schedule (lag over the check's limit and over the schedule). A copy inside its schedule is on plan. Null when every row is
+ * not assessed; the worst comes first.
+ */
+export function failoverOf(rows: Row[] | null): { bad: FailoverItem[]; judged: number } | null {
+  if (!rows) return null;
+  const judged = rows.filter((r) => r.status !== "NOT_ASSESSED" && (r.kind == null || r.kind === "GROUP"));
+  if (rows.length && !judged.length) return null;
+  const bad: FailoverItem[] = [];
+  judged.forEach((r) => {
+    const lag = num(r.lag_hours), sched = scheduleHours(r.replication_schedule), reasons = String(r.reasons || "");
+    const secondary = isOn(r.is_secondary);
+    const noCopy = secondary && (num(r.completed_refreshes) === 0 || /no completed refresh/.test(reasons));
+    const failed = /FAILED|CANCEL/i.test(String(r.last_phase || ""));
+    const late = secondary && lag != null && /h behind/.test(reasons) && (sched == null || lag > sched);
+    const kind: FailoverKind | null = noCopy ? "no_copy" : failed ? "failed" : late ? "behind" : null;
+    if (kind) bad.push({ name: String(r.group_name), kind, lag, schedule: sched, over: lag != null ? lag - (sched ?? 0) : null, row: r });
+  });
+  const rank = { no_copy: 0, failed: 1, behind: 2 } as const;
+  bad.sort((a, b) => rank[a.kind] - rank[b.kind] || (b.over ?? 0) - (a.over ?? 0) || a.name.localeCompare(b.name));
+  return { bad, judged: judged.length };
+}
+
 // ─────────── People who sign in with a password only
-export interface PeopleT { people: number | null; noMfa: number; withPassword: number; passwordOnly: number; admins: number; names: string[] }
-/** `auth` counts the people; `noMfa` lists the people without a second factor with their sign-in counts. */
+export interface PeopleT { people: number | null; noMfa: number | null; withPassword: number; passwordOnly: number; admins: number; names: string[] }
+/** `auth` holds every user with has_mfa; `noMfa` lists the people without a second factor with their sign-in counts. */
 export function peopleOf(auth: Row[] | null, noMfa: Row[] | null): PeopleT | null {
   if (!noMfa) return null;
   const persons = noMfa.filter((r) => kindOfUser(r.user_type, r.user_name) === "person" && r.has_mfa !== true && r.has_mfa !== "true");
-  const withPw = persons.filter((r) => (r.has_password === true || r.has_password === "true"));
+  const withPw = persons.filter((r) => isOn(r.has_password));
   const only = withPw.filter((r) => (num(r.password_only_logins) ?? 0) > 0);
   const admins = only.filter((r) => String(r.admin_roles || "").trim() !== "");
-  const all = auth ? new Set(auth.filter((r) => kindOfUser(r.user_type, r.user_name) === "person").map((r) => String(r.user_name))).size : null;
+  const people = auth ? auth.filter((r) => kindOfUser(r.user_type, r.user_name) === "person") : null;
+  const hasCol = !!people && people.length > 0 && people.every((r) => r.has_mfa != null);
   return {
-    people: all, noMfa: persons.length, withPassword: withPw.length, passwordOnly: only.length, admins: admins.length,
+    people: people ? new Set(people.map((r) => String(r.user_name))).size : null,
+    noMfa: hasCol ? new Set(people!.filter((r) => !isOn(r.has_mfa)).map((r) => String(r.user_name))).size : null,
+    withPassword: withPw.length, passwordOnly: only.length, admins: admins.length,
     names: [...only].sort((a, b) => (String(b.admin_roles || "") ? 1 : 0) - (String(a.admin_roles || "") ? 1 : 0) || (num(b.password_only_logins) ?? 0) - (num(a.password_only_logins) ?? 0) || String(a.user_name).localeCompare(String(b.user_name))).map((r) => String(r.user_name)),
   };
 }

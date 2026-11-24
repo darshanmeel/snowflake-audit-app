@@ -17,3 +17,7 @@
 .k-mono{font-family:var(--fm)}
 .k-rowlink{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-align:left}
 .k-rowlink:hover{text-decoration:underline}
+/* A main tab stays near 1,100 px: less air between the band, the picture and the list. */
+.k-mainp .k-sec{padding:10px 0 12px}
+.k-mainp .k-take{margin:6px 0 8px}
+.k-mainp .k-basisfoot{padding-top:4px}

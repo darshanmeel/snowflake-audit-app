@@ -2,16 +2,17 @@
 // detected (sf_wh_resize_left_upsized) and sets the average day before each against the average day after, on whole days:
 // the change day and today are in neither. Query speed is compared from sf_qry_daily_by_warehouse.
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
-import { ActionList, Btn, LoadingBars, LoadingRows, Take } from "../components/kit";
+import { ActionList, Btn, LoadingBars, LoadingRows, ObjectLink, Take } from "../components/kit";
 import type { Action } from "../components/kit";
 import { ChangeBars } from "../components/pics";
 import { CxTable } from "../components/cx";
 import { numOrZero } from "../components/hooks";
 import { useFixes } from "../components/fixes";
 import { DrawerBus } from "../components/drawer";
-import { BasisFoot, Band, ChecksPart, Dash, Fact, Gone, money, signed } from "./cost_kit";
+import { BasisFoot, Band, ChecksPart, Dash, Fact, Gone, PicTake, money, signed } from "./cost_kit";
 import { beforeAfterHeadline, MOVE_MIN_USD } from "./headline";
 import { datesOf, useAgg, useSpend, useSrc } from "./totals";
+import { NO_PRICE_READING } from "../components/scope";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -21,23 +22,30 @@ export const FEW_DAYS = 3;
 /** A speed change under this share is not a change. */
 export const SPEED_NOISE = 0.05;
 
-export interface SizeChange { name: string; id: string; from: string; to: string; since: string; by: string | null; before: number | null; after: number | null; nb: number; na: number; faster: boolean | null; saving: number | null }
+export interface SizeChange {
+  name: string; id: string; from: string; to: string; since: string; by: string | null; before: number | null; after: number | null; nb: number; na: number; faster: boolean | null; saving: number | null;
+  /** The size change itself, from the credits a size draws: bigger when the ratio is over 1. Never taken from the cost that followed. */
+  dir: "up" | "down" | null;
+  /** Why before and after are missing: no price, or the warehouse is not in the daily check. */
+  missing: string | null }
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
 /** One detected size change against the days around it. `usd` and `qry` are by day; days are YYYY-MM-DD. Pure, so it is tested. */
-export function sizeChangeOf(r: Row, usd: Map<string, number>, qry: Map<string, { q: number; e: number }>, dayList: string[], partialDay: string | null): SizeChange | null {
+export function sizeChangeOf(r: Row, usd: Map<string, number> | null, qry: Map<string, { q: number; e: number }>, dayList: string[], partialDay: string | null): SizeChange | null {
   const m = /^(.*) \((\d+)\)$/.exec(String(r.warehouse || ""));
   const since = String(r.current_size_since || "").slice(0, 10);
   if (!since || !r.baseline_size) return null;
   const full = dayList.filter((d) => d !== partialDay);
   const b = full.filter((d) => d < since), a = full.filter((d) => d > since);
-  const ba = b.length ? mean(b.map((d) => usd.get(d) || 0)) : null, aa = a.length ? mean(a.map((d) => usd.get(d) || 0)) : null;
+  const ba = usd && b.length ? mean(b.map((d) => usd.get(d) || 0)) : null, aa = usd && a.length ? mean(a.map((d) => usd.get(d) || 0)) : null;
+  const ratio = r.size_credit_ratio == null ? null : Number(r.size_credit_ratio);
   const speed = (ds: string[]) => { let q = 0, e = 0; ds.forEach((d) => { const x = qry.get(d); if (x) { q += x.q; e += x.e; } }); return q > 0 ? e / q : null; };
   const sb = speed(b), sa = speed(a);
   return {
     name: m ? m[1] : String(r.warehouse), id: m ? m[2] : "", from: String(r.baseline_size), to: String(r.current_size), since, by: r.resized_by ? String(r.resized_by) : null,
     before: ba, after: aa, nb: b.length, na: a.length, faster: sb != null && sa != null && sb > 0 ? sa < sb * (1 - SPEED_NOISE) : null,
     saving: r.est_saving_usd_list_disc != null ? numOrZero(r.est_saving_usd_list_disc) : r.est_saving_usd_list != null ? numOrZero(r.est_saving_usd_list) : null,
+    dir: ratio != null && Number.isFinite(ratio) && ratio !== 1 ? (ratio > 1 ? "up" : "down") : null, missing: usd ? null : "not in the daily check",
   };
 }
 
@@ -50,29 +58,39 @@ function useChanges(p: ScreenProps) {
   const loading = rz.loading || wd.loading || qd.loading || spend.loading;
   const dayList = spend.days ? spend.days.map((d) => d.day) : [];
   const usd = new Map<string, Map<string, number>>(), qry = new Map<string, Map<string, { q: number; e: number }>>();
-  (wd.groups || []).forEach((g) => { const id = String(g.key[0]); if (!usd.has(id)) usd.set(id, new Map()); usd.get(id)!.set(String(g.key[1]).slice(0, 10), numOrZero(g.value) * (1 - wd.disc)); });
+  const daily = wd.groups && !wd.unpriced ? wd.groups : null;
+  (daily || []).forEach((g) => { const id = String(g.key[0]); if (!usd.has(id)) usd.set(id, new Map()); usd.get(id)!.set(String(g.key[1]).slice(0, 10), numOrZero(g.value) * (1 - wd.disc)); });
   (qd.groups || []).forEach((g) => { const id = String(g.key[0]); if (!qry.has(id)) qry.set(id, new Map()); qry.get(id)!.set(String(g.key[1]).slice(0, 10), { q: numOrZero(g.value), e: numOrZero(g.also && g.also.total_elapsed_s) }); });
+  // A day with no row is zero only inside the days the daily check covers; outside them it is unknown, not $0.
+  const seen = (daily || []).map((g) => String(g.key[1]).slice(0, 10)).sort();
+  const covered = seen.length ? dayList.filter((d) => d >= seen[0] && d <= seen[seen.length - 1]) : [];
   const list = (rz.rows || []).map((r) => {
     const id = (/\((\d+)\)$/.exec(String(r.warehouse || "")) || [])[1] || "";
-    return sizeChangeOf(r, usd.get(id) || new Map(), qry.get(id) || new Map(), dayList, dates.partialDay);
+    const c = sizeChangeOf(r, daily && usd.has(id) ? usd.get(id)! : null, qry.get(id) || new Map(), covered, dates.partialDay);
+    if (c && wd.unpriced) c.missing = NO_PRICE_READING;
+    return c;
   }).filter(Boolean) as SizeChange[];
   const moved = (c: SizeChange) => (c.before != null && c.after != null ? c.after - c.before : 0);
   list.sort((a, b) => Math.abs(moved(b)) - Math.abs(moved(a)) || a.name.localeCompare(b.name));
-  const why = rz.why || (wd.why && !wd.groups ? wd.why : null);
-  return { loading, list, why, rz, wd, dates, dayList, usd, moved, hasDaily: !!wd.groups };
+  const why = rz.why || (wd.why && !daily ? wd.why : null);
+  return { loading, list, why, rz, wd, dates, dayList: covered, usd, moved, hasDaily: !!daily };
 }
 
 function Main(p: ScreenProps) {
   const c = useChanges(p), fixes = useFixes();
   if (c.loading) return <><Band text="…" /><LoadingBars /></>;
   const top = c.list.find((x) => x.before != null && x.after != null) || null;
-  const h = beforeAfterHeadline({ name: top ? top.name : null, before: top ? top.before : null, after: top ? top.after : null, faster: top ? top.faster : null, changes: c.rz.rows ? c.list.length : null, why: c.why });
+  const h = beforeAfterHeadline({ name: top ? top.name : null, before: top ? top.before : null, after: top ? top.after : null, faster: top ? top.faster : null, changes: c.rz.rows ? c.list.length : null, dir: top ? top.dir : null, why: c.why });
   const rest = c.list.filter((x) => x !== top && x.before != null && x.after != null);
   const small = c.list.filter((x) => x.before != null && x.after != null && Math.abs(c.moved(x)) < 1).length;
+  const word = (x: SizeChange) => (x.dir === "up" ? "made bigger" : x.dir === "down" ? "made smaller" : "resized");
   const acts: Action[] = c.list.filter((x) => x.before != null && x.after != null && c.moved(x) >= MOVE_MIN_USD && c.moved(x) >= 0.2 * x.before!).slice(0, 5).map((x) => ({
-    key: x.id || x.name, do: `Check the size of warehouse ${x.name}: ${x.from} to ${x.to}`, kind: "save", amount: x.saving != null ? `up to ${fmtMoney(x.saving, 0)}` : <Dash why="no price" />, basis: "check's own estimate, 30 days",
+    key: x.id || x.name, effort: "30 min", kind: "save" as const,
+    do: <>{x.dir === "up" ? "Check the size of warehouse " : "Check what raised the cost of warehouse "}<ObjectLink kind="warehouse" name={x.name} id={x.id || null} goTo={p.goTo} />{`: ${x.from} to ${x.to}`}</>,
+    amount: x.saving != null ? `up to ${fmtMoney(x.saving, 0)}` : <Dash why="no price" />, basis: `check's own estimate, ${c.dates.days} days`,
     why: `${money(x.before)} to ${money(x.after)} a day since ${fmtDayShort(x.since)}${x.faster == null ? ", speed not compared" : x.faster ? ", queries faster" : ", queries no faster"}`,
-    steps: [`Ask ${x.by || "the person who changed it (not recorded)"} why it was made bigger on ${fmtDayShort(x.since)}.`, "Go back one size for a week and compare here."], acts: <Btn onClick={() => DrawerBus.open({ id: "sf_wh_resize_left_upsized", col: "warehouse", val: `${x.name} (${x.id})` } as any)}>Open the row</Btn>,
+    steps: [`Ask ${x.by || "the person who changed it (not recorded)"} why it was ${word(x)} on ${fmtDayShort(x.since)}.`, x.dir === "up" ? "Go back one size for a week and compare here." : "Look at what else changed on that day: a size change that lowers the credits a size draws does not explain a rise in cost."],
+    acts: <Btn onClick={() => DrawerBus.open({ id: "sf_wh_resize_left_upsized", col: "warehouse", val: `${x.name} (${x.id})` } as any)}>Open the row</Btn>,
   }));
   const bars = c.list.filter((x) => x.before != null && x.after != null).slice(0, 7);
   return (
@@ -85,7 +103,7 @@ function Main(p: ScreenProps) {
         </>} />
       {!c.rz.rows ? <Gone title="Size changes are not shown" why={c.why} /> : !bars.length ? <Gone title="Nothing to set before against after" why={c.hasDaily ? "no size change has whole days on both sides" : c.wd.why} /> : (
         <section className="k-sec">
-          <Take title={top ? `${top.name} costs ${fmtMoney(top.after!, 0)} a day since it was made ${c.moved(top) >= 0 ? "bigger" : "smaller"}, against ${fmtMoney(top.before!, 0)} before` : "Cost a day, before and after each size change"} of="compute per average whole day, metered at your effective rate" />
+          <PicTake title={top ? `${top.name} costs ${fmtMoney(top.after!, 0)} a day since it was ${word(top)}, against ${fmtMoney(top.before!, 0)} before` : "Cost a day, before and after each size change"} of="compute per average whole day, metered at your effective rate" />
           <ChangeBars rows={bars.map((x, i) => ({ key: x.id || x.name, name: `${x.name}: ${x.from} to ${x.to}, ${fmtDayShort(x.since)}`, before: x.before, now: x.after, hot: i === 0 }))} fmt={(v) => fmtMoney(v, v < 10 ? 2 : 0)} words={["before the change", "after"]} label="Compute per day, before and after each size change" />
           {c.list.some((x) => Math.min(x.nb, x.na) < FEW_DAYS) && <p className="k-xs k-mut k-basisfoot">{`A side with fewer than ${FEW_DAYS} whole days is marked in the list under Sizes changed.`}</p>}
         </section>
@@ -140,8 +158,8 @@ function Sizes(p: ScreenProps) {
       <Take title="Every size change, with the average day on each side" of="a warehouse whose change left fewer than 3 whole days on one side is marked: one odd day moves such an average" />
       <CxTable ariaLabel="Size changes" cols={[{ label: "Warehouse" }, { label: "Size" }, { label: "Changed", num: true }, { label: "Before, a day", num: true }, { label: "After, a day", num: true }, { label: "Move", num: true }, { label: "Queries" }]}
         rows={c.list.map((x) => ({ key: `${x.id}|${x.since}`, onOpen: () => DrawerBus.open({ id: "sf_wh_resize_left_upsized", col: "warehouse", val: `${x.name} (${x.id})` } as any),
-          cells: [<span key="n">{x.name}{x.id && <span className="k-xs k-mut">{` (${x.id})`}</span>}</span>, `${x.from} to ${x.to}`, fmtDayShort(x.since), x.before == null ? <Dash why="no day before" /> : `${fmtMoney(x.before, 2)}${x.nb < FEW_DAYS ? ` (${x.nb} d)` : ""}`,
-            x.after == null ? <Dash why="no day after" /> : `${fmtMoney(x.after, 2)}${x.na < FEW_DAYS ? ` (${x.na} d)` : ""}`, x.before != null && x.after != null ? signed(x.after - x.before) : <Dash />, x.faster == null ? "speed not compared" : x.faster ? "faster" : "no faster"] }))} n={30} noun="changes" />
+          cells: [<span key="n">{x.name}{x.id && <span className="k-xs k-mut">{` (${x.id})`}</span>}</span>, `${x.from} to ${x.to}`, fmtDayShort(x.since), x.before == null ? <Dash why={x.missing || "no day before"} /> : `${fmtMoney(x.before, 2)}${x.nb < FEW_DAYS ? ` (${x.nb} d)` : ""}`,
+            x.after == null ? <Dash why={x.missing || "no day after"} /> : `${fmtMoney(x.after, 2)}${x.na < FEW_DAYS ? ` (${x.na} d)` : ""}`, x.before != null && x.after != null ? signed(x.after - x.before) : <Dash />, x.faster == null ? "speed not compared" : x.faster ? "faster" : "no faster"] }))} n={30} noun="changes" />
     </div>
   );
 }

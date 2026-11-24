@@ -1,24 +1,31 @@
 // web/src/screens/today_main.tsx -- the main tab of Today, one per role: the headline, at most three facts, one picture whose
-// title is its finding, at most five actions and one line per kind. Every figure comes from today_hooks.ts and totals.ts.
+// title is its finding, at most five actions and one line per kind. Every figure comes from today_hooks.ts and totals.ts; a line
+// carries the figure of its own sub-tab. Method text is a hover or the footer, never a grey paragraph.
 import React from "react";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
-import { ActionList, LoadingBars, Take } from "../components/kit";
+import { ActionList, LoadingBars, State } from "../components/kit";
 import { DrawerBus } from "../components/drawer";
-import { roleAreasFor } from "../components/frame_nav";
+import { areasForRole, roleAreasFor } from "../components/frame_nav";
 import { useActions } from "../tabs/tab_actions";
-import { BasisFoot, Band, Dash, Fact, Gone, days } from "./cost_kit";
+import { BasisFoot, Band, Dash, Fact, Gone, PicTake, days } from "./cost_kit";
 import { DayMarks, marksOf } from "./cost_days";
 import { Runway } from "./cost-contract.screen";
+import { useSplit } from "./cost-who.screen";
 import { todayHeadline } from "./today_headline";
 import { toKitActions } from "./fix_kit";
 import { todayList } from "./today_actions";
-import { useToday } from "./today_hooks";
+import { useSrcIf, useToday } from "./today_hooks";
+import { kindOfUser, sensitiveOf, waitsOf } from "./today_data";
 import type { TodayT } from "./today_hooks";
 import type { DateItem } from "./today_data";
 import type { ScreenProps } from "./registry";
 import "./today.css";
 
 const ROLE_WORD: Record<string, string> = { data_engineer: "data engineer", finops: "FinOps", governance: "governance", cto: "CTO", cfo: "CFO" };
+const usd = (v: number) => fmtMoney(v, 0);
+const sgn = (v: number) => `${v >= 0 ? "+" : "−"}${usd(Math.abs(v))}`;
+const hrs = (v: number) => `${v < 100 ? v.toFixed(1) : fmtInt(Math.round(v))} h`;
+const cutWhy = (s: { truncatedAt: number | null; why: string | null }) => (s.truncatedAt != null ? `cut at ${fmtInt(s.truncatedAt)} rows by the export, so no total is taken` : s.why || "the list is cut");
 
 // ─────────── The picture of dates: what is lost, passed or near, on one scale of days
 const whatOf = (x: DateItem) => (x.kind === "lost" ? `stream ${x.name}` : x.kind === "limit" ? `monitor ${x.name}` : x.kind === "contract" ? "contract" : `MFA bypass of ${x.name}`);
@@ -50,7 +57,7 @@ function datesTitle(t: TodayT): string {
   return x.length ? x.join("; ") : "Nothing is dated or lost";
 }
 
-// ─────────── Lines: one per kind, each a link to its sub-tab
+// ─────────── Lines: one per kind, each a link to its sub-tab, each with the figure of that sub-tab
 interface Line { label: string; text: React.ReactNode; to: string }
 function Lines({ lines, go }: { lines: Line[]; go: (k: string) => void }) {
   return (
@@ -61,58 +68,120 @@ function Lines({ lines, go }: { lines: Line[]; go: (k: string) => void }) {
     </section>
   );
 }
-const usd = (v: number) => fmtMoney(v, 0);
-const sgn = (v: number) => `${v >= 0 ? "+" : "−"}${usd(Math.abs(v))}`;
+const curOf = (t: TodayT, v: number) => (t.ct.usd ? usd(v) : `${fmtInt(Math.round(v))} ${t.ct.currency}`);
 
-function linesOf(role: string, t: TodayT): Line[] {
-  const brokenText = t.tasks.rows || t.copy.rows
-    ? `${fmtInt(t.taskList.length)} tasks and ${fmtInt(t.pipeList.length)} pipes fail${t.silentFig ? `; ${fmtInt(t.silentFig.runs)} failed runs told nobody` : ""}` : <Dash why={t.tasks.why} />;
-  const moneyText = t.change.delta.value != null ? `${sgn(t.change.delta.value)} against the days before${t.change.risers[0] ? `; the largest part is ${t.change.risers[0].svc.toLowerCase().replace(/_/g, " ")}, ${sgn(t.change.risers[0].delta)}` : ""}` : <Dash why={t.change.delta.why} />;
+/** What fails now, per kind, from the CRITICAL rows; a cut list gives no count. */
+function brokenLine(t: TodayT): React.ReactNode {
+  if (!t.tasks.rows && !t.copy.rows) return <Dash why={t.tasks.why} />;
+  if (t.tasks.cut || t.copy.cut) return <Dash why={cutWhy(t.tasks.cut ? t.tasks : t.copy)} />;
+  const c = t.counts, part = c.tasksPart + c.pipesPart + c.loadsPart;
+  return `${fmtInt(c.tasks)} tasks and ${fmtInt(c.pipes)} pipes fail${c.loads ? `, ${fmtInt(c.loads)} loads into tables` : ""}${part ? `; ${fmtInt(part)} more in part` : ""}${t.silentFig ? `; ${fmtInt(t.silentFig.runs)} failed runs told nobody` : ""}`;
+}
+function contractLine(t: TodayT): React.ReactNode {
   const ct = t.ct;
-  const contractText = ct.runwayDays.value != null ? `${ct.balance.value != null ? `${ct.usd ? usd(ct.balance.value) : `${fmtInt(Math.round(ct.balance.value))} ${ct.currency}`} left, ` : ""}lasts ${days(ct.runwayDays.value)} days at the recent burn${ct.short.value != null ? `; ${ct.usd ? usd(ct.short.value) : `${fmtInt(Math.round(ct.short.value))} ${ct.currency}`} short at the end date` : ""}` : <Dash why={ct.runwayDays.why} />;
-  const failText = t.repl.rows ? (t.replBad[0] ? `${String(t.replBad[0].group_name)} is ${Number(t.replBad[0].lag_hours).toFixed(0)} h behind` : "no failover copy is behind") : <Dash why={t.repl.why} />;
+  if (ct.state === "exhausted") return "the prepaid balance is used up; usage bills on demand";
+  if (ct.state === "not_run" || ct.state === "none") return <Dash why={ct.runwayDays.why} />;
+  if (ct.runwayDays.value == null) return <Dash why={ct.runwayDays.why} />;
+  return `${ct.balance.value != null ? `${curOf(t, ct.balance.value)} left, ` : ""}lasts ${days(ct.runwayDays.value)} days at the recent burn${ct.short.value != null ? `; ${curOf(t, ct.short.value)} short at the end date` : ""}`;
+}
+function failLine(t: TodayT): React.ReactNode {
+  if (!t.fail) return <Dash why={t.failWhy} />;
+  const f = t.fail.bad[0];
+  if (!f) return "no failover copy needs a repair";
+  return f.kind === "no_copy" ? `${f.name} has no completed refresh` : f.kind === "failed" ? `the latest refresh of ${f.name} failed` : `${f.name} is ${f.lag != null ? `${f.lag.toFixed(0)} h` : "late"} behind${f.schedule != null ? `, its schedule is ${f.schedule < 10 ? f.schedule.toFixed(1) : fmtInt(Math.round(f.schedule))} h` : ", schedule not recorded"}`;
+}
+
+function TimeText({ p }: { p: ScreenProps }) {
+  const pr = useSrcIf(true, "query_warehouse_pressure", p.filters, p.findingsById);
+  if (pr.loading) return <>…</>;
+  if (pr.cut) return <Dash why={cutWhy(pr)} />;
+  const w = waitsOf(pr.rows);
+  if (!w) return <Dash why={pr.why} />;
+  const total = w.lock + w.full + w.start;
+  return total > 0 ? `queries waited ${hrs(total)}: locks ${hrs(w.lock)}, a full warehouse ${hrs(w.full)}, the warehouse start ${hrs(w.start)}` : "no query waited in this period";
+}
+function SensText({ p, t }: { p: ScreenProps; t: TodayT }) {
+  const s = useSrcIf(true, "sf_gov_sensitive_data_access", p.filters, p.findingsById);
+  if (s.loading || t.types.loading) return <>…</>;
+  if (s.cut) return <Dash why={cutWhy(s)} />;
+  const f = sensitiveOf(s.rows, t.types.types);
+  return f ? `${fmtInt(f.reads)} reads of real values on ${fmtInt(f.tables)} tables: ${fmtInt(f.people)} by people, ${fmtInt(f.services)} by services` : <Dash why={s.why || t.types.why} />;
+}
+function ChangesText({ p }: { p: ScreenProps }) {
+  const s = useSrcIf(true, "sf_sec_privileged_grant_changes", p.filters, p.findingsById);
+  if (s.loading) return <>…</>;
+  if (!s.rows) return <Dash why={s.why} />;
+  if (s.cut) return <Dash why={cutWhy(s)} />;
+  const n = s.rows.filter((r) => r.status === "CRITICAL" || r.status === "WARN").length;
+  return `${fmtInt(n)} ${n === 1 ? "grant of power" : "grants of power"} to confirm`;
+}
+function WhoText({ p }: { p: ScreenProps }) {
+  const sp = useSplit(p);
+  if (sp.loading) return <>…</>;
+  return sp.ok && sp.pct != null ? `${Math.round(sp.pct)}% of the spend, ${usd(sp.none)}, has no cost center` : <Dash why={sp.why} />;
+}
+
+function linesOf(role: string, t: TodayT, p: ScreenProps): Line[] {
+  const moneyText = t.change.delta.value != null ? `${sgn(t.change.delta.value)} against the days before${t.change.risers[0] ? `; the largest part is ${t.change.risers[0].svc.toLowerCase().replace(/_/g, " ")}, ${sgn(t.change.risers[0].delta)}` : ""}` : <Dash why={t.change.delta.why} />;
   const riskText = t.people ? `${fmtInt(t.people.passwordOnly)} people sign in with a password only; ${fmtInt(t.people.admins)} are administrators` : <Dash why={t.noMfa.why} />;
-  if (role === "finops" || role === "cfo") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractText, to: "contract" }, { label: "Who pays", text: "Spend by cost center and what has none", to: "who" }];
-  if (role === "governance") return [{ label: "Risk", text: riskText, to: "risk" }, { label: "Sensitive data", text: "Who read real values, people and services apart", to: "sens" }, { label: "Changes", text: "Grants of power to confirm", to: "chg" }, { label: "Broken", text: brokenText, to: "broken" }];
-  if (role === "cto") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractText, to: "contract" }, { label: "Failover", text: failText, to: "failover" }, { label: "All areas", text: "One line for each area of the menu", to: "areas" }];
-  return [{ label: "Broken", text: brokenText, to: "broken" }, { label: "Time", text: "Where queries lose time: locks, the queue, the warehouse start", to: "time" }, { label: "Money", text: moneyText, to: "money" }, { label: "Risk", text: riskText, to: "risk" }];
+  if (role === "finops" || role === "cfo") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Who pays", text: <WhoText p={p} />, to: "who" }];
+  if (role === "governance") return [{ label: "Risk", text: riskText, to: "risk" }, { label: "Sensitive data", text: <SensText p={p} t={t} />, to: "sens" }, { label: "Changes", text: <ChangesText p={p} />, to: "chg" }, { label: "Broken", text: brokenLine(t), to: "broken" }];
+  if (role === "cto") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Failover", text: failLine(t), to: "failover" },
+    { label: "All areas", text: `${fmtInt(areasForRole(role).filter((a) => a.id !== "today").length)} areas, one line each`, to: "areas" }];
+  return [{ label: "Broken", text: brokenLine(t), to: "broken" }, { label: "Time", text: <TimeText p={p} />, to: "time" }, { label: "Money", text: moneyText, to: "money" }, { label: "Risk", text: riskText, to: "risk" }];
 }
 
 // ─────────── Facts, at most three per role
+function GovFacts({ p, t }: { p: ScreenProps; t: TodayT }) {
+  const s = useSrcIf(true, "sf_gov_sensitive_data_access", p.filters, p.findingsById), n = useSrcIf(true, "sf_sec_network_policy_coverage", p.filters, p.findingsById);
+  const pp = t.people;
+  const sens = s.loading || t.types.loading ? null : s.cut ? null : sensitiveOf(s.rows, t.types.types);
+  const unmaskedCols = s.rows && !s.cut ? new Set(s.rows.filter((r) => String(r.unmasked_columns || "").trim() !== "").flatMap((r) => String(r.unmasked_columns).split(/[;,]\s*/).map((c) => `${r.table_fqn}|${c}`))).size : null;
+  const anyIp = n.rows && !n.cut ? n.rows.filter((r) => r.scope === "USER" && kindOfUser(r.user_type, r.user_name) === "person" && !r.effective_policy && r.status !== "NOT_ASSESSED") : null;
+  const acctNone = n.rows ? n.rows.some((r) => r.scope === "ACCOUNT" && !r.effective_policy) : false;
+  return (
+    <>
+      <Fact k="People with a password only" scope="acct" v={pp ? `${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""}` : <Dash why={t.noMfa.why} />} n={pp ? `${fmtInt(pp.admins)} are administrators` : undefined} />
+      <Fact k="Unmasked sensitive columns read" scope="acct" v={s.loading ? "…" : unmaskedCols != null ? `${fmtInt(unmaskedCols)} columns` : <Dash why={s.cut ? cutWhy(s) : s.why} />} n={sens ? `${fmtInt(sens.reads)} reads on ${fmtInt(sens.tables)} tables` : undefined} />
+      <Fact k="Can sign in from any address" scope="acct" v={n.loading ? "…" : anyIp ? `${fmtInt(anyIp.length)} people` : <Dash why={n.cut ? cutWhy(n) : n.why} />} n={anyIp && anyIp.length ? (acctNone ? "no network policy on the account" : "no network policy on the person") : acctNone ? "no network policy on the account" : undefined} />
+    </>
+  );
+}
+
 function factsOf(role: string, t: TodayT, p: ScreenProps) {
-  const rows = (r: { rows: any[] | null } , k: string) => (r.rows ? new Set(r.rows.map((x) => String(x[k]))).size : null);
-  const totalTasks = rows(t.tasks, "task_full_name"), totalPipes = t.copy.rows ? new Set(t.copy.rows.map((x) => String(x.pipe_full_name || x.table_full_name || ""))).size : null;
+  const total = (rows: any[] | null, k: string) => (rows ? new Set(rows.map((x) => String(x[k]))).size : null);
+  const totalTasks = total(t.tasks.rows, "task_full_name"), c = t.counts;
   const money = (f: { loading: boolean; value: number | null; why: string | null }) => (f.loading ? "…" : f.value != null ? usd(f.value) : <Dash why={f.why} />);
-  const tasksF = <Fact key="t" k="Tasks that fail" scope="acct" v={t.tasks.rows ? `${fmtInt(t.taskList.length)}${totalTasks != null && !t.tasks.cut ? ` of ${fmtInt(totalTasks)} tasks` : " tasks"}` : <Dash why={t.tasks.why} />}
-    n={t.silentFig ? `${fmtInt(t.silentFig.runs)} failed runs told nobody` : undefined} onClick={() => p.goTo({ tab: "today", subtab: "broken" })} />;
+  const d = t.dates.days;
+  const tasksF = <Fact key="t" k="Tasks that fail" scope="acct" v={t.tasks.rows ? (t.tasks.cut ? <Dash why={cutWhy(t.tasks)} /> : `${fmtInt(c.tasks)}${totalTasks != null ? ` of ${fmtInt(totalTasks)} tasks` : " tasks"}`) : <Dash why={t.tasks.why} />}
+    n={t.tasks.rows && !t.tasks.cut ? [c.tasksPart ? `${fmtInt(c.tasksPart)} more fail in part` : null, t.silentFig ? `${fmtInt(t.silentFig.runs)} failed runs told nobody` : null].filter(Boolean).join("; ") || undefined : undefined} onClick={() => p.goTo({ tab: "today", subtab: "broken" })} />;
   const streamsF = <Fact key="s" k="Streams" scope="acct" v={t.streams.rows ? `${fmtInt(t.stream.filter((x) => x.lost).length)} lost` : <Dash why={t.streams.why} />}
     n={t.streams.rows ? `${fmtInt(t.stream.filter((x) => !x.lost).length)} more flagged, not yet stale` : undefined} />;
-  const pipesF = <Fact key="p" k="Pipes with failed files" scope="acct" v={t.copy.rows ? `${fmtInt(t.pipeList.length)}${totalPipes != null && !t.copy.cut ? ` of ${fmtInt(totalPipes)} pipes` : " pipes"}` : <Dash why={t.copy.why} />}
-    n={t.pipeList.length ? `${fmtInt(t.pipeList.reduce((a, x) => a + (x.failed || 0), 0))} files failed` : undefined} />;
+  const filesFailed = t.pipeList.filter((x) => x.kind === "pipe").reduce((a, x) => a + (x.failed || 0), 0);
+  const pipesF = <Fact key="p" k="Pipes with failed files" scope="acct" v={t.copy.rows ? (t.copy.cut ? <Dash why={cutWhy(t.copy)} /> : `${fmtInt(c.pipes)} pipes`) : <Dash why={t.copy.why} />}
+    n={t.copy.rows && !t.copy.cut ? [filesFailed ? `${fmtInt(filesFailed)} files failed` : null, c.loads ? `${fmtInt(c.loads)} loads into tables fail apart` : null, c.pipesPart ? `${fmtInt(c.pipesPart)} more fail in part` : null].filter(Boolean).join("; ") || undefined : undefined} />;
+  const lim = t.lim;
   if (role === "finops") return [
-    <Fact key="a" k="Spend, 30 days" scope="acct" v={money(t.spend.total)} n={t.change.pct != null ? `${t.change.pct >= 0 ? "up" : "down"} ${Math.round(Math.abs(t.change.pct))}% on the days before` : t.change.delta.why || undefined} />,
-    <Fact key="b" k="Limits passed or close" scope="acct" v={t.mon.rows ? `${fmtInt(t.monitors.length)} of ${fmtInt(t.mon.rows.length)} monitors` : <Dash why={t.mon.why} />} onClick={() => p.goTo({ tab: "today", subtab: "contract" })}
-      n={t.lim.pace.nearest ? `${t.lim.pace.nearest.name} in ${days(t.lim.pace.nearest.days)} days` : undefined} />,
-    <Fact key="c" k="Nothing stops" scope="acct" v={t.lim.noStop.n != null ? `${fmtInt(t.lim.noStop.n)} of ${fmtInt(t.lim.noStop.of || 0)} warehouses` : "…"} n={t.lim.noStop.usd.value != null ? `${usd(t.lim.noStop.usd.value)} of spend, 30 days` : t.lim.noStop.usd.why || undefined} />,
+    <Fact key="a" k={`Spend, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.pct != null ? `${t.change.pct >= 0 ? "up" : "down"} ${Math.round(Math.abs(t.change.pct))}% on the days before` : t.change.why || undefined} />,
+    <Fact key="b" k="Limits passed or on pace" scope="acct" v={lim.pace.n != null ? `${fmtInt(lim.pace.n)} of ${fmtInt(lim.pace.of || 0)} monitors` : <Dash why={t.mon.why || cutWhy(t.mon)} />} onClick={() => p.goTo({ tab: "today", subtab: "contract" })}
+      n={[lim.pace.nearest ? (lim.pace.nearest.passed ? `${lim.pace.nearest.name} is passed` : `${lim.pace.nearest.name} in ${days(lim.pace.nearest.days)} days`) : null, lim.pace.notJudged ? `${fmtInt(lim.pace.notJudged)} not judged` : null].filter(Boolean).join("; ") || undefined} />,
+    <Fact key="c" k="Nothing stops" scope="acct" v={lim.noStop.n != null ? `${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of || 0)} warehouses` : lim.noStop.usd.loading ? "…" : <Dash why={lim.noStop.usd.why} />}
+      n={[lim.noStop.usd.value != null ? `${usd(lim.noStop.usd.value)} of spend, ${d} days` : lim.noStop.n ? lim.noStop.usd.why : null, lim.noStop.hidden ? `${fmtInt(lim.noStop.hidden)} not visible to this role` : null].filter(Boolean).join("; ") || undefined} />,
   ];
   if (role === "cfo") {
-    const c = t.ct, cur = (v: number) => (c.usd ? usd(v) : `${fmtInt(Math.round(v))} ${c.currency}`);
+    const ct = t.ct, cur = (v: number) => curOf(t, v);
     return [
-      <Fact key="a" k="Spent, 30 days" scope="acct" v={money(t.spend.total)} n={t.change.delta.value != null ? `${sgn(t.change.delta.value)} on the days before` : t.change.delta.why || undefined} />,
-      <Fact key="b" k="Contract left" scope="org" v={c.balance.loading ? "…" : c.balance.value != null ? cur(c.balance.value) : <Dash why={c.balance.why} />} n={c.burn.value != null ? `${cur(c.burn.value)} a day at the recent burn` : undefined} />,
-      <Fact key="c" k="Short at the end date" scope="org" v={c.short.loading ? "…" : c.short.value != null ? cur(c.short.value) : <Dash why={c.short.why} />} n={c.endDate ? `contract ends ${fmtDayShort(c.endDate)}` : undefined} />,
+      <Fact key="a" k={`Spent, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.delta.value != null ? `${sgn(t.change.delta.value)} on the days before` : t.change.delta.why || undefined} />,
+      <Fact key="b" k="Contract left" scope="org" v={ct.balance.loading ? "…" : ct.balance.value != null ? cur(ct.balance.value) : <Dash why={ct.balance.why} />} n={ct.burn.value != null ? `${cur(ct.burn.value)} a day at the recent burn` : undefined} />,
+      <Fact key="c" k="Short at the end date" scope="org" v={ct.short.loading ? "…" : ct.short.value != null ? cur(ct.short.value) : <Dash why={ct.short.why} />} n={ct.endDate ? `contract ends ${fmtDayShort(ct.endDate)}` : undefined} />,
     ];
   }
-  if (role === "governance") {
-    const pp = t.people;
-    return [
-      <Fact key="a" k="People with a password only" scope="acct" v={pp ? `${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""}` : <Dash why={t.noMfa.why} />} n="people only; services and SYSTEM not counted" />,
-      <Fact key="b" k="Of them administrators" scope="acct" v={pp ? fmtInt(pp.admins) : <Dash why={t.noMfa.why} />} />,
-      <Fact key="c" k="MFA bypass in force" scope="acct" v={t.auth.rows ? fmtInt(t.bypass.length) : <Dash why={t.auth.why} />} n={t.bypass[0] && t.bypass[0].when ? `the first ends ${fmtDayShort(t.bypass[0].when)}` : undefined} />,
-    ];
+  if (role === "governance") return [<GovFacts key="g" p={p} t={t} />];
+  if (role === "cto") {
+    const f = t.fail && t.fail.bad[0];
+    return [tasksF, <Fact key="f" k="Failover copy" scope="acct" v={t.fail ? (f ? (f.kind === "no_copy" ? "no copy" : f.kind === "failed" ? "refresh failed" : f.lag != null ? `${f.lag.toFixed(0)} h behind` : "late") : "none need a repair") : <Dash why={t.failWhy} />} n={f ? f.name : undefined} />,
+      <Fact key="m" k={`Spend, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.pct != null ? `${t.change.pct >= 0 ? "up" : "down"} ${Math.round(Math.abs(t.change.pct))}%` : undefined} />];
   }
-  if (role === "cto") return [tasksF, <Fact key="f" k="Failover copy" scope="acct" v={t.repl.rows ? (t.replBad[0] ? `${Number(t.replBad[0].lag_hours).toFixed(0)} h behind` : "none behind") : <Dash why={t.repl.why} />} n={t.replBad[0] ? String(t.replBad[0].group_name) : undefined} />,
-    <Fact key="m" k="Spend, 30 days" scope="acct" v={money(t.spend.total)} n={t.change.pct != null ? `${t.change.pct >= 0 ? "up" : "down"} ${Math.round(Math.abs(t.change.pct))}%` : undefined} />];
   return [tasksF, streamsF, pipesF];
 }
 
@@ -120,12 +189,12 @@ function factsOf(role: string, t: TodayT, p: ScreenProps) {
 function Funnel({ t }: { t: TodayT }) {
   const pp = t.people;
   if (!pp) return <Gone title="Sign-ins are not shown" why={t.noMfa.why} />;
-  const steps: [string, number | null][] = [["All people", pp.people], ["No second factor", pp.noMfa], ["of them with a password", pp.withPassword], ["use only a password", pp.passwordOnly], ["and are administrators", pp.admins]].filter((s) => s[1] != null) as any;
-  const max = Math.max(1, ...steps.map((s) => s[1] as number));
+  const steps = ([["All people", pp.people], ["No second factor", pp.noMfa], ["of them with a password", pp.withPassword], ["use only a password", pp.passwordOnly], ["and are administrators", pp.admins]] as [string, number | null][]).filter((s) => s[1] != null) as [string, number][];
+  const max = Math.max(1, ...steps.map((s) => s[1]));
   return (
     <div className="k-fun" role="img" aria-label={steps.map((s) => `${s[0]} ${s[1]}`).join(", ")}>
-      {steps.map(([l, v], i) => (
-        <React.Fragment key={l}><span>{l}</span><span className="k-funbar"><i className={i === 3 ? "k-funhot" : undefined} style={{ width: `${(100 * (v as number)) / max}%` }} /></span><b className="k-num">{fmtInt(v as number)}</b></React.Fragment>
+      {steps.map(([l, v]) => (
+        <React.Fragment key={l}><span>{l}</span><span className="k-funbar"><i className={l === "use only a password" ? "k-funhot" : undefined} style={{ width: `${(100 * v) / max}%` }} /></span><b className="k-num">{fmtInt(v)}</b></React.Fragment>
       ))}
     </div>
   );
@@ -134,25 +203,28 @@ function Funnel({ t }: { t: TodayT }) {
 function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
   if (role === "cfo") {
     const c = t.ct, run = c.runwayDays.value, end = c.daysToEnd.value;
+    if (c.state === "exhausted") return <section className="k-sec"><State tone="warn" title="The prepaid balance is used up">{`Usage bills on demand${c.endDate ? ` until the contract ends on ${fmtDayShort(c.endDate)}` : ""}.`}</State></section>;
+    if (c.state === "no_end") return <section className="k-sec"><State tone="warn" title="The contract has no end date in this export">{`The balance lasts ${run != null ? days(run) : "–"} days at the recent burn, with no end date to set it against.`}</State></section>;
     if (run == null || end == null) return <Gone title="The contract is not shown" why={c.runwayDays.why} />;
-    return <section className="k-sec"><Take title={run < end ? `The balance runs dry ${c.gapDays ?? days(end - run)} days before the contract ends` : "The balance lasts to the end date"} of={`whole organization, in ${c.currency}`} /><Runway c={c} from={t.dates.dataThrough} /></section>;
+    return <section className="k-sec"><PicTake title={run < end ? `The balance runs dry ${c.gapDays ?? days(end - run)} days before the contract ends` : "The balance lasts to the end date"} of={`whole organization, in ${c.currency}`} /><Runway c={c} from={t.dates.dataThrough} /></section>;
   }
   if (role === "governance") {
     const pp = t.people;
-    return <section className="k-sec"><Take title={pp ? `${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""} people get in with a password alone` : "Sign-ins are not shown"} of="people only; services and SYSTEM not counted; sign-ins in the period" /><Funnel t={t} /></section>;
+    return <section className="k-sec"><PicTake title={pp ? `${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""} people get in with a password alone` : "Sign-ins are not shown"} of="people only; services and SYSTEM not counted; sign-ins in the period" /><Funnel t={t} /></section>;
   }
   if (role === "finops") {
     const s = t.spend;
     if (!s.days) return <Gone title="Spend per day is not shown" why={s.total.why} />;
-    const marks = marksOf(s.service, s.days.map((d) => d.day), s.partialDay);
-    return <section className="k-sec"><Take title={marks.length ? `${fmtInt(new Set(marks.map((m) => m.day)).size)} ${new Set(marks.map((m) => m.day)).size === 1 ? "day" : "days"} stand out above their usual spend` : "No day stands out above its usual spend"} of="spend per day, this account; the filled part is the billing line that is far above its own typical day" /><DayMarks days={s.days} marks={marks} partialDay={s.partialDay} /></section>;
+    const marks = marksOf(s.service, s.days.map((d) => d.day), s.partialDay), n = new Set(marks.map((m) => m.day)).size;
+    return <section className="k-sec"><PicTake title={marks.length ? `${fmtInt(n)} ${n === 1 ? "day stands" : "days stand"} out above ${n === 1 ? "its" : "their"} usual spend` : "No day stands out above its usual spend"} of="spend per day, this account; the filled part is the billing line that is far above its own typical day" /><DayMarks days={s.days} marks={marks} partialDay={s.partialDay} /></section>;
   }
   if (t.streams.loading) return <LoadingBars />;
   if (!t.items.length) {
-    const ok = t.streams.rows || t.mon.rows;
-    return ok ? <Take title="Nothing is lost, passed or dated in this export" of="streams, monitors, the contract and MFA bypasses were read" /> : <Gone title="Dates are not shown" why={t.streams.why || t.mon.why} />;
+    const unread = t.input(role).unread;
+    if (!t.streams.rows && !t.mon.rows) return <Gone title="Dates are not shown" why={t.streams.why || t.mon.why} />;
+    return <PicTake title={unread.length ? `Nothing is lost, passed or dated in what was read; ${unread.join(", ")} not read` : "Nothing is lost, passed or dated in this export"} of="streams, monitors, the contract and MFA bypasses" />;
   }
-  return <section className="k-sec"><Take title={datesTitle(t)} of="stream, monitor, contract and MFA bypass dates; days count from the end of the data cut-off day" /><DateLine items={t.items} goTo={p.goTo} /></section>;
+  return <section className="k-sec"><PicTake title={datesTitle(t)} of="stream, monitor, contract and MFA bypass dates; days count from the end of the data cut-off day" /><DateLine items={t.items} goTo={p.goTo} /></section>;
 }
 
 export function TodayMain(p: ScreenProps) {
@@ -171,8 +243,8 @@ export function TodayMain(p: ScreenProps) {
       <section className="k-sec">
         <ActionList actions={list.actions} rule={list.rule} groups={list.groups} worth="At stake" dataTo={t.dates.asOf} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes, by kind</button>} />
       </section>
-      <Lines lines={linesOf(role, t)} go={(k) => p.goTo({ tab: "today", subtab: k })} />
-      <BasisFoot basis={`${t.dates.basis}; days left count from the end of ${fmtDayShort(t.dates.dataThrough)}`} partial={t.dates.partialDay ? fmtDayShort(t.dates.partialDay) : null} />
+      <Lines lines={linesOf(role, t, p)} go={(k) => p.goTo({ tab: "today", subtab: k })} />
+      <BasisFoot basis={`${t.dates.basis}; days left count from the end of ${fmtDayShort(t.dates.dataThrough)}`} partial={t.dates.partialDay ? fmtDayShort(t.dates.partialDay) : null} cut={t.spend.cutAt != null ? `spend is cut at ${fmtInt(t.spend.cutAt)} rows by the export, a lower bound` : null} />
     </div>
   );
 }

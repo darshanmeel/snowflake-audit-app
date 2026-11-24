@@ -55,8 +55,13 @@ export function Amount({ v, kind, basis, why }: { v: number | null; kind: KindKe
 export const CheckLink = ({ id, children, col, val, label }: { id: string; children: React.ReactNode; col?: string; val?: string; label?: string }) =>
   <button type="button" className="k-textlink" onClick={() => DrawerBus.open({ id, col, val, label } as any)}>{children}</button>;
 
-/** "n of m rows" when the screen holds a cut list: no total comes from it. */
-export const CutNote = ({ s }: { s: Src }) => (s.cut ? <p className="k-xs k-mut k-cutnote">{`${fmtInt(s.shown)} of ${fmtInt(s.total)} rows are listed; no total is taken from this list. The whole check is in its own page.`}</p> : null);
+/** "n of m rows" when the screen holds a cut list, or "cut at N by the export": no total comes from it. */
+export const CutNote = ({ s }: { s: Src }) => (s.cut ? <p className="k-xs k-mut k-cutnote">{s.truncatedAt != null ? `The export cut this check at ${fmtInt(s.truncatedAt)} rows, so no total is taken from this list. The whole check is in its own page.` : `${fmtInt(s.shown)} of ${fmtInt(s.total)} rows are listed; no total is taken from this list. The whole check is in its own page.`}</p> : null);
+
+/** The title of a main-tab picture: the finding. Its scope and method are a hover, not a grey paragraph. */
+export function PicTake({ title, of, go }: { title: React.ReactNode; of?: string; go?: React.ReactNode }) {
+  return <div className="k-take" title={of}><div><h2>{title}</h2></div>{go && <div className="k-go">{go}</div>}</div>;
+}
 
 /** "Not in this export", "needs Enterprise edition" and the rest, as a state. */
 export const Gone = ({ title, why }: { title: string; why: string | null }) => <State tone="warn" title={title}>{`Not a clean result, and not $0: ${why || "the check did not run"}.`}</State>;
@@ -75,6 +80,6 @@ export function ChecksPart({ ids, p, title = "What Crosshire checked for this pa
 }
 
 /** The one line that says what the page's dollars are. Printed in the foot of a main tab. */
-export const BasisFoot = ({ basis, partial }: { basis: string; partial?: string | null }) => (
-  <p className="k-xs k-mut k-basisfoot">{`Basis: ${basis}.${partial ? ` ${partial} is partial and drawn so.` : ""}`}</p>
+export const BasisFoot = ({ basis, partial, cut }: { basis: string; partial?: string | null; cut?: string | null }) => (
+  <p className="k-xs k-mut k-basisfoot">{`Basis: ${basis}.${partial ? ` ${partial} is partial and drawn so.` : ""}${cut ? ` ${cut}.` : ""}`}</p>
 );

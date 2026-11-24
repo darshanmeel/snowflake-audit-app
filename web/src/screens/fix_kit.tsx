@@ -10,10 +10,13 @@ import type { Action } from "../tabs/tab_actions";
 
 export type Bucket = "alive" | "risk" | "time" | "saving" | "waste" | "ask" | "storage";
 export const BUCKET_LABEL: Record<Bucket, string> = { alive: "Keep alive", risk: "Risk", time: "Time", saving: "Save", waste: "Stop waste", ask: "Ask or decide", storage: "Storage" };
+export const BUCKET_NOUN: Record<Bucket, string> = { alive: "keep-alive", risk: "risk", time: "time", saving: "saving", waste: "waste", ask: "ask-or-decide", storage: "storage" };
 export const BUCKET_ORDER: Bucket[] = ["alive", "risk", "time", "saving", "waste", "ask", "storage"];
 export interface FixItem extends KitAction { bucket: Bucket; mins: number | null; usd: number | null; critical: boolean;
   /** Days left when the fix has a date: 0 or less is passed or lost; null when it has none. */
-  dated: number | null }
+  dated: number | null;
+  /** The checks the fix comes from: a catalog fix is dropped when a per-object fix of the same check is listed. */
+  checks?: string[] }
 
 const ALIVE = new Set(["failed_tasks", "stale_tasks"]);
 const TIME = new Set(["warehouse_pressure"]);
@@ -30,7 +33,7 @@ export function toKitActions(list: Action[], windowDays: number): FixItem[] {
   return list.map((a) => {
     const bucket = bucketOf(a), { sql, text } = splitFix(a.how), priced = a.usd != null;
     return {
-      key: a.key, bucket, kind: KIND_OF[bucket], mins: effortMinutes(a.effort), usd: a.usd, critical: a.critical, dated: null,
+      key: a.key, bucket, kind: KIND_OF[bucket], mins: effortMinutes(a.effort), usd: a.usd, critical: a.critical, dated: null, checks: a.checks,
       do: a.label, why: actionBaseText(a) || <Gap>not recorded</Gap>,
       amount: priced ? fmtMoney(a.usd!, 0) : a.n != null ? `${fmtInt(a.n)}` : "not priced",
       basis: priced ? (a.unit === "month" ? "a month" : `${windowDays} days`) : a.n != null ? "flagged, not priced" : "not priced",

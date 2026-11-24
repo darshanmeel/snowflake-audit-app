@@ -3,7 +3,7 @@
 // not there reads "–" with why; a list the export cut says so and gives no total.
 import React from "react";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
-import { Gap, LoadingBars, LoadingRows, Take, UserName } from "../components/kit";
+import { Gap, LoadingBars, LoadingRows, State, Take, UserName } from "../components/kit";
 import { ChangeBars, WaitBars } from "../components/pics";
 import { CxTable } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
@@ -15,7 +15,7 @@ import { Band, CheckLink, CutNote, Dash, Gone, days } from "./cost_kit";
 import { Runway } from "./cost-contract.screen";
 import { useSplit } from "./cost-who.screen";
 import { useToday, useSrcIf } from "./today_hooks";
-import { isFlagged, num, sensitiveOf, waitsOf } from "./today_data";
+import { failoverOf, isFlagged, num, scheduleHours, sensitiveOf, waitsOf } from "./today_data";
 import { useWaste } from "./totals";
 import type { ScreenProps } from "./registry";
 
@@ -32,13 +32,15 @@ export function Broken(p: ScreenProps) {
   const rows = [
     ...lost.map((x) => ({ key: x.key, state: "Lost", crit: true, name: x.name, what: `stream, ${x.detail}`, last: x.when ? `lost ${fmtDayShort(x.when)}` : null, check: x.check, col: x.col, val: x.val })),
     ...t.taskList.map((x) => ({ key: x.key, state: x.crit ? "Fails now" : "Fails in part", crit: x.crit, name: x.name, what: `task, ${x.detail}`, last: x.row.last_success_time ? String(x.row.last_success_time).slice(0, 16).replace("T", " ") : null, check: x.check, col: x.col, val: x.val })),
-    ...t.pipeList.map((x) => ({ key: x.key, state: x.crit ? "Drops files" : "Drops some files", crit: x.crit, name: x.name, what: `pipe, ${x.detail}`, last: null as string | null, check: x.check, col: x.col, val: x.val })),
+    ...t.pipeList.map((x) => ({ key: x.key, state: x.crit ? "Drops files" : "Drops some files", crit: x.crit, name: x.name, what: `${x.kind === "pipe" ? "pipe" : "bulk load into a table"}, ${x.detail}`, last: null as string | null, check: x.check, col: x.col, val: x.val })),
   ];
-  const n = rows.length;
+  const n = rows.length, cc = t.counts, now = cc.tasks + cc.pipes + cc.loads, part = cc.tasksPart + cc.pipesPart + cc.loadsPart;
   const s = t.silentFig;
+  if (!t.tasks.rows && !t.copy.rows && !t.streams.rows) return <><Band text="What is broken is not shown" /><Gone title="No failing task, pipe or stream to list" why={t.tasks.why || t.copy.why} /></>;
+  const cutAny = t.tasks.cut || t.copy.cut;
   return (
     <div>
-      <Band text={n ? `${fmtInt(n)} things are broken or fail in part${lost.length ? `; ${lost.length === 1 ? "the data of 1 stream is" : `the data of ${fmtInt(lost.length)} streams is`} gone` : ""}` : "Nothing is broken in this export"} />
+      <Band text={cutAny ? "The export cut the list of failures, so no count is taken from it" : n ? `${fmtInt(now)} ${now === 1 ? "thing fails" : "things fail"} now and ${fmtInt(part)} in part${lost.length ? `; ${lost.length === 1 ? "the data of 1 stream is" : `the data of ${fmtInt(lost.length)} streams is`} gone` : ""}` : "Nothing is broken in this export"} />
       <Take title="Every failing task, pipe and stream, the worst first" of="who reads the table behind each is not mapped in this export, so the row says what failed, not who it hurts" />
       <CxTable ariaLabel="Broken now" cols={[{ label: "State" }, { label: "What" }, { label: "Last good" }]}
         rows={rows.map((r) => ({ key: r.key, status: r.crit ? "CRITICAL" : "WARN", onOpen: open(r.check, r.col, r.val), cells: [r.state, <span key="n"><b>{r.name}</b> <span className="k-xs k-mut">{r.what}</span></span>, r.last || <Gap>not recorded</Gap>] }))}
@@ -92,7 +94,7 @@ export function Money(p: ScreenProps) {
   const top = shown[0];
   return (
     <div>
-      <Band text={top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rise: ${sgn(top.delta)} of ${sgn(mv.delta)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
+      <Band text={top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rises: ${sgn(top.delta)} of ${sgn(t.change.rise)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
       <Take title="Spend per billing line, before and now" of={`this account, ${t.dates.days} days against the ${t.dates.days} before, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-change" })}>Spend &amp; change</button>} />
       <ChangeBars rows={rows} fmt={usd} words={["before", "now"]} label="Spend per billing line, before and now" />
       <Take level={3} title="Three figures, each on its own" of="not added up: the same money can be in two of them" />
@@ -167,14 +169,19 @@ export function Changes(p: ScreenProps) {
 export function Contract(p: ScreenProps) {
   const t = useToday(p);
   if (t.loading) return <><Band text="…" /><LoadingBars /></>;
-  const c = t.ct, lim = t.items.filter((x) => x.kind === "limit");
+  const c = t.ct, pace = t.lim.pace, run = c.runwayDays.value, end = c.daysToEnd.value;
+  const band = c.state === "exhausted" ? "The prepaid balance is used up; usage bills on demand" : run != null && end != null ? (run < end ? `The balance runs dry ${c.gapDays ?? days(end - run)} days before the contract ends` : "The balance lasts to the end date")
+    : c.state === "no_end" ? "The contract has no end date in this export" : "The contract is not shown";
+  const rows = [...pace.items, ...pace.idle];
   return (
     <div>
-      <Band text={c.runwayDays.value != null && c.daysToEnd.value != null ? (c.runwayDays.value < c.daysToEnd.value ? `The balance runs dry ${c.gapDays ?? days(c.daysToEnd.value - c.runwayDays.value)} days before the contract ends` : "The balance lasts to the end date") : "The contract is not shown"} />
-      {c.runwayDays.value != null && c.daysToEnd.value != null ? <><Take title="The balance against the days to the end date" of={`whole organization, in ${c.currency}`} /><Runway c={c} from={t.dates.dataThrough} /></> : <Gone title="The contract is not shown" why={c.runwayDays.why} />}
-      <Take level={3} title={t.mon.rows ? `${fmtInt(lim.length)} of ${fmtInt(t.mon.rows.length)} monitors are passed or close` : "Monitors are not shown"} of="a monitor that only notifies does not stop spend" />
-      {t.mon.rows ? <CxTable ariaLabel="Monitors near their quota" cols={[{ label: "Monitor" }, { label: "Days left", num: true }, { label: "Now" }]}
-        rows={lim.map((x) => ({ key: x.key, status: x.row ? x.row.status : null, onOpen: open(x.check, x.col, x.val), cells: [x.name, x.passed ? "passed" : x.days == null ? "–" : days(x.days), x.detail] }))} empty="No monitor is passed or close." /> : <Gone title="No monitors to list" why={t.mon.why} />}
+      <Band text={band} />
+      {c.state === "exhausted" ? <State tone="warn" title="The prepaid balance is used up">{`Usage bills on demand${c.endDate ? ` until the contract ends on ${fmtDayShort(c.endDate)}` : ""}.`}</State>
+        : run != null && end != null ? <><Take title="The balance against the days to the end date" of={`whole organization, in ${c.currency}`} /><Runway c={c} from={t.dates.dataThrough} /></> : <Gone title="The contract is not shown" why={c.runwayDays.why} />}
+      <Take level={3} title={pace.n != null ? `${fmtInt(pace.n)} of ${fmtInt(pace.of || 0)} monitors are passed or on pace to pass their quota${pace.notJudged ? `; ${fmtInt(pace.notJudged)} not judged` : ""}` : "Monitors are not shown"} of="a monitor that only notifies or has no warehouse attached stops nothing; it is listed last" />
+      {pace.n != null ? <CxTable ariaLabel="Monitors passed or near their quota" cols={[{ label: "Monitor" }, { label: "Days left", num: true }, { label: "Now" }]}
+        rows={rows.map((x) => ({ key: x.key, status: x.row ? (x.passed ? "CRITICAL" : x.row.status) : null, onOpen: open(x.check, x.col, x.val), cells: [x.name, x.passed ? "passed" : x.days == null ? "–" : days(x.days), x.detail] }))} empty="No monitor is passed or on pace to pass its quota." /> : <Gone title="No monitors to list" why={t.mon.why || (t.mon.cut ? "the list is cut by the export" : null)} />}
+      <CutNote s={t.mon} />
     </div>
   );
 }
@@ -200,18 +207,23 @@ export function Failover(p: ScreenProps) {
   const s = useSrcIf(true, "sf_repl_group_health", p.filters, p.findingsById);
   if (s.loading) return <><Band text="…" /><LoadingRows rows={5} /></>;
   if (!s.rows) return <><Band text="Failover is not shown" /><Gone title="No groups to list" why={s.why} /></>;
+  const f = failoverOf(s.rows);
+  if (!f) return <><Band text="Failover is not shown" /><Gone title="No group to judge" why="every group is not assessed: a group seen only on its primary has no copy to judge" /></>;
   const rows = [...s.rows].sort((a, b) => (num(b.lag_hours) ?? -1) - (num(a.lag_hours) ?? -1) || String(a.group_name).localeCompare(String(b.group_name)));
-  const bad = rows.filter((r) => isFlagged(r) && (num(r.lag_hours) ?? 0) > 0);
+  const badBy = new Map(f.bad.map((x) => [x.name, x.kind])), verdict = (r: Record<string, any>) => (r.status === "NOT_ASSESSED" ? r.status : badBy.has(String(r.group_name)) ? (badBy.get(String(r.group_name)) === "behind" ? "WARN" : "CRITICAL") : "OK");
+  const top = f.bad[0], sched = (h: number | null) => (h == null ? "schedule not recorded" : `its schedule is ${h < 10 ? h.toFixed(1) : fmtInt(Math.round(h))} h`);
   return (
     <div>
-      <Band text={bad.length ? `${String(bad[0].group_name)} is ${Number(bad[0].lag_hours).toFixed(0)} h behind its primary` : "No failover or replication group is behind"} />
-      <Take title="Every replication and failover group, the furthest behind first" of="lag is the time since the last good copy; a group with no lag recorded reads not recorded" />
-      <CxTable ariaLabel="Replication and failover groups" cols={[{ label: "Group" }, { label: "Kind" }, { label: "Behind", num: true }, { label: "Refreshes failed", num: true }]}
-        rows={rows.map((r) => ({ key: String(r.group_name), status: r.status, onOpen: open("sf_repl_group_health", "group_name", String(r.group_name)), cells: [String(r.group_name), String(r.group_type || r.kind || "") || <Gap>not recorded</Gap>, num(r.lag_hours) == null ? <Gap>not recorded</Gap> : hrs(num(r.lag_hours)!), num(r.refreshes) == null ? "–" : `${fmtInt(num(r.failed_refreshes) ?? 0)} of ${fmtInt(num(r.refreshes)!)}`] }))} n={20} noun="groups" />
+      <Band text={s.cut ? "The export cut the groups, so no verdict is taken from the list" : top ? (top.kind === "no_copy" ? `${top.name} has no completed refresh` : top.kind === "failed" ? `The latest refresh of ${top.name} failed` : `${top.name} is ${top.lag != null ? `${top.lag.toFixed(0)} h` : "late"} behind, ${sched(top.schedule)}`) : "No failover or replication group needs a repair"} />
+      <Take title="Every replication and failover group, the furthest behind first" of="lag is the time since the last good copy; a copy inside its own schedule is on plan; a group with no lag recorded reads not recorded" />
+      <CxTable ariaLabel="Replication and failover groups" cols={[{ label: "Group" }, { label: "Kind" }, { label: "Behind", num: true }, { label: "Schedule", num: true }, { label: "Refreshes failed", num: true }]}
+        rows={rows.map((r) => ({ key: String(r.group_name), status: verdict(r), onOpen: open("sf_repl_group_health", "group_name", String(r.group_name)), cells: [String(r.group_name), String(r.group_type || r.kind || "") || <Gap>not recorded</Gap>, num(r.lag_hours) == null ? <Gap>not recorded</Gap> : hrs(num(r.lag_hours)!),
+          num(scheduleOf(r)) == null ? <Gap>not recorded</Gap> : hrs(num(scheduleOf(r))!), num(r.refreshes) == null ? "–" : `${fmtInt(num(r.failed_refreshes) ?? 0)} of ${fmtInt(num(r.refreshes)!)}`] }))} n={20} noun="groups" />
       <CutNote s={s} />
     </div>
   );
 }
+const scheduleOf = (r: Record<string, any>) => scheduleHours(r.replication_schedule);
 
 // ─────────── All areas
 export function Areas(p: ScreenProps) {

@@ -7,7 +7,7 @@ import { CxBars, CxTable } from "../components/cx";
 import { useCostCenterAllocation } from "../components/tag_rollup";
 import { numOrZero, useDims, warehouseName } from "../components/hooks";
 import { DrawerBus } from "../components/drawer";
-import { BasisFoot, Band, ChecksPart, CutNote, Dash, Fact, Gone, money, share } from "./cost_kit";
+import { BasisFoot, Band, ChecksPart, CutNote, Dash, Fact, Gone, PicTake, money, share } from "./cost_kit";
 import { whoHeadline } from "./headline";
 import { datesOf, kindCounts, useSrc, useUserTypes } from "./totals";
 import type { Src } from "./totals";
@@ -45,29 +45,30 @@ function Main(p: ScreenProps) {
     .sort((a, b) => numOrZero(b.est_usd_list) - numOrZero(a.est_usd_list) || String(a.object_name).localeCompare(String(b.object_name)));
   const whUntaggedTotal = whs.reduce((a, r) => a + usdOf(r, cov, "est_usd_list")!, 0);
   // Query cost run as the SYSTEM user (tasks and refreshes), of the cost of all users.
-  const urows = (usr.rows || []).filter((r) => r.row_kind === "user");
+  const urows = (usr.cut ? [] : usr.rows || []).filter((r) => r.row_kind === "user");
   const sysRow = urows.find((r) => String(r.user_name).toUpperCase() === "SYSTEM");
   const userTotal = urows.reduce((a, r) => a + numOrZero(r.est_attributed_usd_list), 0);
   const tot = (rec.rows || []).find((r) => isTrue(r.is_total_row));
-  const traced = tot && numOrZero(tot.est_billed_usd_list) > 0 ? 100 * (1 - numOrZero(tot.est_unallocated_usd_list) / numOrZero(tot.est_billed_usd_list)) : null;
+  const traced = tot && tot.unallocated_pct != null ? 100 - numOrZero(tot.unallocated_pct) : null;
+  const keep = 1 - rec.disc;
   const h = loading ? null : whoHeadline({ untaggedPct: sp.pct, untagged: sp.ok ? sp.none : null, total: sp.total, why: sp.why });
 
   const acts: Action[] = [];
   const kw = (r: Row, kind: string) => String(r.object_name || kind);
   whs.slice(0, 3).forEach((r, i) => acts.push({
     key: `wh${i}`, group: "Warehouses without a cost center", do: <>Tag warehouse <ObjectLink kind="warehouse" name={kw(r, "")} id={null} /> with a cost center</>, kind: "ask", amount: fmtMoney(usdOf(r, cov, "est_usd_list")!, 0),
-    basis: "billed spend, 30 days", why: `${share((100 * usdOf(r, cov, "est_usd_list")!) / whUntaggedTotal)} of the spend of untagged warehouses`,
+    basis: `billed spend, ${dates.days} days`, effort: "10 min", why: `${share((100 * usdOf(r, cov, "est_usd_list")!) / whUntaggedTotal)} of the spend of untagged warehouses`,
     steps: ["Ask for the owner and the cost center.", `Set your cost-center tag on the warehouse: ALTER WAREHOUSE ${kw(r, "")} SET TAG <your cost-center tag> = '<cost center>'.`],
     acts: <button type="button" className="k-btn" onClick={open("sf_chg_tag_coverage", "object_name", kw(r, ""))}>Open the row</button>,
   }));
   const noOwner = (role.rows || []).filter((r) => !r.cost_tag_value && numOrZero(r.est_attributed_usd_list) > 0).sort((a, b) => numOrZero(b.est_attributed_usd_list) - numOrZero(a.est_attributed_usd_list))[0];
   const untagQ = (qt.rows || []).find((r) => r.row_kind === "untagged");
   if (untagQ && usdOf(untagQ, qt, "est_attributed_usd_list")) acts.push({
-    key: "qt", group: "The same money, seen by query and by role", do: `Set a query tag in the ${fmtInt(untagQ.queries)} queries that send none`, kind: "ask", amount: fmtMoney(usdOf(untagQ, qt, "est_attributed_usd_list")!, 0), basis: "spend of queries, 30 days",
+    key: "qt", group: "The same money, seen by query and by role", do: `Set a query tag in the ${fmtInt(untagQ.queries)} queries that send none`, kind: "ask", amount: fmtMoney(usdOf(untagQ, qt, "est_attributed_usd_list")!, 0), basis: `spend of queries, ${dates.days} days`, effort: "1 h",
     why: `${fmtInt(untagQ.users)} users, ${fmtInt(untagQ.warehouses_used)} warehouses`, steps: ["Set a query tag in the jobs that send none, starting with the service users.", "ALTER USER <service user> SET QUERY_TAG = 'team=<team>;cost_center=<cost center>';"],
   });
   if (noOwner) acts.push({
-    key: "role", group: "The same money, seen by query and by role", do: <>Name a cost owner for role <ObjectLink kind="role" name={String(noOwner.role_name)} id={null} /></>, kind: "ask", amount: fmtMoney(usdOf(noOwner, role, "est_attributed_usd_list")!, 0), basis: "spend of its queries, 30 days",
+    key: "role", group: "The same money, seen by query and by role", do: <>Name a cost owner for role <ObjectLink kind="role" name={String(noOwner.role_name)} id={null} /></>, kind: "ask", amount: fmtMoney(usdOf(noOwner, role, "est_attributed_usd_list")!, 0), basis: `spend of its queries, ${dates.days} days`, effort: "30 min",
     why: `${fmtInt(noOwner.queries)} queries; first of the roles without a cost tag`, steps: ["Give the role a cost owner, or move its users to team roles."],
   });
 
@@ -79,19 +80,19 @@ function Main(p: ScreenProps) {
     <div className="k-mainp">
       <Band h={h} text={loading ? "…" : undefined} sub={`${dates.days} days, billed spend; storage and transfer are not split`}
         facts={<>
-          <Fact k={whs[0] ? `First to tag: warehouse ${whs[0].object_name}` : "First to tag"} v={whs[0] ? fmtMoney(usdOf(whs[0], cov, "est_usd_list")!, 0) : cov.loading ? "…" : <Dash why={cov.why || "every spending warehouse has a tag"} />} n={whs[0] ? "billed spend, 30 days, no cost center" : undefined} />
-          <Fact k="Run as SYSTEM, no person" v={sysRow && userTotal ? share((100 * numOrZero(sysRow.est_attributed_usd_list)) / userTotal) : usr.loading ? "…" : <Dash why={usr.why || "no SYSTEM row"} />} n={sysRow ? `${fmtMoney(usdOf(sysRow, usr, "est_attributed_usd_list")!, 0)} of ${fmtMoney(userTotal * (1 - usr.disc), 0)} query cost` : undefined} />
-          <Fact k="Can be traced to a user or object" v={traced != null ? share(traced) : rec.loading ? "…" : <Dash why={rec.why || "no total row"} />} n={tot ? `${fmtMoney(numOrZero(tot.est_billed_usd_list) - numOrZero(tot.est_unallocated_usd_list), 0)} of ${fmtMoney(numOrZero(tot.est_billed_usd_list), 0)} billed` : undefined} />
+          <Fact k={whs[0] ? `First to tag: warehouse ${whs[0].object_name}` : "First to tag"} v={whs[0] ? fmtMoney(usdOf(whs[0], cov, "est_usd_list")!, 0) : cov.loading ? "…" : <Dash why={cov.why || "every spending warehouse has a tag"} />} n={whs[0] ? `billed spend, ${dates.days} days, no cost center` : undefined} />
+          <Fact k="Run as SYSTEM, no person" v={sysRow && userTotal ? share((100 * numOrZero(sysRow.est_attributed_usd_list)) / userTotal) : usr.loading ? "…" : <Dash why={usr.cut ? "the list is cut by the export, no share is taken" : usr.why || "no SYSTEM row"} />} n={sysRow ? `${fmtMoney(usdOf(sysRow, usr, "est_attributed_usd_list")!, 0)} of ${fmtMoney(userTotal * (1 - usr.disc), 0)} query cost` : undefined} />
+          <Fact k="Can be traced to a user or object" v={traced != null ? share(traced) : rec.loading ? "…" : <Dash why={rec.why || "no total row"} />} n={tot ? `${fmtMoney((numOrZero(tot.est_billed_usd_list) - numOrZero(tot.est_unallocated_usd_list)) * keep, 0)} of ${fmtMoney(numOrZero(tot.est_billed_usd_list) * keep, 0)} billed` : undefined} />
         </>} />
       {loading ? <LoadingBars /> : sp.ok ? (
         <section className="k-sec">
-          <Take title={biggest && biggest.key === "none" ? `No cost center is the largest group: ${fmtMoney(sp.none, 0)} of ${fmtMoney(sp.total!, 0)}` : `${biggest ? biggest.label : "A cost center"} pays the most; ${share(sp.pct || 0)} reaches none`} of="billed spend by cost center, 30 days; hatched: no tag on the warehouse or the query" />
+          <PicTake title={biggest && biggest.key === "none" ? `No cost center is the largest group: ${fmtMoney(sp.none, 0)} of ${fmtMoney(sp.total!, 0)}` : `${biggest ? biggest.label : "A cost center"} pays the most; ${share(sp.pct || 0)} reaches none`} of={`billed spend by cost center, ${dates.days} days; hatched: no tag on the warehouse or the query`} />
           <CxBars items={items} ariaLabel="Spend by cost center" />
           {sp.cut && <p className="k-xs k-mut k-cutnote">{`The export cut ${sp.cut} at its row limit, so tagged spend can read low.`}</p>}
         </section>
       ) : <Gone title="Spend by cost center is not shown" why={sp.why} />}
       <section className="k-sec">
-        <ActionList actions={acts} rule="largest first in each group." worth="Worth" groups={{ "Warehouses without a cost center": "spend, 30 days, billed", "The same money, seen by query and by role": "spend of queries, 30 days" }} dataTo={dates.asOf}
+        <ActionList actions={acts} rule="largest first in each group." worth="Worth" groups={{ "Warehouses without a cost center": `spend, ${dates.days} days, billed`, "The same money, seen by query and by role": `spend of queries, ${dates.days} days` }} dataTo={dates.asOf}
           go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button>} />
       </section>
       <BasisFoot basis={dates.basis} partial={dates.partialDay ? fmtDayShort(dates.partialDay) : null} />
@@ -106,7 +107,7 @@ function ByUser(p: ScreenProps) {
   if (!s.rows) return <><Band text="Cost per user is not shown" /><Gone title="No users to list" why={s.why} /></>;
   const rows = s.rows.filter((r) => r.row_kind === "user").sort((a, b) => numOrZero(b.est_loaded_usd_list) - numOrZero(a.est_loaded_usd_list) || String(a.user_name).localeCompare(String(b.user_name)));
   const top = rows[0];
-  const loaded = rows.reduce((a, r) => a + numOrZero(r.est_loaded_usd_list) * (1 - s.disc), 0);
+  const loaded = s.cut ? null : rows.reduce((a, r) => a + numOrZero(r.est_loaded_usd_list) * (1 - s.disc), 0);
   return (
     <div>
       <Band text={top ? `${top.user_name} carries the most: ${fmtMoney(numOrZero(top.est_loaded_usd_list) * (1 - s.disc), 0)} with its share of idle time` : "No user has a cost"} sub={kindCounts(rows.map((r) => String(r.user_name)), ut.types) || "User kinds are not in this export: people and services are not told apart"} />
@@ -114,7 +115,7 @@ function ByUser(p: ScreenProps) {
       <CxTable ariaLabel="Cost per user" cols={[{ label: "User" }, { label: "Direct", num: true }, { label: "With idle share", num: true }, { label: "Main warehouse" }]}
         rows={rows.map((r) => ({ key: String(r.user_name), onOpen: open("sf_chg_idle_allocation", "user_name", String(r.user_name)),
           cells: [<UserName key="u" name={String(r.user_name)} type={ut.types ? ut.types.get(String(r.user_name)) : null} />, money(usdOf(r, s, "est_direct_usd_list")), money(usdOf(r, s, "est_loaded_usd_list")), r.main_warehouse_name || <Gap>not recorded</Gap>] }))}
-        n={20} noun="users" foot={<span>{`${fmtInt(rows.length)} users · ${fmtMoney(loaded, 0)} with idle share`}</span>} />
+        n={20} noun="users" foot={<span>{s.cut ? `${fmtInt(rows.length)} users listed` : `${fmtInt(rows.length)} users · ${fmtMoney(loaded!, 0)} with idle share`}</span>} />
       <CutNote s={s} />
     </div>
   );
@@ -130,7 +131,7 @@ function ByRole(p: ScreenProps) {
   const noneUsd = none.reduce((a, r) => a + numOrZero(r.est_attributed_usd_list) * (1 - s.disc), 0);
   return (
     <div>
-      <Band text={`${fmtInt(none.length)} of ${fmtInt(rows.length)} roles have no cost owner: ${fmtMoney(noneUsd, 0)} of query cost`} />
+      <Band text={s.cut ? "The export cut the roles, so no count or total is taken from the list" : `${fmtInt(none.length)} of ${fmtInt(rows.length)} roles have no cost owner: ${fmtMoney(noneUsd, 0)} of query cost`} />
       <Take title="Query cost per role" of="a role view: it overlaps the warehouse and user views, so the rows are never added to them" />
       <CxTable ariaLabel="Cost per role" cols={[{ label: "Role" }, { label: "Cost owner" }, { label: "Queries", num: true }, { label: "Query cost", num: true }]}
         rows={rows.map((r) => ({ key: String(r.role_name), onOpen: open("sf_chg_by_role", "role_name", String(r.role_name)),
@@ -153,13 +154,13 @@ function ByWarehouse(p: ScreenProps) {
   const total = rows.reduce((a, r) => a + numOrZero(r.usd_list) * (1 - s.disc), 0);
   return (
     <div>
-      <Band text={`${fmtMoney(total, 0)} billed over ${fmtInt(rows.length)} warehouse rows`} />
+      <Band text={total == null ? "The export cut the warehouses, so no total is taken from the list" : `${fmtMoney(total, 0)} billed over ${fmtInt(rows.length)} warehouse rows`} />
       <Take title="Billed spend per warehouse and the cost center it carries" of="billed spend includes idle time; a warehouse with no tag is shown as none" />
       <CxTable ariaLabel="Spend per warehouse" cols={[{ label: "Warehouse" }, { label: "Cost center" }, { label: "Billed", num: true }, { label: "Share", num: true }]}
         rows={named.map(({ r, name }) => ({ key: `${r.warehouse_id}|${name}`, onOpen: r.is_other ? null : open("cost_chargeback_by_warehouse", "warehouse_id", String(r.warehouse_id)),
           cells: [<span key="n">{name}{String(r.warehouse_id) !== "0" && !r.is_other && <span className="k-xs k-mut">{` (${r.warehouse_id})`}</span>}</span>,
             r.is_other || String(r.warehouse_id) === "0" ? "" : tag.get(name) ? tag.get(name) : tag.has(name) ? <Gap>none</Gap> : <Gap>not recorded</Gap>, money(usdOf(r, s, "usd_list")), r.share_of_total_pct != null ? share(numOrZero(r.share_of_total_pct)) : <Dash />] }))}
-        n={20} noun="warehouses" foot={<span>{`${fmtInt(rows.length)} rows · ${fmtMoney(total, 0)}`}</span>} />
+        n={20} noun="warehouses" foot={<span>{total == null ? `${fmtInt(rows.length)} rows listed` : `${fmtInt(rows.length)} rows · ${fmtMoney(total, 0)}`}</span>} />
       <CutNote s={s} />
     </div>
   );

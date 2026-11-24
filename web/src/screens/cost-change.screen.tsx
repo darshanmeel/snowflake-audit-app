@@ -11,7 +11,9 @@ import { MonthChart, serviceWords } from "../tabs/tab_cost";
 import { buildMonthBars } from "../components/hooks";
 import { isUnpricedAgg } from "../components/scope";
 import { useDims, warehouseName } from "../components/hooks";
-import { BasisFoot, Band, ChecksPart, CheckLink, CutNote, Dash, Fact, Gone, days, money, share, signed } from "./cost_kit";
+import { BasisFoot, Band, ChecksPart, CheckLink, CutNote, Dash, Fact, Gone, PicTake, money, share, signed } from "./cost_kit";
+import { contractItemOf } from "./contract_item";
+import { dateAction } from "./today_actions";
 import { DayMarks, insideOf, marksOf } from "./cost_days";
 import type { Mark } from "./cost_days";
 import { changeHeadline } from "./headline";
@@ -30,19 +32,11 @@ const open = (id: string, col?: string, val?: string) => () => DrawerBus.open({ 
 function useActions(p: ScreenProps, change: ChangeT, spikes: ReturnType<typeof useSrc>): Action[] {
   const ct = useContract(p.filters, p.findingsById), fc = useForecast(p.filters, p.findingsById), dates = datesOf(p.meta, p.filters.window);
   const out: Action[] = [];
-  const run = ct.runwayDays.value, end = ct.daysToEnd.value;
-  if (run != null && end != null && run < end) {
-    out.push({
-      key: "contract", group: "Date", do: "Decide the contract: top up, renew or cut", kind: "deadline", amount: `${days(run)} d left`,
-      basis: `${ct.depletion ? fmtDayShort(ct.depletion) : "date not recorded"}${ct.short.value != null ? `, ${ct.usd ? fmtMoney(ct.short.value, 0) : `${fmtInt(Math.round(ct.short.value))} ${ct.currency}`} short` : ""}`,
-      why: `balance lasts ${days(run)} days at ${money(ct.burn.value)} a day; the contract ends in ${days(end)}`,
-      steps: ["Open Contract & limits for the balance, the burn and the end date.", "Decide with the owner of the contract: top up, renew or cut the burn."],
-      acts: <Btn onClick={() => p.goTo({ tab: "cost-contract" })}>Open Contract &amp; limits</Btn>,
-    });
-  }
+  const ci = contractItemOf(ct);
+  if (ci) out.push(dateAction(ci, ct, p.goTo));
   change.risers.filter((g) => g.delta >= ACT_MIN_USD && change.rise > 0 && g.delta / change.rise >= ACT_SHARE).slice(0, 3).forEach((g, i) => out.push({
-    key: `riser${i}`, group: "Money", do: `Find what raised ${serviceWords(g.svc)}`, kind: "ask", amount: signed(g.delta), basis: `against the ${datesOf(p.meta, p.filters.window).days} days before`,
-    why: `${share((100 * g.delta) / change.rise)} of the rise: ${fmtMoney(g.prev, 0)} to ${fmtMoney(g.cur, 0)}`,
+    key: `riser${i}`, group: "Money", do: `Find what raised ${serviceWords(g.svc)}`, kind: "ask", amount: signed(g.delta), basis: `against the ${dates.days} days before`, effort: "1 meeting",
+    why: `${share((100 * g.delta) / change.rise)} of the rises: ${fmtMoney(g.prev, 0)} to ${fmtMoney(g.cur, 0)}`,
     steps: ["Open the rows of this service in the check and read which part moved.", "Ask who owns the work behind it. The export does not record an owner for a billing line."],
     acts: <Btn onClick={open("cost_period_over_period", "billing_origin_product", g.svc)}>Open the rows</Btn>,
   }));
@@ -50,7 +44,7 @@ function useActions(p: ScreenProps, change: ChangeT, spikes: ReturnType<typeof u
   if (spike) {
     const above = (Number(spike.est_day_usd_list_disc ?? spike.est_day_usd_list) - Number(spike.est_baseline_usd_list_disc ?? spike.est_baseline_usd_list));
     out.push({
-      key: "spike", group: "Money", do: `Look at ${serviceWords(spike.billing_origin_product)} on ${fmtDayShort(String(spike.usage_date).slice(0, 10))}`, kind: "ask", amount: signed(above), basis: "above its baseline, that day only",
+      key: "spike", group: "Money", do: `Look at ${serviceWords(spike.billing_origin_product)} on ${fmtDayShort(String(spike.usage_date).slice(0, 10))}`, kind: "ask", amount: signed(above), basis: "above its baseline, that day only", effort: "1 meeting",
       why: `${fmtMoney(Number(spike.est_day_usd_list_disc ?? spike.est_day_usd_list), 0)} that day, ${spike.spike_ratio_actual != null ? `${Number(spike.spike_ratio_actual).toFixed(1)} times ` : ""}its baseline`,
       steps: ["Open Day by day: the marked day lists what is inside where the export records it.", "Ask about the work of that day. It is spent once, not a saving."],
       acts: <Btn onClick={() => p.goTo({ tab: "cost-change", subtab: "day" })}>Open Day by day</Btn>,
@@ -59,7 +53,7 @@ function useActions(p: ScreenProps, change: ChangeT, spikes: ReturnType<typeof u
   const budgetUnset = p.findingsById["sf_cost_month_end_forecast"] && fc.projected.value != null && fc.lastMonth != null && fc.perDayVsLastPct != null && fc.perDayVsLastPct >= 15;
   if (budgetUnset) {
     out.push({
-      key: "budget", group: "Money", do: `Set a budget for ${dates.month || "this month"}`, kind: "ask", amount: fmtMoney(fc.projected.value!, 0), basis: "month-end projection, a figure to explain",
+      key: "budget", group: "Money", do: `Set a budget for ${dates.month || "this month"}`, kind: "ask", amount: fmtMoney(fc.projected.value!, 0), basis: "month-end projection, a figure to explain", effort: "15 min",
       why: `heads for ${fmtMoney(fc.projected.value!, 0)} against ${fmtMoney(fc.lastMonth!, 0)} last month: ${Math.round(fc.perDayVsLastPct!)}% more per day`,
       steps: ["Agree a monthly figure with the owner of the account.", "Set it as a budget so Snowflake notifies before the month ends."],
     });
@@ -75,10 +69,10 @@ function RisePicture({ change, goTo }: { change: ChangeT; goTo: ScreenProps["goT
   const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === shown[0] }));
   if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other services`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
   const top = shown[0];
-  const title = top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rise: ${signed(top.delta)} of ${signed(mv.delta)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${fmtMoney(Math.abs(mv.delta), 0)} with no single service behind it`;
+  const title = top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rises: ${signed(top.delta)} of ${signed(change.rise)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${fmtMoney(Math.abs(mv.delta), 0)} with no single service behind it`;
   return (
     <section className="k-sec">
-      <Take title={title} of={`${fmtMoney(mv.prev, 0)} to ${fmtMoney(mv.cur, 0)}, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => goTo({ tab: "cost-change", subtab: "why" })}>All services</button>} />
+      <PicTake title={title} of={`${fmtMoney(mv.prev, 0)} to ${fmtMoney(mv.cur, 0)}, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => goTo({ tab: "cost-change", subtab: "why" })}>All services</button>} />
       <ChangeBars rows={rows} fmt={(v) => fmtMoney(v, 0)} words={["before", "now"]} label="Spend per service, before and now" />
     </section>
   );
@@ -92,17 +86,17 @@ function Main(p: ScreenProps) {
   const dates = datesOf(meta, filters.window);
   const loading = spend.loading || change.loading;
   const top = change.risers[0];
-  const h = loading ? null : changeHeadline({ spend: spend.total.value, why: spend.total.why, pct: change.pct, delta: change.delta.value, noEarlier: change.noEarlier, days: dates.days, top: top ? { name: serviceWords(top.svc), delta: top.delta } : null });
+  const h = loading ? null : changeHeadline({ spend: spend.total.value, why: spend.total.why, pct: change.pct, delta: change.delta.value, noEarlier: change.noEarlier, changeWhy: change.why, rise: change.rise, days: dates.days, top: top ? { name: serviceWords(top.svc), delta: top.delta } : null });
   const facts = (
     <>
       <Fact k={`${dates.month || "Month"} forecast`} scope="acct" v={fc.projected.loading ? "…" : money(fc.projected.value, fc.projected.why)}
         n={fc.monthToDate != null ? `so far ${fmtMoney(fc.monthToDate, 0)}${fc.lastMonth != null ? `; last month ${fmtMoney(fc.lastMonth, 0)}` : ""}` : fc.projected.why || undefined} />
       <Fact k="Contract runs out" scope="org" onClick={() => p.goTo({ tab: "cost-contract" })}
-        v={ct.depletion && ct.runwayDays.value != null && ct.daysToEnd.value != null && ct.runwayDays.value < ct.daysToEnd.value ? `about ${fmtDayShort(ct.depletion)}` : ct.runwayDays.loading ? "…" : ct.runwayDays.value != null ? "not before its end" : <Dash why={ct.runwayDays.why} />}
-        n={ct.short.value != null ? `${ct.usd ? fmtMoney(ct.short.value, 0) : `${fmtInt(Math.round(ct.short.value))} ${ct.currency}`} short at the end date` : ct.endDate ? `ends ${fmtDayShort(ct.endDate)}` : undefined} />
+        v={ct.state === "exhausted" ? "balance used up" : ct.state === "runs_out" && ct.depletion ? `about ${fmtDayShort(ct.depletion)}` : ct.runwayDays.loading ? "…" : ct.state === "lasts" ? "not before its end" : ct.state === "no_end" ? "no end date recorded" : <Dash why={ct.runwayDays.why} />}
+        n={ct.state === "exhausted" ? "usage bills on demand" : ct.short.value != null ? `${ct.usd ? fmtMoney(ct.short.value, 0) : `${fmtInt(Math.round(ct.short.value))} ${ct.currency}`} short at the end date` : ct.endDate ? `ends ${fmtDayShort(ct.endDate)}` : undefined} />
       <Fact k="Nothing stops" scope="acct" onClick={() => p.goTo({ tab: "cost-contract", subtab: "stop" })}
-        v={lim.noStop.n != null ? `${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of || 0)} warehouses` : "…"}
-        n={lim.noStop.usd.value != null ? `${fmtMoney(lim.noStop.usd.value, 0)} of spend, 30 days` : lim.noStop.usd.why || undefined} />
+        v={lim.noStop.n != null ? `${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of || 0)} warehouses` : lim.noStop.usd.loading ? "…" : <Dash why={lim.noStop.usd.why} />}
+        n={[lim.noStop.usd.value != null ? `${fmtMoney(lim.noStop.usd.value, 0)} of spend, ${dates.days} days` : null, lim.noStop.hidden ? `${fmtInt(lim.noStop.hidden)} not visible to this role` : null].filter(Boolean).join("; ") || undefined} />
     </>
   );
   return (
@@ -110,10 +104,10 @@ function Main(p: ScreenProps) {
       <Band h={h} text={loading ? "…" : undefined} facts={facts} sub={`${dates.first ? `${fmtDayShort(dates.first)} to ${fmtDayShort(dates.dataThrough)}` : "The window"}${dates.partialDay ? `, and today (${fmtDayShort(dates.partialDay)}), partial` : ""}`} />
       {loading ? <LoadingBars /> : change.movers ? <RisePicture change={change} goTo={p.goTo} /> : <Gone title="What raised spend is not shown" why={change.delta.why} />}
       <section className="k-sec">
-        <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Date: "days left, counted from the data cut-off", Money: `dollars, ${dates.days} days, this account` }}
+        <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Dates: "days left, counted from the data cut-off", Money: `dollars, ${dates.days} days, this account` }}
           go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button>} dataTo={dates.asOf} />
       </section>
-      <BasisFoot basis={dates.basis} partial={dates.partialDay ? fmtDayShort(dates.partialDay) : null} />
+      <BasisFoot basis={dates.basis} partial={dates.partialDay ? fmtDayShort(dates.partialDay) : null} cut={spend.cutAt != null ? `Spend is cut at ${fmtInt(spend.cutAt)} rows by the export, a lower bound` : null} />
     </div>
   );
 }
@@ -156,7 +150,7 @@ function Day(p: ScreenProps) {
     whDay.get(n)!.set(String(g.key[2]).slice(0, 10), Number(g.value) * (1 - wh.disc));
   });
   const biggest = marks[0];
-  const title = marks.length ? `${fmtInt(new Set(marks.map((m) => m.day)).size)} days stand out, the largest ${serviceWords(biggest.service)} on ${fmtDayShort(biggest.day)}: ${fmtMoney(biggest.value, 0)}, typical ${fmtMoney(biggest.typical, 0)}` : "No day stands out from its own typical day";
+  const title = marks.length ? `${fmtInt(new Set(marks.map((m) => m.day)).size)} ${new Set(marks.map((m) => m.day)).size === 1 ? "day stands" : "days stand"} out, the largest ${serviceWords(biggest.service)} on ${fmtDayShort(biggest.day)}: ${fmtMoney(biggest.value, 0)}, typical ${fmtMoney(biggest.typical, 0)}` : "No day stands out from its own typical day";
   const row = (m: Mark) => {
     const ins = insideOf(m, whDay.size ? whDay : null, shapes.rows);
     const named = ins.pattern;

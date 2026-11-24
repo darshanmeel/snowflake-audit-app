@@ -1,19 +1,19 @@
 // web/src/screens/cost-waste.screen.tsx -- Cost > Waste & saving. Three kinds, each on its own and never added: waste (paid
 // for nothing), saving (a change would cut it) and storage (per month). Every figure comes from the same worklist the
 // other pages read (components/waste_total.tsx, via screens/totals.ts).
+import React from "react";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { ActionList, Kind, KindLegend, LoadingRows, Status, Take } from "../components/kit";
 import type { Action, KindKey } from "../components/kit";
 import { CxBars, CxTable } from "../components/cx";
-import { FLAGGED_STATUSES, useMultiFindingData } from "../components/hooks";
-import { actionsOf, worstText } from "../components/finding_page";
 import { DrawerBus } from "../components/drawer";
 import type { WasteEntry } from "../components/waste_total";
-import { BasisFoot, Band, Dash, Fact, Gone } from "./cost_kit";
+import { BasisFoot, Band, Dash, Fact, Gone, PicTake } from "./cost_kit";
+import { toKitActions } from "./fix_kit";
+import { useActions } from "../tabs/tab_actions";
 import { wasteHeadline } from "./headline";
 import { datesOf, useWaste } from "./totals";
 import type { Screen, ScreenProps } from "./registry";
-import type { FetchState } from "../types";
 
 type Unit = "waste" | "saving" | "month";
 const KIND: Record<Unit, KindKey> = { waste: "cut", saving: "save", month: "save" };
@@ -24,31 +24,28 @@ const open = (id: string) => () => DrawerBus.open({ id } as any);
 
 /** The priced entries, in the order of the kinds and the larger amount first; ties by title. */
 const pricedOf = (entries: WasteEntry[], u: Unit) => entries.filter((e) => e.unit === u && e.usd != null && e.usd > 0).sort((a, b) => b.usd! - a.usd! || a.title.localeCompare(b.title));
-/** The entries that get an action: a quota per kind, the rest filled from what is left in the same order. */
-export function actionEntries(entries: WasteEntry[], top = 5): WasteEntry[] {
-  const lists = ORDER.map((u) => pricedOf(entries, u));
+/** A quota per kind (3 waste, 1 saving, 1 storage), the rest filled from what is left in the same order. */
+export function pickPerKind<T>(list: T[], unitOf: (t: T) => Unit | null, usdOf: (t: T) => number | null, titleOf: (t: T) => string, top = 5): T[] {
+  const lists = ORDER.map((u) => list.filter((e) => unitOf(e) === u && usdOf(e) != null && usdOf(e)! > 0).sort((a, b) => usdOf(b)! - usdOf(a)! || titleOf(a).localeCompare(titleOf(b))));
   const first = lists.flatMap((l, i) => l.slice(0, QUOTA[ORDER[i]]));
   const rest = lists.flatMap((l, i) => l.slice(QUOTA[ORDER[i]]));
-  return [...first, ...rest].slice(0, top);
+  return [...first, ...rest].slice(0, top).sort((a, b) => ORDER.indexOf(unitOf(a)!) - ORDER.indexOf(unitOf(b)!) || usdOf(b)! - usdOf(a)! || titleOf(a).localeCompare(titleOf(b)));
 }
+export const actionEntries = (entries: WasteEntry[], top = 5): WasteEntry[] => pickPerKind(entries, (e) => e.unit as Unit | null, (e) => e.usd, (e) => e.title, top);
+const UNIT_OF: Record<string, Unit> = { waste: "waste", saving: "saving", storage: "month" };
 
 function Main(p: ScreenProps) {
   const { filters, meta, findingsById: by } = p;
   const w = useWaste(by, filters.window), dates = datesOf(meta, filters.window);
-  const chosen = actionEntries(w.entries);
-  const multi = useMultiFindingData(chosen.map((e) => e.id), filters.window, filters.accountIds, 50, FLAGGED_STATUSES);
-  const acts: Action[] = [];
-  chosen.forEach((e) => {
-    const st: FetchState | undefined = multi.byId[e.id], f = by[e.id];
-    const u = e.unit as Unit;
-    if (!st || st.phase !== "ready" || st.outcome !== "ok_rows" || !st.data) return;
-    const a = actionsOf(f, st.data, worstText(f))[0];
-    if (!a) return;
-    acts.push({ ...a, key: e.id, group: UNIT_WORD[u], kind: KIND[u], amount: fmtMoney(e.usd!, 0), basis: u === "month" ? "per month, all flagged" : `${dates.days} days, all flagged`, acts: <>{a.acts}<button type="button" className="k-btn" onClick={open(e.id)}>Open the check</button></> });
-  });
-  const loading = multi.phase === "loading" && chosen.length > 0;
+  const cat = useActions(by, null, filters);
+  // The fix is the catalog's own (what to change, on how many objects), the amount its own priced rows, the effort its own.
+  const fixes = React.useMemo(() => toKitActions(cat.actions, dates.days), [cat.actions, dates.days]);
+  const acts: Action[] = pickPerKind(fixes.filter((f) => UNIT_OF[f.bucket]), (f) => UNIT_OF[f.bucket], (f) => f.usd, (f) => String(f.do))
+    .map((f) => ({ ...f, group: UNIT_WORD[UNIT_OF[f.bucket]], kind: KIND[UNIT_OF[f.bucket]], basis: UNIT_OF[f.bucket] === "month" ? "per month, all flagged" : `${dates.days} days, all flagged`,
+      acts: <>{f.acts}</> }));
+  const loading = !cat.ready;
   const none = w.ran === 0;
-  const h = wasteHeadline({ waste: w.waste.value, saving: w.saving.value, storage: w.storage.value, ran: w.ran, total: w.total, flagged: w.flaggedOnly, why: w.waste.why });
+  const h = wasteHeadline({ waste: w.waste.value, saving: w.saving.value, storage: w.storage.value, ran: w.ran, total: w.total, flagged: w.flaggedNoAmount, unpriced: w.unpricedFlagged, why: w.waste.why });
   const kindFor = ORDER.find((u) => pricedOf(w.entries, u).length) as Unit | undefined;
   const bars = kindFor ? pricedOf(w.entries, kindFor).slice(0, 7) : [];
   const total = kindFor ? (kindFor === "waste" ? w.waste : kindFor === "saving" ? w.saving : w.storage).value : null;
@@ -59,7 +56,7 @@ function Main(p: ScreenProps) {
         facts={<>{fact("waste", w.waste)}{fact("saving", w.saving)}{fact("month", w.storage)}</>} />
       {none ? <Gone title="Waste is not shown" why={w.waste.why} /> : bars.length ? (
         <section className="k-sec">
-          <Take title={`${bars[0].title} is the largest ${kindFor === "waste" ? "waste" : kindFor === "saving" ? "saving" : "storage saving"}: ${fmtMoney(bars[0].usd!, 0)}${total ? ` of ${fmtMoney(total, 0)}` : ""}`}
+          <PicTake title={`${bars[0].title} is the largest ${kindFor === "waste" ? "waste" : kindFor === "saving" ? "saving" : "storage saving"}: ${fmtMoney(bars[0].usd!, 0)}${total ? ` of ${fmtMoney(total, 0)}` : ""}`}
             of={`${UNIT_WORD[kindFor!].toLowerCase()}, one bar per check; each check counts only its own flagged rows`} />
           <CxBars ariaLabel={`${UNIT_WORD[kindFor!]} per check`} items={bars.map((e) => ({ key: e.id, label: e.title, value: e.usd!, valueText: fmtMoney(e.usd!, 0), onClick: open(e.id), tone: "c1" as const }))} />
           {w.waste.value != null && w.storage.value != null && <p className="k-xs k-mut k-basisfoot">Only the largest kind is drawn; the others are in All checks.</p>}

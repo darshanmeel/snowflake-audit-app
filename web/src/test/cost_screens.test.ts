@@ -11,12 +11,14 @@ const ready = (rows: any[], extra: any = {}): FetchState => ({ phase: "ready", o
 const na = (label: string): FetchState => ({ phase: "ready", outcome: "not_assessed", error: null, data: { not_assessed: { label } } });
 
 describe("headlines: five variants, a pure function of the figures", () => {
-  const base = { spend: 1000, why: null, pct: 36, delta: 265, noEarlier: false, days: 30, top: { name: "Warehouses", delta: 120 } };
+  const base = { spend: 1000, why: null, pct: 36, delta: 265, noEarlier: false, changeWhy: null, rise: 150, days: 30, top: { name: "Warehouses", delta: 120 } };
   it("problem, all good, no earlier data, not run, no permission", () => {
     expect(changeHeadline(base).variant).toBe("problem");
-    expect(textOf(changeHeadline(base))).toContain("Warehouses is +$120 of the +$265 rise");
+    expect(textOf(changeHeadline(base))).toContain("Warehouses is +$120 of the +$150 in rises");
     expect(changeHeadline({ ...base, pct: 2, delta: 20 }).variant).toBe("good");
-    expect(changeHeadline({ ...base, pct: null, delta: null }).variant).toBe("none_before");
+    expect(changeHeadline({ ...base, pct: null, delta: null, noEarlier: true }).variant).toBe("none_before");
+    expect(changeHeadline({ ...base, pct: null, delta: null, changeWhy: "the check failed in the export" }).variant).toBe("not_run");
+    expect(textOf(changeHeadline({ ...base, pct: null, delta: null, changeWhy: "the check failed in the export" }))).not.toContain("no earlier period");
     expect(changeHeadline({ ...base, spend: null, why: "the check failed in the export" }).variant).toBe("not_run");
     expect(changeHeadline({ ...base, spend: null, why: "the audit role can't read ACCOUNT_USAGE.X" }).variant).toBe("no_access");
   });
@@ -31,11 +33,11 @@ describe("headlines: five variants, a pure function of the figures", () => {
     expect(pickSubject([c[0], { ...c[0], name: "0", value: 9e9 }])!.name).toBe("0");
   });
   it("contract: deadline first, then the limits, then all good", () => {
-    const i = { currency: "USD", runwayDays: 47, daysToEnd: 65, gapDays: 19, short: 73732, depletion: "2026-11-06", endDate: "2026-11-25", noStop: 21, noStopOf: 57, noStopUsd: 32773, why: null, whyLimits: null };
+    const i = { state: "runs_out" as const, days: 30, currency: "USD", runwayDays: 47, daysToEnd: 65, gapDays: 19, short: 73732, depletion: "2026-11-06", endDate: "2026-11-25", noStop: 21, noStopOf: 57, noStopUsd: 32773, why: null, whyLimits: null };
     expect(textOf(contractHeadline(i))).toContain("19 days before it ends");
-    expect(contractHeadline({ ...i, runwayDays: 90 }).subject).toBe("risk");
-    expect(contractHeadline({ ...i, runwayDays: 90, noStop: 0 }).variant).toBe("good");
-    expect(contractHeadline({ ...i, runwayDays: null, noStop: null, why: "not in this export" }).variant).toBe("not_run");
+    expect(contractHeadline({ ...i, state: "lasts", runwayDays: 90 }).subject).toBe("risk");
+    expect(contractHeadline({ ...i, state: "lasts", runwayDays: 90, noStop: 0 }).variant).toBe("good");
+    expect(contractHeadline({ ...i, state: "not_run", runwayDays: null, noStop: null, why: "not in this export" }).variant).toBe("not_run");
     expect(textOf(contractHeadline({ ...i, currency: "EUR", short: 100 }))).toContain("100 EUR short");
   });
   it("who pays and waste: kinds stay apart, gaps are said", () => {
@@ -47,7 +49,7 @@ describe("headlines: five variants, a pure function of the figures", () => {
     expect(wasteHeadline({ waste: null, saving: null, storage: null, ran: 0, total: 44, flagged: 0, why: null }).variant).toBe("not_run");
   });
   it("before and after: a rise is a problem, 'no faster' only when speed was compared", () => {
-    const i = { name: "A", before: 34, after: 82, faster: false, changes: 7, why: null };
+    const i = { name: "A", before: 34, after: 82, faster: false, changes: 7, dir: "up" as const, why: null };
     expect(textOf(beforeAfterHeadline(i))).toContain("no faster");
     expect(textOf(beforeAfterHeadline({ ...i, faster: null }))).toContain("speed not compared");
     expect(beforeAfterHeadline({ ...i, changes: 0 }).variant).toBe("none_before");
@@ -76,7 +78,8 @@ describe("totals: one source, a missing figure carries its reason", () => {
     expect(Math.round(c.pct!)).toBe(19);
     const none = changeOf(srcOf("cost_period_over_period", ready([{ billing_origin_product: "A", est_current_usd_list: null, est_previous_usd_list: null, status: "NOT_ASSESSED", price_basis: "unpriced" }]), true), 30);
     expect(none.delta.value).toBeNull();
-    expect(none.noEarlier).toBe(true);
+    expect(none.noEarlier).toBe(false);
+    expect(none.why).toMatch(/price/i);
   });
   it("aggregate: an unpriced total is –, with the price reason", () => {
     const a = aggOf("c", { phase: "ready", outcome: "ok_rows", error: null, data: { groups: [], total_value: null, null_value_rows: 3 } }, true);
@@ -92,20 +95,24 @@ describe("totals: one source, a missing figure carries its reason", () => {
     expect(c.gapDays).toBe(19);
     expect(contractOf(srcOf("c", na("no contract"), true)).short.value).toBeNull();
   });
-  it("limits: the check's own count wins, unseen warehouses are counted apart", () => {
+  it("limits: flagged warehouses with no suspending monitor are counted, the rest apart; a monitor over its quota is passed", () => {
+    const w = (id: string, o: any) => ({ account_id: "A", warehouse_id: id, warehouse_name: `W${id}`, has_suspend: false, status: "WARN", est_window_usd_list: 100, monitor_name: null, ...o });
     const cov = srcOf("cov", ready([
-      { account_id: "A", warehouse_id: "1", warehouse_name: "W1", has_suspend: false, status: "WARN", est_window_usd_list: 100 },
-      { account_id: "A", warehouse_id: "2", warehouse_name: "W2", has_suspend: true, status: "OK", est_window_usd_list: 50 },
-      { account_id: "A", warehouse_id: "3", warehouse_name: "W3", has_suspend: false, status: "NOT_ASSESSED", est_window_usd_list: null },
+      w("1", {}), w("2", { has_suspend: true, monitor_name: "M", status: "CRITICAL" }), w("3", { status: "NOT_ASSESSED", est_window_usd_list: null }),
+      w("4", { status: "OK", est_window_usd_list: 30 }), w("5", { status: "CRITICAL", est_window_usd_list: 50 }), w("6", { has_suspend: true, monitor_name: "P", status: "WARN" }),
     ]), true);
-    const proj = srcOf("p", ready([{ monitor_name: "M", status: "WARN", days_to_quota: 3 }, { monitor_name: "N", status: "OK", days_to_quota: null }]), true);
+    const m = (name: string, o: any) => ({ monitor_name: name, status: "OK", days_to_quota: null, used_pct: 10, has_suspend: true, ...o });
+    const proj = srcOf("p", ready([m("M", { status: "WARN", days_to_quota: 3, used_pct: 80 }), m("N", {}), m("P", { used_pct: 103, days_to_quota: -0.6 }), m("Q", { used_pct: 101 }), m("R", { status: "NOT_ASSESSED" }), m("S", { status: "WARN", days_to_quota: 2, has_suspend: false })]), true);
     const l = limitsOf(cov, proj);
-    expect(l.noStop.n).toBe(1);
-    expect(l.noStop.hidden).toBe(1);
-    expect(l.noStop.usd.value).toBe(100);
-    expect(l.pace.nearest).toEqual({ name: "M", days: 3 });
-    const own = limitsOf(cov, proj, { query_id: "cov", affected: { flagged: 27, total: 51, noun: "warehouses" }, money: { basis: "all", usd: 500, usd_flagged: 400 } });
-    expect([own.noStop.n, own.noStop.of, own.noStop.usd.value]).toEqual([27, 51, 400]);
+    expect([l.noStop.n, l.noStop.of, l.noStop.unflagged, l.noStop.hidden]).toEqual([2, 5, 1, 1]);
+    expect(l.noStop.usd.value).toBe(150);
+    expect(l.noStop.names.filter((x) => x.flagged)).toHaveLength(2);
+    expect(l.pace.items.map((x) => x.name)).toEqual(["P", "M"]);
+    expect(l.pace.passed).toBe(1);
+    expect(l.pace.idle.map((x) => x.name).sort()).toEqual(["Q", "S"]);
+    expect([l.pace.of, l.pace.notJudged]).toEqual([5, 1]);
+    expect(l.pace.nearest).toEqual({ name: "P", days: 0, passed: true });
+    expect(limitsOf({ ...cov, cut: true }, proj).noStop.n).toBeNull();
   });
   it("waste: three kinds, none added; no check run is –", () => {
     const w = wasteOf({}, 30);

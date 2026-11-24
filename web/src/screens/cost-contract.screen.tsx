@@ -2,12 +2,15 @@
 // (the balance against the days to the end date) and the limits to set. Sub-tabs: what nothing stops, monitors on pace,
 // invoice against metered, rates, budgets and parameters.
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
-import { ActionList, Btn, Gap, LoadingBars, LoadingRows, Take } from "../components/kit";
+import { ActionList, Btn, Gap, LoadingBars, LoadingRows, ObjectLink, State, Take } from "../components/kit";
 import type { Action } from "../components/kit";
 import { CxTable } from "../components/cx";
 import { numOrZero } from "../components/hooks";
 import { DrawerBus } from "../components/drawer";
-import { BasisFoot, Band, ChecksPart, CutNote, Dash, Fact, Gone, days, money } from "./cost_kit";
+import { BasisFoot, Band, ChecksPart, CutNote, Dash, Fact, Gone, PicTake, days, money } from "./cost_kit";
+import { contractItemOf } from "./contract_item";
+import { dateAction, limitsAction } from "./today_actions";
+import { isPassedMonitor, monitorsOf } from "./today_data";
 import { contractHeadline } from "./headline";
 import { datesOf, useContract, useLimits, useSrc } from "./totals";
 import type { ContractT } from "./totals";
@@ -41,44 +44,46 @@ function Main(p: ScreenProps) {
   const ct = useContract(filters, by), lim = useLimits(filters, by), dates = datesOf(meta, filters.window), proj = useSrc("sf_cost_resource_monitor_projection", filters, by);
   const loading = ct.runwayDays.loading || lim.noStop.usd.loading;
   const h = loading ? null : contractHeadline({
-    currency: ct.currency, runwayDays: ct.runwayDays.value, daysToEnd: ct.daysToEnd.value, gapDays: ct.gapDays, short: ct.short.value, depletion: ct.depletion, endDate: ct.endDate,
-    noStop: lim.noStop.n, noStopOf: lim.noStop.of, noStopUsd: lim.noStop.usd.value, why: ct.runwayDays.why, whyLimits: lim.noStop.usd.why,
+    state: ct.state, currency: ct.currency, runwayDays: ct.runwayDays.value, daysToEnd: ct.daysToEnd.value, gapDays: ct.gapDays, short: ct.short.value, depletion: ct.depletion, endDate: ct.endDate,
+    noStop: lim.noStop.n, noStopOf: lim.noStop.of, noStopUsd: lim.noStop.usd.value, days: dates.days, why: ct.runwayDays.why, whyLimits: lim.noStop.usd.why,
   });
-  const run = ct.runwayDays.value, end = ct.daysToEnd.value, runsOut = run != null && end != null && run < end;
+  const run = ct.runwayDays.value, end = ct.daysToEnd.value;
   const acts: Action[] = [];
-  if (runsOut) acts.push({
-    key: "contract", group: "Date", do: "Decide the contract: top up, renew or cut", kind: "deadline", amount: `${days(run!)} d left`,
-    basis: `${ct.depletion ? fmtDayShort(ct.depletion) : "date not recorded"}${ct.short.value != null ? `, ${cur(ct, ct.short.value)} short` : ""}`, why: `balance ${cur(ct, ct.balance.value) || "–"} lasts ${days(run!)} days at ${cur(ct, ct.burn.value) || "–"} a day`,
-    steps: ["Read the balance, the burn and the end date below.", "Decide with the owner of the contract: top up, renew or cut the burn."],
-  });
-  (proj.rows || []).filter((r) => (r.status === "CRITICAL" || r.status === "WARN") && r.days_to_quota != null).sort((a, b) => numOrZero(a.days_to_quota) - numOrZero(b.days_to_quota)).slice(0, 2).forEach((r, i) => acts.push({
-    key: `mon${i}`, group: "Date", do: `Check the quota of monitor ${r.monitor_name}`, kind: "deadline", amount: `${days(numOrZero(r.days_to_quota))} d left`, basis: `projected ${Math.round(numOrZero(r.projected_pct))}% of its quota`,
-    why: `used ${Math.round(numOrZero(r.used_pct))}% of ${fmtInt(numOrZero(r.credit_quota))} credits, ${r.has_suspend ? "suspends" : "only notifies"} at its limit`,
-    steps: ["Decide whether the quota is right for the rest of this cycle.", "Raise it, or move the work, before the quota is used."], acts: <Btn onClick={open("sf_cost_resource_monitor_projection", "monitor_name", String(r.monitor_name))}>Open the row</Btn>,
-  }));
-  lim.noStop.names.filter((w) => w.usd != null && w.usd > 0).slice(0, 3).forEach((w, i) => acts.push({
-    key: `stop${i}`, group: "Money", do: `Give warehouse ${w.name} a limit that stops it`, kind: "ask", amount: fmtMoney(w.usd!, 0), basis: "spend, 30 days, of a warehouse nothing stops",
-    why: lim.noStop.usd.value ? `${Math.round((100 * w.usd!) / lim.noStop.usd.value)}% of the spend that nothing stops` : "no monitor on it suspends it",
+  const ci = contractItemOf(ct);
+  if (ci) acts.push(dateAction(ci, ct, p.goTo));
+  const la = limitsAction(lim.pace.items, ct, p.goTo);
+  if (la) acts.push(la);
+  const flagged = lim.noStop.names.filter((w) => w.flagged), flaggedUsd = lim.noStop.usd.value;
+  flagged.filter((w) => w.usd != null && w.usd > 0).slice(0, 3).forEach((w, i) => acts.push({
+    key: `stop${i}`, group: "Money", do: <>Give warehouse <ObjectLink kind="warehouse" name={w.name} id={w.id || null} goTo={p.goTo} /> a limit that stops it</>, kind: "ask", amount: fmtMoney(w.usd!, 0), basis: `spend, ${dates.days} days, of a warehouse nothing stops`,
+    why: flaggedUsd ? `${Math.round((100 * w.usd!) / flaggedUsd)}% of the spend that nothing stops` : "no monitor on it suspends it", effort: "10 min",
     steps: ["Pick a monthly credit quota from the spend above.", "Create a resource monitor with a suspend action and assign it to the warehouse. A stop can end the jobs on it: notify first if it runs tasks."],
+    acts: <Btn onClick={open("sf_cost_resource_monitor_coverage", "warehouse_id", w.id)}>Open the row</Btn>,
   }));
+  const pace = lim.pace;
   return (
     <div className="k-mainp">
       <Band h={h} text={loading ? "…" : undefined} sub={`${dates.days} days to ${fmtDayShort(dates.partialDay || dates.dataThrough)}`}
         facts={<>
           <Fact k="Balance left" scope="org" v={ct.balance.loading ? "…" : ct.balance.value != null ? cur(ct, ct.balance.value) : <Dash why={ct.balance.why} />} n={ct.burn.value != null ? `${cur(ct, ct.burn.value)} a day at the recent burn` : undefined} />
-          <Fact k="Monitors on pace to pass their quota" scope="acct" v={lim.pace.n != null ? `${fmtInt(lim.pace.n)} of ${fmtInt(lim.pace.of || 0)}` : proj.loading ? "…" : <Dash why={proj.why} />}
-            n={lim.pace.nearest ? `${lim.pace.nearest.name} in ${days(lim.pace.nearest.days)} days` : undefined} />
-          <Fact k="Nothing stops" scope="acct" v={lim.noStop.n != null ? `${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of || 0)} warehouses` : "…"} n={lim.noStop.usd.value != null ? `${fmtMoney(lim.noStop.usd.value, 0)} of spend, 30 days` : lim.noStop.usd.why || undefined} />
+          <Fact k="Limits passed or on pace" scope="acct" v={pace.n != null ? `${fmtInt(pace.n)} of ${fmtInt(pace.of || 0)} monitors` : proj.loading ? "…" : <Dash why={proj.why || (proj.cut ? "the list is cut by the export" : null)} />}
+            n={[pace.nearest ? (pace.nearest.passed ? `${pace.nearest.name} is passed` : `${pace.nearest.name} in ${days(pace.nearest.days)} days`) : null, pace.notJudged ? `${fmtInt(pace.notJudged)} not judged` : null].filter(Boolean).join("; ") || undefined} />
+          <Fact k="Nothing stops" scope="acct" v={lim.noStop.n != null ? `${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of || 0)} warehouses` : <Dash why={lim.noStop.usd.why} />}
+            n={[lim.noStop.usd.value != null ? `${fmtMoney(lim.noStop.usd.value, 0)} of spend, ${dates.days} days` : null, lim.noStop.hidden ? `${fmtInt(lim.noStop.hidden)} not visible to this role` : null].filter(Boolean).join("; ") || undefined} />
         </>} />
-      {loading ? <LoadingBars /> : run != null && end != null ? (
+      {loading ? <LoadingBars /> : ct.state === "exhausted" ? (
+        <State tone="warn" title="The prepaid balance is used up">{`Usage bills on demand${ct.endDate ? ` until the contract ends on ${fmtDayShort(ct.endDate)}` : ""}.`}</State>
+      ) : ct.state === "no_end" ? (
+        <State tone="warn" title="The contract has no end date in this export">{`The balance lasts ${run != null ? days(run) : "–"} days at the recent burn, with no end date to set it against.`}</State>
+      ) : run != null && end != null ? (
         <section className="k-sec">
-          <Take title={runsOut ? `At today's pace the balance runs dry ${ct.gapDays ?? days(end - run)} days before the contract ends` : "The balance lasts to the end date"}
+          <PicTake title={ct.state === "runs_out" ? `At today's pace the balance runs dry ${ct.gapDays ?? days(end - run)} days before the contract ends` : "The balance lasts to the end date"}
             of={`whole organization; ${ct.count > 1 ? `the worst of ${fmtInt(ct.count)} contracts` : "one contract"}, in ${ct.currency}`} />
           <Runway c={ct} from={dates.dataThrough} />
         </section>
       ) : <Gone title="The contract is not shown" why={ct.runwayDays.why} />}
       <section className="k-sec">
-        <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Date: "days left, counted from the data cut-off", Money: `spend, ${dates.days} days, this account` }} dataTo={dates.asOf}
+        <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Dates: "days left, counted from the data cut-off", Money: `spend, ${dates.days} days, this account` }} dataTo={dates.asOf}
           go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button>} />
       </section>
       <BasisFoot basis={`${ct.currency} for the contract, ${dates.basis} for the rest`} />
@@ -87,36 +92,44 @@ function Main(p: ScreenProps) {
 }
 
 function Stop(p: ScreenProps) {
-  const lim = useLimits(p.filters, p.findingsById), s = useSrc("sf_cost_resource_monitor_coverage", p.filters, p.findingsById);
+  const lim = useLimits(p.filters, p.findingsById), s = useSrc("sf_cost_resource_monitor_coverage", p.filters, p.findingsById), dates = datesOf(p.meta, p.filters.window);
   if (s.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
   if (!s.rows) return <><Band text="Limits are not shown" /><Gone title="No warehouses to list" why={s.why} /></>;
-  const names = lim.noStop.names;
+  if (lim.noStop.n == null) return <><Band text="Limits are not shown" /><Gone title="No count to draw" why={lim.noStop.usd.why} /><CutNote s={s} /></>;
+  const flagged = lim.noStop.names.filter((w) => w.flagged), rest = lim.noStop.names.filter((w) => !w.flagged);
+  const cols = [{ label: "Warehouse" }, { label: `Spend, ${dates.days} days`, num: true }];
+  const row = (w: { name: string; id: string; usd: number | null }) => ({ key: `${w.id}|${w.name}`, onOpen: open("sf_cost_resource_monitor_coverage", "warehouse_id", w.id), cells: [<span key="n">{w.name}{w.id && <span className="k-xs k-mut">{` (${w.id})`}</span>}</span>, money(w.usd, "not priced")] });
   return (
     <div>
-      <Band text={`${fmtInt(lim.noStop.n ?? names.length)} of ${fmtInt(lim.noStop.of ?? 0)} warehouses have no limit that stops them${lim.noStop.hidden ? `; ${fmtInt(lim.noStop.hidden)} more are not visible to this role` : ""}`} />
-      <Take title="Warehouses nothing stops, largest spend first" of="no resource monitor with a suspend action covers them; a monitor that only notifies does not stop spend" />
-      <CxTable ariaLabel="Warehouses with no limit that stops them" cols={[{ label: "Warehouse" }, { label: "Spend, 30 days", num: true }]}
-        rows={names.map((w) => ({ key: `${w.id}|${w.name}`, onOpen: open("sf_cost_resource_monitor_coverage", "warehouse_id", w.id), cells: [<span key="n">{w.name}{w.id && <span className="k-xs k-mut">{` (${w.id})`}</span>}</span>, money(w.usd, "not priced")] }))}
-        n={25} noun="warehouses" foot={<span>{`${fmtInt(names.length)} warehouses with no stop; the check counts ${fmtInt(lim.noStop.n ?? 0)} flagged`}</span>} />
+      <Band text={`${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of ?? 0)} warehouses have no limit that stops them${lim.noStop.hidden ? `; ${fmtInt(lim.noStop.hidden)} more are not visible to this role` : ""}`} />
+      <Take title="Warehouses nothing stops, largest spend first" of="flagged by the check, and no resource monitor with a suspend action covers them; a monitor that only notifies does not stop spend" />
+      <CxTable ariaLabel="Warehouses with no limit that stops them" cols={cols} rows={flagged.map(row)} n={25} noun="warehouses" empty="No warehouse is flagged without a limit that stops it."
+        foot={<span>{`${fmtInt(flagged.length)} warehouses, the ${fmtInt(lim.noStop.n)} counted above`}</span>} />
+      {rest.length > 0 && <>
+        <Take level={3} title={`${fmtInt(rest.length)} more have no limit that stops them, with spend under the check's floor`} of="not flagged by the check and not counted above" />
+        <CxTable ariaLabel="Warehouses with no stop, not flagged" cols={cols} rows={rest.map(row)} n={10} noun="warehouses" />
+      </>}
       <CutNote s={s} />
     </div>
   );
 }
 
 function Limits(p: ScreenProps) {
-  const s = useSrc("sf_cost_resource_monitor_projection", p.filters, p.findingsById);
-  if (s.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
+  const s = useSrc("sf_cost_resource_monitor_projection", p.filters, p.findingsById), cov = useSrc("sf_cost_resource_monitor_coverage", p.filters, p.findingsById);
+  if (s.loading || cov.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
   if (!s.rows) return <><Band text="Monitors are not shown" /><Gone title="No monitors to list" why={s.why} /></>;
+  const m = s.cut ? null : monitorsOf(s.rows, cov.rows);
+  const passed = new Set((m ? [...m.items, ...m.idle] : s.rows.filter(isPassedMonitor).map((r) => ({ name: String(r.monitor_name) }))).map((x) => x.name));
+  const idle = new Set((m ? m.idle : []).map((x) => x.name));
   const rows = [...s.rows].sort((a, b) => numOrZero(a.days_to_quota ?? 1e9) - numOrZero(b.days_to_quota ?? 1e9) || String(a.monitor_name).localeCompare(String(b.monitor_name)));
-  const hot = rows.filter((r) => r.status === "CRITICAL" || r.status === "WARN");
   return (
     <div>
-      <Band text={`${fmtInt(hot.length)} of ${fmtInt(rows.length)} monitors are on pace to pass their quota`} />
-      <Take title="Every monitor, the nearest quota first" of="projected: the share of the quota used so far, at the rate of the cycle" />
+      <Band text={m ? `${fmtInt(m.items.length)} of ${fmtInt(m.of)} monitors are passed or on pace to pass their quota${m.notJudged ? `; ${fmtInt(m.notJudged)} not judged` : ""}` : "The export cut the monitors, so no count is taken from the list"} />
+      <Take title="Every monitor, the nearest quota first" of="projected: the share of the quota used so far, at the rate of the cycle; a monitor that only notifies or has no warehouse attached stops nothing and is not counted" />
       <CxTable ariaLabel="Resource monitors" cols={[{ label: "Monitor" }, { label: "Level" }, { label: "Used", num: true }, { label: "Projected", num: true }, { label: "Days to quota", num: true }, { label: "At its limit" }]}
-        rows={rows.map((r) => ({ key: String(r.monitor_name), status: r.status, onOpen: open("sf_cost_resource_monitor_projection", "monitor_name", String(r.monitor_name)),
+        rows={rows.map((r) => ({ key: String(r.monitor_name), status: passed.has(String(r.monitor_name)) && !idle.has(String(r.monitor_name)) ? "CRITICAL" : r.status === "NOT_ASSESSED" ? r.status : idle.has(String(r.monitor_name)) ? "WARN" : r.status === "OK" ? "OK" : r.status, onOpen: open("sf_cost_resource_monitor_projection", "monitor_name", String(r.monitor_name)),
           cells: [String(r.monitor_name), String(r.monitor_level || ""), r.used_pct == null ? <Dash /> : `${Math.round(numOrZero(r.used_pct))}%`, r.projected_pct == null ? <Dash /> : `${Math.round(numOrZero(r.projected_pct))}%`,
-            r.days_to_quota == null ? <Gap>not reached this cycle</Gap> : days(numOrZero(r.days_to_quota)), r.has_suspend ? "suspends" : "only notifies"] }))} n={25} noun="monitors" />
+            isPassedMonitor(r) ? "passed" : r.days_to_quota == null ? <Gap>not reached this cycle</Gap> : days(numOrZero(r.days_to_quota)), r.has_suspend ? (idle.has(String(r.monitor_name)) ? "suspends, no warehouse attached" : "suspends") : "only notifies"] }))} n={25} noun="monitors" />
       <CutNote s={s} />
     </div>
   );

@@ -9,8 +9,8 @@ import { roleAreasFor } from "../components/frame_nav";
 import { useFixes } from "../components/fixes";
 import { useActions } from "../tabs/tab_actions";
 import { effortMinutes } from "../tabs/tab_actions";
-import { BasisFoot, Band, Fact, days } from "./cost_kit";
-import { BUCKET_LABEL, BUCKET_ORDER, byWorth, toKitActions } from "./fix_kit";
+import { BasisFoot, Band, Fact, PicTake, days } from "./cost_kit";
+import { BUCKET_LABEL, BUCKET_NOUN, BUCKET_ORDER, byWorth, toKitActions } from "./fix_kit";
 import type { Bucket, FixItem } from "./fix_kit";
 import { brokenActions, dateAction, failoverAction, peopleAction } from "./today_actions";
 import { useToday } from "./today_hooks";
@@ -23,25 +23,26 @@ const QUICK_MINS = 30;
 /** The effort bands of the picture: a fix with no number of minutes (a meeting, a question) has its own column. */
 const BANDS: [string, (m: number) => boolean][] = [["up to 15 min", (m) => m <= 15], ["30 min", (m) => m > 15 && m <= 30], ["1 h", (m) => m > 30 && m <= 60], ["1 to 2 h", (m) => m > 60 && m <= 120], ["longer", (m) => m > 120]];
 
-/** Every fix for the role, each with its kind and its date when it has one. */
+/** Every fix for the role, each with its kind and its date when it has one. Nothing is capped here: the list and its counts are the whole. */
 function useUniverse(p: ScreenProps): { items: FixItem[]; t: TodayT; loading: boolean } {
   const role = p.role || "data_engineer";
   const t = useToday(p);
   const cat = useActions(p.findingsById, roleAreasFor(role), p.filters);
   const items = React.useMemo(() => {
-    const wrap = (a: ReturnType<typeof dateAction>, bucket: Bucket, dated: number | null, critical: boolean): FixItem => ({ ...a, bucket, dated, critical, usd: null, mins: effortMinutes(a.effort) });
+    const wrap = (a: ReturnType<typeof dateAction>, bucket: Bucket, dated: number | null, critical: boolean, checks: string[]): FixItem => ({ ...a, group: undefined, bucket, dated, critical, usd: null, mins: effortMinutes(a.effort), checks });
     const out: FixItem[] = [];
     t.items.forEach((x) => {
-      const a = dateAction(x, t, p.goTo);
-      if (x.lost) out.push(wrap(a, "alive", null, true));
-      else out.push(wrap(a, x.kind === "contract" ? "ask" : x.kind === "bypass" ? "risk" : "alive", x.passed ? 0 : x.days, x.passed || (x.days != null && x.days <= 2)));
+      const a = dateAction(x, t.ct, p.goTo);
+      if (x.lost) out.push(wrap(a, "alive", null, true, [x.check]));
+      else out.push(wrap(a, x.kind === "contract" ? "ask" : x.kind === "bypass" ? "risk" : "alive", x.passed ? 0 : x.days, x.passed || (x.days != null && x.days <= 2), [x.check]));
     });
-    brokenActions(t, p.goTo).forEach((a) => out.push(wrap(a, "alive", null, false)));
+    brokenActions(t, p.goTo).forEach((a) => out.push(wrap(a, "alive", null, false, [a.key === "silent" ? "sf_task_silent_failures" : String(a.key).startsWith("task|") ? "sf_task_failures" : "sf_load_copy_errors"])));
     const pa = peopleAction(t), fo = failoverAction(t);
-    if (pa) out.push(wrap(pa, "risk", null, false));
-    if (fo) out.push(wrap(fo, "risk", null, false));
-    const seen = new Set(out.map((x) => x.key));
-    toKitActions(cat.actions, t.dates.days).forEach((f) => { if (!seen.has(f.key)) out.push(f); });
+    if (pa) out.push(wrap(pa, "risk", null, false, ["sf_sec_users_without_mfa"]));
+    if (fo) out.push(wrap(fo, "risk", null, false, ["sf_repl_group_health"]));
+    // A catalog fix is the same work as a fix listed above when it comes from the same check.
+    const have = new Set(out.flatMap((x) => x.checks || []));
+    toKitActions(cat.actions, t.dates.days).forEach((f) => { if (!(f.checks || []).some((c) => have.has(c)) && !out.some((x) => x.key === f.key)) out.push({ ...f, group: undefined }); });
     return out.sort(byWorth);
   }, [t, cat.actions, p.goTo]);
   return { items, t, loading: t.loading || !cat.ready };
@@ -83,10 +84,10 @@ function Main(p: ScreenProps) {
           <Fact k="Data lost already" scope="acct" v={t.streams.rows ? `${fmtInt(lostN)} ${lostN === 1 ? "stream" : "streams"}` : "–"} />
         </>} />
       {loading ? <LoadingBars /> : !items.length ? null : (
-        <section className="k-sec"><Take title={`${fmtInt(quick)} ${quick === 1 ? "fix needs" : "fixes need"} half an hour or less`} of="a dot is one fix, in the column of its effort; a diamond is a fix with a date" /><Matrix items={items} /></section>
+        <section className="k-sec"><PicTake title={`${fmtInt(quick)} ${quick === 1 ? "fix needs" : "fixes need"} half an hour or less`} of="a dot is one fix, in the column of its effort; a diamond is a fix with a date" /><Matrix items={items} /></section>
       )}
       <section className="k-sec">
-        <ActionList actions={items} rule="fixes with a date first, nearest first; then critical, then the largest amount." worth="At stake" dataTo={t.dates.asOf} groups={{ Dates: "days left", Lost: "changes already gone", Broken: "runs and files", Risk: "people, not money", Recovery: "hours behind", Money: "dollars; kinds are not added" }} />
+        <ActionList actions={items} rule="fixes with a date first, nearest first; then critical, then the largest amount." worth="At stake" dataTo={t.dates.asOf} />
       </section>
       <BasisFoot basis={`${t.dates.basis}; days left count from the end of ${fmtDayShort(t.dates.dataThrough)}`} />
     </div>
@@ -100,7 +101,7 @@ function Kind({ k, p }: { k: Bucket; p: ScreenProps }) {
   const priced = rows.filter((f) => f.usd != null).length;
   return (
     <div>
-      <Band text={rows.length ? `${fmtInt(rows.length)} ${rows.length === 1 ? "fix" : "fixes"} to ${BUCKET_LABEL[k].toLowerCase()}${priced ? `; ${fmtInt(priced)} with a price` : ""}` : `No fix to ${BUCKET_LABEL[k].toLowerCase()}`} />
+      <Band text={rows.length ? `${fmtInt(rows.length)} ${BUCKET_NOUN[k]} ${rows.length === 1 ? "fix" : "fixes"}${priced ? `; ${fmtInt(priced)} with a price` : ""}` : `No ${BUCKET_NOUN[k]} fix`} />
       <Take title={`Every fix in this kind, ${rows.some((f) => f.dated != null) ? "dated ones first" : "the largest first"}`} of={k === "waste" || k === "saving" || k === "storage" ? "every row is one kind of money; the total of the kind is on Waste & saving, where overlaps are taken out" : "no money is added across kinds"} />
       <ActionList actions={rows} top={500} rule={rows.some((f) => f.dated != null) ? "dated first, nearest first; then critical, then the largest amount." : "critical first, then the largest amount."} worth="At stake" dataTo={t.dates.asOf} />
     </div>
