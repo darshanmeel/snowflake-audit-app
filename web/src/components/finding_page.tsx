@@ -300,7 +300,7 @@ export const worstWord = (f: Finding | null): string => (f && f.affected && f.af
 export function worstText(f: Finding | null, amount = true): string | null {
   const a = f && f.affected, w = a && a.worst;
   if (!w || (a.columns || []).length > 2) return null;
-  const name = w.label || plainText(nameOfCell(a.column || "", "id", w.name));
+  const name = w.label ? `${w.label} (${w.name})` : plainText(nameOfCell(a.column || "", "id", w.name));
   if (/^\d+$/.test(name)) return null;
   const id = w.id != null && String(w.id) !== String(w.name) ? ` (${w.id})` : "";
   return `${name}${id}${amount && w.usd ? `, ${fmtMoneyOf(f!.money, w.usd, 0)}` : ""}`;

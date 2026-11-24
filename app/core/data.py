@@ -1020,7 +1020,7 @@ def _worst_label(con, table: str, id_col: str, col_names, value) -> str | None:
     if base is None:
         return None
     col = next((c for c in (f"{base}_full_name", f"{base}_fqn", f"{base}_name") if c in col_names), None)
-    if col is None:
+    if col is None or col in _masked_columns(col_names):
         return None
     parts = [c for c in ("database_name", "schema_name") if c in col_names] if col == "table_name" else []
     names = [f'CAST("{c}" AS VARCHAR)' for c in [*parts, col]]
@@ -1371,7 +1371,9 @@ def finding_window_counts(
                         ).fetchone()
                         if w and w[0] is not None:
                             usd_w = None if w[2] is None or not mcol else (round(w[2], 2) if unit == "currency" else round(w[2] * (1 - discount_pct), 2))
-                            affected["worst"] = {"name": w[0], "id": w[1], "usd": usd_w}
+                            hidden = _masked_columns(col_names)
+                            mask = lambda c, v: app_identity.mask_value("user_name", v) if c in hidden else v  # noqa: E731
+                            affected["worst"] = {"name": mask(name_col, w[0]), "id": mask(id_col, w[1]) if id_col else w[1], "usd": usd_w}
                             label = _worst_label(con, filtered_table, name_col, col_names, w[0])
                             if label:
                                 affected["worst"]["label"] = label
