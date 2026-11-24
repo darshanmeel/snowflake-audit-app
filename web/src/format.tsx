@@ -115,7 +115,7 @@ export function fmtHours(value: any, decimals = 1) {
 
 export function fmtGb(value: any, decimals = 2, fromBytes = false) {
   if (!isNumericValue(value)) return "-";
-  const v = fromBytes ? Number(value) / 1e9 : Number(value);
+  const v = fromBytes ? Number(value) / 1024 ** 3 : Number(value);
   return `${v.toLocaleString(LOCALE, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -180,7 +180,8 @@ export function fmtBytes(value: any, decimals = 1) {
   if (!isNumericValue(value)) return "-";
   const v = Number(value);
   const abs = Math.abs(v);
-  const units: [string, number][] = [["TB", 1e12], ["GB", 1e9], ["MB", 1e6], ["KB", 1e3]];
+  // Powers of 1024, as Snowflake bills storage and as every check counts GB and TB.
+  const units: [string, number][] = [["TB", 1024 ** 4], ["GB", 1024 ** 3], ["MB", 1024 ** 2], ["KB", 1024]];
   for (const [unit, size] of units) {
     if (abs >= size) {
       return `${(v / size).toLocaleString(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${unit}`;

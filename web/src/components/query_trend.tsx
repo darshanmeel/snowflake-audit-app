@@ -71,7 +71,7 @@ function fmtUnit(unit: Unit, v: number | null): string {
 // Lines plot waits in minutes and bytes in GB, so the axis reads in a sane unit.
 function plotOf(unit: Unit, v: number | null): number {
   if (v == null) return 0;
-  return unit === "dur" ? v / 60 : unit === "bytes" ? v / 1e9 : v;
+  return unit === "dur" ? v / 60 : unit === "bytes" ? v / 1024 ** 3 : v;
 }
 
 interface Wh { key: string; id: string | null; name: string; days: Map<string, Sums>; queries: number }

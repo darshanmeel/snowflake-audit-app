@@ -4,15 +4,16 @@ import { fmtDayShort, fmtInt } from "../format";
 import { CxBars, CxTable } from "../components/cx";
 import { DayBars } from "../components/pics";
 import { DrawerBus } from "../components/drawer";
-import { numOrZero } from "../components/hooks";
-import { ObjectLink } from "../components/kit";
+import { numOrZero, useFindingData } from "../components/hooks";
+import { LoadingRows, ObjectLink } from "../components/kit";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
-import { useSrc } from "./totals";
+import { srcOf, useSrc } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, byValue, cash, checksPart, idsOf, n1, pct, say, sumOf, tab, totalOf, usd } from "./topic_kit";
+import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
 import { tb } from "./obj_parts";
-import { num } from "./today_data";
+import { isOn, num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -24,7 +25,7 @@ const DB: Col = { k: "database_name", label: "Database", link: "database" };
 const worth = (rows: Row[], k: string) => sumOf(rows.filter(bad), (r) => usd(r, k));
 
 const WHY: Block[] = [
-  { id: "sf_storage_growth_by_database", noun: ["database", "databases"], sort: "growth_bytes", n: 30, cols: [DB, { k: "start_bytes", label: "Was" }, { k: "end_bytes", label: "Is" }, { k: "growth_bytes", label: "Grew" }, { k: "growth_pct", label: "Change" }, { k: "projected_added_usd_month", label: "Adds a month" }, { k: "est_storage_usd_month", label: "A month now" }, { k: "waste_reason", label: "To know", width: "minmax(200px, 2fr)" }],
+  { id: "sf_storage_growth_by_database", noun: ["database", "databases"], sort: "growth_bytes", n: 30, pic: (_r, _s, p) => <WhatGrew p={p} />, cols: [DB, { k: "start_bytes", label: "Was" }, { k: "end_bytes", label: "Is" }, { k: "growth_bytes", label: "Grew" }, { k: "growth_pct", label: "Change" }, { k: "projected_added_usd_month", label: "Adds a month" }, { k: "est_storage_usd_month", label: "A month now" }, { k: "waste_reason", label: "To know", width: "minmax(200px, 2fr)" }],
     title: (rows) => { const g = rows.filter((r) => (num(r.growth_bytes) ?? 0) > 0), w = [...g].sort(byValue((r) => num(r.growth_bytes)))[0]; return w ? `${n1(g.length, "database")} grew; ${w.database_name} the most: ${tb(num(w.growth_bytes)! / TIB)}` : "No database grew"; } },
 ];
 WHY.push({ id: "sf_storage_table_rows_monthly", noun: ["table and month", "tables and months"], sort: "net_rows", n: 25, cols: [T, { k: "month_start", label: "Month", kind: "day" }, { k: "rows_added", label: "Rows added" }, { k: "rows_removed", label: "Removed" }, { k: "net_rows", label: "Net" }, { k: "active_days", label: "Days" }],
@@ -53,12 +54,47 @@ const EXP: Block[] = [
   { id: "sf_storage_lifecycle_policy_failures", noun: ["rule", "rules"], keyCol: "policy_full_name", cols: [{ k: "policy_full_name", label: "Delete-after rule" }, { k: "table_full_name", label: "Table", link: "table" }, { k: "runs", label: "Runs" }, { k: "failed_runs", label: "Failed" }, { k: "failures_in_a_row", label: "In a row" }, { k: "last_success_time", label: "Last good" }, { k: "rows_expired", label: "Rows removed" }, { k: "finding", label: "Finding" }],
     title: (rows) => { const f = rows.filter(bad); return f.length ? `${fmtInt(f.length)} of ${n1(rows.length, "delete-after rule")} do not run: data is kept past its date` : "Every delete-after rule runs"; } },
   { id: "sf_storage_archive_retrieval", noun: ["row", "rows"], keyCol: "row_label", cols: [{ k: "row_label", label: "Archive" }, { k: "archive_storage_tier", label: "Tier" }, { k: "gb_retrieved", label: "Taken back" }, { k: "archive_cool_gb_now", label: "Cool" }, { k: "archive_cold_gb_now", label: "Cold" }, { k: "est_current_usd_list", label: "Spend" }, { k: "reasons", label: "To know" }] },
-  { id: "sf_storage_dropped_not_purged", noun: ["dropped table", "dropped tables"], sort: "est_saving_usd_month", cols: [T, { k: "last_dropped_at", label: "Dropped" }, { k: "purge_by", label: "Gone by", kind: "day" }, { k: "billed_bytes", label: "Still paid" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
+  { id: "sf_storage_dropped_not_purged", noun: ["dropped table", "dropped tables"], sort: "est_saving_usd_month", cols: [T, { k: "last_dropped_at", label: "Dropped" }, GONE_BY, { k: "billed_bytes", label: "Still paid" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const BAK: Block[] = [{ id: "sf_storage_backup_snapshot", noun: ["backup set", "backup sets"], sort: "est_upper_usd_month", cols: [{ k: "set_name", label: "Backup set" }, { k: "object_name", label: "Of" }, { k: "policy_name", label: "Rule" }, { k: "backups", label: "Backups" }, { k: "own_bytes", label: "Its own" }, { k: "retained_bytes_upper", label: "Kept, at most" }, { k: "est_storage_usd_month", label: "A month" }, { k: "est_upper_usd_month", label: "At most a month" }, { k: "reasons", label: "To know" }] }];
 const OLD: Block[] = [{ id: "sf_storage_schema_sprawl", noun: ["schema", "schemas"], sort: "total_bytes", cols: [{ k: "schema_fqn", label: "Schema", width: "minmax(180px, 2fr)" }, { k: "schema_owner", label: "Owner", link: "role" }, { k: "base_tables", label: "Tables" }, { k: "empty_tables", label: "Empty" }, { k: "unread_tables", label: "Not read" }, { k: "total_bytes", label: "Size" }, { k: "unread_bytes", label: "Not read" }, { k: "idle_days", label: "Idle days" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] }];
 const IDS = idsOf(WHY, HIST, FS, REW, CLN, STAGES, EXP, BAK, OLD).concat("sf_storage_monthly_by_type");
 
+/** A net growth has databases that shrank in it, so one database is never "of" it. */
+export function growthTitle(name: string, most: number, net: number, shrank: number): string {
+  const sign = net >= 0 ? "+" : "−";
+  return shrank < 0 ? `${name} grew by ${tb(most / TIB)}, the most; others shrank by ${tb(-shrank / TIB)}, ${sign}${tb(Math.abs(net) / TIB)} in all` : `${name} grew by ${tb(most / TIB)}, the most of ${tb(net / TIB)}`;
+}
+/** What grew: live data with Time Travel against Fail-safe, the last two full months. Snowflake keeps no more history than that split. */
+function WhatGrew({ p }: { p: ScreenProps }) {
+  const id = "sf_storage_monthly_by_type", st = useFindingData(p.findingsById[id] ? id : null, p.filters.window, p.filters.accountIds, 5000, null, true, ["row_kind:database"]), s = srcOf(id, st, !!p.findingsById[id]);
+  if (s.loading) return <LoadingRows rows={3} />;
+  if (!s.rows) return <Gone title="What grew is not shown" why={s.why} />;
+  const l = monthChange(s.rows);
+  if (!l.length) return null;
+  const c = (v: number) => (v === 0 ? "0" : `${v > 0 ? "+" : "−"}${tb(Math.abs(v) / TIB)}`);
+  return (
+    <div className="k-mb"><h3 className="k-tk-h3">{`What grew, ${fmtDayShort(l[0].from)} month to ${fmtDayShort(l[0].to)} month (full months, daily average)`}</h3>
+      <CxTable ariaLabel="What grew" noun="databases" n={10} cols={[{ label: "Database" }, { label: "Live data and Time Travel", num: true }, { label: "Fail-safe", num: true }, { label: "Hybrid and archive", num: true }, { label: "In all", num: true }]}
+        rows={l.map((x) => ({ key: x.name, cells: [<ObjectLink key="d" kind="database" id={x.name} name={x.name} goTo={p.goTo} />, c(x.table), c(x.failsafe), c(x.other), c(x.table + x.failsafe + x.other)] }))}
+        foot="Snowflake's storage history keeps live data, Time Travel and clone bytes as one figure, so the growth cannot be split further. Their split today is in the table below." /></div>
+  );
+}
+/** Change of each database between the last two full months, the largest change first. */
+export function monthChange(rows: Row[]): { name: string; table: number; failsafe: number; other: number; from: string; to: string }[] {
+  const full = rows.filter((r) => r.row_kind === "database" && !isOn(r.is_partial_month) && r.month_start), months = [...new Set(full.map((r) => String(r.month_start).slice(0, 10)))].sort().slice(-2);
+  if (months.length < 2) return [];
+  const m = new Map<string, { table: number; failsafe: number; other: number }>();
+  full.forEach((r) => {
+    const i = months.indexOf(String(r.month_start).slice(0, 10));
+    if (i < 0) return;
+    const k = String(r.database_name), x = m.get(k) || { table: 0, failsafe: 0, other: 0 }, f = i ? 1 : -1;
+    x.table += f * (num(r.table_bytes) ?? 0); x.failsafe += f * (num(r.failsafe_bytes) ?? 0); x.other += f * ((num(r.hybrid_bytes) ?? 0) + (num(r.archive_bytes) ?? 0));
+    m.set(k, x);
+  });
+  const all = (x: { table: number; failsafe: number; other: number }) => Math.abs(x.table + x.failsafe + x.other);
+  return [...m].map(([name, x]) => ({ name, ...x, from: months[0], to: months[1] })).filter((x) => x.table || x.failsafe || x.other).sort((a, b) => all(b) - all(a));
+}
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
   const g = useSrc("sf_storage_growth_by_database", f, by), st = useSrc("sf_storage_stage_bytes", f, by), tt = useSrc("sf_storage_time_travel_heavy", f, by);
@@ -74,11 +110,11 @@ function Main(p: ScreenProps) {
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={g.loading || st.loading || tt.loading} h={h} rule="money first, per month; then the rules that do not run. Not added up: the same bytes can be in two rows."
       facts={<>
-        <Fact k={top ? `Database ${top.database_name}` : "Largest growth"} v={top && topG > 0 && grew ? `+${tb(topG / TIB)} of ${tb(grew / TIB)}` : g.rows ? "no growth" : money(null, g.why)} n={top && topG > 0 ? `+${per(topG)} a month` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "why" })} />
+        <Fact k={top ? `Database ${top.database_name}` : "Largest growth"} v={top && topG > 0 ? `+${tb(topG / TIB)}` : g.rows ? "no growth" : money(null, g.why)} n={top && topG > 0 ? `+${per(topG)} a month` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "why" })} />
         <Fact k="Files in stages, counted apart" v={s0 ? `${tb(numOrZero(s0.start_stage_bytes) / TIB)} to ${tb(numOrZero(s0.end_stage_bytes) / TIB)}` : money(null, st.why)} n={s0 && usd(s0, "est_storage_usd_month") != null ? `${cash(usd(s0, "est_storage_usd_month")!)} a month in all` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "stages" })} />
         <Fact k="Old versions, not live data" v={hist != null && live != null ? `${tb(hist / TIB)} beside ${tb(live / TIB)}` : money(null, tt.why || "the list is cut")} n={tt.rows ? `${n1(tt.rows.length, "table")} with the most` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hist" })} />
       </>}
-      title={top && grew && topG > 0 ? (topG / grew >= 0.5 ? `One database is ${tb(topG / TIB)} of the ${tb(grew / TIB)} of growth` : `${top.database_name} grew the most: ${tb(topG / TIB)}`) : "No database grew"} go={<GoPart p={p} topic={TOPIC} part="why">Why it grew</GoPart>}
+      title={top && grew && topG > 0 ? growthTitle(String(top.database_name), topG, grew, rows.reduce((a, r) => a + Math.min(0, num(r.growth_bytes) ?? 0), 0)) : topG > 0 ? `${top.database_name} grew by ${tb(topG / TIB)}, the most` : "No database grew"} go={<GoPart p={p} topic={TOPIC} part="why">Why it grew</GoPart>}
       picture={!g.rows ? <Gone title="Growth is not shown" why={g.why} /> : (
         <CxTable ariaLabel="Growth by database" noun="databases" cols={[{ label: "Database" }, { label: "Grew in this period", width: "minmax(320px, 3fr)" }, { label: "A month, for that", num: true }]}
           rows={[...shown.map((r, i) => ({ key: String(r.database_name), onOpen: () => DrawerBus.open({ id: "sf_storage_growth_by_database", col: "database_name", val: String(r.database_name) } as any), cells: [<ObjectLink key="d" kind="database" id={String(r.database_name)} name={String(r.database_name)} goTo={p.goTo} />, bar(num(r.growth_bytes)!, i === 0, `+${tb(num(r.growth_bytes)! / TIB)}${num(r.growth_pct) != null ? `, +${pct(num(r.growth_pct)!)}` : ", new"}`), `+${per(num(r.growth_bytes)!)}`] })),

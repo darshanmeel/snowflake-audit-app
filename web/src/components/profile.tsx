@@ -889,7 +889,7 @@ function shapeParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, day
       <SummaryTileRow compact>
         <SummaryTile label="Spend" value={usd != null ? money(usd) : "–"} base={runs ? `${plural(runs, "run")}${usd != null ? ` · ${money(usd / runs)} each` : ""}` : "no runs recorded"} kind="Spend" />
         <SummaryTile label="Per run" value={top && top.avg_exec_ms != null ? `${(num(top.avg_exec_ms) / 1000).toFixed(1)}` : "–"} unit=" s"
-          base={top ? `${(num(top.read_bytes) / Math.max(1, runs) / 1e9).toFixed(2)} GB read · ${Math.round(num(top.from_result_cache_share) * 100)}% from cache` : "not in the costliest shapes"} />
+          base={top ? `${(num(top.read_bytes) / Math.max(1, runs) / 1024 ** 3).toFixed(2)} GB read · ${Math.round(num(top.from_result_cache_share) * 100)}% from cache` : "not in the costliest shapes"} />
         <SummaryTile label="Checks that flag it" value={fmtInt(flagged.length)} base={flagged.length ? getCheckLabel(flagged[0].query_id, flagged[0].title).title : "none"} />
         <SummaryTile label="Share of its warehouse" value={share != null ? `${Math.round(share * 100)}%` : "–"} base={(info && info.warehouse_name) || (top && top.warehouse_id) || "–"} />
       </SummaryTileRow>

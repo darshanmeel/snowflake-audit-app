@@ -23,7 +23,7 @@ import { datesOf, useSrc } from "./totals";
 import type { Src } from "./totals";
 import type { Headline, Part } from "./headline";
 import { num } from "./today_data";
-import { MOST, SIZE_COLS, SIZE_PARTS, partGb, sizeKey, useTableSizes } from "./table_size";
+import { GROUP_SIZE_COLS, MOST, SIZE_COLS, SIZE_PARTS, groupKey, partGb, sizeKey, useGroupSizes, useTableSizes } from "./table_size";
 import type { ScreenPart, ScreenProps } from "./registry";
 import type { Finding, Row } from "../types";
 import "./topic.css";
@@ -122,10 +122,12 @@ export function cellText(r: Row, c: Col): string {
     default: return Number.isInteger(v) ? fmtInt(v) : Math.abs(v) < 100 ? String(Number(v.toFixed(2))) : fmtInt(Math.round(v));
   }
 }
+/** "4061.3 GB still billed" as "4.0 TB still billed", the unit the column beside it has. */
+export const inTb = (s: string) => s.replace(/(?<![\w.])(\d[\d,]*(?:\.\d+)?) GB\b/g, (m, n) => { const v = Number(String(n).replace(/,/g, "")); return v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : m; });
 /** A code in words; a name stays as it is. */
 function wordOf(col: string, raw: unknown): string {
   const s = nameOfCell(col, "id", raw), word = columnEnumLabel(col, raw);
-  return word || (/^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : s);
+  return word || (/^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : inTb(s));
 }
 const short = (c: Col) => c.link === "table" || c.link === "object" || c.link === "task";
 /** A name as its link; a name with no page is plain text. */
@@ -139,7 +141,7 @@ export function NameLink({ r, c, p }: { r: Row; c: Col; p: ScreenProps }) {
   const name = nameOfCell(c.k, "id", v), id = c.link === "warehouse" ? name : String(r[c.id || c.k] ?? v);
   return <ObjectLink kind={c.link!} name={short(c) ? shortName(name) : name} id={id.startsWith("(") ? null : id} goTo={p.goTo} />;
 }
-const cell = (r: Row, c: Col, p: ScreenProps): React.ReactNode => (c.render ? c.render(r) : c.link ? <NameLink r={r} c={c} p={p} /> : cellText(r, c));
+const cell = (r: Row, c: Col, p: ScreenProps, twice?: Set<string>): React.ReactNode => (c.render ? c.render(r) : c.link ? <><NameLink r={r} c={c} p={p} />{twice && short(c) && twice.has(shortName(r[c.k])) && String(r[c.k]).includes(".") && <><br /><span className="k-xs k-mut">{String(r[c.k]).split(".").slice(0, -1).join(".")}</span></>}</> : cellText(r, c));
 const sortValue = (r: Row, c: Col): number | string | null => {
   if (c.value) return c.value(r);
   if (c.link === "query") return shapeNameOf(String(r[c.id || c.k] || ""), r).name;
@@ -188,14 +190,17 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
   const tc = given.find((c) => c.link === "table" || c.link === "object"), hasSize = !!tc && given.some((c) => SIZE_COLS.includes(c.k));
   const fqn = (r: Row) => String((tc && r[tc.id || tc.k]) ?? "");
   const named = hasSize && all.some((r) => fqn(r).split(".").length >= 3);
-  const missing = named ? SIZE_PARTS.filter((x) => !given.some((c) => x.gb.includes(c.k) || x.bytes.includes(c.k))) : [];
-  const first = missing.some((x) => all.some((r) => partGb(r, x) == null)) ? (sort ? [...all].sort((a, b) => (num(b[sort]) ?? 0) - (num(a[sort]) ?? 0)) : all) : [];
+  // A list of schemas or databases: one row each, so a list of months or of something inside them is not one.
+  const grouped = !named && !tc && given.some((c) => GROUP_SIZE_COLS.includes(c.k)) && all.length > 0 && all.every((r) => r.database_name || r.schema_fqn) && !all.some((r) => r.month_start && r.row_kind !== "schema") && new Set(all.map(groupKey)).size === all.length;
+  const groupSizes = useGroupSizes(grouped, p.filters, p.findingsById);
+  const missing = named || grouped ? SIZE_PARTS.filter((x) => !given.some((c) => x.gb.includes(c.k) || x.bytes.includes(c.k))) : [];
+  const first = named && missing.some((x) => all.some((r) => partGb(r, x) == null)) ? (sort ? [...all].sort((a, b) => (num(b[sort]) ?? 0) - (num(a[sort]) ?? 0)) : all) : [];
   const sizes = useTableSizes(first.map(fqn), p.filters, p.findingsById);
   const extra = missing.map((x): Col => {
-    const v = (r: Row) => partGb(r, x) ?? partGb(sizes.map.get(sizeKey(fqn(r))), x);
-    return { k: x.key, label: x.label, help: x.help, value: v, num: true, render: (r) => { const n = v(r); return n == null ? <span title={sizes.asked.has(sizeKey(fqn(r))) ? "Not recorded for this object" : `Read for the first ${MOST} rows`}>–</span> : n === 0 ? "0" : gb(n); } };
+    const v = (r: Row) => partGb(r, x) ?? partGb(grouped ? groupSizes.get(groupKey(r)) : sizes.map.get(sizeKey(fqn(r))), x);
+    return { k: x.key, label: x.label, help: grouped ? `${x.help} Live tables of today, so the parts can add up to less than the size.` : x.help, value: v, num: true, render: (r) => { const n = v(r); return n == null ? <span title={grouped ? "No live table in it, or not recorded" : sizes.asked.has(sizeKey(fqn(r))) ? "Not recorded for this object" : `Read for the first ${MOST} rows`}>–</span> : n === 0 ? "0" : gb(n); } };
   });
-  const at = given.reduce((a, c, i) => (SIZE_COLS.includes(c.k) ? i : a), -1);
+  const at = given.reduce((a, c, i) => ((grouped ? GROUP_SIZE_COLS : SIZE_COLS).includes(c.k) ? i : a), -1);
   const [order, setOrder] = React.useState<{ k: string; down: boolean } | null>(sort ? { k: sort, down: true } : null);
   const [q, setQ] = React.useState("");
   if (s.loading) return <LoadingRows rows={4} />;
@@ -221,6 +226,10 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
     a.href = URL.createObjectURL(new Blob([toCsv(have, list)], { type: "text/csv" }));
     a.download = `${s.id}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
+  // Two names that read the same get their schema under them.
+  const nameCol = have.find((c) => c.link && short(c) && !c.render), fulls = new Map<string, Set<string>>();
+  if (nameCol) src.forEach((r) => { const k = shortName(r[nameCol.k]); fulls.set(k, (fulls.get(k) || new Set()).add(String(r[nameCol.k]))); });
+  const twice = new Set([...fulls].filter(([, x]) => x.size > 1).map(([k]) => k));
   const isNum = have.map((c) => c.num || numericCol(c, src));
   return (
     <div>
@@ -235,7 +244,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
         cols={have.map((c, i) => ({ num: isNum[i], width: c.width, label: (
           <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
             onClick={() => setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] })}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
-        rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
+        rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p, c === nameCol ? twice : undefined)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
       <CutNote s={s} />
     </div>
   );

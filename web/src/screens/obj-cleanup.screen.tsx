@@ -8,6 +8,7 @@ import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { useSrc, useWaste } from "./totals";
 import { B, GoPart, MainTab, SubTab, cash, checksPart, idsOf, n1, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
+import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
 import { isOn } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
@@ -30,7 +31,7 @@ const FILL: Block[] = [
 ];
 const MORE: Block[] = [
   { id: "sf_storage_oldest_untouched_tables", noun: ["table", "tables"], sort: "est_storage_usd_month", cols: [T, { k: "table_type", label: "Kind" }, { k: "table_owner", label: "Owner", link: "role" }, { k: "days_since_altered", label: "Days unchanged" }, { k: "total_gb", label: "Size" }, { k: "est_storage_usd_month", label: "A month" }] },
-  { id: "sf_storage_dropped_not_purged", noun: ["dropped table", "dropped tables"], sort: "est_storage_usd_month", cols: [T, { k: "last_dropped_at", label: "Dropped" }, { k: "purge_by", label: "Gone by", kind: "day" }, { k: "billed_gb", label: "Still paid" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
+  { id: "sf_storage_dropped_not_purged", noun: ["dropped table", "dropped tables"], sort: "est_storage_usd_month", cols: [T, { k: "last_dropped_at", label: "Dropped" }, GONE_BY, { k: "billed_gb", label: "Still paid" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
   { id: "sf_storage_stale_stage_files", noun: ["stage", "stages"], sort: "est_saving_usd_month", cols: [{ k: "stage_full_name", label: "Stage (file area)", link: "object", width: "minmax(180px, 2fr)" }, { k: "stage_gb", label: "Size" }, { k: "newest_file_age_days", label: "Newest file, days old" }, { k: "owner_state", label: "Owner" }, { k: "est_saving_usd_month", label: "Saving a month" }, { k: "reasons", label: "Why" }] },
 ];
 const VS: Block[] = [
