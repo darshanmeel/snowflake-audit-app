@@ -6,6 +6,7 @@ import { reach } from "../screens/lin_look";
 import { appsOf, withOthers } from "../screens/obj-find.screen";
 import { grantWords } from "../screens/audit.screen";
 import { idleWhy } from "../screens/compute-warehouses.screen";
+import { mostOn } from "../screens/org.screen";
 import { growthTitle, monthChange } from "../screens/obj-storage.screen";
 import { partGb, SIZE_PARTS, sumGroups } from "../screens/table_size";
 import { fmtBytes } from "../format";
@@ -94,4 +95,8 @@ it("an idle warehouse's fix fits its own settings", () => {
 it("an event names who got a right, and who gave it apart", () => {
   expect(grantWords({ change_type: "GRANTED", privilege: "USAGE", object_name: "ACCOUNTADMIN", granted_by_role: "SECURITYADMIN" })).toBe("was given USAGE on ACCOUNTADMIN by SECURITYADMIN");
   expect(grantWords({ change_type: "REVOKED", privilege: "USAGE", object_name: "R" })).toBe("lost USAGE on R");
+});
+
+it("a spike names a kind of use only when it makes half of it", () => {
+  expect([mostOn({ top_usage_type: "storage", top_usage_type_excess: 0.01, excess_amount: 4799 }), mostOn({ top_usage_type: "compute", top_usage_type_excess: 60, excess_amount: 100 })]).toEqual([null, "compute"]);
 });

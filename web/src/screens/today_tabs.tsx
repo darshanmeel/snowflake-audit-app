@@ -94,7 +94,7 @@ export function Money(p: ScreenProps) {
   const top = shown[0];
   return (
     <div>
-      <Band text={top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rises: ${sgn(top.delta)} of ${sgn(t.change.rise)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
+      <Band text={top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest rise: ${sgn(top.delta)} of ${sgn(t.change.rise)} in rises, ${sgn(mv.delta)} net of falls` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
       <Take title="Spend per billing line, before and now" of={`this account, ${t.dates.days} days against the ${t.dates.days} before, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-change" })}>Spend &amp; change</button>} />
       <ChangeBars rows={rows} fmt={usd} words={["before", "now"]} label="Spend per billing line, before and now" />
       <Take level={3} title="Three figures, each on its own" of="not added up: the same money can be in two of them" />
