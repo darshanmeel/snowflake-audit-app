@@ -137,3 +137,7 @@ body { background: var(--bg); }
   .k-app, .k-shell, .k-col { display: block; }
   .c-content, .k-band, .k-foot, .k-body { padding-left: 0; padding-right: 0; }
 }
+@media (max-width: 700px) {
+  .k-band .k-facts { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .k-fact .k-v { white-space: normal; }
+}

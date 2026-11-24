@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fixesOf } from "../components/profile";
 import { reach } from "../screens/lin_look";
 import { appsOf, withOthers } from "../screens/obj-find.screen";
+import { grantWords } from "../screens/audit.screen";
 import { idleWhy } from "../screens/compute-warehouses.screen";
 import { growthTitle, monthChange } from "../screens/obj-storage.screen";
 import { partGb, SIZE_PARTS, sumGroups } from "../screens/table_size";
@@ -88,4 +89,9 @@ it("an idle warehouse's fix fits its own settings", () => {
   expect(w({ idlePct: 100 })).toBe("Ask its owner, then switch it off");
   expect(w({})).toBe("Group the work into fewer runs");
   expect(w({ known: false, suspend: null })).toBe("Group the work into fewer runs");
+});
+
+it("an event names who got a right, and who gave it apart", () => {
+  expect(grantWords({ change_type: "GRANTED", privilege: "USAGE", object_name: "ACCOUNTADMIN", granted_by_role: "SECURITYADMIN" })).toBe("was given USAGE on ACCOUNTADMIN by SECURITYADMIN");
+  expect(grantWords({ change_type: "REVOKED", privilege: "USAGE", object_name: "R" })).toBe("lost USAGE on R");
 });

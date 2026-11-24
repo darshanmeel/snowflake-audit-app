@@ -62,8 +62,8 @@ export function brokenActions(t: TodayT, goTo: ScreenProps["goTo"]): Action[] {
     why: x.detail, effort: "1 to 2 h", steps: ["Open the last error of the task and fix its cause.", "Resume the task. A task that fails back to back keeps billing for nothing."], acts: <Btn onClick={open(x.check, x.col, x.val)}>Open the row</Btn>,
   }));
   t.pipeList.forEach((x) => out.push({
-    key: x.key, group: "Broken", do: x.kind === "pipe" ? <>Fix the input of pipe {x.name}</> : <>Fix the files that load into table {x.name}</>, kind: "risk", amount: `${fmtInt(x.failed || 0)} files`, basis: `${x.partial ? `failed and ${fmtInt(x.partial)} partly loaded; ` : "failed to load; "}${x.kind === "pipe" ? "a pipe" : "a bulk COPY"}`, why: x.detail, effort: "1 to 2 h",
-    steps: ["Read the error of the failed files in the copy history.", "Fix the file or the table, then reload the files that failed."], acts: <Btn onClick={open(x.check, x.col, x.val)}>Open the row</Btn>,
+    key: x.key, group: "Broken", do: x.kind === "pipe" ? <>Check the stage and the files of pipe {x.name}</> : <>Fix the files that load into table {x.name}</>, kind: "risk", amount: `${fmtInt(x.failed || 0)} files`, basis: `${x.partial ? `failed and ${fmtInt(x.partial)} partly loaded; ` : "failed to load; "}${x.kind === "pipe" ? "a pipe" : "a bulk COPY"}`, why: x.detail, effort: "1 to 2 h",
+    steps: [...(x.kind === "pipe" ? ["Check that the pipe is valid: its stage exists and the owner role may read it."] : []), "Read the error of the failed files in the copy history.", "Fix the file or the table, then reload the files that failed."], acts: <Btn onClick={open(x.check, x.col, x.val)}>Open the row</Btn>,
   }));
   const s = t.silentFig;
   if (s && s.roots > 0 && s.worst) out.push({
