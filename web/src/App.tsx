@@ -7,7 +7,7 @@
 import React from "react";
 import { setAuditRange, setWindowCoverage } from "./range_store";
 import { Api, acctId, BRAND_NAME, HOSTED } from "./api";
-import { LOCALE, fmtInt } from "./format";
+import { LOCALE, fmtInt, setDataYear } from "./format";
 import { HashState } from "./components/hash_state";
 import { setCanDrill } from "./components/names";
 import { useDims } from "./components/hooks";
@@ -749,6 +749,7 @@ export function App() {
 
   // Tiles read the window's dates and covered days; set before any child renders.
   setWindowCoverage(meta && meta.windows);
+  setDataYear(meta && meta.as_of_date);
   setAuditRange(windowRangeLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days));
 
   const page = { tab: place.part.tab, subtab: place.part.subtab };

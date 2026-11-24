@@ -166,12 +166,15 @@ export function fmtDuration(seconds: any) {
 
 // "15 Sep" -- a bare YYYY-MM-DD calendar day, no year (a chart axis tick or a short table cell).
 // UTC-parsed: a calendar day is never reinterpreted through the viewer's time zone.
+let dataYear: number | null = null;
+/** The year of the data; a date of another year is printed with its own. */
+export function setDataYear(asOf: string | null | undefined) { const m = /^(\d{4})/.exec(String(asOf || "")); dataYear = m ? Number(m[1]) : null; }
 export function fmtDayShort(dateStr: any) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || ""));
   if (!m) return String(dateStr || "");
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return String(dateStr || "");
-  return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric", ...(dataYear != null && Number(m[1]) !== dataYear ? { year: "numeric" as const } : {}), timeZone: "UTC" });
 }
 
 // Adaptive byte size (B/KB/MB/GB/TB): picks the smallest unit that keeps the number readable, so a

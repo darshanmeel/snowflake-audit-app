@@ -131,7 +131,7 @@ export const ACTION_TEMPLATES: ActionTemplate[] = [
     noun: ["user or account without a network policy", "users or accounts without a network policy"], title: (n, w) => `Restrict ${n} ${w}`, effort: "1 h",
     how: "CREATE NETWORK POLICY ... ALLOWED_IP_LIST = (...); then ALTER ACCOUNT SET NETWORK_POLICY = <policy>; test with an admin session open." },
   { key: "unmasked", kind: "risk", team: "Security", checks: ["sf_gov_sensitive_columns_unprotected"],
-    noun: ["sensitive column", "sensitive columns"], title: (n, w) => `Mask ${n} ${w}`, effort: "1 h each table",
+    noun: ["table with an open sensitive column", "tables with open sensitive columns"], title: (n, w) => `Mask ${n} ${w}`, effort: "1 h each table",
     how: "ALTER TABLE <t> MODIFY COLUMN <c> SET MASKING POLICY <policy>; or tag the column and attach one tag-based masking policy." },
   { key: "admin_changes", kind: "risk", team: "Security", checks: ["sf_sec_privileged_grant_changes"],
     noun: ["admin change pattern", "admin change patterns"], title: (n, w) => `Confirm ${n} ${w}`, effort: "30 min",
