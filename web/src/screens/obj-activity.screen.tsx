@@ -5,14 +5,14 @@ import { CxTable } from "../components/cx";
 import { DayBars, HeatGrid } from "../components/pics";
 import { DrawerBus } from "../components/drawer";
 import { LoadingRows, ObjectLink } from "../components/kit";
-import { numOrZero } from "../components/hooks";
+import { numOrZero, useFindingData } from "../components/hooks";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
-import { datesOf, useAgg, useSrc, useSrcAll, windowDayList } from "./totals";
-import { B, GoPart, MainTab, Section, SubTab, cash, checksPart, gb, idsOf, n1, pct, say, shortName, sumOf, tab, usd } from "./topic_kit";
+import { datesOf, srcOf, useAgg, useSrc, windowDayList } from "./totals";
+import { B, GoPart, MainTab, Rows, Section, SubTab, checksPart, gb, idsOf, n1, pct, say, shortName, tab } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
 import { explorerPart } from "./obj_parts";
-import { isOn, num } from "./today_data";
+import { isOn } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -68,17 +68,17 @@ function Rows7({ list, days, goTo }: { list: Fall[]; days: string[]; goTo: Scree
   );
 }
 function Main(p: ScreenProps) {
-  const d = useDaily(p), last = useSrcAll(LAST, p.filters, p.findingsById), hrs = useSrc("sf_use_access_hours", p.filters, p.findingsById);
+  const d = useDaily(p), last = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "use_pattern", undefined, "count"), hrs = useSrc("sf_use_access_hours", p.filters, p.findingsById);
   const lost = d.falls.filter((f) => f.pct <= LOST), step = new Map<string, number>(); lost.forEach((f) => f.step && step.set(f.step, (step.get(f.step) || 0) + 1));
   const day = [...step].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0], sum = (l: string[], m: Map<string, number>) => l.reduce((a, x) => a + (m.get(x) || 0), 0), a = sum(d.full.slice(0, 7), d.reads), z = sum(d.full.slice(-7), d.reads);
-  const wnr = (last.rows || []).filter((r) => r.row_level === "object" && r.use_pattern === "written_not_read" && !isOn(r.is_total_row)), g = sumOf(wnr, (r) => num(r.storage_gb));
+  const wnr = Number(((last.groups || []).find((x) => x.key[0] === "written_not_read") || { value: 0 }).value) || 0;
   const h = !d.r.groups ? missing("The use of tables", d.r.why) : d.full.length < 14 ? say(`${fmtInt(d.tables)} tables were used; the period is too short to compare two weeks.`) : lost.length && day && day[1] >= 2 ? say(B(n1(day[1], "table")), " lost a third or more of their use on ", B(fmtDayShort(day[0])), ".") : lost.length ? say(B(n1(lost.length, "table")), " lost a third or more of their use.") : say("No busy table lost a third of its use.");
   const show = [...lost.slice(0, 5), ...d.falls.filter((f) => f.pct >= 100).slice(-2)].slice(0, 7);
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={d.r.loading || last.loading} h={h}
       facts={<>
         <Fact k={d.full.length >= 14 ? `Reads, last week against the first` : "Reads"} v={a ? `${z >= a ? "+" : "−"}${pct(Math.abs((100 * (z - a)) / a))}` : d.r.groups ? fmtInt(z) : money(null, d.r.why)} n={`${fmtInt(d.tables)} busiest tables`} />
-        <Fact k="Written, never read" v={last.rows ? n1(wnr.length, "object") : money(null, last.why)} n={g ? gb(g) : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "rw" })} />
+        <Fact k="Written, never read" v={last.groups ? n1(wnr, "object") : money(null, last.why)} n="over all the history kept" onClick={() => p.goTo({ tab: TOPIC, subtab: "rw" })} />
         <Fact k="Hours with the most use" v={hrs.rows ? "see Who, when" : money(null, hrs.why)} n="by weekday and hour, UTC" onClick={() => p.goTo({ tab: TOPIC, subtab: "people" })} />
       </>}
       title={lost.length ? `${fmtInt(lost.length)} of ${fmtInt(d.falls.length)} busy tables lost a third or more; the day each changed most is named` : "Use of the busiest tables, a day"} of="Same day as something else is not proof of a cause" go={<><GoPart p={p} topic={TOPIC} part="rw">Read or written</GoPart> <GoPart p={p} topic="obj-find" part="profile">Open any name</GoPart></>}
@@ -89,14 +89,14 @@ function Main(p: ScreenProps) {
 }
 const PAT: [string, string, string][] = [["read_and_written", "Read and written", "var(--d1)"], ["written_not_read", "Written, never read", "var(--accent)"], ["read_not_written", "Read, not written", "var(--d2)"], ["no_read_no_write", "Neither", "var(--d3)"]];
 function ReadWritten(p: ScreenProps) {
-  const s = useSrcAll(LAST, p.filters, p.findingsById), act = useSrc("sf_storage_table_compute_cost", p.filters, p.findingsById), rows = (s.rows || []).filter((r) => r.row_level === "object" && !isOn(r.is_total_row) && PAT.some(([k]) => k === r.use_pattern));
-  const cost = new Map((act.rows || []).filter((r) => r.row_level === "table").map((r) => [`${r.database_name}.${r.schema_name}.${r.table_name}`, r])), of = (k: string) => rows.filter((r) => r.use_pattern === k), $ = (l: Row[]) => sumOf(l, (r) => { const c = cost.get(String(r.object_fqn)); return c ? usd(c, "est_storage_usd_month") : null; });
-  const un = of("written_not_read");
+  const c = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "use_pattern", undefined, "count"), z = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "storage_gb");
+  const st = useFindingData(p.findingsById[LAST] ? LAST : null, p.filters.window, p.filters.accountIds, 2000, null, false, ["use_pattern:written_not_read"]), s = srcOf(LAST, st, !!p.findingsById[LAST]);
+  const of = (l: Row[] | null, k: string) => Number(((l || []).find((g) => g.key[0] === k) || { value: 0 }).value) || 0, un = of(c.groups, "written_not_read");
   return (
-    <SubTab p={p} title={s.loading ? "…" : !s.rows ? "Use is not shown" : `${n1(un.length, "object")} are written and never read`}>
-      {s.loading ? <LoadingRows rows={4} /> : !s.rows ? <Gone title="Not shown" why={s.why} /> : <>
-        <Section title="Every table and view, by how it is used" of="over all the history the export holds"><CxTable ariaLabel="Read or written" noun="groups" cols={[{ label: "Use" }, { label: "Objects", num: true }, { label: "Size", num: true }, { label: "Storage a month", num: true }]} rows={PAT.map(([k, l]) => { const x = of(k), m = $(x), g = sumOf(x, (r) => num(r.storage_gb)); return { key: k, cells: [<b key="l">{l}</b>, fmtInt(x.length), g ? gb(g) : "–", m != null ? cash(m) : "–"], onOpen: () => DrawerBus.open({ id: LAST, col: "use_pattern", val: k, label: l } as any) }; })} /></Section>
-        <Section title={`Written, never read: ${fmtInt(un.length)}`} go={<GoPart p={p} topic="obj-cleanup" part="fill">What fills them</GoPart>}><CxTable ariaLabel="Written, never read" noun="objects" n={30} empty="None." cols={[{ label: "Object", width: "minmax(220px, 2fr)" }, { label: "Owner role" }, { label: "Last write" }, { label: "Size", num: true }, { label: "Built on it", num: true }]} rows={[...un].sort((a, b) => (num(b.storage_gb) ?? 0) - (num(a.storage_gb) ?? 0)).map((r) => ({ key: String(r.object_fqn), cells: [<ObjectLink key="o" kind="table" id={String(r.object_fqn)} name={String(r.object_fqn)} goTo={p.goTo} />, r.object_owner || "–", r.last_write_at ? fmtDayShort(String(r.last_write_at).slice(0, 10)) : "–", num(r.storage_gb) ? gb(num(r.storage_gb)!) : "–", r.dependents == null ? "–" : fmtInt(num(r.dependents)!)] }))} /></Section>
+    <SubTab p={p} title={c.loading ? "…" : !c.groups ? "Use is not shown" : `${n1(un, "object")} ${un === 1 ? "is" : "are"} written and never read`}>
+      {c.loading ? <LoadingRows rows={4} /> : !c.groups ? <Gone title="Not shown" why={c.why} /> : <>
+        <Section title="Every table and view, by how it is used" of="over all the history the export holds"><CxTable ariaLabel="Read or written" noun="groups" cols={[{ label: "Use" }, { label: "Objects", num: true }, { label: "Size", num: true }]} rows={PAT.map(([k, l]) => ({ key: k, cells: [<b key="l">{l}</b>, fmtInt(of(c.groups, k)), of(z.groups, k) ? gb(of(z.groups, k)) : "–"], onOpen: () => DrawerBus.open({ id: LAST, col: "use_pattern", val: k, label: l } as any) }))} /></Section>
+        <Section title={`Written, never read: ${fmtInt(un)}`} go={<GoPart p={p} topic="obj-cleanup" part="fill">What fills them</GoPart>}><Rows p={p} s={s} n={30} noun="objects" sort="storage_gb" keyCol="object_fqn" empty="None." cols={[{ k: "object_fqn", label: "Object", link: "table", width: "minmax(220px, 2fr)" }, { k: "object_owner", label: "Owner role", link: "role" }, { k: "last_write_at", label: "Last write" }, { k: "storage_gb", label: "Size" }, { k: "dependents", label: "Built on it" }]} /></Section>
       </>}
     </SubTab>
   );

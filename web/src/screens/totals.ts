@@ -63,12 +63,6 @@ export function useSrc(id: string, filters: Filters, byId: ById, limit = 5000): 
   return srcOf(id, st, present);
 }
 
-/** Every row of one check, page after page: for a count over all of them. */
-export function useSrcAll(id: string, filters: Filters, byId: ById): Src {
-  const present = !byId || !!byId[id];
-  return srcOf(id, useFindingData(present ? id : null, filters.window, filters.accountIds, 5000, null, true), present);
-}
-
 export interface AggSrc { id: string; loading: boolean; groups: Row[] | null; data: Row | null; total: number | null; disc: number; why: string | null; unpriced: boolean;
   /** The export's row cap, when it hit it: the sum is a lower bound. */
   truncatedAt: number | null }
