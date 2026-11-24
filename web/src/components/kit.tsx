@@ -2,7 +2,7 @@
 // kinds, status, names, states and the action row. Each writes the kit's own classes and nothing else.
 import React from "react";
 import { fmtInt } from "../format";
-import { TaskFocus } from "./names";
+
 import { openProfile } from "./profile";
 import type { ProfileKind } from "./profile";
 import type { GoToFn } from "../types";
@@ -76,13 +76,12 @@ export function UserName({ name, type }: { name: string; type?: string | null })
 const PROFILE_OF: Record<string, ProfileKind> = {
   table: "table", view: "table", "dynamic table": "table", "external table": "table", "iceberg table": "table", "materialized view": "table",
   stage: "object", pipe: "object", stream: "object", procedure: "object", function: "object", "streamlit app": "object", notebook: "object",
-  object: "object", query: "shape", tag: "tag", warehouse: "warehouse",
+  object: "object", query: "shape", tag: "tag", warehouse: "warehouse", task: "task",
 };
 /** `id` is the full name (database.schema.name) or the key; the short name alone never opens a page. */
 export function ObjectLink({ kind, id, name, gone, goTo }: { kind: string; id?: string | null; name: string; gone?: boolean; goTo?: GoToFn | null }) {
   const full = id || name;
   if (gone) return <span className="k-ob k-gone" title={`${full}: dropped`}>{name}</span>;
-  if (id && kind === "task") return <button type="button" className="k-ob" title={full} onClick={(e) => { e.stopPropagation(); TaskFocus.open(null, id); }}>{name}</button>;
   const p = PROFILE_OF[kind];
   if (!p || !id) return <span className="k-ob" title={full}>{name}</span>;
   return <button type="button" className="k-ob" title={full} onClick={(e) => { e.stopPropagation(); openProfile(goTo, p, id); }}>{name}</button>;

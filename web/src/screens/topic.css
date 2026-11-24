@@ -21,3 +21,9 @@
 .k-tk-hot.k-2{background:var(--h2)}
 .k-tk-hot.k-3{background:var(--h5);color:var(--h-ink)}
 .k-tk-back{padding:8px 0 0}
+.k-tk-sides{display:grid;grid-template-columns:260px 90px minmax(0,1fr) 90px;gap:4px 20px;align-items:center}
+.k-tk-side{position:relative;height:18px}
+.k-tk-side i{position:absolute;top:0;bottom:0}
+.k-tk-side .k-tk-zero{width:1px;background:var(--ink);top:-4px;bottom:-4px}
+.k-tk-days{display:flex;gap:3px;height:30px}
+.k-tk-days i{flex:1;min-width:3px;border:1px solid var(--line)}

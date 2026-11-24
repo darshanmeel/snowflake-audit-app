@@ -12,6 +12,7 @@ import type { Src } from "./totals";
 import { B, cash, changeParts, desc, gb, hrs, n1, pct, say, secs, sumOf, usd } from "./topic_kit";
 import type { Col } from "./topic_kit";
 import { num } from "./today_data";
+import { task } from "./thing_task";
 import type { Thing, ThingCtx } from "./thing_page";
 import type { Row } from "../types";
 
@@ -141,4 +142,4 @@ const shape: Thing = {
   ],
 };
 
-export const THINGS: Record<string, Thing> = { warehouse, shape };
+export const THINGS: Record<string, Thing> = { warehouse, shape, task };
