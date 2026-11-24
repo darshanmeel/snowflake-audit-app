@@ -14,7 +14,7 @@
 // theme without any new CSS). ───────────
 import React from "react";
 import { LOCALE, fmtCredits, fmtDayShort } from "../format";
-import { CHART_OTHER_COLOR, CHART_UNTAGGED_BG, CHART_UNTAGGED_LINE, ChartFrame, HatchDef, RoundRect, chartLabel, foldTopNOther, inkForFill, measureTextPx, niceTicks, paletteColor, tipText, truncateLeft, useChartWidth, useHatchId, useThemeVersion } from "./charts";
+import { CHART_OTHER_COLOR, CHART_UNTAGGED_BG, CHART_UNTAGGED_LINE, ChartFrame, HatchDef, RoundRect, chartLabel, foldTopNOther, inkForFill, measureTextPx, niceTicks, paletteColor, tipText, truncateLeft, useChartWidth, useHatchId } from "./charts";
 import type { ChartItem } from "./charts";
 import type { Row } from "../types";
 
@@ -519,7 +519,6 @@ export function Icicle({ root, width = 760, height = 280, valueFmt, note, ariaLa
   const [zoomChain, setZoomChain] = React.useState(() => [coloredRoot]);
   const hatchId = useHatchId();
   const [measureRef, W] = useChartWidth(width);
-  useThemeVersion(); // ink (inkForFill) is read at render time; re-render once after a toggle.
   // A new `root` (a filter/window change upstream) resets the zoom -- otherwise a stale zoomChain
   // could point at nodes that no longer exist in the new tree.
   React.useEffect(() => { setZoomChain([coloredRoot]); }, [coloredRoot]);

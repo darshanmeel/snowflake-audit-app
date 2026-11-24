@@ -54,10 +54,10 @@ function Main(p: ScreenProps) {
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={a.loading || locks.loading || hour.loading} h={h} rule="critical first, then warning. Hours are not added up: rows can share queries."
       facts={<>
         <Fact k={`Waited on locked tables, ${days} days`} v={a.groups ? hrs(lock) : money(null, a.why)} n={lw ? `most on ${shortName(lw.object_name)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "locks" })} />
-        <Fact k="Waited for a full warehouse" v={a.groups ? hrs(full) : money(null, a.why)} n={hg[0] && hh > 0 ? `most at ${String(hg[0].key[0]).padStart(2, "0")}:00 UTC` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hour" })} />
+        <Fact k="Waited for a free slot" v={a.groups ? hrs(full) : money(null, a.why)} n={hg[0] && hh > 0 ? `most at ${String(hg[0].key[0]).padStart(2, "0")}:00 UTC` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hour" })} />
         <Fact k="Compile: work, not in the wait" v={a.groups ? hrs(total(l, "compile")) : money(null, a.why)} n={cw ? `${hrs(numOrZero(cw.compile_hours))} of it one query pattern` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "compile" })} />
       </>}
-      title={first && all > 0 ? `${first.name} holds ${pct((100 * wait(first)) / all)} of the waiting` : "No warehouse made queries wait"} of={`Lock ${hrs(lock)}, full ${hrs(full)}, start ${hrs(start)}`}
+      title={first && all > 0 ? `${first.name} holds ${pct((100 * wait(first)) / all)} of the waiting` : "No warehouse made queries wait"} of={`Lock ${hrs(lock)}, no free slot ${hrs(full)}, start ${hrs(start)}`}
       go={<GoPart p={p} topic="compute-warehouses" part="load">By warehouse</GoPart>}
       picture={a.groups ? <WaitBars label="Waiting by warehouse" fmt={hrs} rows={l.filter((x) => wait(x) > 0).slice(0, 8).map((x) => ({ key: x.name, name: <ObjectLink kind="warehouse" name={x.name} id={x.name} goTo={p.goTo} />, lock: x.lock, full: x.full, start: x.start, compile: x.compile }))} /> : <Gone title="Waiting is not shown" why={a.why} />} />
   );
@@ -82,9 +82,9 @@ function Hour(p: ScreenProps) {
   const uniq = (l: Row[] | null) => [...new Set((l || []).map((g) => String(g.key[0])))];
   const dows = uniq(dow.groups).sort((a, b) => Number(a) - Number(b)), kinds = uniq(mix.groups);
   return (
-    <SubTab p={p} title={!wh.groups ? "Waiting by hour is not shown" : all > 0 ? `Three hours of the day (${hours.slice(0, 3).map((x) => `${x.h.padStart(2, "0")}:00`).join(", ")} UTC) hold ${pct((100 * three) / all)} of the wait for a full warehouse` : "No query waited for a full warehouse"}>
+    <SubTab p={p} title={!wh.groups ? "Waiting by hour is not shown" : all > 0 ? `Three hours of the day (${hours.slice(0, 3).map((x) => `${x.h.padStart(2, "0")}:00`).join(", ")} UTC) hold ${pct((100 * three) / all)} of the wait for a free slot` : "No query waited for a free slot"}>
       {!wh.groups ? <Gone title="Not shown" why={wh.why} /> : all > 0 && <>
-        <Section title="Waited for a full warehouse, by warehouse and hour" of="UTC; locks and compile exist per day only"><HeatGrid rows={top.map(([k]) => ({ key: k, label: nm.get(k) || k }))} cols={HOURS} value={(r, c) => at.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by warehouse and hour" /></Section>
+        <Section title="Waited for a free slot, by warehouse and hour" of="UTC; locks and compile exist per day only"><HeatGrid rows={top.map(([k]) => ({ key: k, label: nm.get(k) || k }))} cols={HOURS} value={(r, c) => at.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by warehouse and hour" /></Section>
         <Section title="By weekday"><HeatGrid rows={dows.map((d) => ({ key: d, label: DOW[Number(d) % 7] || d }))} cols={HOURS} value={(r, c) => ad.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by weekday and hour" /></Section>
       </>}
       {busy.length > 0 && <Section title="Queries by warehouse and hour" of="the busiest warehouses, UTC"><HeatGrid rows={busy.map(([k]) => ({ key: k, label: k }))} cols={HOURS} value={(r, c) => ak.get(`${r}|${c}`) ?? null} fmt={fmtInt} unit="queries" label="Queries by warehouse and hour" /></Section>}
@@ -103,7 +103,7 @@ function History(p: ScreenProps) {
   const half = Math.floor(w.length / 2), s = (l: typeof w) => l.reduce((x, y) => x + y.value!, 0);
   return (
     <SubTab p={p} title={half ? `${hrs(s(w.slice(0, half)))} waited in the first ${n1(half, "day")}, ${hrs(s(w.slice(w.length - half)))} in the last ${fmtInt(half)}` : "Too few days to compare"}>
-      {([["Waited on locked tables", "blocked_s"], ["Waited for a full warehouse", "queued_overload_s"], ["Waited for a start", "queued_provisioning_s"], ["Compile: work, not a wait", "compilation_s"]] as const).map(([t, k]) => (
+      {([["Waited on locked tables", "blocked_s"], ["Waited for a free slot", "queued_overload_s"], ["Waited for a start", "queued_provisioning_s"], ["Compile: work, not a wait", "compilation_s"]] as const).map(([t, k]) => (
         <Section key={k} title={t}><DayBars days={one((g) => hoursOf(g, k))} fmt={hrs} unit="a day" partial={dates.partialDay} label={t} height={90} /></Section>))}
     </SubTab>
   );

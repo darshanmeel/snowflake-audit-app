@@ -26,7 +26,8 @@
 --   the account has, and it is too short to say how long (history_days). use_pattern for tables:
 --   read_and_written, read_not_written, written_not_read, no_read_no_write; for other objects: used or
 --   not_used. last_write_at comes from ACCESS_HISTORY and TABLE_DML_HISTORY only. dependents = live objects
---   built on it, from OBJECT_DEPENDENCIES; NULL for procedures, tasks and pipes, which it can't tell. Sizes are not priced here:
+--   built on it, from OBJECT_DEPENDENCIES; NULL for procedures, tasks and pipes, which it can't tell. storage_gb of a
+--   table is the sum of active_gb, time_travel_gb, failsafe_gb and clone_gb (deleted here, still used by a clone). Sizes are not priced here:
 --   what an unread table costs is on sf_storage_unused_tables.
 -- healthy: status = OK; this check only shows use and never flags. Priced unused tables are in
 --   sf_storage_unused_tables, and the 90-day figure there is the one that reaches Waste & savings.
@@ -168,7 +169,9 @@ u AS (
          CAST(NULL AS TIMESTAMP_LTZ) AS last_run_at,
          NULLIF(GREATEST(COALESCE(e.last_ddl_at, '1970-01-01'::TIMESTAMP_LTZ),
                          COALESCE(x.last_ddl, '1970-01-01'::TIMESTAMP_LTZ)), '1970-01-01'::TIMESTAMP_LTZ) AS last_ddl_at,
-         COALESCE(td.dependents, 0) AS dependents, lt.total_bytes / POWER(1024, 3) AS storage_gb
+         COALESCE(td.dependents, 0) AS dependents, lt.total_bytes / POWER(1024, 3) AS storage_gb,
+         lt.active_bytes / POWER(1024, 3) AS active_gb, lt.time_travel_bytes / POWER(1024, 3) AS time_travel_gb,
+         lt.failsafe_bytes / POWER(1024, 3) AS failsafe_gb, lt.retained_for_clone_bytes / POWER(1024, 3) AS clone_gb
   FROM sf_storage_live_tables lt
   LEFT JOIN table_ev e ON e.table_id = lt.table_id
   LEFT JOIN dml d ON d.table_id = lt.table_id
@@ -181,7 +184,7 @@ u AS (
          e.last_ddl_at,
          -- a procedure has no id to join on, and the view doesn't cover tasks or pipes: unknown, not zero
          IFF(i.object_id IS NULL OR i.object_domain IN ('TASK', 'PIPE'), CAST(NULL AS NUMBER), COALESCE(dp.dependents, 0)),
-         CAST(NULL AS DOUBLE)
+         CAST(NULL AS DOUBLE), CAST(NULL AS DOUBLE), CAST(NULL AS DOUBLE), CAST(NULL AS DOUBLE), CAST(NULL AS DOUBLE)
   FROM inv i
   LEFT JOIN object_ev e ON e.object_domain = i.object_domain AND e.object_key = i.object_key
   LEFT JOIN runs r ON r.object_domain = i.object_domain AND r.object_key = i.object_key
@@ -236,7 +239,8 @@ r AS (
 totals AS (
   -- by database and schema, so the page's filters narrow the bars with the lists
   SELECT object_kind, active_band, database_name, schema_name, history_days, assessed,
-         COUNT(*) AS objects, SUM(storage_gb) AS storage_gb
+         COUNT(*) AS objects, SUM(storage_gb) AS storage_gb,
+         SUM(active_gb) AS active_gb, SUM(time_travel_gb) AS time_travel_gb, SUM(failsafe_gb) AS failsafe_gb, SUM(clone_gb) AS clone_gb
   FROM b
   GROUP BY 1, 2, 3, 4, 5, 6
 ),
@@ -245,7 +249,8 @@ scopes AS (
   SELECT IFF(GROUPING(schema_name) = 1, 'database', 'schema') AS row_level, database_name, schema_name,
          MAX(last_read_at) AS last_read_at, MAX(last_write_at) AS last_write_at, MAX(last_run_at) AS last_run_at,
          MAX(last_ddl_at) AS last_ddl_at, MAX(last_active_at) AS last_active_at, MIN(history_days) AS history_days,
-         BOOLOR_AGG(assessed) AS assessed, COUNT(*) AS objects, SUM(storage_gb) AS storage_gb
+         BOOLOR_AGG(assessed) AS assessed, COUNT(*) AS objects, SUM(storage_gb) AS storage_gb,
+         SUM(active_gb) AS active_gb, SUM(time_travel_gb) AS time_travel_gb, SUM(failsafe_gb) AS failsafe_gb, SUM(clone_gb) AS clone_gb
   FROM b
   WHERE database_name IS NOT NULL
   GROUP BY GROUPING SETS ((database_name), (database_name, schema_name))
@@ -254,7 +259,7 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, 'object' AS row_level, FA
        r.object_kind, r.object_subtype, r.database_name, r.schema_name, r.object_name, r.object_id,
        r.object_kind || ':' || r.raw_key AS object_key, r.object_fqn, r.object_owner, r.created, r.last_altered,
        r.last_read_at, r.last_write_at, r.last_run_at, r.last_ddl_at, r.last_active_at, r.days_since_active,
-       r.active_band, r.use_pattern, r.dependents, r.storage_gb,
+       r.active_band, r.use_pattern, r.dependents, r.storage_gb, r.active_gb, r.time_travel_gb, r.failsafe_gb, r.clone_gb,
        CAST(NULL AS NUMBER) AS objects, r.history_days,
        IFF(r.assessed, CAST(NULL AS VARCHAR), 'no_access_history') AS not_assessed_reason,
        IFF(r.assessed, 'OK', 'NOT_ASSESSED') AS status
@@ -268,7 +273,7 @@ SELECT 0, __ACCOUNT_ID__, 'band', TRUE, t.object_kind, CAST(NULL AS VARCHAR), t.
        CAST(NULL AS TIMESTAMP_LTZ), CAST(NULL AS TIMESTAMP_LTZ), CAST(NULL AS TIMESTAMP_LTZ),
        CAST(NULL AS TIMESTAMP_LTZ), CAST(NULL AS TIMESTAMP_LTZ), CAST(NULL AS TIMESTAMP_LTZ),
        CAST(NULL AS TIMESTAMP_LTZ), CAST(NULL AS NUMBER), t.active_band, CAST(NULL AS VARCHAR),
-       CAST(NULL AS NUMBER), t.storage_gb, t.objects, t.history_days,
+       CAST(NULL AS NUMBER), t.storage_gb, t.active_gb, t.time_travel_gb, t.failsafe_gb, t.clone_gb, t.objects, t.history_days,
        IFF(t.assessed, CAST(NULL AS VARCHAR), 'no_access_history'),
        IFF(t.assessed, 'OK', 'NOT_ASSESSED')
 FROM totals t
@@ -281,7 +286,7 @@ SELECT 0, __ACCOUNT_ID__, x.row_level, TRUE, CAST(NULL AS VARCHAR), CAST(NULL AS
        x.last_read_at, x.last_write_at, x.last_run_at, x.last_ddl_at, x.last_active_at,
        IFF(x.last_active_at IS NULL, CAST(NULL AS NUMBER),
            GREATEST(0, DATEDIFF(day, x.last_active_at, DATEADD(day, -1, __AS_OF_DATE__)))),
-       CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), CAST(NULL AS NUMBER), x.storage_gb, x.objects, x.history_days,
+       CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), CAST(NULL AS NUMBER), x.storage_gb, x.active_gb, x.time_travel_gb, x.failsafe_gb, x.clone_gb, x.objects, x.history_days,
        IFF(x.assessed, CAST(NULL AS VARCHAR), 'no_access_history'),
        IFF(x.assessed, 'OK', 'NOT_ASSESSED')
 FROM scopes x

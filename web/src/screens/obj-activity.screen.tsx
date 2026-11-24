@@ -10,6 +10,8 @@ import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, srcOf, useAgg, useSrc, windowDayList } from "./totals";
 import { B, GoPart, MainTab, Rows, Section, SubTab, checksPart, gb, idsOf, n1, pct, say, shortName, tab } from "./topic_kit";
+import { SIZE_PARTS } from "./table_size";
+import { num } from "./today_data";
 import type { Block, Col } from "./topic_kit";
 import { explorerPart } from "./obj_parts";
 import { isOn } from "./today_data";
@@ -88,14 +90,19 @@ function Main(p: ScreenProps) {
   );
 }
 const PAT: [string, string, string][] = [["read_and_written", "Read and written", "var(--d1)"], ["written_not_read", "Written, never read", "var(--accent)"], ["read_not_written", "Read, not written", "var(--d2)"], ["no_read_no_write", "Neither", "var(--d3)"]];
+/** One part of a group's size; an older export does not have it. */
+export function partOf(l: Row[] | null, k: string, col: string): string {
+  const g = (l || []).find((x) => x.key[0] === k), v = g && g.also ? num(g.also[col]) : null;
+  return v == null ? "–" : v ? gb(v) : "0";
+}
 function ReadWritten(p: ScreenProps) {
-  const c = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "use_pattern", undefined, "count"), z = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "storage_gb");
+  const c = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "use_pattern", undefined, "count"), z = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "storage_gb", SIZE_PARTS.map((x) => x.gb[0]));
   const st = useFindingData(p.findingsById[LAST] ? LAST : null, p.filters.window, p.filters.accountIds, 2000, null, false, ["use_pattern:written_not_read"]), s = srcOf(LAST, st, !!p.findingsById[LAST]);
   const of = (l: Row[] | null, k: string) => Number(((l || []).find((g) => g.key[0] === k) || { value: 0 }).value) || 0, un = of(c.groups, "written_not_read");
   return (
     <SubTab p={p} title={c.loading ? "…" : !c.groups ? "Use is not shown" : `${n1(un, "object")} ${un === 1 ? "is" : "are"} written and never read`}>
       {c.loading ? <LoadingRows rows={4} /> : !c.groups ? <Gone title="Not shown" why={c.why} /> : <>
-        <Section title="Every table and view, by how it is used" of="over all the history the export holds"><CxTable ariaLabel="Read or written" noun="groups" cols={[{ label: "Use" }, { label: "Objects", num: true }, { label: "Size", num: true }]} rows={PAT.map(([k, l]) => ({ key: k, cells: [<b key="l">{l}</b>, fmtInt(of(c.groups, k)), of(z.groups, k) ? gb(of(z.groups, k)) : "–"], onOpen: () => DrawerBus.open({ id: LAST, col: "use_pattern", val: k, label: l } as any) }))} /></Section>
+        <Section title="Every table and view, by how it is used" of="over all the history the export holds"><CxTable ariaLabel="Read or written" noun="groups" cols={[{ label: "Use" }, { label: "Objects", num: true }, { label: "Size", num: true }, ...SIZE_PARTS.map((x) => ({ label: <span title={x.help}>{x.label}</span>, num: true }))]} rows={PAT.map(([k, l]) => ({ key: k, cells: [<b key="l">{l}</b>, fmtInt(of(c.groups, k)), of(z.groups, k) ? gb(of(z.groups, k)) : "–", ...SIZE_PARTS.map((x) => partOf(z.groups, k, x.gb[0]))], onOpen: () => DrawerBus.open({ id: LAST, col: "use_pattern", val: k, label: l } as any) }))} /></Section>
         <Section title={`Written, never read: ${fmtInt(un)}`} go={<GoPart p={p} topic="obj-cleanup" part="fill">What fills them</GoPart>}><Rows p={p} s={s} n={30} noun="objects" sort="storage_gb" keyCol="object_fqn" empty="None." cols={[{ k: "object_fqn", label: "Object", link: "table", width: "minmax(220px, 2fr)" }, { k: "object_owner", label: "Owner role", link: "role" }, { k: "last_write_at", label: "Last write" }, { k: "storage_gb", label: "Size" }, { k: "dependents", label: "Built on it" }]} /></Section>
       </>}
     </SubTab>

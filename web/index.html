@@ -9,18 +9,6 @@
   <title>Crosshire</title>
   <!-- Empty but present -- without this the browser requests /favicon.ico anyway and logs a 404. -->
   <link rel="icon" href="data:,">
-
-  <!-- Theme (styles.css): light or dark before first paint, so the page never flashes. A stored
-       "theme" key wins; otherwise follow the OS. try/catch: blocked storage still renders light. -->
-  <script>
-    try {
-      var storedTheme = localStorage.getItem("theme");
-      var theme = storedTheme === "light" || storedTheme === "dark"
-        ? storedTheme
-        : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
-    } catch (e) { /* storage or matchMedia unavailable: light */ }
-  </script>
 </head>
 <body>
   <div id="root"><div class="loading-note">Loading…</div></div>

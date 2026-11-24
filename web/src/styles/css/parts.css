@@ -55,7 +55,6 @@
 .k-days-bars i.k-two, .k-cxk i.k-two { background: var(--d2); }
 .k-spark i.k-hatch, .k-days-bars i.k-hatch { background: repeating-linear-gradient(135deg, var(--d3) 0 2px, transparent 2px 5px); }
 .k-days-top { margin-bottom: 4px; }
-.k-days-ax { display: flex; justify-content: space-between; padding-top: 3px; }
 .k-waits { display: grid; grid-template-columns: 240px minmax(0, 1fr) 240px; gap: 6px 14px; align-items: center; font-size: 13px; }
 .k-wait { display: flex; align-items: center; min-height: 16px; }
 .k-wait i { display: block; height: 14px; }
@@ -115,3 +114,5 @@ table.k-pl.k-narrow td:first-child { width: 220px; color: var(--ink-2); }
   .k-tbscroll { overflow-x: auto; }
   .k-tbscroll .k-th, .k-tbscroll .k-tr > summary { min-width: 860px; }
 }
+.k-sparkdates { position: relative; margin-top: 3px; display: block; height: 16px; }
+.k-sparkdates small { position: absolute; top: 0; font: 400 12px/16px var(--fb); color: var(--ink-2); white-space: nowrap; }

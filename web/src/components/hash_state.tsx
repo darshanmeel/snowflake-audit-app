@@ -41,7 +41,16 @@ export const HashState = (function () {
     });
     write(params);
   }
-  return { get, set, setGroup };
+  // Going somewhere leaves a step behind, so the browser's Back returns to it; one step for one click,
+  // however many callers ask. The new entry is then changed in place.
+  let stepped = false;
+  function step() {
+    if (stepped) return;
+    stepped = true;
+    setTimeout(() => { stepped = false; }, 0);
+    try { window.history.pushState(null, "", window.location.href); } catch (e) { /* no history here */ }
+  }
+  return { get, set, setGroup, step };
 })();
 
 // <CopyLinkButton label /> -- copies the page's CURRENT address (location.href) to the clipboard.

@@ -10,13 +10,19 @@ const top = (vals: (number | null)[]) => Math.max(0, ...vals.map((v) => v || 0))
 export interface DayValue { day: string; value: number | null }
 
 /** Small bars in a table row, each on its own scale. */
-export function Spark({ days, fmt = fmtInt }: { days: DayValue[]; fmt?: Fmt }) {
+/** The dates under a strip of bars: every seventh day and the last. */
+export function SparkDates({ days }: { days: string[] }) {
+  if (!days.length) return null;
+  const at = days.map((_, i) => i).filter((i) => i % 7 === 0 && i <= days.length - 4).concat(days.length - 1);
+  return <span className="k-sparkdates">{at.map((i) => <small key={i} style={i === days.length - 1 ? { right: 0 } : { left: `${(100 * i) / days.length}%` }}>{fmtDayShort(days[i])}</small>)}</span>;
+}
+export function Spark({ days, fmt = fmtInt, color }: { days: DayValue[]; fmt?: Fmt; color?: string }) {
   if (!days.length) return null;
   const max = top(days.map((d) => d.value));
   return (
     <span className="k-spark" role="img" aria-label={`${days.length} days, highest ${fmt(max)}`}>
       {days.map((d) => <i key={d.day} className={d.value == null ? "k-hatch" : undefined} title={`${fmtDayShort(d.day)}: ${d.value == null ? "no data" : fmt(d.value)}`}
-        style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 6 : 0, (100 * d.value) / max)}%` }} />)}
+        style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 6 : 0, (100 * d.value) / max)}%`, background: d.value != null ? color : undefined }} />)}
     </span>
   );
 }
@@ -37,7 +43,8 @@ export function DayBars({ days, fmt = fmtInt, unit, height = 130, partial, label
           title={`${fmtDayShort(d.day)}: ${d.value == null ? "no data" : `${fmt(d.value)} ${unit}`}${d.day === partial ? ", partial" : ""}`}
           style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 1 : 0, (100 * d.value) / max)}%` }} />)}
       </div>
-      <div className="k-days-ax k-xs k-mut"><span>{fmtDayShort(days[0].day)}</span>{gaps && <span>hatched: no data</span>}<span>{fmtDayShort(days[days.length - 1].day)}</span></div>
+      <SparkDates days={days.map((d) => d.day)} />
+      {gaps && <div className="k-xs k-mut">hatched: no data</div>}
     </figure>
   );
 }
@@ -45,7 +52,7 @@ export function DayBars({ days, fmt = fmtInt, unit, height = 130, partial, label
 /** Waiting time per row: lock, full, start on one scale; compile is work and sits beside, never added. */
 export interface WaitRow { key: string; name: React.ReactNode; lock?: number | null; full?: number | null; start?: number | null; compile?: number | null }
 const WAITS: ["lock" | "full" | "start", string, string][] = [
-  ["lock", "lock", "another query had the table locked"], ["full", "full", "every slot of the warehouse was taken"], ["start", "start", "the warehouse was starting"],
+  ["lock", "lock", "another query had the table locked"], ["full", "no free slot", "every slot of the warehouse was taken"], ["start", "start", "the warehouse was starting"],
 ];
 export function WaitBars({ rows, fmt, label }: { rows: WaitRow[]; fmt: Fmt; label: string }) {
   const total = (r: WaitRow) => WAITS.reduce((a, [k]) => a + (r[k] || 0), 0);

@@ -1,5 +1,4 @@
-/* web/src/styles/css/kit.css -- the design system: tokens (light on :root, dark on
-   :root[data-theme="dark"]), then components. Every class starts with k-, and element rules apply inside
+/* web/src/styles/css/kit.css -- the design system: tokens on :root, light only, then components. Every class starts with k-, and element rules apply inside
    .k only, so nothing here reaches a page drawn before the kit. */
 :root{
  color-scheme:light;
@@ -12,20 +11,6 @@
  --h1:#EAD9BC;--h2:#D8BC8C;--h3:#B58F56;--h4:#86632F;--h5:#54391A;--h-ink:#FFFFFF;
  --crit:#9E1B1B;--crit-soft:#F6E0DC;--warn:#9A4400;--warn-soft:#FBE3C8;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#5F4B39;
  --sel:#D4A84B;--gone:#6B5A48;--warn-mark:#C86400;
-}
-@media screen{
-:root[data-theme="dark"]{
- color-scheme:dark;
- --bg:#1B130D;--sheet:#2E2118;--sheet-2:#392A1F;--hover:#3A2B1F;
- --line:#4F3D2E;--line-2:#9C8468;--ink:#F3E9D8;--ink-2:#C6B196;
- --band:#3B281B;--band-2:#523A28;--band-ink:#FFF9EC;--band-word:#DCC8AB;--band-line:#7D6148;--band-mark:#E0B65A;--band-crit:#FF9A92;--band-warn:#FFB866;
- --accent:#A3B0FF;--accent-ink:#0B1136;--accent-soft:#27305F;--focus:#A3B0FF;
- --d1:#C2A07C;--d2:#8A6C50;--d3:#58442F;
- --lock:#BB66B8;--full:#1FA283;--start:#B08A2E;--compile:#4A98D3;
- --h1:#4A3823;--h2:#6E5430;--h3:#9A7742;--h4:#C9A263;--h5:#F0DCB0;--h-ink:#1B130D;
- --crit:#FF9A92;--crit-soft:#41201D;--warn:#FFAA5C;--warn-soft:#45290F;--ok:#86D1A0;--ok-soft:#17351F;--na:#C6B196;
- --sel:#E0B65A;--gone:#A8937A;--warn-mark:#F08A2C;
-}
 }
 :root{
  --fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;

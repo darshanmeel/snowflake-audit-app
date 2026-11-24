@@ -1,9 +1,9 @@
 // web/src/screens/compute-warehouses.screen.tsx -- Compute > Warehouses: one verdict per warehouse on one spend scale, then waits, spill
 // and cache in one view, the memory, the rise, why they stay awake, the sizes and the settings, each from its own check.
-import { fmtDayShort, fmtInt } from "../format";
+import { fmtInt } from "../format";
 import { CxTable } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
-import { HeatGrid, Spark } from "../components/pics";
+import { HeatGrid, Spark, SparkDates } from "../components/pics";
 import { LoadingRows, ObjectLink } from "../components/kit";
 import { numOrZero } from "../components/hooks";
 import { Fact, Gone, money } from "./cost_kit";
@@ -82,44 +82,34 @@ function useWh(p: ScreenProps) {
   return { loading, list, idle, pressure, spend, cover, priced: !!usdBy };
 }
 
-/** The first problem of each warehouse; one segment is one warehouse, the light part ran no query. */
+/** What to do for each problem, and how urgent: money lost or a warehouse that cannot keep up, something to look at, or fine. */
+const TODO: Record<string, [string, string]> = {
+  idle: ["Stop it sooner, or find what wakes it", "var(--crit)"], memory: ["Tune the query, then one size up", "var(--warn-mark)"], full: ["More clusters, or move a job", "var(--warn-mark)"], locks: ["Find the statement that holds the table", "var(--warn-mark)"],
+  size: ["One size down", "var(--warn-mark)"], unknown: ["Let the export role see them", "var(--line-2)"], ok: ["Nothing", "var(--ok)"],
+};
+/** The problems of the warehouses, one row each: how many, how large, the worst one and what to do. A warehouse is counted once. */
 function Verdicts({ p, list, priced }: { p: ScreenProps; list: Wh[]; priced: boolean }) {
-  const groups = VERDICTS.map(([k, label]) => ({ k, label, ws: list.filter((w) => w.verdict === k) })).filter((g) => g.ws.length);
-  const total = (ws: Wh[]) => ws.reduce((a, w) => a + (w.usd ?? 0), 0), max = Math.max(1, ...groups.map((g) => total(g.ws)));
-  const problem = (k: string, ws: Wh[]): [string, Wh | null] => {
-    const top = (f: (w: Wh) => number | null) => [...ws].sort((a, b) => (f(b) ?? -1) - (f(a) ?? -1))[0] || null, s = (f: (w: Wh) => number | null) => ws.reduce((a, w) => a + (f(w) ?? 0), 0);
+  const groups = VERDICTS.map(([k, label]) => ({ k, label, ws: list.filter((w) => w.verdict === k) })).filter((g) => g.ws.length), max = Math.max(1, ...groups.map((g) => g.ws.length));
+  const sum = (ws: Wh[], f: (w: Wh) => number | null) => ws.reduce((a, w) => a + (f(w) ?? 0), 0);
+  // How large the problem is, what it ranks the warehouses by, and one warehouse's own figure.
+  const problem = (k: string, ws: Wh[]): [string, (w: Wh) => number | null, (w: Wh) => string] => {
     switch (k) {
-      case "idle": return [`${cash(s((w) => w.idle))} ran no query`, top((w) => w.idle)];
-      case "memory": return [`${gb(s((w) => w.localGb))} to local disk, ${gb(s((w) => w.spillGb))} to slow disk`, top((w) => (w.spillGb ?? 0) * 1e6 + (w.localGb ?? 0))];
-      case "full": return [`${hrs(s((w) => w.waitH))} waited for a free slot`, top((w) => w.waitH)];
-      case "locks": return [`${hrs(s((w) => w.lockH))} waited on locked tables`, top((w) => w.lockH)];
-      case "size": return [`${cash(s((w) => w.saving))} possible saving`, top((w) => w.saving)];
-      case "unknown": return ["not visible to this role", top((w) => w.usd)];
-      default: return ["", top((w) => w.usd)];
+      case "idle": return [`${cash(sum(ws, (w) => w.idle))} paid while no query ran`, (w) => w.idle, (w) => cash(w.idle ?? 0)];
+      case "memory": return [`${gb(sum(ws, (w) => w.localGb))} to local disk, ${gb(sum(ws, (w) => w.spillGb))} to slow disk`, (w) => (w.localGb ?? 0) + (w.spillGb ?? 0), (w) => gb((w.localGb ?? 0) + (w.spillGb ?? 0))];
+      case "full": return [`queries waited ${hrs(sum(ws, (w) => w.waitH))} for a free slot`, (w) => w.waitH, (w) => hrs(w.waitH ?? 0)];
+      case "locks": return [`queries waited ${hrs(sum(ws, (w) => w.lockH))} on locked tables`, (w) => w.lockH, (w) => hrs(w.lockH ?? 0)];
+      case "size": return [`${cash(sum(ws, (w) => w.saving))} possible saving`, (w) => w.saving, (w) => cash(w.saving ?? 0)];
+      case "unknown": return ["this role cannot see their settings", (w) => w.usd, (w) => (w.usd == null ? "–" : cash(w.usd))];
+      default: return ["", (w) => w.usd, (w) => (w.usd == null ? "–" : cash(w.usd))];
     }
   };
   return (
-    <div>
-      <div className="k-key k-mb"><span><i style={{ background: "var(--d1)" }} />used</span><span><i style={{ background: "var(--d2)" }} />ran no query</span><span>one segment is one warehouse</span></div>
-      <div className="k-tk-seg">
-        <span className="k-xs k-mut">First problem</span><span className="k-xs k-mut k-r">No.</span><span className="k-xs k-mut">{priced ? "Spend" : "Warehouses"}</span><span className="k-xs k-mut">The problem</span><span className="k-xs k-mut">Most of it</span>
-        {groups.map((g) => {
-          const [words, top] = problem(g.k, g.ws), t = total(g.ws);
-          return [
-            <b key={g.k}>{g.label}</b>, <b key={`${g.k}n`} className="k-num k-r">{fmtInt(g.ws.length)}</b>,
-            <span key={`${g.k}b`} className="k-tk-segbar">
-              {priced && g.ws.filter((w) => (w.usd ?? 0) > 0).flatMap((w) => {
-                const px = (v: number) => `${Math.max(0.2, (72 * v) / max)}%`, idle = Math.min(w.usd!, w.verdict === "idle" ? w.idle ?? 0 : 0), tip = `${w.name}: ${cash(w.usd!)}${idle ? `, ${cash(idle)} of it ran no query` : ""}`;
-                return [<i key={w.id} title={tip} style={{ width: px(w.usd! - idle) }} />, ...(idle ? [<i key={`${w.id}i`} className="k-light" title={tip} style={{ width: px(idle) }} />] : [])];
-              })}
-              <b className="k-num">{priced ? cash(t) : "–"}</b>
-            </span>,
-            <span key={`${g.k}p`}>{words}</span>,
-            <span key={`${g.k}m`}>{top && g.k !== "ok" ? <ObjectLink kind="warehouse" name={top.name} id={top.name} goTo={p.goTo} /> : null}</span>,
-          ];
-        })}
-      </div>
-    </div>
+    <CxTable ariaLabel="What is wrong with the warehouses" noun="problems" n={10} minWidth={980} cols={[{ label: "Problem", width: "minmax(150px, 1.1fr)" }, { label: "Warehouses", width: "minmax(150px, 1.2fr)" }, { label: "How large", width: "minmax(210px, 2fr)" }, { label: "Their spend", num: true }, { label: "The largest", width: "minmax(230px, 2fr)" }, { label: "What to do", width: "minmax(170px, 1.6fr)" }]}
+      rows={groups.map((g) => {
+        const [words, by, own] = problem(g.k, g.ws), [todo, color] = TODO[g.k], top = [...g.ws].sort((a, b) => (by(b) ?? -1) - (by(a) ?? -1)), more = top.length - 3;
+        return { key: g.k, cells: [<b key="l">{g.label}</b>, <span key="b" className="k-tk-segbar"><i style={{ width: `${(70 * g.ws.length) / max}%`, background: color }} /><b className="k-num">{fmtInt(g.ws.length)}</b></span>, words || "–",
+          priced ? cash(g.ws.reduce((a, w) => a + (w.usd ?? 0), 0)) : "–", <span key="w">{top.slice(0, 3).map((w) => <span key={w.id} style={{ display: "block" }}><ObjectLink kind="warehouse" name={w.name} id={w.name} goTo={p.goTo} /> {own(w)}</span>)}{more > 0 && <button type="button" className="k-textlink" onClick={(e) => { e.stopPropagation(); p.goTo({ tab: TOPIC, subtab: "all" }); }}>{`${fmtInt(more)} more`}</button>}</span>, todo] };
+      })} foot="Each warehouse is in one row: its most important problem. Their spend is all of it, not what you would save." />
   );
 }
 
@@ -134,16 +124,15 @@ function Main(p: ScreenProps) {
   const riser = cb.rows ? [...cb.rows].filter((r) => r.is_other !== true && r.warehouse_id != null).sort((a, b) => (usd(b, "change_usd_list") ?? 0) - (usd(a, "change_usd_list") ?? 0))[0] : null;
   const riserName = riser ? (w.list.find((x) => x.id === String(riser.warehouse_id)) || { name: String(riser.warehouse_id) }).name : null;
   const h = now == null ? missing("The cost of the warehouses", change.why || w.spend.why) : say("Warehouses cost ", B(cash(now)), svc ? changeParts(svc.cur, svc.prev) : [], ...(idle ? ["; ", B(cash(idle)), " of it ran no query"] : []), ".");
-  const top = VERDICTS.map(([k, label]) => ({ k, label, ws: w.list.filter((x) => x.verdict === k) })).find((g) => g.ws.length && g.k !== "ok");
-  const word: Record<string, string> = { idle: "run idle", memory: "spill to disk: a larger size gives more memory", full: "are full at peak", locks: "wait on locked tables", size: "have the wrong size", unknown: "have settings this role cannot see" };
+  const bad = w.list.filter((x) => x.verdict !== "ok" && x.verdict !== "unknown").length;
   return (
     <MainTab p={p} h={h} loading={loading} ids={IDS} topic={TOPIC}
       facts={<>
         <Fact k={`Change on the ${datesOf(p.meta, p.filters.window).days} days before`} v={svc ? `${svc.delta >= 0 ? "+" : "−"}${cash(Math.abs(svc.delta))}` : money(null, change.why)} n={riser && (usd(riser, "change_usd_list") ?? 0) > 0 ? `most on warehouse ${riserName}, +${cash(usd(riser, "change_usd_list")!)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "rise" })} />
-        <Fact k="Ran with no query" v={w.idle.rows ? `${fmtInt(idleW.length)} of ${fmtInt(w.list.length)}` : money(null, w.idle.why)} n={idle != null ? `warehouses; ${cash(idle)}` : "warehouses"} onClick={() => p.goTo({ tab: TOPIC, subtab: "idle" })} />
+        <Fact k="Paid while no query ran" v={w.idle.rows ? `${fmtInt(idleW.length)} of ${fmtInt(w.list.length)}` : money(null, w.idle.why)} n={idle != null ? `warehouses idle often enough to flag, ${cash(idle)}` : "warehouses"} onClick={() => p.goTo({ tab: TOPIC, subtab: "idle" })} />
         <Fact k="No limit that stops spending" v={lim.noStop.n != null ? n1(lim.noStop.n, "warehouse") : money(null, lim.noStop.usd.why)} n={lim.noStop.usd.value != null ? `${cash(lim.noStop.usd.value)} spend` : "see Settings"} onClick={() => p.goTo({ tab: TOPIC, subtab: "set" })} />
       </>}
-      title={!w.list.length ? "No warehouse to judge" : top ? `${n1(top.ws.length, "warehouse")} ${word[top.k]}` : "No warehouse has a problem the checks see"} of="Each warehouse is listed once, at its first problem in the order shown. Metered compute, cloud services apart."
+      title={!w.list.length ? "No warehouse to judge" : bad ? `${fmtInt(bad)} of ${n1(w.list.length, "warehouse")} ${bad === 1 ? "has" : "have"} a problem` : "No warehouse has a problem the checks see"} of="Metered compute, cloud services apart."
       go={<GoPart p={p} topic={TOPIC} part="all">{`All ${fmtInt(w.list.length)}, with settings`}</GoPart>}
       picture={w.list.length ? <Verdicts p={p} list={w.list} priced={w.priced} /> : <Gone title="Warehouses are not shown" why={w.idle.why} />} />
   );
@@ -155,7 +144,7 @@ function All(p: ScreenProps) {
   return (
     <SubTab p={p} title={w.loading ? "…" : `${fmtInt(w.list.length)} warehouses, ${fmtInt(w.list.filter((x) => x.verdict !== "ok" && x.verdict !== "unknown").length)} with a problem`}>
       <section className="k-sec">{w.loading ? <LoadingRows rows={6} /> : (
-        <CxTable ariaLabel="All warehouses" noun="warehouses" n={60} minWidth={1240} cols={[{ label: "Warehouse" }, { label: "First problem" }, { label: "Size" }, { label: "Spend", num: true }, { label: "Ran no query", num: true }, { label: "Idle share", num: true }, { label: "Waited, full", num: true }, { label: "Waited, locks", num: true }, { label: "Run time that spills", num: true }, { label: "To local disk", num: true }, { label: "To slow disk", num: true }, { label: "Queries", num: true }, { label: "Stops after", num: true }]}
+        <CxTable ariaLabel="All warehouses" noun="warehouses" n={60} minWidth={1240} cols={[{ label: "Warehouse" }, { label: "First problem" }, { label: "Size" }, { label: "Spend", num: true }, { label: "Ran no query", num: true }, { label: "Idle share", num: true }, { label: "Waited, no free slot", num: true }, { label: "Waited, locks", num: true }, { label: "Run time that spills", num: true }, { label: "To local disk", num: true }, { label: "To slow disk", num: true }, { label: "Queries", num: true }, { label: "Stops after", num: true }]}
           rows={w.list.map((x) => ({ key: x.id, onOpen: () => DrawerBus.open({ id: "sf_wh_idle_minutes", col: "warehouse_id", val: x.id, label: x.name } as any), cells: [
             <ObjectLink kind="warehouse" name={x.name} id={x.name} goTo={p.goTo} />, label[x.verdict], x.size || "–", x.usd == null ? "–" : cash(x.usd), x.idle == null ? "–" : cash(x.idle), x.idlePct == null ? "–" : pct(x.idlePct),
             x.waitH == null ? "–" : hrs(x.waitH), x.lockH == null ? "–" : hrs(x.lockH), x.spillPct == null ? "–" : pct(x.spillPct), x.localGb == null ? "–" : gb(x.localGb), x.spillGb == null ? "–" : gb(x.spillGb), x.queries == null ? "–" : fmtInt(x.queries), x.stopMin == null ? "–" : hrs(x.stopMin / 60)] }))} foot="Spills to disk: queries needed more memory than this size gives and wrote to disk. They are slower but do not fail. Slow disk is remote storage, the slowest. – is not recorded for that warehouse." />)}
@@ -165,8 +154,9 @@ function All(p: ScreenProps) {
 }
 
 const ALSO = ["blocked_s", "queued_overload_s", "queued_provisioning_s", "compilation_s", "bytes_spilled_local", "bytes_spilled_remote", "failed_queries"];
-const ROWS: [string, string, (v: number) => string][] = [["blocked_s", "Lock", (v) => hrs(v / 3600)], ["queued_overload_s", "Full", (v) => hrs(v / 3600)], ["queued_provisioning_s", "Start", (v) => hrs(v / 3600)], ["compilation_s", "Compile", (v) => hrs(v / 3600)],
+const ROWS: [string, string, (v: number) => string][] = [["blocked_s", "Locked table", (v) => hrs(v / 3600)], ["queued_overload_s", "No free slot", (v) => hrs(v / 3600)], ["queued_provisioning_s", "Warehouse start", (v) => hrs(v / 3600)], ["compilation_s", "Compile", (v) => hrs(v / 3600)],
   ["bytes_spilled_local", "Local disk", (v) => gb(v / 1024 ** 3)], ["bytes_spilled_remote", "Slow disk", (v) => gb(v / 1024 ** 3)], ["failed_queries", "Failed", (v) => fmtInt(v)]];
+const COLOR: Record<string, string> = { blocked_s: "var(--lock)", queued_overload_s: "var(--full)", queued_provisioning_s: "var(--start)", compilation_s: "var(--compile)", bytes_spilled_local: "var(--h4)", bytes_spilled_remote: "var(--warn-mark)", failed_queries: "var(--crit)" };
 function Load(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
   const day = useAgg("sf_qry_daily_by_warehouse", f, by, ["usage_date"], "queries", ALSO), wh = useAgg("sf_qry_daily_by_warehouse", f, by, ["warehouse_name"], "queries", ALSO);
@@ -176,9 +166,9 @@ function Load(p: ScreenProps) {
   const at = (g: Row, k: string) => (k === "queries" ? numOrZero(g.value) : numOrZero(g.also && g.also[k]));
   const days = windowDayList(p.meta, f.window, day.groups.map((g) => String(g.key[0]).slice(0, 10)));
   const byDay = new Map(day.groups.map((g) => [String(g.key[0]).slice(0, 10), g])), usdDay = new Map((money_.groups || []).map((g) => [String(g.key[0]).slice(0, 10), numOrZero(g.value) * (1 - money_.disc)]));
-  const strip = (label: string, v: (d: string) => number | null, fmt: (v: number) => string) => {
+  const strip = (label: string, v: (d: string) => number | null, fmt: (v: number) => string, color: string) => {
     const pts = days.map((d) => ({ day: d, value: v(d) }));
-    return [<b key={label}>{label}</b>, <Spark key={`${label}s`} days={pts} fmt={fmt} />, <span key={`${label}t`} className="k-num k-r">{fmt(pts.reduce((a, x) => a + (x.value || 0), 0))}</span>];
+    return [<b key={label}>{label}</b>, <Spark key={`${label}s`} days={pts} fmt={fmt} color={color} />, <span key={`${label}t`} className="k-num k-r">{fmt(pts.reduce((a, x) => a + (x.value || 0), 0))}</span>];
   };
   const wait = (g: Row) => at(g, "blocked_s") + at(g, "queued_overload_s") + at(g, "queued_provisioning_s");
   const list = [...wh.groups].sort((a, b) => wait(b) - wait(a)), tot = list.reduce((a, g) => a + wait(g), 0) / 3600, first = list[0];
@@ -188,17 +178,17 @@ function Load(p: ScreenProps) {
     <SubTab p={p} title={tot > 0 && first ? `Queries waited ${hrs(tot)}: ${hrs(wait(first) / 3600)} of it on ${first.key[0]}` : "No query waited"}>
       <Section title="The whole account, day by day" of="Each row has its own scale: compare days, not rows. Compile is work, never added to waiting.">
         <div className="k-tk-strip">
-          {money_.groups && !money_.unpriced && strip("Spend", (d) => usdDay.get(d) ?? null, cash)}
-          {strip("Queries", (d) => (byDay.has(d) ? at(byDay.get(d)!, "queries") : null), fmtInt)}
-          {ROWS.map(([k, label, fmt]) => strip(label, (d) => (byDay.has(d) ? at(byDay.get(d)!, k) : null), fmt))}
+          {money_.groups && !money_.unpriced && strip("Spend", (d) => usdDay.get(d) ?? null, cash, "var(--h3)")}
+          {strip("Queries", (d) => (byDay.has(d) ? at(byDay.get(d)!, "queries") : null), fmtInt, "var(--d1)")}
+          {ROWS.map(([k, label, fmt]) => strip(label, (d) => (byDay.has(d) ? at(byDay.get(d)!, k) : null), fmt, COLOR[k]))}
+          <span /><SparkDates days={days} /><span />
         </div>
-        <p className="k-xs k-mut k-basisfoot">{days.length ? `${fmtDayShort(days[0])} to ${fmtDayShort(days[days.length - 1])}` : ""}</p>
       </Section>
       <Section title="By warehouse, longest waits first" of="Darker is more in its own column">
         <CxTable ariaLabel="Waits, spill and failures by warehouse" noun="warehouses" n={60} minWidth={1000} cols={[{ label: "Warehouse" }, { label: "Queries", num: true }, ...ROWS.map(([, l]) => ({ label: l, num: true }))]}
           rows={list.map((g) => ({ key: String(g.key[0]), onOpen: () => DrawerBus.open({ id: "sf_qry_daily_by_warehouse", col: "warehouse_name", val: String(g.key[0]) } as any), cells: [
             <ObjectLink kind="warehouse" name={String(g.key[0])} id={String(g.key[0])} goTo={p.goTo} />, shade(g, "queries", fmtInt(at(g, "queries"))), ...ROWS.map(([k, , fmt]) => shade(g, k, fmt(at(g, k))))] }))}
-          foot="Lock: another statement holds the table. Full: no free slot. Start: the warehouse was starting. Slow disk: data that did not fit in memory or on local disk." />
+          foot="Locked table: another statement holds the table. No free slot: every slot of the warehouse was taken, so queries queued. Warehouse start: it was starting. Slow disk: data that did not fit in memory or on local disk." />
       </Section>
     </SubTab>
   );

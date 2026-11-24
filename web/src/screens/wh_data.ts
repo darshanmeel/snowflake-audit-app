@@ -4,7 +4,7 @@ import { usd } from "./topic_kit";
 import type { Row } from "../types";
 
 export type Verdict = "idle" | "memory" | "full" | "locks" | "size" | "unknown" | "ok";
-export const VERDICTS: [Verdict, string][] = [["idle", "Runs idle"], ["memory", "Spills to disk"], ["full", "Full at peak"], ["locks", "Locks"], ["size", "Wrong size"], ["unknown", "Settings unknown"], ["ok", "No problem seen"]];
+export const VERDICTS: [Verdict, string][] = [["idle", "Runs idle"], ["memory", "Spills to disk"], ["full", "No free slot at peak"], ["locks", "Locks"], ["size", "Wrong size"], ["unknown", "Settings unknown"], ["ok", "No problem seen"]];
 export interface Wh { id: string; name: string; usd: number | null; idle: number | null; idlePct: number | null; verdict: Verdict; spillGb: number | null; localGb: number | null; spillPct: number | null; waitH: number | null; lockH: number | null; saving: number | null; size: string | null; queries: number | null; stopMin: number | null; row: Row }
 const flagged = (r: Row | undefined) => !!r && (r.status === "CRITICAL" || r.status === "WARN");
 const map = (rows: Row[] | null, k = "warehouse_id") => new Map((rows || []).map((r) => [String(r[k]), r]));

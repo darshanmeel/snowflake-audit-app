@@ -261,29 +261,6 @@ export function truncateLeft(text: unknown, maxPx: number, fontPx = 12): string 
   return "…" + s.slice(lo);
 }
 
-// ─────────── useThemeVersion -- ThemeToggle (App.tsx) only flips html[data-theme] and triggers no
-// React re-render, so a chart that reads a CSS variable at render time (inkForFill, below) keeps
-// its PRE-toggle answer until something else happens to re-render it. App.tsx's applyTheme fires a
-// "themechange" DOM event on every call (direct toggle AND the matchMedia "Auto" listener); any
-// component that subscribes here re-renders once, right after, with the new theme's colours. ────
-export let _themeVersion = 0;
-export const _themeVersionListeners = new Set<(v: number) => void>();
-if (typeof window !== "undefined") {
-  window.addEventListener("themechange", () => {
-    _themeVersion += 1;
-    _themeVersionListeners.forEach((fn) => fn(_themeVersion));
-  });
-}
-export function useThemeVersion() {
-  const [v, setV] = React.useState(_themeVersion);
-  React.useEffect(() => {
-    const fn = (nv: number) => setV(nv);
-    _themeVersionListeners.add(fn);
-    return (() => _themeVersionListeners.delete(fn)) as () => void;
-  }, []);
-  return v;
-}
-
 // ─────────── the 45° "untagged/unknown" hatch (section 2: "never folded into Other"). One
 // <pattern> per mounted chart instance (ids must be unique in the document when several charts
 // share a page, e.g. gallery.html), referenced as fill={`url(#${id})`}. ───────────

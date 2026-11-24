@@ -16,7 +16,8 @@
 --   first day or no longer billed on the last, so the rows add up to the account's start and end.
 --   growth_pct is the change (NULL when it started at 0). est_storage_usd_month prices end_bytes;
 --   projected_usd_month_in_30d extends the window's daily growth for 30 more days. Dropped databases
---   still billed show dropped_at.
+--   still billed show dropped_at. failsafe_growth_bytes and table_growth_bytes split growth_bytes: the
+--   view keeps Fail-safe apart, and live data, Time Travel and clone bytes as one figure.
 -- healthy: status = OK when the database costs under min_usd a month or grew less than warn_growth_pct
 --   over the window.
 -- investigate_if: WARN when it grew warn_growth_pct or more, or grew from empty; the SQL marks it
@@ -43,7 +44,7 @@ g0 AS (
   SELECT database_id, MAX_BY(database_name, usage_date) AS database_name, MAX(deleted) AS dropped_at,
          MIN(usage_date) AS first_day, MAX(usage_date) AS last_day, COUNT(*) AS days_seen,
          MIN_BY(bytes, usage_date) AS first_bytes, MAX_BY(bytes, usage_date) AS last_bytes,
-         MAX_BY(failsafe_bytes, usage_date) AS last_failsafe_bytes, MAX(bytes) AS peak_bytes
+         MIN_BY(failsafe_bytes, usage_date) AS first_failsafe_bytes, MAX_BY(failsafe_bytes, usage_date) AS last_failsafe_bytes, MAX(bytes) AS peak_bytes
   FROM d
   GROUP BY database_id
 ),
@@ -52,6 +53,7 @@ g AS (
   SELECT g0.*, w.win_first, w.win_last,
          IFF(first_day > w.win_first, 0, first_bytes) AS start_bytes,
          IFF(last_day < w.win_last, 0, last_bytes) AS end_bytes,
+         IFF(first_day > w.win_first, 0, first_failsafe_bytes) AS start_failsafe_bytes,
          IFF(last_day < w.win_last, 0, last_failsafe_bytes) AS end_failsafe_bytes
   FROM g0 CROSS JOIN w
 ),
@@ -71,7 +73,9 @@ p AS (
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        database_name, database_id, dropped_at, first_day, last_day, days_seen,
-       start_bytes, end_bytes, end_failsafe_bytes, peak_bytes, growth_bytes,
+       start_bytes, end_bytes, start_failsafe_bytes, end_failsafe_bytes, peak_bytes, growth_bytes,
+       end_failsafe_bytes - start_failsafe_bytes AS failsafe_growth_bytes,
+       growth_bytes - (end_failsafe_bytes - start_failsafe_bytes) AS table_growth_bytes,
        ROUND(growth_pct, 1) AS growth_pct, bytes_per_day,
        end_bytes / POWER(1024, 4) AS end_tb,
        usd AS est_storage_usd_month,

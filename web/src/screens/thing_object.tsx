@@ -1,7 +1,7 @@
 // web/src/screens/thing_object.tsx -- the story of one table or other object (by its full name) and of one database: what it is, who uses it, what
 // it connects to, who may read it, what it costs and what is wrong with it.
 import { fmtDayShort, fmtInt } from "../format";
-import { Linked, Spark } from "../components/pics";
+import { Linked, Spark, SparkDates } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
 import { windowDayList } from "./totals";
 import { Section, B, cash, gb, n1, say, shortName, sumOf, usd } from "./topic_kit";
@@ -75,7 +75,7 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
     const links = (c.src.sf_lin_copied_links.rows || []).slice(0, 14).map((r) => ({ from: shortName(r.source_fqn), to: shortName(r.target_fqn), value: num(r.queries) || 1 }));
     const m = (k: string) => { const x = new Map((s.rows || []).map((r) => [String(r.usage_date).slice(0, 10), num(r[k])])); return days.map((d) => ({ day: d, value: x.has(d) ? x.get(d)! : null })); };
     const rd = sumOf(s.rows, (r) => num(r.read_queries)), wr = sumOf(s.rows, (r) => num(r.write_queries));
-    if (s.rows && s.rows.length) return { title: `Read ${fmtInt(rd ?? 0)} times, written ${fmtInt(wr ?? 0)} times`, body: <><div className="k-tk-strip"><b>Reads</b><Spark days={m("read_queries")} /><span className="k-num k-r">{fmtInt(rd ?? 0)}</span><b>Readers</b><Spark days={m("readers")} /><span /><b>Writes</b><Spark days={m("write_queries")} /><span className="k-num k-r">{fmtInt(wr ?? 0)}</span><b>Rows changed</b><Spark days={m("dml_rows")} /><span /></div>{links.length > 0 && <Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" cut={links.length === 14} />}</> };
+    if (s.rows && s.rows.length) return { title: `Read ${fmtInt(rd ?? 0)} times, written ${fmtInt(wr ?? 0)} times`, body: <><div className="k-tk-strip"><b>Reads</b><Spark days={m("read_queries")} /><span className="k-num k-r">{fmtInt(rd ?? 0)}</span><b>Readers</b><Spark days={m("readers")} /><span /><b>Writes</b><Spark days={m("write_queries")} /><span className="k-num k-r">{fmtInt(wr ?? 0)}</span><b>Rows changed</b><Spark days={m("dml_rows")} /><span /><span /><SparkDates days={days} /><span /></div>{links.length > 0 && <Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" cut={links.length === 14} />}</> };
     if (links.length) return { title: "What it is copied from and into", body: <Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" /> };
     return { title: "Its use by day is not recorded", body: s.rows ? null : <Gone title="Use by day" why={s.why} /> };
   },
@@ -111,7 +111,7 @@ export const database: Thing = {
   picture: (c) => {
     const rows = (c.src.sf_storage_monthly_by_type.rows || []).filter((r) => r.row_kind === "database").sort((a, b) => String(a.month_start).localeCompare(String(b.month_start)));
     if (rows.length < 2) return null;
-    return { title: `From ${gb((num(rows[0].total_tb) ?? 0) * 1024)} to ${gb((num(rows[rows.length - 1].total_tb) ?? 0) * 1024)} in ${fmtInt(rows.length)} months`, body: <div className="k-tk-strip"><b>Stored, a month</b><Spark days={rows.map((r) => ({ day: String(r.month_start).slice(0, 10), value: num(r.total_tb) }))} fmt={(v) => gb(v * 1024)} /><span className="k-num k-r">{gb((num(rows[rows.length - 1].total_tb) ?? 0) * 1024)}</span></div> };
+    return { title: `From ${gb((num(rows[0].total_tb) ?? 0) * 1024)} to ${gb((num(rows[rows.length - 1].total_tb) ?? 0) * 1024)} in ${fmtInt(rows.length)} months`, body: <div className="k-tk-strip"><b>Stored, a month</b><Spark days={rows.map((r) => ({ day: String(r.month_start).slice(0, 10), value: num(r.total_tb) }))} fmt={(v) => gb(v * 1024)} /><span className="k-num k-r">{gb((num(rows[rows.length - 1].total_tb) ?? 0) * 1024)}</span><span /><SparkDates days={rows.map((r) => String(r.month_start).slice(0, 10))} /><span /></div> };
   },
   back: { tab: "obj-databases", label: "Databases & schemas" },
   tabs: [

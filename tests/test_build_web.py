@@ -40,7 +40,7 @@ def test_the_build_matches_the_source():
 
 def test_index_html_keeps_the_first_paint_rules():
     html = (DIST / "index.html").read_text(encoding="utf-8")
-    assert 'localStorage.getItem("theme")' in html and "try {" in html, "the theme script runs before first paint"
+    assert "data-theme" not in html, "light only"
     assert '<meta name="author"' in html and '<meta name="copyright"' in html
     assert '<link rel="icon" href="data:,">' in html
     assert "no-store" not in html and "?v=" not in html

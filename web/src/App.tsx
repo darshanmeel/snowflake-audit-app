@@ -647,7 +647,9 @@ export function App() {
   }, [findings]);
 
   // A target names a page (tab, subtab) or a place in the menu (topic id, part key).
+  const cameFrom = React.useRef<{ tab: string; subtab: string; label: string } | null>(null);
   const goTo = React.useCallback((target: GoTo) => {
+    HashState.step();
     // Going somewhere leaves the opened check.
     DrawerBus.close();
     const p = pageForLink(target.tab || "findings", target.subtab || null, roleRef.current, findingsRef.current);
@@ -751,7 +753,11 @@ export function App() {
 
   const page = { tab: place.part.tab, subtab: place.part.subtab };
   const thing = page.tab === "profile" && target ? THINGS[target.kind] || null : null;
-  const thingPlace = thing ? placeOf({ tab: thing.back.tab, subtab: null }, role, findings || []) : null;
+  // The menu marks the area the thing belongs to; Back returns to the page it was opened from.
+  const thingPage = thing ? pageForLink(thing.back.tab, null, role, findings || []) : null;
+  const thingPlace = thingPage ? placeOf(thingPage, role, findings || []) : null;
+  if (page.tab !== "profile") cameFrom.current = { tab: place.topic.id, subtab: partKey(place.part), label: place.topic.label };
+  const thingBack = thing ? cameFrom.current || { ...thing.back, subtab: undefined } : null;
   const ownPages = ["guide", "money", "tags", "profile", "states", "findings", "findings-all", "findings-object", "findings-kinds"];
   const screen = screenOf(page);
   const Screen = screen ? (screen.parts.find((x) => x.key === page.subtab) || screen.parts[0]).View : null;
@@ -779,7 +785,7 @@ export function App() {
   } : null;
   // A thing's story page: drawn over, under the area it belongs to, with its own tabs.
   const thingOver = !over && thing && findings ? {
-    left: <button type="button" className="k-back" onClick={() => goTo({ tab: thing.back.tab })}>{`← Back to ${thing.back.label}`}</button>,
+    left: <button type="button" className="k-back" onClick={() => goTo({ tab: thingBack!.tab, subtab: thingBack!.subtab })}>{`← Back to ${thingBack!.label}`}</button>,
     acts: <><PageCopyLink className="k-btn" /><button type="button" className="k-btn" onClick={printWholePage}>Save as PDF</button></>,
     tabs: thingTabs(thing), tab: thingTab, onTab: setThingTab,
     children: <ErrorBoundary key={`${target!.kind}|${target!.id}`}><ThingPage thing={thing} id={target!.id} tab={thingTab} p={{ filters, meta, role: role || "", goTo, findings, findingsById: allFindingsIndex }} /></ErrorBoundary>,

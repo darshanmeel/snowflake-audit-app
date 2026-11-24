@@ -44,12 +44,20 @@ function setTarget(t: Target | null) {
   subs.forEach((f) => f());
 }
 
+// Back: the thing follows the hash.
+if (typeof window !== "undefined") window.addEventListener("hashchange", () => {
+  const t = readTarget();
+  if ((t && t.kind) === (cur && cur.kind) && (t && t.id) === (cur && cur.id)) return;
+  cur = t; subs.forEach((f) => f());
+});
+
 export const clearProfile = () => setTarget(null);
 
 /** Opens the profile of one object, shape or tag from anywhere in the app. Without a goTo (a rows sheet,
  * a drawer) it writes the hash, which the shell follows, and drops the open drawer from it. */
 export function openProfile(goTo: GoToFn | null | undefined, kind: ProfileKind, id: string | null | undefined) {
   if (!id) return;
+  HashState.step();
   setTarget({ kind, id: String(id) });
   if (goTo) { goTo({ tab: "profile" }); return; }
   const p = HashState.get();

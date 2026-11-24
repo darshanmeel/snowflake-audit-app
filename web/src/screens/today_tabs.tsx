@@ -66,11 +66,11 @@ export function Time(p: ScreenProps) {
   if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other warehouses`}</span>, lock: rest.reduce((a, x) => a + x.lock, 0), full: rest.reduce((a, x) => a + x.full, 0), start: rest.reduce((a, x) => a + x.start, 0), compile: rest.reduce((a, x) => a + x.compile, 0) });
   const worstLock = lk.rows && !lk.cut ? [...lk.rows].sort((a, b) => numOrZero(b.blocked_minutes) - numOrZero(a.blocked_minutes))[0] : null;
   const lockAll = lk.rows && lk.rows[0] ? num(lk.rows[0].account_blocked_minutes) : null;
-  const biggest = [["locks", w.lock], ["the full warehouse", w.full], ["the warehouse start", w.start]].sort((a: any, b: any) => b[1] - a[1])[0] as [string, number];
+  const biggest = [["locks", w.lock], ["a free slot", w.full], ["the warehouse start", w.start]].sort((a: any, b: any) => b[1] - a[1])[0] as [string, number];
   return (
     <div>
       <Band text={total > 0 ? `Queries waited ${hrs(total)}: most of it for ${biggest[0]}` : "No query waited in this period"} />
-      <Take title={`Locks ${hrs(w.lock)}, full warehouse ${hrs(w.full)}, warehouse start ${hrs(w.start)}`} of="query hours: several queries waiting at the same time count each; compile time is work, drawn apart and never added" />
+      <Take title={`Locks ${hrs(w.lock)}, no free slot ${hrs(w.full)}, warehouse start ${hrs(w.start)}`} of="query hours: several queries waiting at the same time count each; compile time is work, drawn apart and never added" />
       <WaitBars rows={rows} fmt={hrs} label="Hours queries waited, by warehouse" />
       {worstLock && w.lock > 0 && (
         <p className="k-sm">{`The longest lock wait is on ${String(worstLock.object_name)}: ${hrs(numOrZero(worstLock.blocked_minutes) / 60)}${lockAll ? `, ${Math.round((100 * numOrZero(worstLock.blocked_minutes)) / lockAll)}% of the lock wait of the account` : ""}, ${fmtInt(numOrZero(worstLock.blocked_statements))} statements. `}

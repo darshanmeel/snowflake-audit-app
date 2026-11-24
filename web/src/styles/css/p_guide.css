@@ -246,7 +246,6 @@ button.gd-nav-h:hover{ color: var(--text); background: var(--surface-2); }
 /* Troubleshooting */
 .gd-path{ display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; }
 .gd-path-start{ background: #1c1b18; color: #f4f1ea; border-radius: var(--radius-lg); padding: 22px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-:root[data-theme="dark"] .gd-path-start{ background: var(--surface-2); border: 1px solid var(--border-strong); }
 .gd-path-start .gd-eyebrow{ color: #b9b3a5; }
 .gd-path-q{ font-family: var(--f-serif); font-size: 21px; line-height: 1.2; }
 .gd-path-branches{ display: flex; flex-direction: column; gap: 12px; min-width: 0; }

@@ -30,48 +30,6 @@ function BusyBar() {
   return <div className="busy" role="status" aria-live="polite"><span className="busy-bar" /><span className="busy-text">Loading…</span></div>;
 }
 
-// ─────────── Theme: light or dark; with nothing stored it follows the OS.
-export function getStoredThemeMode() {
-  try {
-    const v = localStorage.getItem("theme");
-    return v === "light" || v === "dark" ? v : null;
-  } catch (e) {
-    return null;
-  }
-}
-const prefersDark = () => !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-export function applyTheme(mode: string | null) {
-  const dark = mode === "dark" || (mode === null && prefersDark());
-  if (dark) document.documentElement.setAttribute("data-theme", "dark");
-  else document.documentElement.removeAttribute("data-theme");
-  // Charts that read CSS variables at render time re-render on this event.
-  window.dispatchEvent(new Event("themechange"));
-}
-
-export function ThemeToggle() {
-  const [mode, setMode] = React.useState(getStoredThemeMode);
-  const [osDark, setOsDark] = React.useState(prefersDark);
-  React.useEffect(() => { applyTheme(mode); }, [mode, osDark]);
-  React.useEffect(() => {
-    const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
-    if (!mq || !mq.addEventListener) return undefined;
-    const onChange = () => setOsDark(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  const isDark = mode === "dark" || (mode === null && osDark);
-  const choose = (next: string) => {
-    try { localStorage.setItem("theme", next); } catch (e) { /* this session's state still drives it */ }
-    setMode(next);
-  };
-  return (
-    <span className="k-seg" role="group" aria-label="Theme">
-      <button type="button" aria-pressed={!isDark} onClick={() => choose("light")}>Light</button>
-      <button type="button" aria-pressed={isDark} onClick={() => choose("dark")}>Dark</button>
-    </span>
-  );
-}
-
 // ─────────── Period: one button per GET /api/meta `windows` entry. A window this database never exported is
 // disabled with the reason; a partly exported one says "partial", so "30 d" never reads as a full 30 days.
 export function PeriodControl({ windows, value, onChange }: { windows: WindowOpt[]; value: number; onChange: (days: number) => void }) {
@@ -252,7 +210,6 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
           <PeriodControl windows={windows} value={windowDays} onChange={onSetWindow} />
           {filters}
           <RolePicker role={role} onChange={onRoleChange} />
-          <ThemeToggle />
         </div>
         <nav className="k-areas" aria-label="Areas">
           {areas.map((a) => {
