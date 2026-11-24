@@ -59,7 +59,7 @@ def test_database_picker_lists_databases_with_their_schemas():
 
 def test_warehouse_filter_keeps_only_that_warehouse_and_says_so():
     everything, one = _findings(), _findings(warehouse="WH_ETL")
-    assert one[NAME_CHECK]["dim_applied"] == {"warehouse": True, "database": None, "schema": None}
+    assert one[NAME_CHECK]["dim_applied"] == {"warehouse": True, "database": None, "schema": None, "table": None}
     assert 0 < one[NAME_CHECK]["row_count"] < everything[NAME_CHECK]["row_count"]
     rows = client.get(f"/api/finding/{NAME_CHECK}", params={**W, "warehouse": "WH_ETL", "limit": 5000}).json()["rows"]
     assert rows and {r["warehouse_name"] for r in rows} == {"WH_ETL"}

@@ -533,7 +533,7 @@ def test_findings_money_and_affected_shapes(findings_by_window):
     assert money["usd"] == pytest.approx(13617.59, abs=0.01)
     assert rows[WINDOWED_CHECK]["affected"] == {"column": "warehouse_id", "columns": ["warehouse_id"], "noun": "warehouses",
                                                   "flagged": 5, "total": 12, "flagged_other": 0,
-                                                  "not_assessed": 7}
+                                                  "not_assessed": 7, "worst": {"id": None, "name": "1001", "usd": 8974.8}}
     assert rows[INVENTORY_CHECK]["money"] is None
     for r in rows.values():
         if r["money"]:
@@ -541,7 +541,7 @@ def test_findings_money_and_affected_shapes(findings_by_window):
             assert set(r["money"]) - {"overlap_usd", "overlap_tables"} == {"column", "kind", "usd", "unit", "basis", "currency", "mixed_currency", "price_basis", "usd_flagged", "unpriced_rows"}
             assert r["money"]["usd"] is not None or r["money_reason"] == "unpriced" or r["money"]["mixed_currency"]
         if r["affected"]:
-            assert set(r["affected"]) == {"column", "columns", "noun", "flagged", "total", "flagged_other", "not_assessed"}
+            assert set(r["affected"]) - {"worst", "listed_only"} == {"column", "columns", "noun", "flagged", "total", "flagged_other", "not_assessed"}
             assert 0 <= r["affected"]["flagged"] <= r["affected"]["total"], r["query_id"]
 
 
@@ -607,7 +607,7 @@ def test_finding_detail_ok_rows():
     assert all(isinstance(r["warehouse_id"], str) for r in body["rows"])
     assert body["header"]["title"] and body["header"]["actions"] and body["header"]["domain"] == "compute"
     assert body["scope"] == {"has_account_id": True, "tag": None, "owner_applied": None,
-                             "warehouse_applied": None, "database_applied": None, "schema_applied": None}
+                             "warehouse_applied": None, "database_applied": None, "schema_applied": None, "table_applied": None}
     assert body["truncated"] is False and body["window_coverage"]["partial"] is False
 
 

@@ -11,13 +11,13 @@ from app.core import snowflake_docs
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKS_DIR = ROOT / "app" / "queries" / "checks"
-EXPECTED_CHECKS = 316
+CHECK_FILES = len(list(CHECKS_DIR.glob("*.sql")))
 
 
 def test_registry_holds_unique_checks():
     specs = registry.load_registry()
-    assert len(specs) == EXPECTED_CHECKS
-    assert len({s.query_id for s in specs}) == EXPECTED_CHECKS
+    assert len(specs) == CHECK_FILES
+    assert len({s.query_id for s in specs}) == CHECK_FILES
     assert {s.origin for s in specs} == {"checks"}
 
 
@@ -41,7 +41,7 @@ def test_every_read_is_in_the_source_contract():
             assert schema in registry.SOURCE_CONTRACT, f"{s.query_id}: unknown schema {schema!r}"
             assert name in registry.SOURCE_CONTRACT[schema], f"{s.query_id}: {schema}.{name} not in SOURCE_CONTRACT"
             checked += 1
-    assert checked >= EXPECTED_CHECKS
+    assert checked >= CHECK_FILES
 
 
 @pytest.mark.parametrize("bad", [

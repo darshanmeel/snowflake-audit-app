@@ -5,7 +5,7 @@ wasted, and how warehouses, queries, tasks, loading, storage, AI and access are 
 
 For a one-page tour of why to use it and what every tab shows, open [README.html](README.html).
 
-It runs 316 SQL checks on `SNOWFLAKE.ACCOUNT_USAGE` (and `ORGANIZATION_USAGE`, where you can read
+It runs SQL checks on `SNOWFLAKE.ACCOUNT_USAGE` (and `ORGANIZATION_USAGE`, where you can read
 it) through one small warehouse. The results are saved in a local DuckDB file, and a web app on
 your own machine shows them. The audit writes nothing to Snowflake: the checks are `SELECT`, `WITH`
 and `SHOW` only. Only the export (and Refresh in the app) queries Snowflake; browsing the app does

@@ -392,7 +392,7 @@ def test_trust_center_budgets_and_auth_policies_have_their_own_grant():
 def test_first_run_passes_the_prices_to_the_export():
     args = first_run.parse_args(["--windows", "90", "--credit-price", "3.5", "--storage-price", "23"])
     cmd = first_run.export_argv(Path("out"), args)
-    assert cmd[-4:] == ["--credit-price", "3.5", "--storage-price", "23.0"]
+    assert cmd[-5:] == ["--credit-price", "3.5", "--storage-price", "23.0", "--deep"]
     assert "--credit-price" not in first_run.export_argv(Path("out"), first_run.parse_args([]))
 
 
@@ -437,13 +437,12 @@ def test_the_settings_price_keys_validate():
             config._validate_settings(bad)
 
 
-# ---- the README states the real count ---------------------------------------------------------------
+# ---- the README states no fixed count ---------------------------------------------------------------
 
 
-def test_the_readme_counts_the_checks_that_exist():
+def test_the_readme_names_what_a_run_needs():
     text = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
-    claimed = int(re.search(r"It runs (\d+) SQL checks", text).group(1))
-    assert claimed == sum(1 for s in registry.load_registry() if s.executable)
+    assert not re.search(r"It runs \d+ SQL checks", text)
     assert "[12/" in text and "openssl genrsa 2048" in text and "TRUST_CENTER_VIEWER" in text
     assert "BUDGET_VIEWER" in text and "APPLY AUTHENTICATION POLICY" in text and "Download ZIP" in text
     assert "source .venv/bin/activate" in text and r".venv\Scripts\Activate.ps1" in text

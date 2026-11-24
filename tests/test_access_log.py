@@ -80,7 +80,7 @@ def test_rollup_counts_every_kind_and_the_kind_filter_finds_procedures():
     analytics = next(r for r in db if r["k"] == "ANALYTICS_DB")
     assert analytics["procedures"] >= 1 and analytics["functions"] >= 1 and analytics["tables"] >= 1
     procs = client.get("/api/access/log/objects", params={"window": 30, "kind": "procedure"}).json()["objects"]
-    assert {o["object_fqn"] for o in procs} == {"ANALYTICS_DB.PUBLIC.LOAD_ORDERS_SP", "ANALYTICS_DB.PUBLIC.NIGHTLY_SP"}
+    assert {o["object_fqn"] for o in procs} == {"ANALYTICS_DB.PUBLIC.LOAD_ORDERS_SP", "ANALYTICS_DB.PUBLIC.NIGHTLY_SP", "ANALYTICS_DB.CORE.LOAD_ORDERS(VARCHAR)"}
     scoped = client.get("/api/access/log/objects", params={"window": 30, "prefix": "ANALYTICS_DB.MARTS"}).json()["objects"]
     assert scoped and all(o["object_fqn"].startswith("ANALYTICS_DB.MARTS.") for o in scoped)
 

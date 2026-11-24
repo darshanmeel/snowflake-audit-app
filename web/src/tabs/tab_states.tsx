@@ -8,6 +8,7 @@ import { ActionList, Basis, Btn, FromTo, Gap, LoadingBars, LoadingRows, NOT_ADDE
 import type { Action, StateTone } from "../components/kit";
 import { Find } from "../components/frame_find";
 import { ranCountsOf } from "../components/primitives";
+import { navHref } from "../components/nav_hash";
 import { coveredDays } from "../range_store";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 
@@ -117,7 +118,7 @@ export function StatesPage({ filters, meta, role, findings, goTo }: { filters: F
           <Ex kind="No earlier data" title="No earlier period in this export">The change is the first half of the period against the second.</Ex>
           <Ex kind="Cut by the export" tone="warn" title="Only part of the rows are here" acts={<Off>Load the next page</Off>}>No total comes from a cut list. Search and CSV read all rows on the server.</Ex>
         </div>
-        <div className="k-note" style={{ marginTop: 16 }}><b>Old export.</b> {meta && meta.as_of_date ? `Data ends with the export of ${String(meta.as_of_date)}.` : "Data ends with the export."} Deadlines on a page count from there. <a href="#tab=trust" onClick={(e) => { e.preventDefault(); goTo({ tab: "trust", subtab: "coverage.sources" }); }}>See every source</a></div>
+        <div className="k-note" style={{ marginTop: 16 }}><b>Old export.</b> {meta && meta.as_of_date ? `Data ends with the export of ${String(meta.as_of_date)}.` : "Data ends with the export."} Deadlines on a page count from there. <a href={navHref({ tab: "trust", subtab: "coverage.sources" })} onClick={(e) => { e.preventDefault(); goTo({ tab: "trust", subtab: "coverage.sources" }); }}>See every source</a></div>
       </Sec>
 
       <Sec title="Gaps, trust and basis">

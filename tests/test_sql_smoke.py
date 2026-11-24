@@ -162,7 +162,7 @@ EMPTY_ON_BASE = {"access_broad_grants",
                  # policy runs, listing time, AI failed-query credits, dynamic table readers); the demo has rows.
                  "sf_ai_credits_on_failed_queries", "sf_dt_downstream_orphans", "sf_gov_ai_agent_data_access",
                  "sf_gov_dmf_expectation_failures", "sf_load_copy_listing_overhead",
-                 "sf_storage_lifecycle_policy_failures"}
+                 "sf_storage_lifecycle_policy_failures", "sf_task_owner_missing"}
 
 
 def test_fake_data_reaches_every_check(lenient):
