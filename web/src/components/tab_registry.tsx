@@ -203,7 +203,7 @@ export const SERVERLESS_SUBTABS: SubtabDef[] = [
 export const QUERY_SUBTABS: SubtabDef[] = [
   {
     key: "heavy", label: "Heavy",
-    ids: ["query_top_by_cost", "sf_query_cost_by_statement_type", "sf_query_repeated_expensive", "sf_query_long_running", "sf_query_large_result_sets", "sf_perf_query_insights_by_warehouse", "sf_perf_query_insights_opportunities"],
+    ids: ["query_top_by_cost", "sf_query_cost_by_statement_type", "sf_query_repeated_expensive", "sf_query_long_running", "sf_query_large_result_sets", "sf_query_io_by_shape", "sf_perf_query_insights_by_warehouse", "sf_perf_query_insights_opportunities"],
     refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily"],
   },
   {
@@ -234,7 +234,7 @@ export const QUERY_SUBTABS: SubtabDef[] = [
   {
     key: "trend", label: "Trend",
     ids: [],
-    refIds: ["sf_qry_daily_by_warehouse"],
+    refIds: ["sf_qry_daily_by_warehouse", "sf_qry_kind_by_warehouse_hour"],
   },
 ];
 
@@ -242,8 +242,8 @@ export const QUERY_SUBTABS: SubtabDef[] = [
 export const TASK_SUBTABS: SubtabDef[] = [
   {
     key: "failures", label: "Failures",
-    ids: ["sf_task_failures", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts", "sf_task_alerts_silenced"],
-    refIds: ["sf_task_runs_daily", "sf_task_failure_attributes"],
+    ids: ["sf_task_failures", "sf_task_run_errors", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts", "sf_task_alerts_silenced"],
+    refIds: ["sf_task_runs_daily", "sf_task_failure_attributes", "sf_task_tables"],
   },
   {
     key: "cost", label: "Cost & timing",
@@ -252,7 +252,7 @@ export const TASK_SUBTABS: SubtabDef[] = [
   },
   {
     key: "hygiene", label: "Hygiene",
-    ids: ["sf_task_suspended_or_stale", "sf_task_ownership_orphans"],
+    ids: ["sf_task_suspended_or_stale", "sf_task_ownership_orphans", "sf_task_owner_missing"],
     refIds: [],
   },
   {
@@ -310,8 +310,8 @@ export const ACCESS_SUBTABS: SubtabDef[] = [
     key: "roles", label: "Roles & grants",
     ids: [
       "access_broad_grants", "sf_gov_public_role_grants", "sf_gov_role_hygiene", "sf_secx_direct_user_grants",
-      "sf_secx_grant_option", "sf_govx_schema_grant_control", "sf_gov_ownership_concentration", "sf_secx_secondary_roles_usage",
-      "sf_sec_usage_view_access", "sf_gov_unused_object_grants", "sf_acc_roles_used_both_ways", "sf_acc_redundant_role_grants",
+      "sf_secx_grant_option", "sf_acc_future_grants", "sf_govx_schema_grant_control", "sf_gov_ownership_concentration", "sf_secx_secondary_roles_usage",
+      "sf_sec_usage_view_access", "sf_gov_unused_object_grants", "sf_acc_roles_held_unused", "sf_acc_roles_used_both_ways", "sf_acc_redundant_role_grants",
       "sf_acc_readonly_roles_write",
     ],
     refIds: ["access_grants_inventory"],
@@ -339,7 +339,7 @@ export const ACCESS_SUBTABS: SubtabDef[] = [
   },
   {
     key: "explorer", label: "Explorer",
-    ids: ["sf_acc_grant_links"],
+    ids: ["sf_acc_grant_links", "sf_acc_object_grant_log"],
     refIds: [],
   },
 ];
@@ -372,7 +372,7 @@ export const PII_SUBTABS: SubtabDef[] = [
   },
   {
     key: "reads", label: "Who reads it, where it goes",
-    ids: ["sf_gov_sensitive_data_access", "sf_acc_sensitive_reach", "sf_gov_data_egress", "sf_gov_file_downloads", "sf_gov_shares_sensitive_columns", "sf_sec_data_movement_violations", "sf_gov_ai_agent_data_access"],
+    ids: ["sf_gov_sensitive_data_access", "sf_acc_sensitive_reach", "sf_gov_data_egress", "sf_gov_file_downloads", "sf_gov_shares_sensitive_columns", "sf_share_table_consumers", "sf_sec_data_movement_violations", "sf_gov_ai_agent_data_access"],
     refIds: [],
   },
   { key: "tags", label: "Tags", ids: ["sf_gov_tag_objects"], refIds: [] },
@@ -412,7 +412,7 @@ export const ACTIVITY_SUBTABS: SubtabDef[] = [
 // ─────────── Access log ─── who touched which object, user, role and Streamlit app, and when; one page with its own
 // left panel (Overview, One object, One user or role) and a UTC-offset slider.
 export const ACCESSLOG_SUBTABS: SubtabDef[] = [
-  { key: "log", label: "Access log", ids: ["sf_use_access_log", "sf_use_access_hours", "sf_use_streamlit_access", "sf_acc_streamlit_shares"], refIds: [] },
+  { key: "log", label: "Access log", ids: ["sf_use_access_log", "sf_acc_address_by_object", "sf_use_access_hours", "sf_use_streamlit_access", "sf_acc_streamlit_shares"], refIds: [] },
 ];
 
 // ─────────── Sharing & org ─── the org sub-tabs read ORGANIZATION_USAGE and hide when the role
@@ -448,7 +448,7 @@ export const SHARING_SUBTABS: SubtabDef[] = [
 export const STORAGE_SUBTABS: SubtabDef[] = [
   {
     key: "growth", label: "Growth & stages",
-    ids: ["sf_storage_growth_by_database", "sf_storage_monthly_by_type", "sf_storage_stage_bytes", "sf_storage_stale_stage_files", "sf_storage_archive_retrieval"],
+    ids: ["sf_storage_growth_by_database", "sf_storage_table_rows_monthly", "sf_storage_monthly_by_type", "sf_storage_stage_bytes", "sf_storage_stale_stage_files", "sf_storage_archive_retrieval"],
     refIds: ["table_inventory_type"],
   },
   {

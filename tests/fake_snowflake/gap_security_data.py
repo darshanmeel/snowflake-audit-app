@@ -41,8 +41,8 @@ OU = {
     "TRUST_CENTER_FINDINGS": "ORGANIZATION_NAME:s ACCOUNT_LOCATOR:s ACCOUNT_NAME:s ID:n PROVIDER_ID:s "
         "SCANNER_PACKAGE_ID:s SCANNER_ID:s SEVERITY:s STATE:s CREATED_ON:t UPDATED_ON:t",
 }
-SHOW: dict = {}
-SHOW_PRE: dict = {}
+SHOW: dict = {"future_grants": "created_on:t privilege:s grant_on:s name:s grant_to:s grantee_name:s grant_option:s"}
+SHOW_PRE: dict = {"SHOW FUTURE GRANTS": "future_grants"}
 
 _LOC = "FAKE01"
 _ORG = "FAKE_ORG"
@@ -54,6 +54,15 @@ def add(w) -> None:
         return dt.datetime.combine(w.as_of - dt.timedelta(days=back), dt.time(h))
 
     au = w.au
+
+    # Future grants: to a named role (OK), to PUBLIC for reading (WARN), to PUBLIC for writing (CRITICAL), with grant option (WARN).
+    for priv, kind, name, role, opt in (("SELECT", "TABLE", "ANALYTICS_DB.MARTS.<TABLE>", "ANALYST", "false"),
+                                        ("SELECT", "VIEW", "ANALYTICS_DB.<VIEW>", "PUBLIC", "false"),
+                                        ("INSERT", "TABLE", "RAW_DB.LANDING.<TABLE>", "PUBLIC", "false"),
+                                        ("SELECT", "TABLE", "RAW_DB.<TABLE>", "BI_ROLE", "true"),
+                                        ("OWNERSHIP", "TABLE", "PLATFORM_PROD_DB.RAW.<TABLE>", "PLATFORM_WRITE", "false")):
+        w.show("future_grants", dict(created_on=t(120), privilege=priv, grant_on=kind, name=name, grant_to="ROLE",
+                                     grantee_name=role, grant_option=opt))
 
     # 1. failover readiness. RG_MAIN (its SHOW row comes from data.py) lacks users, roles, network policies and an error
     #    integration (WARN); RG_OK is complete (OK); RG_NOTARGET has no allowed account (WARN); RG_REPL is a

@@ -14,6 +14,9 @@ import { isPassedMonitor, monitorsOf } from "./today_data";
 import { contractHeadline } from "./headline";
 import { datesOf, useContract, useLimits, useSrc } from "./totals";
 import type { ContractT } from "./totals";
+import type { Row } from "../types";
+import { tab } from "./topic_kit";
+import type { Block } from "./topic_kit";
 import type { Screen, ScreenProps } from "./registry";
 
 const CHECKS = ["sf_cost_contract_balance_burn", "sf_cost_resource_monitor_coverage", "sf_cost_resource_monitor_projection", "sf_acct_budgets", "sf_acct_parameters_posture", "sf_cost_invoice_vs_metered", "sf_cost_rate_sheet"];
@@ -91,6 +94,9 @@ function Main(p: ScreenProps) {
   );
 }
 
+const inCur = (k: string, label: string) => ({ k, label, value: (r: Row) => (r[k] == null ? null : Number(r[k])), render: (r: Row) => (r[k] == null ? "–" : `${fmtInt(Math.round(Number(r[k])))} ${r.currency || ""}`) });
+const PACE: Block[] = [{ id: "sf_cost_contract_balance_burn", noun: ["contract", "contracts"], cols: [{ k: "contract_number", label: "Contract", kind: "text" }, inCur("prepaid_balance", "Balance"), inCur("burn_7d", "A day, last 7"), inCur("burn_30d", "Last 30"), inCur("burn_90d", "Last 90"), { k: "runway_days_7d", label: "Days left at 7" }, { k: "runway_days_30d", label: "At 30" }, { k: "runway_days_90d", label: "At 90" }, { k: "days_to_contract_end", label: "Days to the end" }],
+  title: (rows) => { const r = rows[0], d = [r.runway_days_7d, r.runway_days_30d, r.runway_days_90d].filter((x) => x != null).map(Number); return d.length ? `The balance lasts ${fmtInt(Math.round(Math.min(...d)))} to ${fmtInt(Math.round(Math.max(...d)))} days, by the pace of the last 7, 30 or 90 days` : null; } }];
 function Stop(p: ScreenProps) {
   const lim = useLimits(p.filters, p.findingsById), s = useSrc("sf_cost_resource_monitor_coverage", p.filters, p.findingsById), dates = datesOf(p.meta, p.filters.window);
   if (s.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
@@ -199,6 +205,7 @@ export const screen: Screen = {
   parts: [
     { key: "main", label: "Overview", View: Main },
     { key: "stop", label: "Nothing stops it", View: Stop },
+    tab("pace", "At which pace", PACE),
     { key: "limits", label: "Limits", View: Limits },
     { key: "inv", label: "Invoice", View: Invoice },
     { key: "rates", label: "Rates", View: Rates },

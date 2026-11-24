@@ -61,6 +61,7 @@ export const user: Thing = {
       { id: "sf_query_shape_names", noun: ["pattern", "patterns"], sort: "est_usd_list", cols: [{ k: "query_parameterized_hash", label: "Query pattern", link: "query", width: "minmax(220px, 2fr)" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "runs", label: "Runs" }, { k: "est_usd_list", label: "Spend" }] },
     ] },
     { key: "reach", label: "Allowed and used", blocks: [
+      { id: "sf_acc_roles_held_unused", noun: ["role", "roles"], cols: [{ k: "role_name", label: "Role", link: "role" }, { k: "is_admin_role", label: "Admin role" }, { k: "held_since", label: "Held since" }, { k: "role_queries", label: "Queries with it" }, { k: "last_used", label: "Last used" }, WHY] },
       { id: "sf_secx_direct_user_grants", cols: [{ k: "direct_roles", label: "Roles" }, { k: "direct_role_list", label: "Which", width: "minmax(200px, 2fr)" }, { k: "personal_privileges", label: "Own rights" }, { k: "personal_owned", label: "Owns" }, WHY] },
       { id: "sf_sec_admin_role_holders", noun: ["admin role", "admin roles"], cols: [{ k: "admin_role", label: "Admin role", link: "role" }, { k: "grant_path", label: "Through" }, { k: "default_role_is_admin", label: "Works as admin by default" }, WHY] },
       { id: "sf_govx_admin_role_daily_use", noun: ["role", "roles"], sort: "queries", cols: [{ k: "role_name", label: "Role", link: "role" }, { k: "work_kind", label: "Work" }, { k: "queries", label: "Queries" }, { k: "active_days", label: "Days" }, WHY] },

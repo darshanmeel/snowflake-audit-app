@@ -364,6 +364,8 @@ _SPLIT_SHOWS = {
     "SHOW ICEBERG TABLES IN ACCOUNT": "UPPER(TO_VARCHAR(is_iceberg)) IN ('YES', 'TRUE')",
 }
 _MAX_SPLIT = 500  # more schemas than this: one SHOW ... IN ACCOUNT is cheaper
+# Snowflake has no account-wide form of this one: it runs per database, then per schema while calls are left.
+_FUTURE_GRANTS = "SHOW FUTURE GRANTS IN ACCOUNT"
 _SHOW_SPLIT: dict[str, list[str]] = {}
 
 
@@ -377,6 +379,8 @@ def split_shows(cur, shows) -> None:
     _SHOW_SPLIT.clear()
     if not hasattr(cur, "execute_async"):  # the test fake knows only SHOW ... IN ACCOUNT
         return
+    if _FUTURE_GRANTS in shows:
+        split_future_grants(cur)
     for stmt in [s for s in _SPLIT_SHOWS if s in shows]:
         try:
             rows = run_sql(cur, "SELECT DISTINCT table_catalog AS db, table_schema AS sch FROM SNOWFLAKE.ACCOUNT_USAGE.TABLES "
@@ -391,6 +395,28 @@ def split_shows(cur, shows) -> None:
         for part in _SHOW_SPLIT[stmt]:
             assert_read_only(part)
         step(f"  {stmt}: {len(rows)} schemas hold one" + ("" if rows else "; none, so nothing to list"))
+
+
+def split_future_grants(cur) -> None:
+    """One SHOW per live database, then per schema, at most _MAX_SPLIT in all."""
+    try:
+        dbs = run_sql(cur, "SELECT DISTINCT database_name AS db FROM SNOWFLAKE.ACCOUNT_USAGE.DATABASES WHERE deleted IS NULL "
+                           "AND UPPER(type) = 'STANDARD' ORDER BY 1").to_pylist()
+        schemas = run_sql(cur, "SELECT DISTINCT catalog_name AS db, schema_name AS sch FROM SNOWFLAKE.ACCOUNT_USAGE.SCHEMATA "
+                               "WHERE deleted IS NULL AND schema_name <> 'INFORMATION_SCHEMA' ORDER BY 1, 2").to_pylist()
+    except Exception as exc:  # noqa: BLE001 -- no list: the check reads as not run
+        step(f"  could not list databases for future grants ({short(exc, 80)})")
+        return
+    names = [r["db"] for r in dbs]
+    parts = [f"SHOW FUTURE GRANTS IN DATABASE {_ident(d)}" for d in names]
+    parts += [f"SHOW FUTURE GRANTS IN SCHEMA {_ident(r['db'])}.{_ident(r['sch'])}" for r in schemas if r["db"] in names]
+    if not parts:
+        return
+    if len(parts) > _MAX_SPLIT:
+        step(f"  future grants: {_MAX_SPLIT} of {len(parts)} databases and schemas are asked")
+    _SHOW_SPLIT[_FUTURE_GRANTS] = parts[:_MAX_SPLIT]
+    for part in _SHOW_SPLIT[_FUTURE_GRANTS]:
+        assert_read_only(part)
 
 
 def show_id(cur, stmt: str) -> str | list[str] | None:

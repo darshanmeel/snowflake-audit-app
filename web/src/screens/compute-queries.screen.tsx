@@ -10,7 +10,7 @@ import { openProfile } from "../components/profile";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, useAgg, useSrc, windowDayList } from "./totals";
-import { B, GoPart, MainTab, Section, SubTab, cash, checksPart, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd } from "./topic_kit";
+import { B, GoPart, MainTab, Section, SubTab, cash, checksPart, gb, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
 import { num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
@@ -38,6 +38,9 @@ const LONG: Block[] = [
     title: (rows) => `The longest run took ${hrs(num(most(rows, "max_hours").max_hours) ?? 0)}` },
   { id: "sf_query_large_result_sets", noun: ["pattern", "patterns"], sort: "result_gb", cols: [Q, W, U, { k: "client", label: "Tool" }, { k: "runs", label: "Runs" }, { k: "rows_out", label: "Rows out" }, { k: "max_rows_out", label: "Most in one run" }, { k: "result_gb", label: "Result" }, { k: "scanned_gb", label: "Read" }] },
 ];
+const IO: Block[] = [{ id: "sf_query_io_by_shape", noun: ["pattern", "patterns"], sort: "gb_read", n: 25, cols: [Q, W, { k: "user_name", label: "Who", link: "user" }, { k: "runs", label: "Runs" }, { k: "gb_read", label: "Read" }, { k: "gb_written", label: "Written" }, { k: "gb_result", label: "Result" }, { k: "rows_out", label: "Rows out" }, { k: "rows_inserted", label: "Inserted" }, { k: "rows_updated", label: "Changed" }, { k: "rows_deleted", label: "Deleted" }, { k: "gb_read_per_1k_rows", label: "GB read per 1,000 rows", kind: "int" }],
+  title: (rows, s) => { const r = totalOf(s, (x) => num(x.gb_read)), w = totalOf(s, (x) => num(x.gb_written)), f = rows.filter((x) => x.status === "WARN"); return r != null && w != null ? `The listed patterns read ${gb(r)} and wrote ${gb(w)}${f.length ? `; ${n1(f.length, "pattern")} ${f.length === 1 ? "reads" : "read"} much for few rows` : ""}` : null; },
+  pic: (rows) => <div className="k-tk-cols">{([["Most read", "gb_read"], ["Most written", "gb_written"]] as const).map(([t, k]) => { const l = [...rows].filter((r) => (num(r[k]) ?? 0) > 0).sort((a, b) => num(b[k])! - num(a[k])!).slice(0, 6); return <div key={k}><h3 className="k-tk-h3">{t}</h3><CxBars ariaLabel={t} layout="above" emptyText="None." items={l.map((r, i) => ({ key: `${r.query_parameterized_hash}${i}`, label: shapeNameOf(String(r.query_parameterized_hash), r).name, value: num(r[k])!, valueText: gb(num(r[k])!), share: `${fmtInt(num(r.rows_out) ?? 0)} rows out`, onClick: () => DrawerBus.open({ id: "sf_query_io_by_shape", col: "query_parameterized_hash", val: String(r.query_parameterized_hash) } as any) }))} /></div>; })}</div> }];
 const FAIL: Block[] = [
   { id: "sf_query_failed_by_error", noun: ["error", "errors"], sort: "failures", keyCol: "error_pattern", cols: [{ k: "error_pattern", label: "Error", width: "minmax(220px, 2fr)" }, { k: "error_code", label: "Code", kind: "text" }, { k: "failures", label: "Failures" }, { k: "days_seen", label: "On days" }, W, U, { k: "main_query_type", label: "Statement" }, { k: "last_seen", label: "Last seen" }, { k: "est_usd_list", label: "Spend of failed runs" }],
     title: (rows) => { const t = sumOf(rows, (r) => num(r.failures)), w = most(rows, "failures"); return t ? `${fmtInt(numOrZero(w.failures))} of the ${fmtInt(t)} failures are one error` : null; } },
@@ -57,7 +60,7 @@ const FLAGS: Block[] = [
   { id: "sf_perf_query_insights_by_warehouse", noun: ["warehouse", "warehouses"], sort: "est_within_usd_list", cols: [W, { k: "flagged_queries", label: "Queries" }, { k: "dominant_insight", label: "Mostly" }, { k: "flagged_share_pct", label: "Of its spend" }, { k: "est_within_usd_list", label: "Spend" }] },
   { id: "sf_use_query_profile", noun: ["table or user", "tables and users"], sort: "total_elapsed_h", keyCol: "table_fqn", cols: [{ k: "table_fqn", label: "Table", link: "table" }, { k: "user_name", label: "User", link: "user" }, { k: "queries", label: "Queries" }, { k: "avg_elapsed_s", label: "Each" }, { k: "p90_elapsed_s", label: "Slow (p90)" }, { k: "total_elapsed_h", label: "Run time" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }, { k: "gb_spilled", label: "Spilled" }] },
 ];
-const IDS = [...idsOf(ALL, REP, LONG, FAIL, KIND, WHO, FLAGS), "sf_query_shape_daily", "sf_use_top_query_shapes"];
+const IDS = [...idsOf(ALL, IO, REP, LONG, FAIL, KIND, WHO, FLAGS), "sf_query_shape_daily", "sf_use_top_query_shapes"];
 
 /** A pattern that ran on one day only: its whole spend is spent once. */
 const oneDay = (r: Row) => !!r.first_seen && String(r.first_seen).slice(0, 10) === String(r.last_seen || "").slice(0, 10);
@@ -129,7 +132,7 @@ function Tags(p: ScreenProps) {
 export const screen: Screen = {
   topic: TOPIC,
   parts: [
-    { key: "main", label: "Overview", View: Main }, tab("all", "All patterns", ALL), tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("fail", "Failures", FAIL),
+    { key: "main", label: "Overview", View: Main }, tab("all", "All patterns", ALL), tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO), tab("fail", "Failures", FAIL),
     { key: "trend", label: "Change", View: Trend }, tab("kind", "What it does", KIND), tab("who", "Who & tool", WHO), { key: "tags", label: "Tags", View: Tags }, tab("flags", "Flagged", FLAGS), checksPart(TOPIC, IDS),
   ],
   replaces: { "queries.summary": "main", "queries.heavy": "all", "queries.team": "who" },

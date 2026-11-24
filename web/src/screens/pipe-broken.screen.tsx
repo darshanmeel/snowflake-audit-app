@@ -33,6 +33,8 @@ const STREAMS: Block[] = [
   { id: "sf_stream_consumers", noun: ["stream", "streams"], cols: [{ k: "stream_fqn", label: "Stream", link: "object" }, { k: "consumer_tasks", label: "Read by tasks" }, { k: "started_consumers", label: "Running" }, { k: "suspended_consumers", label: "Switched off" }, { k: "failed_runs", label: "Failed runs" }, { k: "last_success_time", label: "Last good" }, { k: "reasons", label: "To know" }] },
 ];
 const ERRORS: Block[] = [
+  { id: "sf_task_run_errors", noun: ["task and error", "tasks and errors"], sort: "error_runs", n: 20, cols: [TASK, { k: "error_code", label: "Error", kind: "text" }, { k: "error_runs", label: "Failed runs" }, { k: "share_of_failures_pct", label: "Of its failures" }, { k: "days_seen", label: "On days" }, { k: "first_seen", label: "First" }, { k: "last_seen", label: "Last" }, { k: "still_failing", label: "Still failing" }],
+    title: (rows) => { const t = sumOf(rows, (r) => num(r.error_runs)), w = most(rows, "error_runs"); return t ? `Error ${w.error_code} of ${w.task_name} is ${fmtInt(num(w.error_runs) ?? 0)} of the ${fmtInt(t)} failed runs` : null; } },
   { id: "sf_task_failure_attributes", noun: ["shared trait", "shared traits"], sort: "pct_of_failed", keyCol: "task_full_name", cols: [TASK, { k: "attribute", label: "What they share" }, { k: "attr_value", label: "Value" }, { k: "failed_runs", label: "Failed runs" }, { k: "pct_of_failed", label: "Of failed", kind: "pct" }, { k: "pct_of_runs", label: "Of all runs", kind: "pct" }] },
   { id: "sf_query_failed_by_error", noun: ["error", "errors"], sort: "failures", keyCol: "error_pattern", cols: [{ k: "error_pattern", label: "Error", width: "minmax(220px, 2fr)" }, { k: "error_code", label: "Code", kind: "text" }, { k: "failures", label: "Failures" }, { k: "days_seen", label: "On days" }, { k: "main_user_name", label: "Who", link: "user" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "last_seen", label: "Last seen" }] },
   { id: "sf_load_copy_errors", noun: ["load", "loads"], sort: "error_rows", keyCol: "table_full_name", cols: [PIPE, TABLE, { k: "last_error_message", label: "Error", width: "minmax(220px, 2fr)" }, { k: "last_error_column", label: "Column" }, { k: "failed_files", label: "Files failed" }, { k: "partial_files", label: "In part" }, { k: "error_rows", label: "Rows missing" }, { k: "last_error_time", label: "Last seen" }] },
@@ -66,8 +68,13 @@ function useHits(p: ScreenProps): { of: (kind: string, id: string | null, row: R
   const written = new Map((objs.rows || []).filter((r) => r.main_written_object).map((r) => [String(r.query_parameterized_hash), String(r.main_written_object)]));
   const byTask = new Map<string, string>();
   (names.rows || []).forEach((r) => { const t = r.task_full_name && written.get(String(r.query_parameterized_hash)); if (t && !byTask.has(String(r.task_full_name))) byTask.set(String(r.task_full_name), t); });
+  // What a task really wrote, the most read table first; the query names stand in for an export without that check.
+  const tt = useSrc("sf_task_tables", f, by), wrote = new Map<string, Row>();
+  (tt.rows || []).filter((r) => r.link_kind === "writes").forEach((r) => { const k = String(r.task_full_name), c = wrote.get(k); if (!c || (num(r.readers) ?? 0) > (num(c.readers) ?? 0)) wrote.set(k, r); });
   const at = new Map((act.rows || []).filter((r) => r.table_fqn).map((r) => [String(r.table_fqn), r]));
-  return { loading: names.loading || objs.loading || act.loading, why: act.why, of: (kind, id, row) => {
+  return { loading: names.loading || objs.loading || act.loading || tt.loading, why: act.why, of: (kind, id, row) => {
+    const w = kind === "task" && id ? wrote.get(id) : undefined;
+    if (w) return { table: String(w.table_fqn), readers: num(w.readers), reads: num(w.read_queries) };
     const table = kind === "task" ? (id && byTask.get(id)) || null : kind === "stream" ? (row.source_fqn ? String(row.source_fqn) : null) : row.table_full_name ? String(row.table_full_name) : null;
     const a = table ? at.get(table) : undefined;
     return { table, readers: a ? num(a.readers) : null, reads: a ? num(a.read_queries) : null };

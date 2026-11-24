@@ -11,13 +11,17 @@
 -- params: :burn_days (default 30) burn days: value this check uses; :warn_runway_days (default 90)
 --   runway days: at or above this the row reads WARN; :crit_runway_days (default 30) runway days: at or
 --   above this the row reads CRITICAL; :warn_unused_pct (default 20) unused pct: at or above this the
---   row reads WARN
+--   row reads WARN; :short_days (default 7) days of the
+--   short burn rate that is shown; :mid_days (default 30) days of the middle burn rate that is shown;
+--   :long_days (default 90) days of the long burn rate that is shown
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one contract. prepaid_balance = capacity + rollover + free usage balance on the
 --   latest day; daily_burn = average daily drawdown over the last burn_days (top-ups ignored);
 --   runway_days = how long the balance lasts at that rate. projected_unused = balance left at the
---   contract end date at this rate (negative = on-demand overage before renewal).
+--   contract end date at this rate (negative = on-demand overage before renewal). burn_7d, burn_30d
+--   and burn_90d are the average daily drawdown of the last 7, 30 and 90 days, and runway_days_7d,
+--   _30d and _90d how long the balance lasts at each; they are shown, never judged.
 -- healthy: status = OK when the balance lasts until the contract ends and little is left unused.
 -- investigate_if: WARN when runway is under warn_runway_days, runs out before the contract end, or >=
 --   warn_unused_pct of today's balance would be left unused; CRITICAL when runway is under
@@ -37,7 +41,7 @@ WITH bal AS (
            + COALESCE(free_usage_balance, 0) AS prepaid_balance,
          on_demand_consumption_balance AS on_demand_balance
   FROM SNOWFLAKE.ORGANIZATION_USAGE.REMAINING_BALANCE_DAILY
-  WHERE "DATE" >= DATEADD(day, -(:burn_days + 1), __AS_OF_DATE__) AND "DATE" < __AS_OF_DATE__
+  WHERE "DATE" >= DATEADD(day, -(GREATEST(:burn_days, :long_days) + 1), __AS_OF_DATE__) AND "DATE" < __AS_OF_DATE__
 ),
 d AS (
   SELECT bal.*,
@@ -49,8 +53,16 @@ agg AS (
   SELECT contract_number, MAX(currency) AS currency, MAX(balance_date) AS latest_date,
          MAX_BY(prepaid_balance, balance_date) AS prepaid_balance,
          MAX_BY(on_demand_balance, balance_date) AS on_demand_balance,
-         SUM(IFF(drawdown > 0, drawdown, 0)) / NULLIF(COUNT(drawdown), 0) AS daily_burn,
-         SUM(IFF(drawdown < 0, -drawdown, 0)) AS top_ups
+         -- the row of the first day has no day before it, so each span counts the days it has a drawdown for
+         SUM(IFF(drawdown > 0 AND balance_date >= DATEADD(day, -:burn_days, __AS_OF_DATE__), drawdown, 0))
+           / NULLIF(COUNT_IF(drawdown IS NOT NULL AND balance_date >= DATEADD(day, -:burn_days, __AS_OF_DATE__)), 0) AS daily_burn,
+         SUM(IFF(drawdown < 0 AND balance_date >= DATEADD(day, -:burn_days, __AS_OF_DATE__), -drawdown, 0)) AS top_ups,
+         SUM(IFF(drawdown > 0 AND balance_date >= DATEADD(day, -:short_days, __AS_OF_DATE__), drawdown, 0))
+           / NULLIF(COUNT_IF(drawdown IS NOT NULL AND balance_date >= DATEADD(day, -:short_days, __AS_OF_DATE__)), 0) AS burn_7d,
+         SUM(IFF(drawdown > 0 AND balance_date >= DATEADD(day, -:mid_days, __AS_OF_DATE__), drawdown, 0))
+           / NULLIF(COUNT_IF(drawdown IS NOT NULL AND balance_date >= DATEADD(day, -:mid_days, __AS_OF_DATE__)), 0) AS burn_30d,
+         SUM(IFF(drawdown > 0 AND balance_date >= DATEADD(day, -:long_days, __AS_OF_DATE__), drawdown, 0))
+           / NULLIF(COUNT_IF(drawdown IS NOT NULL AND balance_date >= DATEADD(day, -:long_days, __AS_OF_DATE__)), 0) AS burn_90d
   FROM d
   GROUP BY contract_number
 ),
@@ -70,6 +82,10 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, TO_VARCHAR(contract_numbe
        currency, latest_date, prepaid_balance, on_demand_balance, daily_burn, top_ups,
        runway_days, DATEADD(day, FLOOR(runway_days), latest_date) AS projected_depletion_date,
        contract_end_date, days_to_contract_end, projected_unused,
+       burn_7d, burn_30d, burn_90d,
+       IFF(prepaid_balance > 0, prepaid_balance / NULLIF(burn_7d, 0), NULL) AS runway_days_7d,
+       IFF(prepaid_balance > 0, prepaid_balance / NULLIF(burn_30d, 0), NULL) AS runway_days_30d,
+       IFF(prepaid_balance > 0, prepaid_balance / NULLIF(burn_90d, 0), NULL) AS runway_days_90d,
        100 * projected_unused / NULLIF(prepaid_balance, 0) AS projected_unused_pct,
        COALESCE(prepaid_balance, 0) <= 0 AND COALESCE(contract_end_date, __AS_OF_DATE__) >= __AS_OF_DATE__ AS is_exhausted,
        CASE WHEN COALESCE(daily_burn, 0) = 0 AND NOT (COALESCE(prepaid_balance, 0) <= 0

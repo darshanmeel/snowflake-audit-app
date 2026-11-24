@@ -19,6 +19,7 @@ import type { Mark } from "./cost_days";
 import { changeHeadline } from "./headline";
 import { useAgg, useChange, useContract, useForecast, useLimits, useSpend, useSrc, datesOf } from "./totals";
 import type { ChangeT } from "./totals";
+import { Rows, Section } from "./topic_kit";
 import type { Screen, ScreenProps } from "./registry";
 
 const CHECKS = ["cost_daily_spikes", "sf_cost_anomalies_vs_spikes", "cost_period_over_period", "cost_by_hour_of_day", "sf_cost_month_end_forecast",
@@ -116,6 +117,7 @@ function Main(p: ScreenProps) {
 function Why(p: ScreenProps) {
   const change = useChange(p.filters, p.findingsById, p.meta), dates = datesOf(p.meta, p.filters.window);
   const mv = change.movers;
+  const split = useSrc("cost_chargeback_by_service", p.filters, p.findingsById);
   if (change.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
   const all = mv ? [...mv.all].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.svc.localeCompare(b.svc)) : [];
   return (
@@ -127,6 +129,9 @@ function Why(p: ScreenProps) {
           <CxTable ariaLabel="Spend per service, before and now" cols={[{ label: "Service" }, { label: "Before", num: true }, { label: "Now", num: true }, { label: "Change", num: true }]}
             rows={all.map((g) => ({ key: g.svc, onOpen: open("cost_period_over_period", "billing_origin_product", g.svc), cells: [serviceWords(g.svc), fmtMoney(g.prev, 0), fmtMoney(g.cur, 0), signed(g.delta)] }))}
             foot={<span>{`${fmtInt(all.length)} services · before ${fmtMoney(mv.prev, 0)} · now ${fmtMoney(mv.cur, 0)} · change ${signed(mv.delta)}`}</span>} />
+          {(split.rows || []).some((r) => r.change_from_use_usd_list != null) && <Section title="More use, or a dearer unit" of="use: the change in quantity at the price before; price: the rest. The two add up to the change of the service">
+            <Rows p={p} s={split} sort="change_usd_list" noun="services" keyCol="billing_origin_product" cols={[{ k: "billing_origin_product", label: "Service", value: (r) => serviceWords(String(r.billing_origin_product)), render: (r) => serviceWords(String(r.billing_origin_product)) }, { k: "change_usd_list", label: "Change" }, { k: "change_from_use_usd_list", label: "From use" }, { k: "change_from_price_usd_list", label: "From price" }, { k: "prev_usage_quantity", label: "Quantity before" }, { k: "usage_quantity", label: "Now" }, { k: "usage_unit", label: "Unit" }]} />
+          </Section>}
         </>
       )}
     </div>

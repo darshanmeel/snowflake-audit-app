@@ -1704,7 +1704,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = one service type's spend in the selected window against the equal-length window right before it, both at the effective list price. A NULL service type is a genuine unattributed-usage row, kept as its own line (service_label 'Unattributed'), never dropped. usage_quantity is the native volume in usage_unit (credits, or TB-days for storage). usd_list and prev_usd_list are the two totals; change_usd_list and change_pct compare them. price_basis discloses pricing coverage across both windows combined; not_assessed_reason explains a NOT_ASSESSED row.",
+      "read_this": "One row = one service type's spend in the selected window against the equal-length window right before it, both at the effective list price. A NULL service type is a genuine unattributed-usage row, kept as its own line (service_label 'Unattributed'), never dropped. usage_quantity is the native volume in usage_unit (credits, or TB-days for storage). usd_list and prev_usd_list are the two totals; change_from_use_usd_list is the change more (or less) use makes at the price before, change_from_price_usd_list the rest; change_usd_list and change_pct compare them. price_basis discloses pricing coverage across both windows combined; not_assessed_reason explains a NOT_ASSESSED row.",
       "healthy": "status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend (a real $0 counts) sits below :min_spend_usd, or the rise is under :min_change_share_pct of total spend in the window.",
       "investigate_if": "CRITICAL - the increase is at/above :crit_increase_pct on at least :min_spend_usd of current spend, or brand-new spend above the floor with nothing in the previous period to compare against. WARN - at/above :warn_increase_pct. NOT_ASSESSED - read not_assessed_reason: 'previous_window_not_covered' when the account's own earliest recorded usage does not reach back far enough to cover the previous window at this window length; 'current_period_unpriced' / 'previous_period_unpriced' when that side's whole spend could not be priced at all.",
       "actions": [
@@ -3108,11 +3108,26 @@
           "name": "warn_unused_pct",
           "default": 20,
           "meaning": "unused pct: at or above this the row reads WARN"
+        },
+        {
+          "name": "short_days",
+          "default": 7,
+          "meaning": "days of the short burn rate that is shown"
+        },
+        {
+          "name": "mid_days",
+          "default": 30,
+          "meaning": "days of the middle burn rate that is shown"
+        },
+        {
+          "name": "long_days",
+          "default": 90,
+          "meaning": "days of the long burn rate that is shown"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one contract. prepaid_balance = capacity + rollover + free usage balance on the latest day; daily_burn = average daily drawdown over the last burn_days (top-ups ignored); runway_days = how long the balance lasts at that rate. projected_unused = balance left at the contract end date at this rate (negative = on-demand overage before renewal).",
+      "read_this": "one row = one contract. prepaid_balance = capacity + rollover + free usage balance on the latest day; daily_burn = average daily drawdown over the last burn_days (top-ups ignored); runway_days = how long the balance lasts at that rate. projected_unused = balance left at the contract end date at this rate (negative = on-demand overage before renewal). burn_7d, burn_30d and burn_90d are the average daily drawdown of the last 7, 30 and 90 days, and runway_days_7d, _30d and _90d how long the balance lasts at each; they are shown, never judged.",
       "healthy": "status = OK when the balance lasts until the contract ends and little is left unused.",
       "investigate_if": "WARN when runway is under warn_runway_days, runs out before the contract end, or >= warn_unused_pct of today's balance would be left unused; CRITICAL when runway is under crit_runway_days, or when the prepaid balance is already used up inside the contract term (is_exhausted: usage now bills as on-demand overage).",
       "actions": [
@@ -3829,7 +3844,7 @@
     },
     {
       "query_id": "sf_cost_resource_monitor_coverage",
-      "title": "Warehouse spend without a resource monitor cap",
+      "title": "Warehouses nothing stops, and warehouses near or over their limit",
       "domain": "cost",
       "tier": "standard",
       "runnable": true,
@@ -3878,7 +3893,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse. monitor_name is the monitor that caps it: its own, else the account-level monitor (monitor_level). has_suspend = the monitor suspends the warehouse at some quota %, not only notifies. used_pct = the monitor's used credits / quota in its current cycle. uncapped_share_pct = the share of all warehouse credits in the window on warehouses no monitor suspends (the same on every row).",
+      "read_this": "one row = one warehouse. monitor_name is the monitor that caps it: its own, else the account-level monitor (monitor_level). has_suspend = the monitor suspends the warehouse at some quota %, not only notifies. used_pct = the monitor's used credits / quota in its current cycle. uncapped_share_pct = the share of all warehouse credits in the window on warehouses no monitor suspends (the same on every row). problem says which of the two a flagged row is: no_limit (no monitor suspends it) or limit_used (its monitor is near or over its quota). Only no_limit rows are spend nothing stops; the two are never counted together.",
       "healthy": "status = OK when every warehouse that spends is under a monitor that suspends it, and no monitor is near its quota.",
       "investigate_if": "WARN when a warehouse spending >= min_spend_credits in the window has only a notify-only monitor, or its monitor is >= warn_used_pct used; CRITICAL when it has no monitor at all, or its monitor is >= crit_used_pct used (it is or will be suspended), or it is uncapped while uncapped_share_pct >= crit_uncapped_share_pct (most of the spend has no cap).",
       "actions": [
@@ -5365,6 +5380,50 @@
       "sql_url": "app/queries/checks/access_views_inventory.sql"
     },
     {
+      "query_id": "sf_acc_address_by_object",
+      "title": "From how many addresses each object was used (hashed)",
+      "domain": "governance_access",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "objects",
+        "columns": [
+          "object_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.SESSIONS",
+        "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one user on one object from one address. address_hash is a salted hash: it says the same address or another one inside this export, and can never be turned back into an address.",
+      "healthy": "n/a - inventory",
+      "investigate_if": "n/a - inventory, read it beside the new sign-in addresses",
+      "actions": [],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_acc_address_by_object.sql"
+    },
+    {
       "query_id": "sf_acc_disabled_users_roles",
       "title": "Disabled users that still hold roles",
       "domain": "governance_access",
@@ -5394,6 +5453,47 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_acc_disabled_users_roles.sql"
+    },
+    {
+      "query_id": "sf_acc_future_grants",
+      "title": "Future grants: rights every new object gets by itself",
+      "domain": "governance_access",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": false,
+      "pre": [
+        "SHOW FUTURE GRANTS IN ACCOUNT"
+      ],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "future grants",
+        "columns": [
+          "future_objects",
+          "privilege",
+          "role_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SHOW FUTURE GRANTS"
+      ],
+      "requires": "MANAGE GRANTS, or ownership of the databases and schemas (SHOW lists only what the role may see)",
+      "params": [],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one right that every new object of a kind in a database or schema gets by itself. Revoking a right on today's objects does not stop it on new ones.",
+      "healthy": "status = OK: the right does not go to PUBLIC and may not be passed on.",
+      "investigate_if": "WARN when PUBLIC gets it or it may be passed on; CRITICAL when PUBLIC gets more than reading.",
+      "actions": [
+        "REVOKE ... ON FUTURE <kind> IN SCHEMA ... FROM ROLE ... (config)",
+        "give it to a named role instead (config)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_acc_future_grants.sql"
     },
     {
       "query_id": "sf_acc_grant_links",
@@ -5436,6 +5536,46 @@
       "actions": [],
       "next": [],
       "sql_url": "app/queries/checks/sf_acc_grant_links.sql"
+    },
+    {
+      "query_id": "sf_acc_object_grant_log",
+      "title": "Grants and revokes on each object, with the date and the role that gave them",
+      "domain": "governance_access",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "objects",
+        "columns": [
+          "object_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_ROLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one right given to or taken from one role on one object, with its last date. granted_by_role is the role Snowflake records, which is not always the person who ran the statement.",
+      "healthy": "status = OK: the right did not go to PUBLIC and may not be passed on.",
+      "investigate_if": "WARN when the right went to PUBLIC or may be passed on (grant option); CRITICAL when PUBLIC got the right to change data.",
+      "actions": [
+        "ask the owner of the object whether the right is needed (free)",
+        "REVOKE it from PUBLIC or without its grant option (config)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_acc_object_grant_log.sql"
     },
     {
       "query_id": "sf_acc_readonly_roles_write",
@@ -5508,6 +5648,49 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_acc_redundant_role_grants.sql"
+    },
+    {
+      "query_id": "sf_acc_roles_held_unused",
+      "title": "Roles a user holds and did not use",
+      "domain": "governance_access",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "users and roles",
+        "columns": [
+          "user_name",
+          "role_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_USERS",
+        "SNOWFLAKE.ACCOUNT_USAGE.USERS",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one role granted directly to one user. role_queries = the queries the user ran with that role as the main role; user_queries = all their queries. held_since = when it was given.",
+      "healthy": "status = OK when the role was used, or the user ran nothing at all (see the idle users check).",
+      "investigate_if": "WARN when the user worked and never with this role, or is disabled and still holds it; CRITICAL when the unused role is an admin role.",
+      "actions": [
+        "ask the user whether the role is needed (free)",
+        "REVOKE ROLE ... FROM USER ... (config)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_acc_roles_held_unused.sql"
     },
     {
       "query_id": "sf_acc_roles_used_both_ways",
@@ -9715,6 +9898,51 @@
       "sql_url": "app/queries/checks/sf_share_inbound_databases.sql"
     },
     {
+      "query_id": "sf_share_table_consumers",
+      "title": "Which table or view goes to which outside account",
+      "domain": "governance_access",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES",
+        "SNOWFLAKE.ACCOUNT_USAGE.SHARES",
+        "SNOWFLAKE.DATA_SHARING_USAGE.LISTING_ACCESS_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one table or view in one outbound share, with the accounts that get the share. listing_queries and last_listing_access are of the whole share, and only when it is a listing: Snowflake does not record reads of a direct share.",
+      "healthy": "status = OK when the share has a consumer.",
+      "investigate_if": "WARN when a share carries the object and no account gets it: an open door nobody uses.",
+      "actions": [
+        "ask the share owner whether the object still has to be in the share (free)",
+        "REVOKE SELECT ON ... FROM SHARE ... (config)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_share_table_consumers.sql"
+    },
+    {
       "query_id": "sf_use_access_hours",
       "title": "When people use each table, view and stage, hour by hour, and what falls outside business hours",
       "domain": "governance_access",
@@ -11917,6 +12145,46 @@
       "sql_url": "app/queries/checks/sf_task_noop_runs.sql"
     },
     {
+      "query_id": "sf_task_owner_missing",
+      "title": "Tasks whose owner role is missing or not recorded, by name",
+      "domain": "jobs_pipelines",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": false,
+      "pre": [
+        "SHOW TASKS IN ACCOUNT"
+      ],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tasks",
+        "columns": [
+          "task_full_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SHOW TASKS IN ACCOUNT",
+        "SNOWFLAKE.ACCOUNT_USAGE.ROLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one task whose owner role was dropped or is not recorded. sf_task_ownership_orphans gives the count.",
+      "healthy": "no row: every task the role sees is owned by a live role.",
+      "investigate_if": "WARN when the task is started: nobody holds the role that runs it. A suspended task reads OK.",
+      "actions": [
+        "GRANT OWNERSHIP ON TASK ... TO ROLE <a live role> (free)",
+        "DROP TASK the ones nobody needs (free)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_task_owner_missing.sql"
+    },
+    {
       "query_id": "sf_task_ownership_orphans",
       "title": "Tasks whose owner role no longer exists",
       "domain": "jobs_pipelines",
@@ -11959,6 +12227,58 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_task_ownership_orphans.sql"
+    },
+    {
+      "query_id": "sf_task_run_errors",
+      "title": "Error codes of failed task runs, counted per task",
+      "domain": "jobs_pipelines",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "tasks and errors",
+        "columns": [
+          "task_full_name",
+          "error_code"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "warn_runs",
+          "default": 3,
+          "meaning": "failed runs with one error code that flag WARN"
+        },
+        {
+          "name": "crit_runs",
+          "default": 3,
+          "meaning": "failed runs with one error code, still the latest result of the task, that flag CRITICAL"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one error code of one task. error_runs = failed runs with that code; share_of_failures_pct = its part of the failed runs of the task; still_failing = its last failure came after the last good run.",
+      "healthy": "status = OK when the error came only a few times and the task has run well since.",
+      "investigate_if": "WARN when the error is still the latest result, or at least warn_runs runs had it; CRITICAL when it is the latest result and at least crit_runs runs had it.",
+      "actions": [
+        "look up the code and fix the cause with the most runs first (free)",
+        "set ERROR_INTEGRATION on the root task (config)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_task_run_errors.sql"
     },
     {
       "query_id": "sf_task_run_times",
@@ -12292,6 +12612,50 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_task_suspended_or_stale.sql"
+    },
+    {
+      "query_id": "sf_task_tables",
+      "title": "Which tables each task writes and reads, and who reads what it writes",
+      "domain": "jobs_pipelines",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tasks",
+        "columns": [
+          "task_full_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS",
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.USERS"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one table one task writes or reads (link_kind). runs = the task runs that touched it. readers, people_readers and read_queries count who read a written table in the window, without SYSTEM.",
+      "healthy": "n/a - inventory",
+      "investigate_if": "n/a - inventory, read it beside the tasks that fail",
+      "actions": [],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_task_tables.sql"
     },
     {
       "query_id": "sf_task_warehouse_vs_serverless",
@@ -13431,6 +13795,43 @@
       "sql_url": "app/queries/checks/sf_qry_daily_by_warehouse.sql"
     },
     {
+      "query_id": "sf_qry_kind_by_warehouse_hour",
+      "title": "What each warehouse runs at each hour of the day: reads, writes, DDL",
+      "domain": "performance",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "warehouses",
+        "columns": [
+          "warehouse_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one kind of statement on one warehouse at one hour of the day (UTC), over the whole window. active_days = days with at least one.",
+      "healthy": "n/a - inventory",
+      "investigate_if": "n/a - inventory",
+      "actions": [],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_qry_kind_by_warehouse_hour.sql"
+    },
+    {
       "query_id": "sf_query_blocked_lock_waits",
       "title": "Statements blocked waiting on table locks",
       "domain": "performance",
@@ -13792,6 +14193,62 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_query_full_scans.sql"
+    },
+    {
+      "query_id": "sf_query_io_by_shape",
+      "title": "What each query pattern reads, writes and returns",
+      "domain": "performance",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "query shapes",
+        "columns": [
+          "query_parameterized_hash"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "top_shapes",
+          "default": 2000,
+          "meaning": "patterns that are listed, the most bytes read and written first"
+        },
+        {
+          "name": "warn_gb_read",
+          "default": 500,
+          "meaning": "GB read in the window, least a pattern needs before it can flag"
+        },
+        {
+          "name": "warn_gb_per_1k_rows",
+          "default": 10,
+          "meaning": "GB read per 1,000 rows written or returned, at or above this the row reads WARN"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one query pattern on one warehouse. gb_read = bytes scanned; gb_written = bytes written to tables; gb_result = bytes of the result; rows_out = rows written to tables or files, or returned when it writes none; gb_read_per_1k_rows = GB read for each 1,000 of them, so a high value reads much for little.",
+      "healthy": "status = OK when the pattern reads little, or a lot for what it gives.",
+      "investigate_if": "WARN when a pattern reads at least warn_gb_read in the window and at least warn_gb_per_1k_rows for every 1,000 rows it gives. A pattern that gives one row (a total) can flag.",
+      "actions": [
+        "open the pattern and filter on the column the table is ordered by (free)",
+        "keep the answer of a total that is asked often in a summary table (config)",
+        "read only new days in a load (config)."
+      ],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_query_io_by_shape.sql"
     },
     {
       "query_id": "sf_query_large_result_sets",
@@ -17376,6 +17833,43 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_storage_table_compute_cost.sql"
+    },
+    {
+      "query_id": "sf_storage_table_rows_monthly",
+      "title": "Rows added and removed per table and month",
+      "domain": "storage",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": false,
+      "pre": [],
+      "empty_if": [],
+      "money": null,
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "top_tables",
+          "default": 500,
+          "meaning": "tables with the largest net change of rows that are listed"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one table in one month: rows added, removed and changed by statements, and their difference. It stands for growth: Snowflake keeps no size per table over time.",
+      "healthy": "n/a - inventory",
+      "investigate_if": "n/a - inventory",
+      "actions": [],
+      "next": [],
+      "sql_url": "app/queries/checks/sf_storage_table_rows_monthly.sql"
     },
     {
       "query_id": "sf_storage_time_travel_heavy",

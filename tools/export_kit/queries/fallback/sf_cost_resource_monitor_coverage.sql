@@ -77,6 +77,9 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_name
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        CASE WHEN NOT in_show THEN 'not_in_show_warehouses'
             WHEN monitor_name IS NOT NULL AND NOT monitor_seen THEN 'monitor_not_visible' END AS not_assessed_reason,
+       CASE WHEN NOT in_show OR (monitor_name IS NOT NULL AND NOT monitor_seen) THEN NULL
+            WHEN credits >= :min_spend_credits AND NOT COALESCE(has_suspend, FALSE) THEN 'no_limit'
+            WHEN used_pct >= :warn_used_pct THEN 'limit_used' END AS problem,
        CASE
          WHEN NOT in_show OR (monitor_name IS NOT NULL AND NOT monitor_seen) THEN 'NOT_ASSESSED'
          WHEN used_pct >= :crit_used_pct THEN 'CRITICAL'

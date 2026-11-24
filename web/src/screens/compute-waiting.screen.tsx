@@ -25,7 +25,7 @@ const COMPILE: Block[] = [
     title: (rows) => { const w = [...rows].sort((a, b) => numOrZero(b.compile_hours) - numOrZero(a.compile_hours))[0]; return numOrZero(w.compile_hours) > 0 ? `One query pattern spends ${hrs(numOrZero(w.compile_hours))} on planning before it runs` : null; } },
   { id: "sf_perf_high_frequency_tail_latency", noun: ["pattern", "patterns"], sort: "calls", cols: [Q, { k: "warehouse", label: "Warehouse" }, { k: "calls", label: "Calls" }, { k: "avg_elapsed_ms", label: "Typical" }, { k: "p99_elapsed_ms", label: "Slowest 1%" }, { k: "queued_pct", label: "Queued" }, { k: "error_count", label: "Errors" }] },
 ];
-const IDS = [...idsOf(LOCKS, COMPILE), "query_queuing_waits", "query_workload_mix_hours", "sf_qry_daily_by_warehouse", "query_warehouse_pressure"];
+const IDS = [...idsOf(LOCKS, COMPILE), "query_queuing_waits", "query_workload_mix_hours", "sf_qry_kind_by_warehouse_hour", "sf_qry_daily_by_warehouse", "query_warehouse_pressure"];
 const ALSO = ["queued_overload_s", "queued_provisioning_s", "compilation_s"];
 const hoursOf = (g: Row, k: string) => numOrZero(k === "blocked_s" ? g.value : g.also && g.also[k]) / 3600;
 interface WT { name: string; lock: number; full: number; start: number; compile: number }
@@ -68,7 +68,7 @@ const HOURS = Array.from({ length: 24 }, (_, i) => ({ key: String(i), label: Str
 const cells = (groups: Row[] | null, div = 1) => new Map((groups || []).map((g) => [`${g.key[0]}|${g.key[1]}`, numOrZero(g.value) / div]));
 function Hour(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
-  const wh = useAgg("query_queuing_waits", f, by, ["warehouse_id", "hour_of_day"], "waiting_at_capacity_ms_sum"), dow = useAgg("query_queuing_waits", f, by, ["day_of_week", "hour_of_day"], "waiting_at_capacity_ms_sum"), mix = useAgg("query_workload_mix_hours", f, by, ["statement_kind", "hour_of_day"], "query_count");
+  const wh = useAgg("query_queuing_waits", f, by, ["warehouse_id", "hour_of_day"], "waiting_at_capacity_ms_sum"), dow = useAgg("query_queuing_waits", f, by, ["day_of_week", "hour_of_day"], "waiting_at_capacity_ms_sum"), mix = useAgg("query_workload_mix_hours", f, by, ["statement_kind", "hour_of_day"], "query_count"), kw = useAgg("sf_qry_kind_by_warehouse_hour", f, by, ["warehouse_name", "hour_of_day"], "queries");
   const names = useSrc("sf_wh_config_current", f, by), nm = new Map((names.rows || []).map((r) => [String(r.warehouse_id), String(r.warehouse_name)]));
   if (wh.loading || dow.loading) return <SubTab p={p} title="…"><LoadingRows rows={6} /></SubTab>;
   const at = cells(wh.groups, 3.6e6), ad = cells(dow.groups, 3.6e6), am = cells(mix.groups);
@@ -76,6 +76,9 @@ function Hour(p: ScreenProps) {
   (wh.groups || []).forEach((g) => tot.set(String(g.key[0]), (tot.get(String(g.key[0])) || 0) + numOrZero(g.value) / 3.6e6));
   const top = [...tot].filter(([, v]) => v > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 12), all = [...tot.values()].reduce((a, b) => a + b, 0);
   const hours = HOURS.map((x) => ({ h: x.key, v: [...at].filter(([k]) => k.endsWith(`|${x.key}`)).reduce((a, [, v]) => a + v, 0) })).sort((a, b) => b.v - a.v), three = hours.slice(0, 3).reduce((a, x) => a + x.v, 0);
+  const kt = new Map<string, number>(), ak = cells(kw.groups);
+  (kw.groups || []).forEach((g) => kt.set(String(g.key[0]), (kt.get(String(g.key[0])) || 0) + numOrZero(g.value)));
+  const busy = [...kt].sort((a, b) => b[1] - a[1]).slice(0, 12);
   const uniq = (l: Row[] | null) => [...new Set((l || []).map((g) => String(g.key[0])))];
   const dows = uniq(dow.groups).sort((a, b) => Number(a) - Number(b)), kinds = uniq(mix.groups);
   return (
@@ -84,6 +87,7 @@ function Hour(p: ScreenProps) {
         <Section title="Waited for a full warehouse, by warehouse and hour" of="UTC; locks and compile exist per day only"><HeatGrid rows={top.map(([k]) => ({ key: k, label: nm.get(k) || k }))} cols={HOURS} value={(r, c) => at.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by warehouse and hour" /></Section>
         <Section title="By weekday"><HeatGrid rows={dows.map((d) => ({ key: d, label: DOW[Number(d) % 7] || d }))} cols={HOURS} value={(r, c) => ad.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by weekday and hour" /></Section>
       </>}
+      {busy.length > 0 && <Section title="Queries by warehouse and hour" of="the busiest warehouses, UTC"><HeatGrid rows={busy.map(([k]) => ({ key: k, label: k }))} cols={HOURS} value={(r, c) => ak.get(`${r}|${c}`) ?? null} fmt={fmtInt} unit="queries" label="Queries by warehouse and hour" /></Section>}
       {kinds.length > 0 && <Section title="What runs at which hour" of="queries in the period, UTC"><HeatGrid rows={kinds.map((k) => ({ key: k, label: k }))} cols={HOURS} value={(r, c) => am.get(`${r}|${c}`) ?? null} fmt={fmtInt} unit="queries" label="Queries by kind and hour" /></Section>}
     </SubTab>
   );

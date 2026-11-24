@@ -38,6 +38,7 @@ const ALL: Block[] = [
 const SET: Block[] = [
   { id: "sf_task_suspended_or_stale", noun: ["task", "tasks"], cols: [TASK, { k: "state", label: "State" }, { k: "schedule", label: "Schedule" }, { k: "compute", label: "Runs on" }, { k: "predecessors", label: "Runs after" }, { k: "is_root", label: "Root" }, { k: "owner", label: "Owner", link: "role" }, { k: "created_on", label: "Made" }], title: (rows) => `${n1(rows.length, "task")}, with schedule and owner` },
   { id: "sf_task_silent_failures", noun: ["task", "tasks"], cols: [TASK, { k: "task_schedule", label: "Schedule" }, { k: "has_error_integration", label: "Sends alerts" }, { k: "has_finalizer", label: "Has a finalizer" }, { k: "overlap_policy", label: "May overlap" }, { k: "execute_as_user_name", label: "Runs as", link: "user" }, { k: "task_owner", label: "Owner", link: "role" }], title: () => "Alerts, overlap and who a task runs as" },
+  { id: "sf_task_owner_missing", noun: ["task", "tasks"], cols: [TASK, { k: "state", label: "State" }, { k: "schedule", label: "Schedule" }, { k: "owner_role", label: "Owner role" }, { k: "reasons", label: "Why" }], title: (rows) => `${n1(rows.length, "task")} without a live owner role` },
   { id: "sf_task_ownership_orphans", noun: ["row", "rows"], cols: ["tasks", "tasks_with_live_owner_role", "tasks_owner_role_missing", "tasks_owner_not_recorded"] },
 ];
 const IDLE: Block[] = [

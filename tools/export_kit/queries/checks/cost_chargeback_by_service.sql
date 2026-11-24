@@ -20,7 +20,8 @@
 --   window right before it, both at the effective list price. A NULL service type is a genuine
 --   unattributed-usage row, kept as its own line (service_label 'Unattributed'), never dropped.
 --   usage_quantity is the native volume in usage_unit (credits, or TB-days for storage). usd_list
---   and prev_usd_list are the two totals; change_usd_list and change_pct compare them. price_basis
+--   and prev_usd_list are the two totals; change_from_use_usd_list is the change more (or less) use
+--   makes at the price before, change_from_price_usd_list the rest; change_usd_list and change_pct compare them. price_basis
 --   discloses pricing coverage across both windows combined; not_assessed_reason explains a
 --   NOT_ASSESSED row.
 -- healthy: status OK - no increase at/above :warn_increase_pct, or the row's own current-period spend
@@ -95,6 +96,7 @@ cost_lines AS (
 s AS (
   SELECT billing_origin_product, MAX(usage_unit) AS usage_unit,
          SUM(IFF(period = 'current', qty, 0)) AS qty,
+         SUM(IFF(period = 'previous', qty, 0)) AS prev_qty,
          SUM(IFF(period = 'current', usd, 0)) AS usd,
          SUM(IFF(period = 'previous', usd, 0)) AS prev_usd,
          COUNT_IF(rate IS NULL AND period IN ('current', 'previous')) AS unpriced_rows
@@ -107,13 +109,17 @@ total AS (SELECT SUM(IFF(unpriced_rows > 0, NULL, usd)) AS usd FROM s),
 cov AS (SELECT MIN(usage_date) AS first_usage_date FROM cost_lines WHERE qty > 0)
 SELECT :period_days AS window_days, s.billing_origin_product,
        INITCAP(REPLACE(s.billing_origin_product, '_', ' ')) AS service_label,
-       s.usage_unit, s.qty AS usage_quantity,
+       s.usage_unit, s.qty AS usage_quantity, s.prev_qty AS prev_usage_quantity,
        -- an unpriced service reads NULL ("-"), never $0
        IFF(s.unpriced_rows > 0, NULL, s.usd) AS usd_list,
        IFF(s.unpriced_rows > 0, NULL, 100 * s.usd / NULLIF(t.usd, 0)) AS share_of_total_pct,
        IFF(s.unpriced_rows > 0, NULL, s.prev_usd) AS prev_usd_list,
        IFF(s.unpriced_rows > 0, NULL, s.usd - s.prev_usd) AS change_usd_list,
        IFF(s.unpriced_rows > 0 OR s.prev_usd = 0, NULL, 100 * (s.usd - s.prev_usd) / s.prev_usd) AS change_pct,
+       -- more use at the old price, and the rest: a dearer (or cheaper) unit; the two add up to the change
+       IFF(s.unpriced_rows > 0 OR COALESCE(s.prev_qty, 0) = 0, NULL, (s.qty - s.prev_qty) * s.prev_usd / s.prev_qty) AS change_from_use_usd_list,
+       IFF(s.unpriced_rows > 0 OR COALESCE(s.prev_qty, 0) = 0, NULL,
+           s.usd - s.prev_usd - (s.qty - s.prev_qty) * s.prev_usd / s.prev_qty) AS change_from_price_usd_list,
        IFF(s.unpriced_rows > 0, 'unpriced', 'priced') AS price_basis,
        CASE
          WHEN first_usage_date IS NULL OR first_usage_date > DATEADD(day, -2 * :period_days, __AS_OF_DATE__) THEN 'NOT_ASSESSED'

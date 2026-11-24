@@ -734,6 +734,20 @@
     ]
    }
   },
+  "sf_acc_address_by_object": {
+   "domain": "governance_access",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.SESSIONS",
+    "ACCOUNT_USAGE.LOGIN_HISTORY"
+   ],
+   "params": {},
+   "needs_enterprise": true
+  },
   "sf_acc_disabled_users_roles": {
    "domain": "governance_access",
    "tier": "deep",
@@ -744,6 +758,19 @@
     "ACCOUNT_USAGE.GRANTS_TO_USERS",
     "ACCOUNT_USAGE.GRANTS_TO_ROLES",
     "ACCOUNT_USAGE.ROLES"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
+  "sf_acc_future_grants": {
+   "domain": "governance_access",
+   "tier": "standard",
+   "windowed": false,
+   "pre": [
+    "SHOW FUTURE GRANTS IN ACCOUNT"
+   ],
+   "sources": [
+    "SHOW.FUTURE GRANTS"
    ],
    "params": {},
    "needs_enterprise": false
@@ -761,6 +788,17 @@
    "params": {
     "row_cap": 2000000
    },
+   "needs_enterprise": false
+  },
+  "sf_acc_object_grant_log": {
+   "domain": "governance_access",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.GRANTS_TO_ROLES"
+   ],
+   "params": {},
    "needs_enterprise": false
   },
   "sf_acc_readonly_roles_write": {
@@ -788,6 +826,19 @@
     "ACCOUNT_USAGE.ROLES",
     "ACCOUNT_USAGE.GRANTS_TO_ROLES",
     "ACCOUNT_USAGE.GRANTS_TO_USERS"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
+  "sf_acc_roles_held_unused": {
+   "domain": "governance_access",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.GRANTS_TO_USERS",
+    "ACCOUNT_USAGE.USERS",
+    "ACCOUNT_USAGE.QUERY_HISTORY"
    ],
    "params": {},
    "needs_enterprise": false
@@ -1605,7 +1656,10 @@
     "burn_days": 30,
     "warn_runway_days": 90,
     "crit_runway_days": 30,
-    "warn_unused_pct": 20
+    "warn_unused_pct": 20,
+    "short_days": 7,
+    "mid_days": 30,
+    "long_days": 90
    },
    "needs_enterprise": false
   },
@@ -3468,6 +3522,17 @@
     "shims": []
    }
   },
+  "sf_qry_kind_by_warehouse_hour": {
+   "domain": "performance",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
   "sf_query_blocked_lock_waits": {
    "domain": "performance",
    "tier": "standard",
@@ -3579,6 +3644,21 @@
     "min_runs": 5,
     "warn_credits": 10,
     "crit_credits": 100
+   },
+   "needs_enterprise": false
+  },
+  "sf_query_io_by_shape": {
+   "domain": "performance",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY"
+   ],
+   "params": {
+    "top_shapes": 2000,
+    "warn_gb_read": 500,
+    "warn_gb_per_1k_rows": 10
    },
    "needs_enterprise": false
   },
@@ -4559,6 +4639,19 @@
     "shims": []
    }
   },
+  "sf_share_table_consumers": {
+   "domain": "governance_access",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.GRANTS_TO_SHARES",
+    "ACCOUNT_USAGE.SHARES",
+    "DATA_SHARING_USAGE.LISTING_ACCESS_HISTORY"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
   "sf_storage_archive_retrieval": {
    "domain": "storage",
    "tier": "standard",
@@ -4933,6 +5026,19 @@
    },
    "needs_enterprise": true
   },
+  "sf_storage_table_rows_monthly": {
+   "domain": "storage",
+   "tier": "deep",
+   "windowed": false,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.TABLE_DML_HISTORY"
+   ],
+   "params": {
+    "top_tables": 500
+   },
+   "needs_enterprise": false
+  },
   "sf_storage_time_travel_heavy": {
    "domain": "storage",
    "tier": "standard",
@@ -5175,6 +5281,20 @@
    },
    "needs_enterprise": false
   },
+  "sf_task_owner_missing": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "windowed": false,
+   "pre": [
+    "SHOW TASKS IN ACCOUNT"
+   ],
+   "sources": [
+    "SHOW.TASKS",
+    "ACCOUNT_USAGE.ROLES"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
   "sf_task_ownership_orphans": {
    "domain": "jobs_pipelines",
    "tier": "standard",
@@ -5203,6 +5323,21 @@
      "ROLES"
     ]
    }
+  },
+  "sf_task_run_errors": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.TASK_HISTORY",
+    "ACCOUNT_USAGE.TASK_VERSIONS"
+   ],
+   "params": {
+    "warn_runs": 3,
+    "crit_runs": 3
+   },
+   "needs_enterprise": false
   },
   "sf_task_run_times": {
    "domain": "jobs_pipelines",
@@ -5320,6 +5455,20 @@
      "TASK_HISTORY"
     ]
    }
+  },
+  "sf_task_tables": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.TASK_HISTORY",
+    "ACCOUNT_USAGE.TASK_VERSIONS",
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.USERS"
+   ],
+   "params": {},
+   "needs_enterprise": true
   },
   "sf_task_warehouse_vs_serverless": {
    "domain": "jobs_pipelines",
@@ -6326,5 +6475,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "ece394b75c766cbb2d2d25a010c30ea0ac8156b31419ecac93d486fb397aa080"
+ "queries_sha256": "f24a9fd2ebc93e61a1c9b744f11bc1ad892ce6a52f221e121057daacd04f2351"
 }

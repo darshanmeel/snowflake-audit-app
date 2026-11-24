@@ -1,5 +1,5 @@
 -- query_id: sf_cost_resource_monitor_coverage
--- title: Warehouse spend without a resource monitor cap
+-- title: Warehouses nothing stops, and warehouses near or over their limit
 -- domain: cost   tier: standard
 -- windowed: yes
 -- pre: SHOW WAREHOUSES
@@ -21,7 +21,9 @@
 --   account-level monitor (monitor_level). has_suspend = the monitor suspends the warehouse at some
 --   quota %, not only notifies. used_pct = the monitor's used credits / quota in its current cycle.
 --   uncapped_share_pct = the share of all warehouse credits in the window on warehouses no monitor
---   suspends (the same on every row).
+--   suspends (the same on every row). problem says which of the two a flagged row is: no_limit (no
+--   monitor suspends it) or limit_used (its monitor is near or over its quota). Only no_limit rows are
+--   spend nothing stops; the two are never counted together.
 -- healthy: status = OK when every warehouse that spends is under a monitor that suspends it, and no
 --   monitor is near its quota.
 -- investigate_if: WARN when a warehouse spending >= min_spend_credits in the window has only a
@@ -112,6 +114,9 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_name
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        CASE WHEN NOT in_show THEN 'not_in_show_warehouses'
             WHEN monitor_name IS NOT NULL AND NOT monitor_seen THEN 'monitor_not_visible' END AS not_assessed_reason,
+       CASE WHEN NOT in_show OR (monitor_name IS NOT NULL AND NOT monitor_seen) THEN NULL
+            WHEN credits >= :min_spend_credits AND NOT COALESCE(has_suspend, FALSE) THEN 'no_limit'
+            WHEN used_pct >= :warn_used_pct THEN 'limit_used' END AS problem,
        CASE
          WHEN NOT in_show OR (monitor_name IS NOT NULL AND NOT monitor_seen) THEN 'NOT_ASSESSED'
          WHEN used_pct >= :crit_used_pct THEN 'CRITICAL'
