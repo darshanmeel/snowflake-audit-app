@@ -28,6 +28,8 @@ export interface Thing {
   /** "Warehouse": the word before the name. */
   word: string;
   match: (id: string) => string[];
+  /** The id the checks know, when a link carries another one. */
+  resolve?: (id: string) => string;
   name?: (id: string, p: ScreenProps) => string;
   /** The checks the headline, the facts and the picture read. */
   reads: string[];
@@ -118,8 +120,9 @@ function Body({ thing, id, p, named, match, tab }: { thing: Thing; id: string; p
   );
 }
 
-export function ThingPage({ thing, id, p, tab }: { thing: Thing; id: string; p: ScreenProps; tab: string }) {
+export function ThingPage({ thing, id: given, p, tab }: { thing: Thing; id: string; p: ScreenProps; tab: string }) {
   useNames();
+  const id = thing.resolve ? thing.resolve(given) : given;
   const match = thing.match(id), n = useNamed(match, p.filters.window);
   if (n.error) return <div className="k k-page"><Band text={`${thing.word} ${id}`} /><Gone title="Could not be loaded" why={n.error} /></div>;
   if (!n.list) return <div className="k k-page"><Band text="…" /><LoadingRows rows={6} /></div>;

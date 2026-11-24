@@ -10,6 +10,7 @@ import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, srcOf, useAgg, useSrc, windowDayList } from "./totals";
 import { B, GoPart, MainTab, Rows, Section, SubTab, checksPart, gb, idsOf, n1, pct, say, shortName, tab } from "./topic_kit";
+import { ObjectLook } from "./obj_look";
 import { SIZE_PARTS } from "./table_size";
 import { num } from "./today_data";
 import type { Block, Col } from "./topic_kit";
@@ -119,6 +120,6 @@ function People(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "rw", label: "Read or written", View: ReadWritten }, { key: "people", label: "Who, when, tool", View: People }, tab("objs", "Objects", OBJS), tab("chg", "Changes", CHG), explorerPart("names", "One table, one story", "activity", "tables", "Pick a table: who uses it, when and with what"), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "rw", label: "Read or written", View: ReadWritten }, { key: "people", label: "Who, when, tool", View: People }, tab("objs", "Objects", OBJS), tab("chg", "Changes", CHG), { key: "one", label: "Look at one object", View: ObjectLook }, explorerPart("names", "Tables, day by day", "activity", "tables", "Pick a table: who uses it, when and with what"), checksPart(TOPIC, IDS)],
   replaces: { "activity.summary": "main", "activity.tables": "names", "activity.users": "people" },
 };

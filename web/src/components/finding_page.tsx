@@ -183,7 +183,7 @@ function RowsTable({ id, finding, filters, meta, match, first }: { id: string; f
   const shown = plan.visible.filter((c) => c.name !== "status" && !["reasons", "reason", "waste_reason", "finding", "not_assessed_reason", "status_raw", "below_floor", "price_basis"].includes(c.name)).slice(0, 7);
   const lead = shown[0];
   const table: PlannedColumn[] = [lead, ...(hasStatus ? [plan.visible.find((c) => c.name === "status")!] : []), ...shown.slice(1)].filter(Boolean);
-  const grid = ["14px", ...table.map((c, i) => (i === 0 ? "minmax(210px,2.4fr)" : c.name === "status" ? "112px" : c.numeric ? "minmax(72px,1fr)" : "minmax(90px,1.2fr)")), ...(src ? ["120px"] : []), ...(hasStatus ? ["minmax(130px,1.4fr)"] : [])].join(" ");
+  const grid = ["14px", ...table.map((c, i) => (i === 0 ? "minmax(210px,2.4fr)" : c.name === "status" ? "112px" : c.numeric ? "minmax(72px,1fr)" : "minmax(90px,1.2fr)")), ...(src ? ["190px"] : []), ...(hasStatus ? ["minmax(130px,1.4fr)"] : [])].join(" ");
   const counts = (finding && finding.status_counts) || null;
   const metric = plan.keyMetric;
   const sortBy = (n: string) => { setPage(0); setSort((s) => (s.col === n ? { col: n, desc: !s.desc } : { col: n, desc: true })); };
@@ -224,7 +224,7 @@ function RowsTable({ id, finding, filters, meta, match, first }: { id: string; f
                 </button>
               </span>
             ))}
-            {src && <span role="columnheader" title={`${src.unit} per day, from ${src.id}`}>{`${coveredDays(filters.window)} days, own scale`}</span>}
+            {src && <span role="columnheader" title={`One bar is one day. Each row has its own scale: the figure is its highest day. From ${src.id}; it is not part of the money beside it.`}>{`${src.unit === "$" ? "Dollars" : src.unit.charAt(0).toUpperCase() + src.unit.slice(1)} a day, ${coveredDays(filters.window)} days`}</span>}
             {hasStatus && <span role="columnheader">Why this status</span>}
           </div>
           {rows.map((r, i) => {
@@ -235,7 +235,7 @@ function RowsTable({ id, finding, filters, meta, match, first }: { id: string; f
                 <summary role="row">
                   <span role="cell" />
                   {table.map((c) => <span role="cell" key={c.name} className={c.numeric ? "k-r" : "k-ell"}><Cell c={c} row={r} data={data!} /></span>)}
-                  {src && <span role="cell">{rd ? <Spark days={rd} /> : days ? <Gap why={`${src.id} has no row for it`}>not recorded</Gap> : null}</span>}
+                  {src && <span role="cell">{rd ? <><Spark days={rd} /><small className="k-mut">{` max ${fmtInt(Math.max(0, ...rd.map((d) => d.value || 0)))}`}</small></> : days ? <Gap why={`${src.id} has no row for it`}>not recorded</Gap> : null}</span>}
                   {hasStatus && <span role="cell" className="k-xs k-mut k-ell" title={why || undefined}>{why || <Gap why="This check records no reason per row">not recorded</Gap>}</span>}
                 </summary>
                 <OpenRow id={id} plan={plan} row={r} data={data!} why={why} rest={[...plan.visible.filter((c) => !table.includes(c) && c.name !== "below_floor"), ...more]} day={day} days={rd || null} unit={src ? src.unit : ""} filters={filters} meta={meta} finding={finding} />

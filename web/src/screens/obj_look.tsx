@@ -7,6 +7,7 @@ import { openProfile } from "../components/profile";
 import type { ProfileKind } from "../components/profile";
 import { Fact, Gone } from "./cost_kit";
 import { LineageOf } from "./lin_look";
+import { UsedBy } from "./obj_use";
 import { LookList, LookStory, Seg } from "./look_parts";
 import { SubTab, gb, shortName } from "./topic_kit";
 import { SIZE_PARTS, partGb, sizeKey, useTableSizes } from "./table_size";
@@ -75,7 +76,10 @@ export function ObjectLook(p: ScreenProps) {
               {r.source_fqn && <Fact k="Of table" v={shortName(r.source_fqn)} n={r.is_stale ? "lost: it cannot be read any more" : undefined} />}
               {r.query_warehouse && <Fact k="Runs on" v={String(r.query_warehouse)} n={r.granted_roles ? `open to ${r.granted_roles}` : undefined} />}
             </div>
+            <h3 className="k-tk-h3">What feeds it and what it feeds</h3>
             <LineageOf p={p} name={cur.fqn} onPick={go} />
+            <h3 className="k-tk-h3">Who uses it, with what, and what it costs</h3>
+            <UsedBy key={cur.fqn} name={cur.fqn} p={p} />
           </LookStory>
         </div>
       )}

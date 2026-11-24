@@ -92,7 +92,7 @@ export function useFindingData(queryId: string | null | undefined, windowDays: n
   const [state, setState] = React.useState<FetchState>({ phase: "loading", outcome: null, data: null, error: null });
   // The tag and owner filters are not arguments (Api.finding reads them itself), so they join the
   // memo key or the fetch would not re-run when only they changed.
-  const key = queryId + "|" + !!allPages + "|" + windowDays + "|" + JSON.stringify(accountIds) + "|" + lim + "|" + JSON.stringify(statuses || null) + "|" + Api.tagFilterKey() + "|" + Api.ownerFilterKey() + "|" + Api.dimFilterKey();
+  const key = queryId + "|" + !!allPages + "|" + windowDays + "|" + JSON.stringify(accountIds) + "|" + lim + "|" + JSON.stringify(statuses || null) + "|" + JSON.stringify(match || null) + "|" + Api.tagFilterKey() + "|" + Api.ownerFilterKey() + "|" + Api.dimFilterKey();
   React.useEffect(() => {
     let cancelled = false;
     setState({ phase: "loading", outcome: null, data: null, error: null });

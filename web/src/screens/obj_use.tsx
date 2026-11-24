@@ -1,0 +1,91 @@
+// web/src/screens/obj_use.tsx -- what one object is used for, in one place: reads, writes and DDL with their cost, who reads it, the queries
+// on it and how heavy they are, what fills it, and what is read with it. Each part is one check's rows of this object only.
+import React from "react";
+import { Api } from "../api";
+import { fmtDayShort, fmtInt } from "../format";
+import { numOrZero, useFindingData } from "../components/hooks";
+import { LoadingRows } from "../components/kit";
+import { Fact } from "./cost_kit";
+import { Rows, cash, n1, pct, secs, usd } from "./topic_kit";
+import type { Col } from "./topic_kit";
+import { srcOf } from "./totals";
+import type { Src } from "./totals";
+import { num } from "./today_data";
+import type { ScreenProps } from "./registry";
+import type { Row } from "../types";
+
+function useOf(id: string, col: string, name: string, p: ScreenProps): Src {
+  const has = !!p.findingsById[id], st = useFindingData(has ? id : null, p.filters.window, p.filters.accountIds, 2000, null, false, [`${col}:${name}`]);
+  return srcOf(id, st, has);
+}
+const many = (v: unknown) => String(v || "").split(", ").filter(Boolean).length;
+/** The price of these query patterns, all warehouses together; asked once for the listed ones. */
+function usePrices(hashes: string[], p: ScreenProps): Map<string, { usd: number | null; task: string | null; runs: number }> {
+  const want = [...new Set(hashes.filter(Boolean))].slice(0, 100), key = `${want.join("|")}|${p.filters.window}`, id = "sf_query_shape_names";
+  const [st, setSt] = React.useState<{ key: string; m: Map<string, { usd: number | null; task: string | null; runs: number }> }>({ key: "", m: new Map() });
+  React.useEffect(() => {
+    if (!want.length || !p.findingsById[id]) return undefined;
+    let gone = false;
+    Api.finding(id, p.filters.window, p.filters.accountIds, 5000, 0, undefined, null, want.map((h) => `query_parameterized_hash:${h}`)).then((d: any) => {
+      if (gone) return;
+      const m = new Map<string, { usd: number | null; task: string | null; runs: number }>(), off = 1 - numOrZero(d.discount_pct) / (numOrZero(d.discount_pct) > 1 ? 100 : 1);
+      (d.rows || []).forEach((r: Row) => {
+        const k = String(r.query_parameterized_hash), x = m.get(k) || { usd: null, task: null, runs: 0 }, v = num(r.est_usd_list_disc) ?? (num(r.est_usd_list) == null ? null : num(r.est_usd_list)! * off);
+        if (v != null) x.usd = (x.usd ?? 0) + v;
+        x.task = x.task || (r.task_full_name ? String(r.task_full_name) : null);
+        x.runs += numOrZero(r.runs);
+        m.set(k, x);
+      });
+      setSt({ key, m });
+    }).catch(() => {});
+    return () => { gone = true; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return st.key === key ? st.m : new Map();
+}
+
+function Part({ title, s, open, children }: { title: string; s: Src; open?: boolean; children: React.ReactNode }) {
+  if (!s.loading && s.rows && !s.rows.length) return <p className="k-sm k-mut">{`${title}: none recorded.`}</p>;
+  return <details className="k-fold" open={open}><summary>{title}{s.rows ? <small>{` ${fmtInt(s.total || s.rows.length)}`}</small> : null}</summary><div>{children}</div></details>;
+}
+const U: Col = { k: "user_name", label: "Who", link: "user" };
+
+export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
+  const act = useOf("sf_use_table_activity", "table_fqn", name, p), read = useOf("sf_use_table_readers", "table_fqn", name, p), q = useOf("sf_use_top_query_shapes", "table_fqn", name, p), pr = useOf("sf_use_table_procedures", "table_fqn", name, p),
+    tk = useOf("sf_task_tables", "table_fqn", name, p), rel = useOf("sf_use_related_tables", "table_fqn", name, p), cost = useOf("sf_storage_table_compute_cost", "table_fqn", name, p), col = useOf("sf_use_table_columns", "table_fqn", name, p), calls = useOf("sf_use_procedure_calls", "procedure_name", name, p);
+  const price = usePrices((q.rows || []).map((r) => String(r.shape_hash)), p);
+  if (act.loading || read.loading || q.loading) return <LoadingRows rows={4} />;
+  const a = (act.rows || []).find((r) => r.row_level === "table" || r.table_fqn), c = (cost.rows || [])[0], compute = c ? usd(c, "est_compute_usd_list") : null, month = c ? usd(c, "est_storage_usd_month") : null;
+  const byTask = [...new Set([...price.values()].map((x) => x.task).filter(Boolean))] as string[];
+  const users = new Set((read.rows || []).filter((r) => numOrZero(r.read_queries) > 0).map((r) => r.user_name)).size;
+  const Q: Col[] = [
+    { k: "shape_hash", id: "shape_hash", label: "Query", link: "query", width: "minmax(200px, 2fr)" }, { k: "runs", label: "Runs" },
+    { k: "cost", label: "Spend of all its runs", num: true, help: "What this query pattern cost on every warehouse in this period. A query on several tables is in the list of each, so never add it up.", value: (r) => price.get(String(r.shape_hash))?.usd ?? null, render: (r) => { const x = price.get(String(r.shape_hash)); return x && x.usd != null ? cash(x.usd) : "–"; } },
+    { k: "avg_elapsed_s", label: "Each run", num: true, value: (r) => num(r.avg_elapsed_s), render: (r) => (num(r.avg_elapsed_s) == null ? "–" : secs(num(r.avg_elapsed_s)!)) },
+    { k: "nt", label: "Tables it reads", num: true, help: "More tables and join columns make a query harder to change.", value: (r) => many(r.tables_read), render: (r) => <span title={String(r.tables_read || "")}>{r.tables_read ? fmtInt(many(r.tables_read)) : "–"}</span> },
+    { k: "nj", label: "Join columns", num: true, value: (r) => many(r.join_columns), render: (r) => <span title={String(r.join_columns || "")}>{r.join_columns ? fmtInt(many(r.join_columns)) : "–"}</span> },
+    { k: "scan_pct", label: "Of the table read", help: "Share of the table's partitions it read. High means no filter helps." , num: true, value: (r) => num(r.scan_pct), render: (r) => (num(r.scan_pct) == null ? "–" : pct(num(r.scan_pct)!)) },
+    { k: "spill_runs", label: "Runs that spill" }, { k: "tables_written", label: "Writes to", render: (r) => <span title={String(r.tables_written || "")}>{r.tables_written ? String(r.tables_written).split(", ").map((x: string) => x.split(".").pop()).slice(0, 2).join(", ") : "–"}</span> },
+    { k: "warehouse_name", label: "Warehouse", link: "warehouse" },
+  ];
+  return (
+    <div>
+      {(a || c) && (
+        <div className="k-facts">
+          {a && <Fact k="Read" v={n1(numOrZero(a.read_queries), "query", "queries")} n={`${n1(numOrZero(a.readers), "user")}${a.last_read_at ? `, last ${fmtDayShort(String(a.last_read_at).slice(0, 10))}` : ""}`} />}
+          {a && <Fact k="Written" v={n1(numOrZero(a.write_queries), "query", "queries")} n={`${n1(numOrZero(a.writers), "user")}${a.last_write_at ? `, last ${fmtDayShort(String(a.last_write_at).slice(0, 10))}` : ""}`} />}
+          {a && <Fact k="Changed (DDL)" v={n1(numOrZero(a.ddl_queries), "time")} n={a.last_ddl_at ? `last ${fmtDayShort(String(a.last_ddl_at).slice(0, 10))}${a.last_ddl_user_name ? ` by ${a.last_ddl_user_name}` : ""}` : "none in this period"} />}
+          {c && <Fact k="Cost of its queries" v={compute == null ? "–" : cash(compute)} n={[usd(c, "est_read_usd_list") != null ? `reading ${cash(usd(c, "est_read_usd_list")!)}` : null, usd(c, "est_write_usd_list") != null ? `writing ${cash(usd(c, "est_write_usd_list")!)}` : null].filter(Boolean).join(", ") || undefined} />}
+          {c && month != null && <Fact k="Storage" v={`${cash(month)} a month`} />}
+        </div>
+      )}
+      <Part title="Who reads and writes it" s={read} open><Rows p={p} s={read} sort="read_queries" n={10} noun="users" cols={[U, { k: "user_type", label: "Kind" }, { k: "role_name", label: "With role", link: "role" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "ddl_queries", label: "DDL" }, { k: "active_days", label: "Days" }, { k: "last_at", label: "Last" }]} foot={users ? `${n1(users, "user")} ${users === 1 ? "reads" : "read"} it.` : undefined} /></Part>
+      <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" minWidth={1180} cols={Q} keyCol="shape_hash" /></Part>
+      <Part title="Procedures that use it" s={pr}><Rows p={p} s={pr} sort="calls" n={10} noun="procedures" cols={[{ k: "procedure_name", label: "Procedure", link: "object" }, { k: "calls", label: "Calls" }, { k: "reads", label: "Reads" }, { k: "writes", label: "Writes" }, { k: "ddl_statements", label: "DDL" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
+      <Part title="Tasks that use it" s={tk}><Rows p={p} s={tk} sort="runs" n={10} noun="tasks" cols={[{ k: "task_full_name", label: "Task", link: "task" }, { k: "link_kind", label: "It" }, { k: "runs", label: "Runs" }, { k: "last_at", label: "Last" }]} /></Part>
+      {!tk.rows && byTask.length > 0 && <p className="k-sm">{`Tasks seen in its queries: ${byTask.slice(0, 5).map((t) => t.split(".").pop()).join(", ")}${byTask.length > 5 ? ` and ${fmtInt(byTask.length - 5)} more` : ""}.`}</p>}
+      <Part title="Tables queried with it" s={rel}><Rows p={p} s={rel} sort="shared_queries" n={10} noun="tables" keyCol="related_fqn" cols={[{ k: "related_fqn", label: "Table", link: "table" }, { k: "shared_queries", label: "Queries with both" }, { k: "share_of_reads", label: "Of its reads", kind: "pct" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
+      <Part title="Its columns, as queries use them" s={col}><Rows p={p} s={col} sort="queries" n={10} noun="columns" cols={[{ k: "column_name", label: "Column" }, { k: "access_type", label: "Used in" }, { k: "queries", label: "Queries" }, { k: "prune_pct", label: "Partitions skipped" }]} /></Part>
+      {calls.rows && calls.rows.length > 0 && <Part title="Its calls" s={calls} open><Rows p={p} s={calls} sort="started_at" n={10} noun="calls" cols={[{ k: "started_at", label: "When", kind: "text" }, U, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "elapsed_s", label: "Took" }, { k: "est_usd_list", label: "Spend" }]} /></Part>}
+    </div>
+  );
+}

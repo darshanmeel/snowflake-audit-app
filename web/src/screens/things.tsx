@@ -31,6 +31,7 @@ function daysOf(c: ThingCtx, s: Src, day: string, v: (r: Row) => number | null) 
 // ─────────── A warehouse, by its name
 const warehouse: Thing = {
   word: "Warehouse",
+  resolve: (id) => Names.warehouseNamed(id),
   match: (id) => { const x = Names.warehouseId(id); return [`warehouse_name:${id}`, ...(x ? [`warehouse_id:${x}`, `warehouse:${id} (${x})`] : [])]; },
   reads: ["sf_wh_state_daily", "cost_chargeback_by_warehouse", "sf_wh_idle_minutes", "query_warehouse_pressure", "sf_wh_config_current", "sf_query_shape_names", "sf_chg_by_warehouse_and_user_daily"],
   headline: (c) => {
