@@ -16,7 +16,9 @@ import type { Row } from "../types";
 
 function useOf(id: string, col: string, name: string, p: ScreenProps): Src {
   const has = !!p.findingsById[id], st = useFindingData(has ? id : null, p.filters.window, p.filters.accountIds, 2000, null, false, [`${col}:${name}`]);
-  return srcOf(id, st, has);
+  const s = srcOf(id, st, has);
+  // No row of this object: the check ran and has none for it.
+  return has && st.phase === "ready" && st.outcome === "ok_empty_filters" ? { ...s, rows: [], why: null, empty: true } : s;
 }
 const many = (v: unknown) => String(v || "").split(", ").filter(Boolean).length;
 /** The price of these query patterns, all warehouses together; asked once for the listed ones. */

@@ -15,12 +15,13 @@ import { num } from "./today_data";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
-interface Src { id: string; match?: string[]; name: string; keep?: (r: Row) => boolean; note?: (r: Row) => string }
+interface Src { id: string; match?: string[]; name: string; keep?: (r: Row) => boolean; note?: (r: Row) => string; /** What is listed first, the largest. */ sort?: string }
 const LAST = "sf_use_last_active", APPS = "sf_obj_streamlit_notebooks";
 const used = (r: Row) => (r.last_active_at ? `last used ${fmtDayShort(String(r.last_active_at).slice(0, 10))}` : "no use recorded");
-const ofKind = (k: string): Src => ({ id: LAST, match: [`object_kind:${k}`], name: "object_fqn", keep: (r) => r.row_level === "object", note: used });
+const ofKind = (k: string): Src => ({ id: LAST, match: [`object_kind:${k}`], name: "object_fqn", keep: (r) => r.row_level === "object", note: used, sort: "last_active_at" });
+const TABLES: Src = { id: "sf_use_table_activity", match: ["row_level:table"], name: "table_fqn", note: (r) => `${fmtInt(num(r.read_queries) ?? 0)} reads, ${fmtInt(num(r.write_queries) ?? 0)} writes`, sort: "read_queries" };
 const KINDS: { key: string; label: string; opens: ProfileKind; from: Src[] }[] = [
-  { key: "table", label: "Tables", opens: "table", from: [ofKind("TABLE")] }, { key: "view", label: "Views", opens: "table", from: [ofKind("VIEW")] },
+  { key: "table", label: "Tables", opens: "table", from: [TABLES, ofKind("TABLE")] }, { key: "view", label: "Views", opens: "table", from: [ofKind("VIEW")] },
   { key: "procedure", label: "Procedures", opens: "object", from: [ofKind("PROCEDURE")] }, { key: "function", label: "Functions", opens: "object", from: [ofKind("FUNCTION")] },
   { key: "task", label: "Tasks", opens: "task", from: [ofKind("TASK")] },
   { key: "stream", label: "Streams", opens: "object", from: [{ id: "sf_stream_stale", name: "stream_fqn" }, { id: "sf_use_object_activity", match: ["object_domain:STREAM"], name: "object_fqn", keep: (r) => r.row_level === "object" }] },
@@ -38,10 +39,10 @@ function useObjects(kind: (typeof KINDS)[number], q: string, p: ScreenProps) {
   React.useEffect(() => {
     let gone = false;
     const t = setTimeout(() => {
-      Promise.all(present.map((s) => Api.finding(s.id, p.filters.window, p.filters.accountIds, READ, 0, undefined, null, s.match || null, q ? { q } : null).then((d: any) => ({ s, d })).catch((e: Error) => ({ s, d: { rows: [], rows_total: 0, why: e.message } as any })))).then((all) => {
+      Promise.all(present.map((s) => Api.finding(s.id, p.filters.window, p.filters.accountIds, READ, 0, undefined, null, s.match || null, { ...(q ? { q } : {}), ...(s.sort ? { sort: s.sort, desc: true } : {}) }).then((d: any) => ({ s, d })).catch((e: Error) => ({ s, d: { rows: [], rows_total: 0, why: e.message } as any })))).then((all) => {
         if (gone) return;
         const m = new Map<string, { fqn: string; row: Row; note: string }>();
-        all.forEach(({ s, d }) => (d.rows || []).filter((r: Row) => r[s.name] && (!s.keep || s.keep(r)) && (!q || String(r[s.name]).toLowerCase().includes(q.toLowerCase()))).forEach((r: Row) => { const k = sizeKey(r[s.name]); if (!m.has(k)) m.set(k, { fqn: String(r[s.name]), row: r, note: s.note ? s.note(r) : "" }); }));
+        all.forEach(({ s, d }) => [...(d.rows || [])].sort((x: Row, y: Row) => (s.sort ? (num(y[s.sort]) ?? -1) - (num(x[s.sort]) ?? -1) || String(y[s.sort] ?? "").localeCompare(String(x[s.sort] ?? "")) : 0)).filter((r: Row) => r[s.name] && (!s.keep || s.keep(r)) && (!q || String(r[s.name]).toLowerCase().includes(q.toLowerCase()))).forEach((r: Row) => { const k = sizeKey(r[s.name]); if (!m.has(k)) m.set(k, { fqn: String(r[s.name]), row: r, note: s.note ? s.note(r) : "" }); }));
         setSt({ key, rows: [...m.values()].slice(0, SHOW), total: all.some(({ d }) => Number(d.rows_total) > (d.rows || []).length) ? Infinity : m.size, why: all.length && !m.size ? all[0].d.why || null : null });
       });
     }, q ? 250 : 0);
@@ -56,7 +57,7 @@ export function ObjectLook(p: ScreenProps) {
   const kind = KINDS.find((k) => k.key === key)!, o = useObjects(kind, q.trim(), p);
   const cur = o.rows.find((x) => x.fqn === picked) || o.rows[0], r: Row = (cur && cur.row) || {};
   const sizes = useTableSizes(cur && kind.key === "table" ? [cur.fqn] : [], p.filters, p.findingsById), sz = cur ? sizes.map.get(sizeKey(cur.fqn)) : undefined;
-  const total = sz ? num(sz.storage_gb) : num(r.storage_gb), owner = r.object_owner || r.app_owner || r.stream_owner || null;
+  const total = sz ? num(sz.storage_gb) : num(r.storage_gb), owner = r.object_owner || r.table_owner || r.app_owner || r.stream_owner || null;
   const go = (n: string) => openProfile(p.goTo, "table", n);
   return (
     <SubTab p={p} title={o.loading ? "…" : cur ? `${kind.label}: ${shortName(cur.fqn)}` : `${kind.label}: none to show`}>
@@ -69,7 +70,7 @@ export function ObjectLook(p: ScreenProps) {
           <LookList label={kind.label} value={cur.fqn} onPick={setPicked} groups={[{ title: q ? "Found" : kind.label, unit: o.total > o.rows.length ? `first ${fmtInt(o.rows.length)}, type to find more` : fmtInt(o.rows.length), n: 20, rows: o.rows.map((x) => ({ key: x.fqn, name: shortName(x.fqn), note: [x.fqn.split(".").slice(0, -1).join("."), x.note].filter(Boolean).join(", ") })) }]} />
           <LookStory title={shortName(cur.fqn)} sub={[cur.fqn.split(".").slice(0, -1).join("."), owner ? `owner role ${owner}` : null].filter(Boolean).join(", ")} acts={<button type="button" className="k-btn k-p" onClick={() => openProfile(p.goTo, kind.opens, cur.fqn)}>Full story</button>}>
             <div className="k-facts">
-              {r.last_active_at !== undefined && <Fact k="Last used" v={dayOf(r.last_active_at) || "not recorded"} n={[dayOf(r.last_read_at) ? `read ${dayOf(r.last_read_at)}` : null, dayOf(r.last_write_at) ? `written ${dayOf(r.last_write_at)}` : null, dayOf(r.last_run_at) ? `run ${dayOf(r.last_run_at)}` : null].filter(Boolean).join(", ") || undefined} />}
+              {(r.last_active_at !== undefined || r.last_read_at !== undefined) && <Fact k="Last used" v={dayOf(r.last_active_at || [r.last_read_at, r.last_write_at].filter(Boolean).map(String).sort().pop()) || "not recorded"} n={[dayOf(r.last_read_at) ? `read ${dayOf(r.last_read_at)}` : null, dayOf(r.last_write_at) ? `written ${dayOf(r.last_write_at)}` : null, dayOf(r.last_run_at) ? `run ${dayOf(r.last_run_at)}` : null].filter(Boolean).join(", ") || undefined} />}
               {(r.created || r.created_on) && <Fact k="Made" v={dayOf(r.created || r.created_on)} />}
               {num(r.dependents) != null && <Fact k="Built on it" v={fmtInt(num(r.dependents)!)} />}
               {total ? <Fact k="Its size" v={gb(total)} n={SIZE_PARTS.map((x) => [x.label, partGb(sz || r, x)] as const).filter(([, v]) => v != null).map(([l, v]) => `${l} ${v ? gb(v) : "0"}`).join(", ") || undefined} /> : null}
