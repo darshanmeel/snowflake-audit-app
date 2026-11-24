@@ -4,7 +4,10 @@ import { fmtDayShort, fmtInt } from "../format";
 import { Linked, Spark } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
 import { windowDayList } from "./totals";
-import { B, cash, gb, n1, say, shortName, sumOf, usd } from "./topic_kit";
+import { Section, B, cash, gb, n1, say, shortName, sumOf, usd } from "./topic_kit";
+import { SIZE_PARTS, partGb } from "./table_size";
+import { LineageOf } from "./lin_look";
+import { openProfile } from "../components/profile";
 import type { Block, Col } from "./topic_kit";
 import { isOn, num } from "./today_data";
 import type { Thing, ThingCtx } from "./thing_page";
@@ -61,7 +64,8 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   facts: (c) => {
     const a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active"), reach = r0(c, "sf_acc_sensitive_reach"), owner = (a && a.table_owner) || (l && l.object_owner);
     return <>
-      <Fact k="What it is" v={a && num(a.row_count) != null ? `${num(a.row_count)! >= 1e6 ? `${(num(a.row_count)! / 1e6).toFixed(0)} M` : fmtInt(num(a.row_count)!)} rows` : l ? String(l.object_kind || "object").toLowerCase() : "not recorded"} n={[num(a && a.storage_gb) ? gb(num(a!.storage_gb)!) : null, owner ? `owner role ${owner}` : null].filter(Boolean).join(", ") || undefined} />
+      <Fact k="What it is" v={a && num(a.row_count) != null ? `${num(a.row_count)! >= 1e6 ? `${(num(a.row_count)! / 1e6).toFixed(0)} M` : fmtInt(num(a.row_count)!)} rows` : l ? String(l.object_kind || "object").toLowerCase() : "not recorded"} n={[owner ? `owner role ${owner}` : null].filter(Boolean).join(", ") || undefined} />
+      {a && num(a.storage_gb) ? <Fact k="Its size" v={gb(num(a.storage_gb)!)} n={SIZE_PARTS.map((x) => [x.label, partGb(a, x)] as const).filter(([, v]) => v != null).map(([l, v]) => `${l} ${v ? gb(v) : "0"}`).join(", ")} /> : null}
       <Fact k="Last filled" v={a && a.last_write_at ? fmtDayShort(String(a.last_write_at).slice(0, 10)) : l && l.last_write_at ? fmtDayShort(String(l.last_write_at).slice(0, 10)) : money(null, "no write recorded")} n={a ? `${fmtInt(num(a.write_queries) ?? 0)} writes in this period` : undefined} />
       <Fact k="Who uses it" v={a && num(a.readers) != null ? n1(num(a.readers)!, "reader") : money(null, "not recorded")} n={reach && num(reach.readers) != null ? `${fmtInt(num(reach.readers)!)} may read it` : undefined} />
     </>;
@@ -78,7 +82,7 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   back: { tab: "obj-find", label: "Find" },
 });
 const COLS = ["table_fqn", "object_fqn", "lineage_fqn", "source_fqn", "target_fqn", "dt_full_name", "mv_fqn", "view_fqn", "table_full_name", "procedure_name", "root_procedure_name", "app_fqn", "pipe_full_name", "stream_fqn", "stage_full_name", "service_full_name", "alert_full_name", "task_full_name"];
-const tabs = [{ key: "use", label: "Use", blocks: USE }, { key: "lineage", label: "Lineage", blocks: LINEAGE }, { key: "access", label: "Access", blocks: ACCESS }, { key: "cost", label: "Cost & speed", blocks: COST }];
+const tabs = [{ key: "use", label: "Use", blocks: USE }, { key: "lineage", label: "Lineage", blocks: LINEAGE, top: (c: ThingCtx) => <Section title="What feeds it and what it feeds"><LineageOf p={c.p} name={c.id} onPick={(n) => openProfile(c.p.goTo, "table", n)} /></Section> }, { key: "access", label: "Access", blocks: ACCESS }, { key: "cost", label: "Cost & speed", blocks: COST }];
 export const table: Thing = { ...common("Table"), match: (id) => COLS.map((c) => `${c}:${id}`), tabs };
 export const object: Thing = { ...common("Object"), match: (id) => [...COLS.map((c) => `${c}:${id}`), `app_name:${id.toUpperCase()}`, `pipe_name:${id}`], tabs: [...tabs.slice(0, 2), { key: "work", label: "How it runs", blocks: [
   { id: "sf_use_procedure_calls", noun: ["call", "calls"], sort: "started_at", n: 25, cols: [{ k: "started_at", label: "When", kind: "text" }, U, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "elapsed_s", label: "Took" }, { k: "est_usd_list", label: "Spend" }] },

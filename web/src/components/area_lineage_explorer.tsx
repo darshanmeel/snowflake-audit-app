@@ -17,10 +17,10 @@ const plural = (n: number, one: string) => `${fmtInt(n)} ${n === 1 ? one : `${on
 const MAX_DEPTH = 8, MAX_PATHS = 400;   // keeps a very connected object readable; the tables still list every object
 const NO_USERS = new Set<string>();
 
-interface Link { from: string; to: string; declared: boolean; copied: boolean; columns: number; writers: number; last: string | null }
+export interface Link { from: string; to: string; declared: boolean; copied: boolean; columns: number; writers: number; last: string | null }
 interface Reached { name: string; depth: number; link: Link }
 
-function buildLinks(declared: Row[], copied: Row[]): Link[] {
+export function buildLinks(declared: Row[], copied: Row[]): Link[] {
   const m = new Map<string, Link>();
   const at = (from: string, to: string) => {
     const k = `${from}>${to}`;

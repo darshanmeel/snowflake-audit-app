@@ -44,7 +44,7 @@ const warehouse: Thing = {
     const up = n(idle, "up_minutes"), busy = n(idle, "busy_minutes");
     return <>
       <Fact k="What it is" v={(f && f.warehouse_size) || (idle && idle.warehouse_size) || money(null, "settings not visible to this role")} n={[f && f.credits_per_hour != null ? `${fmtInt(Number(f.credits_per_hour))} credits an hour` : null, up != null ? `up ${hrs(up / 60)}` : null, busy != null ? `busy ${hrs(busy / 60)}` : null].filter(Boolean).join(", ") || undefined} />
-      <Fact k="Queries" v={pr ? fmtInt(n(pr, "query_count") ?? 0) : money(null, c.src.query_warehouse_pressure.why || "none recorded")} n={pr ? `${fmtInt(n(pr, "queued_at_capacity_count") ?? 0)} waited for a slot, ${fmtInt(n(pr, "spilling_query_count") ?? 0)} did not fit in memory` : undefined} />
+      <Fact k="Queries" v={pr ? fmtInt(n(pr, "query_count") ?? 0) : money(null, c.src.query_warehouse_pressure.why || "none recorded")} n={pr ? `${fmtInt(n(pr, "queued_at_capacity_count") ?? 0)} waited for a slot, ${fmtInt(n(pr, "spilling_query_count") ?? 0)} spilled to disk` : undefined} />
       <Fact k="Who uses it" v={who.rows ? n1(users.size, "user") : money(null, who.why)} n={n(f, "auto_stop_minutes") != null ? `stops after ${secs(n(f, "auto_stop_minutes")! * 60)} with no query` : undefined} />
     </>;
   },

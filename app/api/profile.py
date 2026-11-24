@@ -1,5 +1,5 @@
 """app/api/profile.py -- the object profile's search: any table, view, procedure, stage, pipe, task, app,
-query shape or query tag the export names, by part of its name.
+query shape, query tag, warehouse, user, role or database the export names, by part of its name.
 
     GET /api/profile/search?q=&window=   up to 25 matches: {kind, id, name, sub}
     GET /api/profile/checks?match=col:val&window=
@@ -7,8 +7,8 @@ query shape or query tag the export names, by part of its name.
                                          priced and masked the way GET /api/finding/{id} returns them
     GET /api/profile/calls?name=&window= a procedure's calls: who, per day, and each call with its cost
 
-kind is table, object (anything else with a full name), shape (a query_parameterized_hash) or tag (a query
-tag). Each source is a check table; a check missing from the export adds nothing. Names only, never text.
+kind is table, object (anything else with a full name), shape (a query_parameterized_hash), tag (a query
+tag), warehouse, user, role or database. Each source is a check table; a check missing from the export adds nothing. Names only, never text.
 """
 from __future__ import annotations
 
@@ -24,6 +24,13 @@ from app.core import registry
 
 router = APIRouter()
 LIMIT = 25
+# Where the names with their own story page are read from; more than one check, so a missing one is made up for.
+NAMED = (
+    ("warehouse", "f_sf_wh_config_current", "warehouse_name"), ("warehouse", "f_sf_wh_last_activity", "warehouse_name"),
+    ("user", "f_sf_secx_user_auth_state", "user_name"), ("user", "f_sf_use_user_activity", "user_name"),
+    ("role", "f_sf_gov_role_hygiene", "role_name"), ("role", "f_sf_chg_by_role", "role_name"),
+    ("database", "f_sf_use_database_activity", "database_name"), ("database", "f_sf_storage_monthly_by_type", "database_name"),
+)
 
 
 def _window(con, table: str, window: int) -> int | None:
@@ -52,6 +59,7 @@ def kind_word(sub, kind) -> str:
 def search(q: str = Query(min_length=2, max_length=200), window: int = Query(default=30)) -> dict:
     like = f"%{q.strip()}%"
     out: list[dict] = []
+    named: set[tuple[str, str]] = set()
     con = app_core_data._connect()
     try:
         for fqn, ttype in _rows(con, "f_sf_use_table_activity", window,
@@ -77,6 +85,16 @@ def search(q: str = Query(min_length=2, max_length=200), window: int = Query(def
                              "SELECT DISTINCT procedure_name FROM {t} WHERE window_days = ? AND procedure_name ILIKE ? LIMIT 50", [like]):
             if name and not name.startswith("(") and name.upper() not in seen:
                 out.append({"kind": "object", "id": name, "name": name, "sub": "procedure"})
+        for kind, table, col in NAMED:
+            # A masked account lists each person by the masked name, the one its story page opens on.
+            mask = kind == "user" and app_identity.masking_enabled()
+            for (name,) in _rows(con, table, window, f"SELECT DISTINCT {col} FROM {{t}} WHERE window_days = ? AND {col} IS NOT NULL"
+                                 + ("" if mask else f" AND {col} ILIKE ?") + " LIMIT " + ("20000" if mask else "100"), [] if mask else [like]):
+                name = app_identity.format_identity(name) if mask else str(name)
+                if name.startswith("(") or (kind, name.upper()) in named or (mask and q.strip().lower() not in name.lower()):
+                    continue
+                named.add((kind, name.upper()))
+                out.append({"kind": kind, "id": name, "name": name, "sub": kind})
         for tag, n in _rows(con, "f_sf_query_shape_names", window,
                             "SELECT main_query_tag, COUNT(*) FROM {t} WHERE window_days = ? AND main_query_tag ILIKE ? "
                             "GROUP BY 1 ORDER BY 2 DESC LIMIT 50", [like]):

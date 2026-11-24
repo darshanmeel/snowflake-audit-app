@@ -164,6 +164,8 @@ export interface Action {
   basis?: React.ReactNode;
   kind: KindKey;
   effort?: string | null;
+  /** What the fix changes, as the check tags it; shown when no effort is recorded. */
+  change?: string | null;
   steps: React.ReactNode[];
   sql?: string | null;
   never?: React.ReactNode;
@@ -183,7 +185,7 @@ export function ActionRow({ n, a, name }: { n: number; a: Action; name: string }
         <span className="k-wy">{a.why}</span>
         <span className="k-ga">{a.amount}{a.basis && <small>{a.basis}</small>}</span>
         <span className="k-ki"><Kind kind={a.kind} /></span>
-        <span className="k-sm k-ef">{a.effort ? `Effort ${a.effort}` : <Gap why="No effort is recorded for this fix">effort not set</Gap>}</span>
+        <span className="k-sm k-ef">{a.effort ? `Effort ${a.effort}` : a.change ? <span title="From the check; no time is recorded for this fix">{a.change}</span> : <Gap why="No effort is recorded for this fix">effort not set</Gap>}</span>
         <span className="k-op" />
       </summary>
       <div className="k-fix">

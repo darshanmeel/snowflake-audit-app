@@ -1,0 +1,46 @@
+/* web/src/screens/look.css -- list left, story right: the lineage, access and access log explorers; tokens only. */
+.k-look{display:grid;grid-template-columns:330px minmax(0,1fr);align-items:start;margin-top:8px}
+.k-look.k-wide{grid-template-columns:250px minmax(0,1fr)}
+.k-look>.k-list{border-top:1px solid var(--ink);min-width:0}
+.k-look button.k-li{width:100%;grid-template-columns:minmax(0,1fr) auto;text-align:left;color:var(--ink);background:none;border:0;border-bottom:1px solid var(--line);font:inherit;cursor:pointer}
+.k-look button.k-li:hover{background:var(--hover)}
+.k-look button.k-li>b{font:600 15px/20px var(--fd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-look button.k-li small{grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-look button.k-li[aria-current]{background:var(--band);color:var(--band-ink);margin-left:-16px;padding-left:16px;width:calc(100% + 16px);box-shadow:inset 4px 0 0 var(--sel)}
+.k-look .k-story{min-width:0}
+.k-look .k-sb>.k-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 20px;padding-bottom:12px}
+.k-look .k-sh p{font-size:13px;line-height:18px;color:var(--band-word);overflow-wrap:anywhere}
+.k-look .k-sh h2{overflow-wrap:anywhere}
+.k-lookbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 0}
+.k-lookbar .k-inp{width:260px}
+.k-lg{overflow-x:auto;margin:6px 0 10px}
+.k-lg svg{display:block}
+.k-lg path{fill:none;stroke:var(--line-2);stroke-width:1.4}
+.k-lg text{font:400 12px/16px var(--fb);fill:var(--ink-2)}
+.k-lgb rect{fill:var(--sheet);stroke:var(--line-2)}
+.k-lg .k-lgb .k-lgn{font:600 13px/18px var(--fd);fill:var(--ink)}
+.k-lgb.k-me rect{stroke:var(--accent);stroke-width:1.6}
+.k-lgb.k-bad rect{stroke:var(--crit)}
+.k-lg .k-lgb.k-bad .k-lgs{fill:var(--crit)}
+.k-lgb.k-go{cursor:pointer}
+.k-lgb.k-go:hover rect,.k-lgb.k-go:focus-visible rect{fill:var(--hover)}
+/* the parts of the old explorers inside the story */
+.k-look .chart-card-v2,.k-look .al-tile{border:0;border-radius:0;box-shadow:none;background:none;padding:0}
+.k-look .chart-card-v2{border-top:1px solid var(--line);padding:14px 0 6px;margin:0}
+.k-look .chart-card-v2-title{font:600 18px/24px var(--fd);letter-spacing:0;color:var(--ink)}
+.k-look .chart-card-v2-subtitle{font:400 13px/18px var(--fb);color:var(--ink-2)}
+.k-look .al-tiles{gap:0 20px;padding-bottom:14px}
+.k-look .al-tile .l{font:400 13px/18px var(--fb);letter-spacing:0;text-transform:none;color:var(--ink-2)}
+.k-look .al-tile .v{font:600 24px/30px var(--fd);margin-top:0}
+.k-look .al-tile .s{font:400 13px/18px var(--fb);color:var(--ink-2)}
+.k-look .al-tz{padding:14px 14px 14px 0}
+.k-look .al-tz h4,.k-look .al-th,.k-look .al-table th,.k-look .ax-lane-label{font:400 13px/18px var(--fb);letter-spacing:0;text-transform:none;color:var(--ink-2)}
+.k-look .al-mono,.k-look .ax-namebtn,.k-look .ax-obj,.k-look .ax-node{font-family:var(--fb);font-size:13px}
+.k-look .al-chip,.k-look .al-badge,.k-look .ax-node{border-radius:3px}
+.k-look .al-hbar3,.k-look .al-bar,.k-look .al-tl,.k-look .al-tl i{border-radius:0}
+.k-look .al-main{gap:0}
+@media (max-width:1000px){
+  .k-look,.k-look.k-wide{grid-template-columns:minmax(0,1fr)}
+  .k-look button.k-li[aria-current]{margin-left:0;width:100%}
+  .k-lookbar .k-inp{width:100%}
+}

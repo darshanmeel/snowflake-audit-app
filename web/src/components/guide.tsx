@@ -1657,7 +1657,7 @@ export const GUIDE_GLOSSARY = [
   { k: "Possible waste", d: "Measured idle time and failed work, priced at your effective price. A lower bound, never a forecast." },
   { k: "Window", d: "The days a check covers: the last 7, 30 or 90, up to the export." },
   { k: "Auto-suspend", d: "How long a warehouse waits after its last query before it suspends. Below 60 seconds it restarts more than it saves." },
-  { k: "Spill", d: "A query ran out of memory and wrote to local or remote storage, which slows it down." },
+  { k: "Spill", d: "A query needed more memory than the warehouse size gives and wrote to local or remote storage: slower, not failed." },
   { k: "Price basis", d: "Where the $ per credit came from: invoice, export option, settings or none. Shown next to every $." },
   { k: "Money kind", d: "What a dollar column is: spend, change, waste, saving, gap, context or balance. Kinds are never added." },
   { k: "Upper bound", d: "An \"up to\" figure: what the stored bytes could cost per month, not a measured bill." },

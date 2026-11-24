@@ -1,0 +1,171 @@
+// web/src/screens/lin_look.tsx -- Lineage > Look at one object: what feeds it and what it feeds, one graph at a time, from the
+// declared and copied links of the export. Links can loop, so every object is drawn once, at its shortest distance.
+import React from "react";
+import { Api } from "../api";
+import { fmtDayShort, fmtInt } from "../format";
+import { useFindingAgg } from "../components/hooks";
+import { CxTable } from "../components/cx";
+import { LoadingRows } from "../components/kit";
+import { openProfile } from "../components/profile";
+import { buildLinks } from "../components/area_lineage_explorer";
+import type { Link } from "../components/area_lineage_explorer";
+import { Fact, Gone } from "./cost_kit";
+import { SubTab, n1, shortName } from "./topic_kit";
+import { useSrc } from "./totals";
+import { LookList, LookSearch, LookStory, Seg } from "./look_parts";
+import { num } from "./today_data";
+import type { ScreenProps } from "./registry";
+import type { Row } from "../types";
+
+type Kind = "all" | "declared" | "copied";
+export interface Near { name: string; d: number; link: Link }
+/** Every object within `max` steps one way, at its shortest distance, nearest first. */
+export function reach(start: string, next: Map<string, Link[]>, other: (l: Link) => string, max: number): Near[] {
+  const seen = new Map<string, Near>();
+  let edge = [start];
+  for (let d = 1; d <= max && edge.length; d++) {
+    const then: string[] = [];
+    edge.forEach((at) => (next.get(at) || []).forEach((l) => { const to = other(l); if (to !== start && !seen.has(to)) { seen.set(to, { name: to, d, link: l }); then.push(to); } }));
+    edge = then;
+  }
+  return [...seen.values()].sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
+}
+const schemaOf = (f: string) => f.split(".").slice(0, -1).join(".");
+const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : "declared");
+const PER = 7, BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
+interface Box { name: string; sub: string; more?: boolean }
+
+function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; onPick: (n: string) => void }) {
+  const cols = new Map<number, Box[]>([[0, [{ name, sub: "this object" }]]]);
+  const put = (list: Near[], sign: number) => [1, 2].forEach((d) => {
+    const all = list.filter((x) => x.d === d).sort((a, b) => Number(broken.has(b.name)) - Number(broken.has(a.name)));
+    if (!all.length) return;
+    const top: Box[] = all.slice(0, PER).map((x) => ({ name: x.name, sub: `${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
+    if (all.length > PER) top.push({ name: `other ${fmtInt(all.length - PER)}`, sub: "in the list below", more: true });
+    cols.set(sign * d, top);
+  });
+  put(up, -1); put(down, 1);
+  const lanes = [...cols.keys()].sort((a, b) => a - b), rows = Math.max(...[...cols.values()].map((c) => c.length));
+  const yOf = (n: number, j: number) => TOP + ((rows - n) * (BH + GAP)) / 2 + j * (BH + GAP);
+  // An object both up and down keeps the place nearest the middle, so a loop is drawn once.
+  const at = new Map<string, { x: number; y: number; l: number }>();
+  lanes.forEach((l, i) => cols.get(l)!.forEach((b, j) => { const was = at.get(b.name); if (!b.more && (!was || Math.abs(l) < Math.abs(was.l))) at.set(b.name, { x: i * STEP, y: yOf(cols.get(l)!.length, j), l }); }));
+  const W = (lanes.length - 1) * STEP + BW + 2, H = TOP + rows * (BH + GAP);
+  return (
+    <div className="k-lg"><svg width={W} height={H} role="group" aria-label={`${name}: ${n1(up.length, "object")} up, ${n1(down.length, "object")} down`}>
+      {lanes.map((l, i) => <text key={l} x={i * STEP} y={14}>{l === 0 ? "This object" : `${n1(Math.abs(l), "step")} ${l < 0 ? "up" : "down"}`}</text>)}
+      {links.map((l) => { const a = at.get(l.from), b = at.get(l.to); return a && b && b.x > a.x ? <path key={`${l.from}>${l.to}`} d={`M${a.x + BW} ${a.y + BH / 2}C${a.x + BW + 40} ${a.y + BH / 2} ${b.x - 40} ${b.y + BH / 2} ${b.x} ${b.y + BH / 2}`} /> : null; })}
+      {lanes.flatMap((l, i) => cols.get(l)!.map((b, j) => {
+        const t = b.more ? b.name : shortName(b.name), go = !b.more && l !== 0, bad = broken.has(b.name);
+        return (
+          <g key={`${l}|${b.name}`} className={`k-lgb${l === 0 ? " k-me" : ""}${bad ? " k-bad" : ""}${go ? " k-go" : ""}`} transform={`translate(${i * STEP + 1} ${yOf(cols.get(l)!.length, j)})`}
+            {...(go ? { role: "button", tabIndex: 0, onClick: () => onPick(b.name), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(b.name); } } } : {})}>
+            <title>{b.name}</title><rect width={BW} height={BH - 1} /><text className="k-lgn" x={10} y={19}>{t.length > 23 ? `${t.slice(0, 22)}…` : t}</text><text className="k-lgs" x={10} y={36}>{bad ? "points at nothing" : b.sub}</text>
+          </g>
+        );
+      }))}
+    </svg></div>
+  );
+}
+
+const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", AT_ONCE = 100, MOST = 1500, FAR = 8;
+/** The links of one object, asked from the server a step at a time: an account can hold far more links than one answer. */
+export function useLinksOf(name: string, steps: number, p: ScreenProps): { loading: boolean; links: Link[]; cut: boolean; why: string | null } {
+  const has = (id: string) => !!p.findingsById[id], key = `${name}|${steps}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}`;
+  const [st, setSt] = React.useState<{ key: string; links: Link[]; cut: boolean; why: string | null }>({ key: "", links: [], cut: false, why: null });
+  React.useEffect(() => {
+    if (!name) return undefined;
+    let gone = false;
+    (async () => {
+      const rows: Record<string, Row[]> = { [DEC]: [], [COP]: [] };
+      let cut = false, why: string | null = null;
+      const ask = async (id: string, col: string, names: string[]): Promise<Row[]> => {
+        if (!has(id)) return [];
+        const parts = Array.from({ length: Math.ceil(names.length / AT_ONCE) }, (_, j) => names.slice(j * AT_ONCE, (j + 1) * AT_ONCE));
+        const all = await Promise.all(parts.map((x) => Api.finding(id, p.filters.window, p.filters.accountIds, 5000, 0, undefined, null, x.map((n) => `${col}:${n}`)).catch((e: Error) => { why = e.message; return null; })));
+        return all.flatMap((d: any) => { if (d && d.rows && d.rows_total > d.rows.length) cut = true; return (d && d.rows) || []; });
+      };
+      const side = async (from: string, to: string) => {
+        const seen = new Set([name]);
+        let edge = [name];
+        for (let d = 0; d < steps && edge.length && !gone; d++) {
+          const got = await Promise.all([DEC, COP].map((id) => ask(id, from, edge)));
+          rows[DEC].push(...got[0]); rows[COP].push(...got[1]);
+          let next = [...new Set(got.flat().map((r) => r[to]).filter((x) => x != null).map(String))].filter((x) => !seen.has(x));
+          if (seen.size + next.length > MOST) { cut = true; next = next.slice(0, Math.max(0, MOST - seen.size)); }
+          next.forEach((x) => seen.add(x));
+          edge = next;
+        }
+      };
+      await Promise.all([side("source_fqn", "target_fqn"), side("target_fqn", "source_fqn")]);
+      if (!gone) setSt({ key, links: buildLinks(rows[DEC], rows[COP]), cut, why });
+    })();
+    return () => { gone = true; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return st.key === key ? { loading: false, links: st.links, cut: st.cut, why: st.why } : { loading: !!name, links: [], cut: false, why: null };
+}
+
+/** One object's lineage: the figures, the graph and every object up and down. Used by the lineage page and by every story. */
+export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set<string>(), onPick }: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
+  const max = steps === "all" ? FAR : Number(steps), q = useLinksOf(name, max, p);
+  const links = q.links.filter((l) => kind === "all" || (kind === "declared" ? l.declared : l.copied));
+  if (q.loading) return <LoadingRows rows={6} />;
+  if (q.why && !links.length) return <Gone title="Lineage could not be read" why={q.why} />;
+  const down = new Map<string, Link[]>(), upm = new Map<string, Link[]>();
+  links.forEach((l) => { down.set(l.from, [...(down.get(l.from) || []), l]); upm.set(l.to, [...(upm.get(l.to) || []), l]); });
+  const u = reach(name, upm, (l) => l.from, max), d = reach(name, down, (l) => l.to, max), rows = [...u.map((x) => ({ ...x, side: "up" })), ...d.map((x) => ({ ...x, side: "down" }))];
+  const ran = (id: string) => !!p.findingsById[id];
+  return (
+    <>
+      <div className="k-facts">
+        <Fact k="Built from" v={n1(u.length, "object")} n={`${fmtInt(u.filter((x) => x.d === 1).length)} directly`} />
+        <Fact k="Feeds" v={n1(d.length, "object")} n={`${fmtInt(d.filter((x) => x.d === 1).length)} directly`} />
+        <Fact k="Furthest" v={n1(Math.max(0, ...rows.map((x) => x.d)), "step")} n={steps === "all" ? `looked up to ${FAR} steps` : `looked ${n1(max, "step")} each way`} />
+      </div>
+      {(!ran(DEC) || !ran(COP)) && <p className="k-xs k-mut">{!ran(DEC) && !ran(COP) ? "No lineage check is in this export." : `${ran(DEC) ? "Declared" : "Copied"} links only: the other check is not in this export.`}</p>}
+      {rows.length ? <Graph name={name} up={u} down={d} links={links} broken={broken} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in this period. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
+      {rows.some((x) => x.d > 2) && <p className="k-xs k-mut">The picture shows two steps each way; the list has every step.</p>}
+      {q.cut && <p className="k-xs k-mut">{`Very connected: only the first ${fmtInt(MOST)} objects or links are read.`}</p>}
+      {rows.length > 0 && (
+        <details className="k-fold" open><summary>Every object up and down <small>{`${fmtInt(u.length)} up, ${fmtInt(d.length)} down`}</small></summary><div>
+          <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(180px, 2fr)" }, { label: "Schema", width: "minmax(140px, 1.5fr)" }, { label: "Where" }, { label: "Link" }, { label: "Writers", num: true }, { label: "Last written", num: true }]}
+            rows={rows.map((x) => ({ key: `${x.side}|${x.name}`, cells: [<button key="n" type="button" className="k-ob" title={x.name} onClick={() => onPick(x.name)}>{shortName(x.name)}</button>, schemaOf(x.name), `${n1(x.d, "step")} ${x.side}`, linkWord(x.link), x.link.copied ? fmtInt(x.link.writers) : "–", x.link.last ? fmtDayShort(x.link.last.slice(0, 10)) : "–"] }))} />
+        </div></details>
+      )}
+    </>
+  );
+}
+
+export function LineageLook(p: ScreenProps) {
+  const f = p.filters, by = p.findingsById, bv = useSrc("sf_obj_broken_views", f, by, 5000);
+  const top = (id: string, col: string) => useFindingAgg(by[id] ? id : null, f.window, f.accountIds, [col], "count", null, { top: 40 }); // eslint-disable-line react-hooks/rules-of-hooks
+  const a = top(DEC, "source_fqn"), b = top(COP, "source_fqn"), c = top(DEC, "target_fqn"), d = top(COP, "target_fqn");
+  const [kind, setKind] = React.useState<Kind>("all"), [steps, setSteps] = React.useState<"1" | "2" | "all">("2"), [picked, setPicked] = React.useState("");
+  const list = (id: string, st: { phase: string; data: any }, word: string) => ((by[id] && st.phase === "ready" && st.data && st.data.groups) || []).filter((g: Row) => g.key[0] != null).map((g: Row) => ({ key: String(g.key[0]), name: shortName(g.key[0]), value: fmtInt(Number(g.value) || 0), note: `${word}, ${schemaOf(String(g.key[0]))}` }));
+  const badRows = (bv.rows || []).filter((r) => r.status === "CRITICAL" || r.status === "WARN"), broken = new Set(badRows.map((r) => String(r.object_fqn)));
+  const groups = [
+    { title: "Points at nothing", unit: "missing", n: 3, rows: badRows.map((r) => ({ key: String(r.object_fqn), name: shortName(r.object_fqn), value: fmtInt(num(r.missing_count) ?? 0), note: schemaOf(String(r.object_fqn)) })) },
+    { title: "Copied into the most", unit: "objects", n: 4, rows: list(COP, b, "copied") }, { title: "Most built on it", unit: "objects", n: 4, rows: list(DEC, a, "declared") },
+    { title: "Copied from the most", unit: "objects", n: 3, rows: list(COP, d, "copied") }, { title: "Built from the most", unit: "objects", n: 3, rows: list(DEC, c, "declared") },
+  ];
+  const name = picked || (groups.slice(1).find((g) => g.rows.length) || groups[0]).rows[0]?.key || "", loading = [[DEC, a], [COP, b]].some(([id, st]: any) => by[id] && st.phase === "loading");
+  return (
+    <SubTab p={p} title={loading ? "…" : name ? `What feeds ${shortName(name)}, and what it feeds` : "No link between two objects in this export"}>
+      {loading ? <LoadingRows rows={8} /> : !name ? <Gone title="Lineage is not shown" why={!by[DEC] && !by[COP] ? "the lineage checks are not in this export" : "no link between two objects in this export"} /> : (
+        <>
+          <div className="k-lookbar">
+            <LookSearch windowDays={f.window} onPick={setPicked} label="Any table, view or other object" />
+            <Seg label="Links" value={kind} onPick={setKind} options={[["all", "All links"], ["declared", "Declared"], ["copied", "Copied"]]} />
+            <Seg label="Steps" value={steps} onPick={setSteps} options={[["1", "1 step"], ["2", "2 steps"], ["all", "All"]]} />
+          </div>
+          <div className="k-look">
+            <LookList label="Objects" groups={groups} value={name} onPick={setPicked} />
+            <LookStory title={shortName(name)} sub={schemaOf(name)} acts={<button type="button" className="k-btn k-p" onClick={() => openProfile(p.goTo, "table", name)}>Full story</button>}>
+              <LineageOf p={p} name={name} kind={kind} steps={steps} broken={broken} onPick={setPicked} />
+            </LookStory>
+          </div>
+        </>
+      )}
+    </SubTab>
+  );
+}

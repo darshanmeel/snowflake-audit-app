@@ -4,6 +4,7 @@
 // the storage of never-used schemas, which sf_use_database_activity carries.
 // Registered into AREA_CHART_PAGES by area_pages.tsx.
 import React from "react";
+import { SIZE_PARTS, partGb } from "../screens/table_size";
 import { CxTable } from "./cx";
 import { Api } from "../api";
 import { ApActivityAccessLog } from "./access_log_page";
@@ -502,7 +503,7 @@ export function ApActivityTables(p: ApPageProps) {
   // Any table clicked here opens its card (and its day by day when the export has it).
   const pick = (fqn: string) => () => {
     setFocus(fqn);
-    if (dailyTables.includes(fqn)) setSel(fqn);
+    setSel(fqn);
     window.setTimeout(() => document.getElementById("act-table-one")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
   const nRead = numOrZero(cls("active")?.tables) + numOrZero(cls("cooling")?.tables);
@@ -614,7 +615,7 @@ export function ApActivityTables(p: ApPageProps) {
                     <SummaryTile label="Active days" value={fmtInt(numOrZero(r.active_days))} unit={` of ${fmtInt(days)}`}
                       base="days with a read, write or DDL" />
                     <SummaryTile label="Storage" value={fmtSize(numOrZero(r.storage_gb))}
-                      base={`${r.row_count != null ? `${fmtInt(numOrZero(r.row_count))} rows · ` : ""}${stor != null ? `${money(stor)} a month` : "not priced"}`} />
+                      base={`${r.row_count != null ? `${fmtInt(numOrZero(r.row_count))} rows · ` : ""}${stor != null ? `${money(stor)} a month` : "not priced"} · ${SIZE_PARTS.map((x) => [x.label, partGb(r, x)] as const).filter(([, v]) => v != null).map(([l, v]) => `${l} ${fmtSize(v!)}`).join(" · ")}`} />
                     {wUsd != null && <SummaryTile label="Writing it" value={fmtMoney(wUsd, 0)} unit=" compute"
                       base={`in the window · ${w!.written_by_task ? "a task" : String(w!.main_writer || "–")}`} />}
                   </SummaryTileRow>
@@ -629,7 +630,7 @@ export function ApActivityTables(p: ApPageProps) {
         <Slot c={td} title="One table, day by day" subtitle="What happened to it each day and how it ran: reads, writes, DDL, rows changed, query time, waiting, partitions skipped and clustering credits">
           {(rows) => {
             // A linked table with no day rows says so, never shows another table in its place.
-            if (sel && !dailyTables.includes(sel) && linked.current === sel) return okNote(`${sel}: no reads, writes or DDL in the window.`);
+            if (sel && !dailyTables.includes(sel)) return okNote(`${sel}: no day by day for it in this export (no reads, writes or DDL in the window, or not among the busiest tables).`);
             if (!cur) return okNote("No table had activity in the window.");
             const mine = sumByDay(rows.filter((r) => String(r.table_fqn) === cur), ["read_queries", "write_queries", "ddl_queries", "dml_rows"]);
             const days = mine.map((r) => String(day(r.usage_date)));

@@ -23,7 +23,7 @@ import type { Row } from "../types";
 
 export interface Named { query_id: string; title: string; match_col: string | null; rows_total: number; status_counts: Record<string, number> | null; money: Row | null }
 export interface ThingCtx { p: ScreenProps; id: string; named: Named[]; /** The rows of one check about this thing only. */ src: Record<string, Src> }
-export interface ThingTab { key: string; label: string; blocks: Block[] }
+export interface ThingTab { key: string; label: string; blocks: Block[]; /** A picture over the checks. */ top?: (c: ThingCtx) => React.ReactNode }
 export interface Thing {
   /** "Warehouse": the word before the name. */
   word: string;
@@ -81,7 +81,7 @@ function useThingFixes(c: ThingCtx, match: string[], name: string): { loading: b
 }
 
 function Tab({ t, c, match }: { t: ThingTab; c: ThingCtx; match: string[] }) {
-  return <>{t.blocks.map((b) => <OneBlock key={b.id} b={b} c={c} match={match} />)}</>;
+  return <>{t.top && t.top(c)}{t.blocks.map((b) => <OneBlock key={b.id} b={b} c={c} match={match} />)}</>;
 }
 function OneBlock({ b, c, match }: { b: Block; c: ThingCtx; match: string[] }) {
   const s = useThingSrc(b.id, c.named, match, c.p), n = c.named.find((x) => x.query_id === b.id);

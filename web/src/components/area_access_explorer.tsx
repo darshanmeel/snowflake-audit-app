@@ -8,12 +8,15 @@ import { getJson } from "../api";
 import { fmtDayShort, fmtInt } from "../format";
 import { numOrZero } from "./hooks";
 import { DrawerBus } from "./drawer";
+import { openProfile } from "./profile";
+import type { ProfileKind } from "./profile";
+import { Fact } from "../screens/cost_kit";
+import { LookFind, LookList, LookStory, Seg } from "../screens/look_parts";
+import type { LookGroup } from "../screens/look_parts";
 import type { ApPageProps } from "./area_pages";
-import { IssueTile } from "./blocks";
 import { ChartCard } from "./primitives";
 import { Row2, Slot, isFlagged, useCheck, useLede } from "./area_ai_storage";
 import type { Row } from "../types";
-import { SummaryTileRow } from "./overview_tile";
 import { CxChip, CxStat } from "./cx_e";
 
 const plural = (n: number, one: string, many?: string) => `${fmtInt(n)} ${n === 1 ? one : (many || `${one}s`)}`;
@@ -21,7 +24,6 @@ const drawerBy = (id: string, col: string, val: any, label: string) => () => Dra
 const lastDay = (v: any) => (v ? fmtDayShort(String(v).slice(0, 10)) : "never");
 
 type Kind = "user" | "role" | "object";
-const KINDS: [Kind, string][] = [["user", "User"], ["role", "Role"], ["object", "Object"]];
 // Privilege class -> chip colour: owning and account-wide power reads red, changing data amber.
 const CLS_STATUS: Record<string, string | undefined> = { own: "CRITICAL", write: "WARN", read: "OK", use: undefined };
 const CLS_WORD: Record<string, string> = { own: "own", write: "write", read: "read", use: "use" };
@@ -438,6 +440,24 @@ export function NamePicker({ kind, names, value, onPick }: { kind: Kind; names: 
   );
 }
 
+/** Which story page a name of the explorer opens. */
+const storyKind = (k: Kind, res: any): ProfileKind => (k !== "object" ? k : DATA_KINDS.has(res.granted_on) ? "table" : res.granted_on === "WAREHOUSE" ? "warehouse" : res.granted_on === "DATABASE" ? "database" : "object");
+const CLS: [string, string, string][] = [["own", "owns", "var(--d1)"], ["write", "changes", "var(--d2)"], ["read", "reads", "var(--d3)"], ["use", "uses", "var(--line-2)"]];
+/** What the privileges reach: a bar a database, split by what they allow. */
+function Reached({ rows }: { rows: any[] }) {
+  const m = new Map<string, Record<string, number>>(), tot = (x: Record<string, number>) => Object.values(x).reduce((a, v) => a + v, 0);
+  const add = (k: string, c: string, v: number) => { const x = m.get(k) || {}; x[c] = (x[c] || 0) + v; m.set(k, x); };
+  rows.forEach((r) => { const o = String(r.object); add(r.granted_on === "ACCOUNT" ? "Account level" : o.includes(".") ? o.split(".")[0] : r.granted_on === "DATABASE" ? o : `${kindWord(r.granted_on)}s`, r.cls, 1); });
+  const l = [...m].sort((a, b) => tot(b[1]) - tot(a[1])), top = l.slice(0, 7), rest = l.slice(7);
+  if (rest.length) { const x: Record<string, number> = {}; rest.forEach(([, y]) => Object.entries(y).forEach(([c, v]) => { x[c] = (x[c] || 0) + v; })); top.push([`other ${fmtInt(rest.length)}`, x]); }
+  const max = Math.max(1, ...top.map(([, x]) => tot(x)));
+  return (
+    <div className="k-mb"><div className="k-key k-mb">{CLS.map(([k, w, c]) => <span key={k}><i style={{ background: c }} />{w}</span>)}</div>
+      {top.map(([k, x]) => <div key={k} className="k-tk-strip" style={{ gridTemplateColumns: "minmax(90px, 220px) minmax(0, 1fr)" }}><span className="k-ell" title={k}>{k}</span><span className="k-tk-segbar">{CLS.map(([c, w, col]) => (x[c] ? <i key={c} title={`${fmtInt(x[c])} ${w}`} style={{ width: `${(78 * x[c]) / max}%`, background: col }} /> : null))}<b className="k-num">{fmtInt(tot(x))}</b></span></div>)}
+    </div>
+  );
+}
+
 export function ApAccessExplorer(p: ApPageProps) {
   const [names, setNames] = React.useState<any>(null);
   const [err, setErr] = React.useState<string | null>(null);
@@ -590,54 +610,60 @@ export function ApAccessExplorer(p: ApPageProps) {
 
   useLede(p, !names && !err, names ? `${plural(names.users.length, "user")}, ${plural(names.roles.length, "role")} and ${plural(names.objects.length, "object")} with grants.${names.truncated ? " The export hit its row cap, so some role-to-object grants are missing." : ""} Pick one to see every path from a user to an object.` : null);
 
+  const [show, setShow] = React.useState<"all" | Kind>("all");
+  const pickKey = (k: string) => { const at = k.indexOf(":"); setSel({ kind: k.slice(0, at) as Kind, name: k.slice(at + 1) }); };
+  const findNames = React.useMemo(() => (!names ? [] : ([["user", names.users], ["role", names.roles], ["object", names.objects]] as [Kind, any[]][])
+    .flatMap(([k, l]) => l.map((x) => ({ key: `${k}:${x.name}`, name: String(x.name), note: k })))), [names]);
+  const nameGroups = React.useMemo(() => {
+    if (!names) return [];
+    const readers = new Map((sens.rows || []).map((r: Row) => [String(r.table_fqn), numOrZero(r.readers)])), by = (f: (x: any) => number) => (x: any, y: any) => f(y) - f(x) || String(x.name).localeCompare(String(y.name));
+    const all: [Kind, LookGroup][] = [
+      ["user", { title: "Users", unit: "roles held directly", rows: [...names.users].sort(by((x) => numOrZero(x.roles))).map((x: any) => ({ key: `user:${x.name}`, name: x.name, value: fmtInt(numOrZero(x.roles)), note: `${kindWord(x.user_type || "person")}${x.is_disabled ? ", disabled" : ""}` })) }],
+      ["role", { title: "Roles, admin first", unit: "users", rows: [...names.roles].sort(by((x) => (x.admin ? 1e9 : 0) + numOrZero(x.users))).map((x: any) => ({ key: `role:${x.name}`, name: x.name, value: fmtInt(numOrZero(x.users)), note: plural(numOrZero(x.privileges), "privilege") })) }],
+      ["object", { title: "Objects, sensitive first", unit: "users who can read", rows: [...names.objects].sort(by((x) => readers.get(x.name) ?? -1)).map((x: any) => ({ key: `object:${x.name}`, name: String(x.name).split(".").pop() || x.name, value: readers.has(x.name) ? fmtInt(readers.get(x.name)!) : "", note: String(x.name).split(".").slice(0, -1).join(".") || kindWord(x.granted_on) })) }],
+    ];
+    return all.filter(([k]) => show === "all" || show === k).map(([, g]) => ({ ...g, n: show === "all" ? 4 : 20 }));
+  }, [names, sens.rows, show]);
+
   const tiles = res && sel.kind !== "object" ? (
-    <SummaryTileRow compact>
-      <IssueTile label="Privileges it can use" headline={fmtInt(grants.length)} unit={` on ${plural(objects, "object")}`} status="neutral"
-        base={`${fmtInt(grants.filter((g) => g.direct).length)} held directly, the rest through roles`} />
-      <IssueTile label="Roles it can use" headline={fmtInt(roles.filter((r) => r.depth > 0).length)} unit=" roles" status="neutral"
-        base={deepest ? `Deepest chain: ${plural(deepest, "role")}` : "No roles"} />
-      <IssueTile label="Through an admin role" headline={fmtInt(adminGrants)} unit={` of ${plural(grants.length, "privilege")}`}
-        status={adminGrants ? "critical" : "ok"} base={adminGrants ? "Reached through ACCOUNTADMIN, SECURITYADMIN, SYSADMIN or USERADMIN" : "No path goes through an admin role"} />
-      <IssueTile label="Can change data" headline={fmtInt(grants.filter((g) => DATA_KINDS.has(g.granted_on) && (g.cls === "write" || g.cls === "own")).length)}
-        unit={` of ${plural(grants.filter((g) => DATA_KINDS.has(g.granted_on)).length, "table privilege")}`} status="neutral"
-        base={`Write or own on tables and views; ${fmtInt(grants.filter((g) => DATA_KINDS.has(g.granted_on) && g.cls === "read").length)} read only`} />
-    </SummaryTileRow>
+    <div className="k-facts">
+      <Fact k="Privileges it can use" v={<>{fmtInt(grants.length)}{` on ${plural(objects, "object")}`}</>} n={`${fmtInt(grants.filter((g) => g.direct).length)} held directly, the rest through roles`} />
+      <Fact k="Roles it can use" v={<>{fmtInt(roles.filter((r) => r.depth > 0).length)}{" roles"}</>} n={deepest ? `Deepest chain: ${plural(deepest, "role")}` : "No roles"} />
+      <Fact k="Through an admin role" v={<>{fmtInt(adminGrants)}{` of ${plural(grants.length, "privilege")}`}</>} n={adminGrants ? "Reached through ACCOUNTADMIN, SECURITYADMIN, SYSADMIN or USERADMIN" : "No path goes through an admin role"} />
+      <Fact k="Can change data" v={<>{fmtInt(grants.filter((g) => DATA_KINDS.has(g.granted_on) && (g.cls === "write" || g.cls === "own")).length)}{` of ${plural(grants.filter((g) => DATA_KINDS.has(g.granted_on)).length, "table privilege")}`}</>} n={`Write or own on tables and views; ${fmtInt(grants.filter((g) => DATA_KINDS.has(g.granted_on) && g.cls === "read").length)} read only`} />
+    </div>
   ) : res && sel.kind === "object" ? (
-    <SummaryTileRow compact>
-      <IssueTile label="Users who can use it" headline={fmtInt(new Set(users.map((u) => u.name)).size)} unit=" users" status="neutral"
-        base={`${fmtInt(new Set(users.filter((u) => u.cls === "write" || u.cls === "own").map((u) => u.name)).size)} can change or own it`} />
-      <IssueTile label="Disabled users with a path" headline={fmtInt(new Set(users.filter((u) => u.is_disabled).map((u) => u.name)).size)} unit=" users"
-        status={users.some((u) => u.is_disabled) ? "warn" : "ok"} base="Enabling them again brings this access back" />
-      <IssueTile label="Dormant users with a path" headline={fmtInt(dormant.size)} unit=" users"
-        status={dormant.size ? "warn" : "ok"} base={`People with no sign-in in ${DORMANT_DAYS} days, or never: the easiest access to remove`} />
-      <IssueTile label="Roles with a grant" headline={fmtInt(new Set(holders.filter((h) => h.kind === "role").map((h) => h.name)).size)} unit=" roles" status="neutral"
-        base={`Directly or through roles they inherit`} />
-      <IssueTile label="Through an admin role" headline={fmtInt(new Set(users.filter((u) => u.admin).map((u) => u.name)).size)} unit=" users"
-        status={users.some((u) => u.admin) ? "critical" : "ok"} base="Users whose path goes through an admin role" />
-    </SummaryTileRow>
+    <div className="k-facts">
+      <Fact k="Users who can use it" v={<>{fmtInt(new Set(users.map((u) => u.name)).size)}{" users"}</>} n={`${fmtInt(new Set(users.filter((u) => u.cls === "write" || u.cls === "own").map((u) => u.name)).size)} can change or own it`} />
+      <Fact k="Disabled users with a path" v={<>{fmtInt(new Set(users.filter((u) => u.is_disabled).map((u) => u.name)).size)}{" users"}</>} n="Enabling them again brings this access back" />
+      <Fact k="Dormant users with a path" v={<>{fmtInt(dormant.size)}{" users"}</>} n={`People with no sign-in in ${DORMANT_DAYS} days, or never: the easiest access to remove`} />
+      <Fact k="Roles with a grant" v={<>{fmtInt(new Set(holders.filter((h) => h.kind === "role").map((h) => h.name)).size)}{" roles"}</>} n={`Directly or through roles they inherit`} />
+      <Fact k="Through an admin role" v={<>{fmtInt(new Set(users.filter((u) => u.admin).map((u) => u.name)).size)}{" users"}</>} n="Users whose path goes through an admin role" />
+    </div>
   ) : null;
 
   return (
     <div className="ais-page cx-e">
-      <div className="ax-bar">
-        <div className="cx-seg" role="group" aria-label="Explore by">
-          {KINDS.map(([k, label]) => (
-            <button key={k} type="button" className={sel.kind === k ? "on" : ""} aria-pressed={sel.kind === k}
-              onClick={() => setSel({ kind: k, name: k === sel.kind ? sel.name : "" })}>{label}</button>
-          ))}
-        </div>
-        <NamePicker kind={sel.kind} names={names} value={sel.name} onPick={(n) => setSel({ kind: sel.kind, name: n })} />
-        {loading && <span className="cx-muted">…</span>}
-        {res && targets.size > 0 && (
-          <PathTo targets={targets} value={pathTo} onPick={choosePath}
-            placeholder={sel.kind === "user" ? "a role or table" : sel.kind === "role" ? "a user, role or table" : "a user or role"} />
-        )}
-      </div>
       {(noLinks || err) && <CxStat>{`– ${noLinks || String(err).replace(/^\d{3} /, "")}`}</CxStat>}
-      {res && sel.kind === "user" && res.user && (
-        <div className="ax-who">{<span><b>{res.name}</b>{` · ${String(res.user.user_type || "PERSON").toLowerCase()}${res.user.is_disabled ? " · disabled" : ""} · default role ${res.user.default_role || "none"} · last sign-in ${lastDay(res.user.last_success_login)}`}</span>}</div>
+      {names && (
+        <div className="k-lookbar">
+          <Seg label="Show" value={show} onPick={setShow} options={[["all", "All"], ["user", `Users ${fmtInt(names.users.length)}`], ["role", `Roles ${fmtInt(names.roles.length)}`], ["object", `Objects ${fmtInt(names.objects.length)}`]]} />
+          <LookFind label="User, role or object" onPick={pickKey} names={findNames} />
+          {loading && <span className="k-mut">…</span>}
+          {res && targets.size > 0 && (
+            <PathTo targets={targets} value={pathTo} onPick={choosePath}
+              placeholder={sel.kind === "user" ? "a role or table" : sel.kind === "role" ? "a user, role or table" : "a user or role"} />
+          )}
+        </div>
       )}
-      {tiles}
+      {names && (
+        <div className="k-look">
+          <LookList label="Names" groups={nameGroups} value={`${sel.kind}:${sel.name}`} onPick={pickKey} />
+          <LookStory title={!res ? sel.name || "Pick a name" : sel.kind === "object" ? `${plural(new Set(users.map((u) => u.name)).size, "user")} can use ${res.name}` : `${res.name} can do ${plural(grants.length, "thing")} through ${plural(roles.filter((r) => r.depth > 0).length, "role")}`}
+            sub={res && sel.kind === "user" && res.user ? `${String(res.user.user_type || "PERSON").toLowerCase().replace(/_/g, " ")}${res.user.is_disabled ? ", disabled" : ""}, default role ${res.user.default_role || "none"}, last sign-in ${lastDay(res.user.last_success_login)}` : res && sel.kind === "object" ? kindWord(res.granted_on) : "grants on the day of the export"}
+            acts={res ? <button type="button" className="k-btn k-p" onClick={() => openProfile(p.goTo, storyKind(sel.kind, res), res.name)}>Full story</button> : undefined}>
+            {tiles}
+            {res && sel.kind !== "object" && grants.length > 0 && <Reached rows={grants} />}
       {res && graphPaths.length > 0 && (
         <div id="ax-graph">
           <ChartCard title={focusRow ? `How ${focusRow.label}` : openGroup ? `What ${res.name} reaches in ${openGroup.title}` : sel.kind === "user" ? "Roles and what they reach" : sel.kind === "role" ? "Where it sits in the role tree" : "Roles that reach it"}
@@ -671,6 +697,9 @@ export function ApAccessExplorer(p: ApPageProps) {
         </ChartCard>
       )}
       {res && <p className="cx-muted ax-more">{"For what-if, access requests and review sign-off, use Snowflake Access Explorer."}</p>}
+          </LookStory>
+        </div>
+      )}
     </div>
   );
 }

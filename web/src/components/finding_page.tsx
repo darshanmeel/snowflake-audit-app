@@ -305,7 +305,7 @@ export function worstText(f: Finding | null, amount = true): string | null {
 }
 
 // Check ids in a fix read as the check's title.
-const withTitles = (t: string) => t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => { const n = CHECK_TITLES[id]; return n ? `“${n.title}”` : id; });
+export const withTitles = (t: string) => t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => { const n = CHECK_TITLES[id]; return n ? `“${n.title}”` : id; });
 /** A fix in one line: its first sentence, unless that is too short to say anything ("ALTER WAREHOUSE ..."). */
 export function firstSentence(text: string): string {
   const m = /^(.{25,}?[a-z0-9)”])\.\s+(?=[A-Z])/.exec(text);
@@ -314,6 +314,7 @@ export function firstSentence(text: string): string {
 }
 
 /** The check's own fixes as action rows: the evidence is what it flagged, the amount is its money, kinds apart. */
+const CHANGE_WORD: Record<string, string> = { Free: "Costs nothing", Config: "Settings change", Spend: "Costs credits" };
 export function actionsOf(f: Finding | null, data: FindingData, worst: string | null, object?: string | null): Action[] {
   const raw = data.header && data.header.actions;
   const list = fixesOf(Array.isArray(raw) ? raw : raw ? [raw] : []);
@@ -333,7 +334,7 @@ export function actionsOf(f: Finding | null, data: FindingData, worst: string | 
     // One check's money belongs to all its fixes together: it is printed once, on the first.
     amount: i === 0 && priced ? fmtMoneyOf(m, usd, 0) : object ? "–" : i === 0 ? (a && a.flagged ? `${fmtInt(a.flagged)} ${a.noun}` : "–") : "same rows",
     basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
-    kind: priced ? kind! : "risk", effort: null,
+    kind: priced ? kind! : "risk", effort: null, change: CHANGE_WORD[x.tag] || null,
     steps: [withTitles(x.text), ...(x.tag === "Spend" ? ["This fix costs credits: check the amount first."] : [])],
     sql: i === 0 && sql.length ? sql.slice(0, 12).map((s) => `-- ${s}`).join("\n") + (sql.length > 12 ? `\n-- ${sql.length - 12} more: see What to do` : "") + (part ? `\n-- From the first ${data.rows.length} of ${data.rows_total} rows.` : "") : null,
     never: i === 0 && sql.some((s) => /^DROP\s/i.test(s)) ? "DROP removes the object; UNDROP works only within its Time Travel retention." : undefined,

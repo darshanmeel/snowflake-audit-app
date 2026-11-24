@@ -1523,7 +1523,7 @@ function QEfficiency(p: ApPageProps) {
     compile: () => { const t = tot("compile", true); return t.all ? `${fmtInt(t.whs)} of ${fmtInt(t.all)} warehouses` : null; },
   };
   const why: Record<EffKey, string> = {
-    spill: "Spill means the warehouse ran out of memory for the query.",
+    spill: "Spill means the query needed more memory than the warehouse size gives and wrote to disk: slower, not failed.",
     prune: "They read most of the table's partitions for a few rows.",
     cache: "Identical text ran again and scanned; some re-runs are right when the data changed.",
     compile: "Many small statements: batch them, or load with COPY.",

@@ -8,6 +8,7 @@ import { missing } from "./headline";
 import { useAgg, useSrc } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, checksPart, gb, idsOf, n1, pct, say, sumOf, tab } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
+import { ObjectLook } from "./obj_look";
 import { isOn, num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
@@ -26,7 +27,7 @@ const HOW: Block[] = [
 ];
 const IDS = idsOf(QUIET, HOW).concat("sf_obj_broken_views", "sf_lin_unused_views", "sf_storage_unused_tables", "sf_stream_stale", "sf_pipe_inactive");
 
-interface Kind { kind: string; n: number; used: number; quiet: number; none: number; gb: number }
+interface Kind { kind: string; n: number; used: number; quiet: number; none: number; gb: number; noUse?: boolean; /** The log is too short to say "not for 180 days". */ noQuiet?: boolean; of?: string }
 const QUIET_BANDS = ["d180_360", "over_360"];
 /** Objects by kind and band, counted on the server: an account can hold a hundred thousand. A row without a kind is a level above the objects. */
 export function kindsOf(counts: Row[], sizes: Row[]): Kind[] {
@@ -42,16 +43,41 @@ export function kindsOf(counts: Row[], sizes: Row[]): Kind[] {
   sizes.forEach((g) => { const x = g.key[0] != null && m.get(key(g.key[0])); if (x) x.gb = Number(g.value) || 0; });
   return [...m.values()].sort((a, b) => b.n - a.n || a.kind.localeCompare(b.kind));
 }
+/** Streamlit apps: the ones SHOW lists and the ones seen in use, each once; null when neither check has a row. */
+export function appsOf(listed: Row[], opened: Row[], asOf: string | null): Kind | null {
+  const names = new Set<string>(), key = (v: unknown) => String(v).replace(/"/g, "").toUpperCase(), last = new Map<string, string>();
+  listed.filter((r) => /STREAMLIT/i.test(String(r.app_type)) && r.app_fqn).forEach((r) => names.add(key(r.app_fqn)));
+  const shown = names.size;
+  opened.filter((r) => r.app_name).forEach((r) => { const k = key(r.app_name), d = String(r.usage_date || "").slice(0, 10); names.add(k); if (d > (last.get(k) || "")) last.set(k, d); });
+  if (!names.size) return null;
+  const from = asOf ? new Date(Date.parse(`${asOf.slice(0, 10)}T00:00:00Z`) - 30 * 864e5).toISOString().slice(0, 10) : "", used = [...last.values()].filter((d) => d >= from).length;
+  return { kind: "streamlit app", n: names.size, used, quiet: 0, none: names.size - last.size, gb: 0, noQuiet: true, of: `${n1(shown, "app")} listed by SHOW, as far as the role of the export sees; ${fmtInt(last.size)} seen in use` };
+}
+/** Adds the kinds only the inventory counts (streams, roles, file formats): how many exist, and nothing on their use. */
+export function withOthers(list: Kind[], rows: Row[]): Kind[] {
+  const m = new Map<string, Kind>();
+  rows.forEach((r) => {
+    const kind = String(r.object_type).toLowerCase().replace(/_/g, " "), n = num(r.object_count);
+    if (!n || list.some((k) => k.kind === kind)) return;
+    const x = m.get(kind) || { kind, n: 0, used: 0, quiet: 0, none: 0, gb: 0, noUse: true };
+    x.n += n;
+    m.set(kind, x);
+  });
+  return [...list, ...[...m.values()].sort((a, b) => b.n - a.n || a.kind.localeCompare(b.kind))];
+}
 function useKinds(p: ScreenProps) {
   const c = useAgg(LAST, p.filters, p.findingsById, ["object_kind", "active_band"], "object_kind", undefined, "count"), z = useAgg(LAST, p.filters, p.findingsById, ["object_kind"], "storage_gb");
-  return { loading: c.loading || z.loading, ok: !!c.groups, why: c.why, list: kindsOf(c.groups || [], z.groups || []) };
+  const o = useSrc("sf_acct_object_counts", p.filters, p.findingsById, 5000), a = useSrc("sf_obj_streamlit_notebooks", p.filters, p.findingsById, 5000), u = useSrc("sf_use_streamlit_access", p.filters, p.findingsById, 5000);
+  const base = kindsOf(c.groups || [], z.groups || []), app = appsOf(a.rows || [], u.rows || [], (p.meta && p.meta.as_of_date) || null), list = app ? [...base, app] : base;
+  const notebooks = (a.rows || []).filter((r) => /NOTEBOOK/i.test(String(r.app_type))).map(() => ({ object_type: "NOTEBOOK", object_count: 1 }));
+  return { loading: c.loading || z.loading, ok: !!c.groups, why: c.why, list, all: withOthers(list, [...(o.rows || []), ...notebooks]) };
 }
 function Kinds({ list, n }: { list: Kind[]; n: number }) {
   const max = Math.max(1, ...list.map((k) => k.n));
   return (
-    <><div className="k-key k-mb"><span><i style={{ background: "var(--d1)" }} />used in the last 30 days</span><span><i style={{ background: "var(--d2)" }} />used earlier</span><span><i style={{ background: "var(--d3)" }} />no use recorded</span></div>
+    <><div className="k-key k-mb"><span><i style={{ background: "var(--d1)" }} />used in the last 30 days</span><span><i style={{ background: "var(--d2)" }} />used earlier</span><span><i style={{ background: "var(--d3)" }} />no use recorded</span>{list.some((k) => k.noUse) && <span><i style={{ background: "var(--line-2)" }} />no use in this check</span>}</div>
       <CxTable ariaLabel="Objects by kind" noun="kinds" n={n} cols={[{ label: "Kind" }, { label: "Objects", width: "minmax(320px, 3fr)" }, { label: "Used, 30 days", num: true }, { label: "Not for 180 days", num: true }, { label: "Size", num: true }]}
-        rows={list.map((k) => ({ key: k.kind, cells: [<b key="k">{k.kind}</b>, <span key="b" className="k-tk-segbar" title={`${fmtInt(k.n)} ${k.kind}`}><i style={{ width: `${(78 * k.used) / max}%`, minWidth: 0 }} /><i style={{ width: `${(78 * Math.max(0, k.n - k.used - k.none)) / max}%`, minWidth: 0, background: "var(--d2)" }} /><i style={{ width: `${(78 * k.none) / max}%`, minWidth: 0, background: "var(--d3)" }} /><b className="k-num">{fmtInt(k.n)}</b></span>, `${fmtInt(k.used)} of ${fmtInt(k.n)}`, fmtInt(k.quiet), k.gb ? gb(k.gb) : "–"] }))} /></>
+        rows={list.map((k) => ({ key: k.kind, cells: [<b key="k" title={k.of}>{k.kind}</b>, k.noUse ? <span key="b" className="k-tk-segbar" title="This check does not follow the use of this kind"><i style={{ width: `${(78 * k.n) / max}%`, background: "var(--line-2)" }} /><b className="k-num">{fmtInt(k.n)}</b></span> : <span key="b" className="k-tk-segbar" title={`${fmtInt(k.n)} ${k.kind}`}><i style={{ width: `${(78 * k.used) / max}%`, minWidth: 0 }} /><i style={{ width: `${(78 * Math.max(0, k.n - k.used - k.none)) / max}%`, minWidth: 0, background: "var(--d2)" }} /><i style={{ width: `${(78 * k.none) / max}%`, minWidth: 0, background: "var(--d3)" }} /><b className="k-num">{fmtInt(k.n)}</b></span>, k.noUse ? "–" : `${fmtInt(k.used)} of ${fmtInt(k.n)}`, k.noUse || k.noQuiet ? "–" : fmtInt(k.quiet), k.gb ? gb(k.gb) : "–"] }))} /></>
   );
 }
 function Main(p: ScreenProps) {
@@ -74,7 +100,7 @@ function Main(p: ScreenProps) {
 }
 function All(p: ScreenProps) {
   const k = useKinds(p);
-  return <SubTab p={p} title={k.loading ? "…" : k.ok ? `${n1(k.list.length, "kind of object", "kinds of object")}, the most first` : "Kinds are not shown"}><section className="k-sec">{k.loading ? <LoadingRows rows={6} /> : k.ok ? <Kinds list={k.list} n={60} /> : <Gone title="Not shown" why={k.why} />}</section></SubTab>;
+  return <SubTab p={p} title={k.loading ? "…" : k.ok ? `${n1(k.all.length, "kind of object", "kinds of object")}, the most first` : "Kinds are not shown"}><section className="k-sec">{k.loading ? <LoadingRows rows={6} /> : k.ok ? <Kinds list={k.all} n={60} /> : <Gone title="Not shown" why={k.why} />}</section></SubTab>;
 }
 function Owner(p: ScreenProps) {
   const c = useAgg(LAST, p.filters, p.findingsById, ["object_owner", "active_band"], "object_owner", undefined, "count"), m = new Map<string, { n: number; quiet: number }>();
@@ -90,7 +116,7 @@ function Owner(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "kinds", label: "By kind", View: All }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "How it is counted", HOW), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "How it is counted", HOW), checksPart(TOPIC, IDS)],
   replaces: { "activity.lastactive": "quiet", "activity.objects": "kinds" },
   keeps: ["profile"],
 };

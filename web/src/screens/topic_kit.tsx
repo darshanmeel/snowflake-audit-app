@@ -5,7 +5,7 @@ import React from "react";
 import { fmtBytes, fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { columnMeta } from "../components/columns";
 import { nameOfCell } from "../components/check_picture";
-import { actionsOf, checksOfTopic, worstText } from "../components/finding_page";
+import { actionsOf, checksOfTopic, withTitles, worstText } from "../components/finding_page";
 import { useMultiFindingData } from "../components/hooks";
 import { columnEnumLabel, getCheckLabel } from "../components/labels";
 import { useNames } from "../components/names";
@@ -14,7 +14,7 @@ import type { Action } from "../components/kit";
 import { CxBars, CxTable } from "../components/cx";
 import type { CxBarItem } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
-import { openProfile } from "../components/profile";
+import { fixesOf, openProfile } from "../components/profile";
 import { useShapeNames, shapeNameOf } from "../components/shapes";
 import { TOPICS } from "../components/frame_nav";
 import { ACTION_TEMPLATES } from "../tabs/tab_actions";
@@ -23,6 +23,7 @@ import { datesOf, useSrc } from "./totals";
 import type { Src } from "./totals";
 import type { Headline, Part } from "./headline";
 import { num } from "./today_data";
+import { MOST, SIZE_COLS, SIZE_PARTS, partGb, sizeKey, useTableSizes } from "./table_size";
 import type { ScreenPart, ScreenProps } from "./registry";
 import type { Finding, Row } from "../types";
 import "./topic.css";
@@ -68,12 +69,16 @@ export type CellKind = "usd" | "pct" | "hours" | "secs" | "ms" | "min" | "gb" | 
 export type LinkKind = "table" | "object" | "warehouse" | "user" | "task" | "query" | "role" | "tag" | "database";
 export interface Col {
   k: string; label?: string; kind?: CellKind; link?: LinkKind;
+  /** What the column means: the hover of its head, and a line under "What this shows". */
+  help?: string;
   /** The column that has the full name or the id behind the printed one. */
   id?: string;
   render?: (r: Row) => React.ReactNode;
   /** What the column sorts and is found by when `render` is given. */
   value?: (r: Row) => number | string | null;
   width?: string;
+  /** A figure, when `render` hides it. */
+  num?: boolean;
 }
 /** What a column holds, from its name; null: the value decides. */
 export function kindOfCol(k: string): CellKind | null {
@@ -148,15 +153,49 @@ function toCsv(cols: Col[], rows: Row[]) {
   const q = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : s).replace(/"/g, '""')}"`; };
   return [cols.map((c) => q(labelOf(c))).join(","), ...rows.map((r) => cols.map((c) => q(sortValue(r, c))).join(","))].join("\r\n");
 }
-export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, minWidth, keyCol, onOpen, foot }: {
+/** "What this shows": the check's own words for its rows, when one is flagged, what to do and the limits, and the columns on screen. */
+function About({ s, cols, say: own }: { s: Src; cols: Col[]; say?: string }) {
+  const h: Row = (s.data && s.data.header) || {};
+  // A column the text names is printed by its name on screen.
+  const plain = (t: unknown) => withTitles(String(t).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (k) => { const c = cols.find((x) => x.k === k); return c ? `“${labelOf(c)}”` : k; }));
+  const lines = ([["What it shows", own || h.read_this], ["Flagged when", h.investigate_if], ["Fine when", h.healthy], ["Limits", h.caveats]] as [string, unknown][]).filter(([, t]) => t), meant = cols.map((c) => [labelOf(c), c.help || columnMeta(c.k, null).help] as const).filter(([, t]) => t);
+  const todo = fixesOf(Array.isArray(h.actions) ? h.actions : h.actions ? [h.actions] : []);
+  if (!lines.length && !meant.length) return null;
+  return (
+    <details className="k-about">
+      <summary>What this shows</summary>
+      <dl>
+        {lines.map(([k, t]) => <React.Fragment key={k}><dt>{k}</dt><dd>{plain(t)}</dd></React.Fragment>)}
+        {todo.length > 0 && <><dt>What to do</dt><dd>{todo.map((x) => <div key={x.text}>{withTitles(x.text)}</div>)}</dd></>}
+        {meant.map(([k, t]) => <React.Fragment key={`c${k}`}><dt>{`Column “${k}”`}</dt><dd>{t}</dd></React.Fragment>)}
+      </dl>
+    </details>
+  );
+}
+export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, minWidth, keyCol, onOpen, foot, about }: {
   p: ScreenProps; s: Src; cols: (string | Col)[];
   /** The rows to list when it is not every row of the check. */
   rows?: Row[]; sort?: string; n?: number; noun?: string; empty?: string; minWidth?: number;
   /** The column the row's own check page is narrowed to. */
   keyCol?: string; onOpen?: (r: Row) => void; foot?: React.ReactNode;
+  /** What the table shows in plain words, when the check's own text is too technical. */
+  about?: string;
 }) {
   useNames();
   useShapeNames(p.filters.window, p.filters.accountIds);
+  // Wherever a table's size is listed, its four parts are too.
+  const given = cols.map((c): Col => (typeof c === "string" ? { k: c } : c)), all = rows || s.rows || [];
+  const tc = given.find((c) => c.link === "table" || c.link === "object"), hasSize = !!tc && given.some((c) => SIZE_COLS.includes(c.k));
+  const fqn = (r: Row) => String((tc && r[tc.id || tc.k]) ?? "");
+  const named = hasSize && all.some((r) => fqn(r).split(".").length >= 3);
+  const missing = named ? SIZE_PARTS.filter((x) => !given.some((c) => x.gb.includes(c.k) || x.bytes.includes(c.k))) : [];
+  const first = missing.some((x) => all.some((r) => partGb(r, x) == null)) ? (sort ? [...all].sort((a, b) => (num(b[sort]) ?? 0) - (num(a[sort]) ?? 0)) : all) : [];
+  const sizes = useTableSizes(first.map(fqn), p.filters, p.findingsById);
+  const extra = missing.map((x): Col => {
+    const v = (r: Row) => partGb(r, x) ?? partGb(sizes.map.get(sizeKey(fqn(r))), x);
+    return { k: x.key, label: x.label, help: x.help, value: v, num: true, render: (r) => { const n = v(r); return n == null ? <span title={sizes.asked.has(sizeKey(fqn(r))) ? "Not recorded for this object" : `Read for the first ${MOST} rows`}>–</span> : n === 0 ? "0" : gb(n); } };
+  });
+  const at = given.reduce((a, c, i) => (SIZE_COLS.includes(c.k) ? i : a), -1);
   const [order, setOrder] = React.useState<{ k: string; down: boolean } | null>(sort ? { k: sort, down: true } : null);
   const [q, setQ] = React.useState("");
   if (s.loading) return <LoadingRows rows={4} />;
@@ -164,7 +203,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
   const src = rows || s.rows;
   if (!src.length) return <p className="k-sm k-mut k-none">{empty || "The check ran and found nothing here."}</p>;
   // A column the check does not send at all is left out, never drawn as a column of dashes.
-  const have = cols.map((c): Col => (typeof c === "string" ? { k: c } : c)).filter((c) => c.render || src.some((r) => c.k in r));
+  const have = (extra.length ? [...given.slice(0, at + 1), ...extra, ...given.slice(at + 1)] : given).filter((c) => c.render || src.some((r) => c.k in r));
   const words = q.trim().toLowerCase();
   const text = (r: Row, c: Col) => `${sortValue(r, c) ?? ""} ${c.render || c.link ? "" : cellText(r, c)}`.toLowerCase();
   const hit = words ? src.filter((r) => have.some((c) => text(r, c).includes(words))) : src;
@@ -182,9 +221,10 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
     a.href = URL.createObjectURL(new Blob([toCsv(have, list)], { type: "text/csv" }));
     a.download = `${s.id}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
-  const isNum = have.map((c) => numericCol(c, src));
+  const isNum = have.map((c) => c.num || numericCol(c, src));
   return (
     <div>
+      <About s={s} cols={have} say={about} />
       {src.length > 8 && (
         <div className="k-tk-tools">
           <label className="k-sm">Find <input type="search" className="k-in" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Find in ${noun}`} /></label>
@@ -193,7 +233,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
       )}
       <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? 1080 : undefined)} empty={words ? "Nothing found." : undefined}
         cols={have.map((c, i) => ({ num: isNum[i], width: c.width, label: (
-          <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={columnMeta(c.k, null).help || undefined}
+          <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
             onClick={() => setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] })}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
         rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
       <CutNote s={s} />
@@ -299,6 +339,8 @@ export interface Block {
   id: string; cols: (string | Col)[]; noun?: [string, string]; sort?: string; n?: number; empty?: string; keyCol?: string;
   title?: (rows: Row[], s: Src) => string | null;
   keep?: (r: Row) => boolean;
+  /** What the table shows in plain words, when the check's own text is too technical. */
+  about?: string;
   /** A picture over the table. */
   pic?: (rows: Row[], s: Src, p: ScreenProps) => React.ReactNode;
 }
@@ -317,7 +359,7 @@ export function blockTitle(b: Block, s: Src): string {
 }
 export function BlockBody({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
   const rows = s.rows ? (b.keep ? s.rows.filter(b.keep) : s.rows) : undefined;
-  return <>{b.pic && rows && rows.length ? b.pic(rows, s, p) : null}<Rows p={p} s={s} cols={b.cols} rows={rows} sort={b.sort} n={b.n} noun={b.noun ? b.noun[1] : undefined} empty={b.empty} keyCol={b.keyCol} /></>;
+  return <>{b.pic && rows && rows.length ? b.pic(rows, s, p) : null}<Rows p={p} s={s} cols={b.cols} rows={rows} sort={b.sort} n={b.n} noun={b.noun ? b.noun[1] : undefined} empty={b.empty} keyCol={b.keyCol} about={b.about} /></>;
 }
 export function tab(key: string, label: string, blocks: Block[], roles?: string[]): ScreenPart {
   function View(p: ScreenProps) {

@@ -176,3 +176,9 @@ button.cx-lbar:hover .cx-lbar-label, button.cx-nbar:hover .cx-nbar-name { color:
 .cx-table-wrap > .cx-table { display: flex; flex-direction: column; }
 .cx-table-wrap .cx-tr { grid-column: auto; grid-template-columns: var(--cx-cols); }
 @media (max-width: 700px) { .cx-table-wrap .cx-has-ph .cx-tr { grid-template-columns: var(--cx-ph-cols); } }
+
+/* a name inside a sentence stays on one line */
+.flat-note .flat-pick, .flat-note .cx-fqn, .flat-note .cx-id { display: inline; white-space: nowrap; }
+.flat-note .flat-pick > *, .flat-note .cx-fqn > * { display: inline; }
+.flat-note br, .flat-note wbr { display: none; }
+@media (max-width: 760px) { .flat-note .flat-pick, .flat-note .cx-fqn, .flat-note .cx-id { white-space: normal; overflow-wrap: anywhere; } }

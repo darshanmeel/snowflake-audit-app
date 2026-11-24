@@ -22,7 +22,8 @@ const WID = { k: "warehouse_id", label: "Warehouse", link: "warehouse" as const 
 const worst = (rows: Row[], k: string) => [...rows].sort((a, b) => numOrZero(b[k]) - numOrZero(a[k]))[0];
 
 const MEM: Block[] = [
-  { id: "sf_wh_undersized", noun: ["warehouse", "warehouses"], sort: "remote_spill_gb", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "remote_spill_gb", label: "To slow disk" }, { k: "local_spill_gb", label: "To local disk" }, { k: "spill_time_pct", label: "Of run time" }, { k: "long_queries", label: "Long queries" }, { k: "p95_exec_s", label: "Slow runs (p95)" }, { k: "est_spilling_usd_list", label: "Spend of runs that spill" }, { k: "suggested_size", label: "Next size" }],
+  { id: "sf_wh_undersized", noun: ["warehouse", "warehouses"], sort: "remote_spill_gb", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "remote_spill_gb", label: "To slow disk", help: "Written to remote storage, after memory and local disk were full. The slowest path." }, { k: "local_spill_gb", label: "To local disk", help: "Written to the warehouse's own disk, because the query needed more memory than the size gives." }, { k: "spill_time_pct", label: "Run time that spills", help: "Share of all run time spent in queries that spilled at all, even a little." }, { k: "long_queries", label: "Long queries", help: "Queries that ran very long; the check sets the limit in minutes." }, { k: "p95_exec_s", label: "Slow runs (p95)", help: "95 of 100 queries were faster than this." }, { k: "est_spilling_usd_list", label: "Spend of runs that spill", help: "What the queries that spilled cost in all. Not what a larger size would save." }, { k: "suggested_size", label: "Next size", help: "One size up, with about twice the memory, at twice the price per hour. Tune the query first." }],
+    about: "Warehouses whose queries need more memory than the size gives, so they write to disk (spill). Spilling queries do not fail, they run slower. The warehouses with the most on slow disk come first. A larger size can cost the same when the queries finish faster, but not always.",
     title: (rows) => { const w = worst(rows, "remote_spill_gb"), t = sumOf(rows, (r) => Number(r.remote_spill_gb)); return t ? `${w.warehouse_name} sent ${gb(numOrZero(w.remote_spill_gb))} of the ${gb(t)} that did not fit in memory to slow disk` : null; } },
   { id: "cost_failed_statement_waste", noun: ["warehouse", "warehouses"], cols: [WID, { k: "statements", label: "Statements" }, { k: "failed_statements", label: "Failed" }, { k: "failed_cost_share_pct", label: "Of its query spend" }, { k: "est_wasted_usd_list", label: "Paid for failed runs" }, { k: "waste_reason", label: "Why" }], sort: "est_wasted_usd_list" },
 ];
@@ -32,7 +33,8 @@ const RISE: Block[] = [
   { id: "sf_wh_spend_monthly", noun: ["month of a warehouse", "months of a warehouse"], sort: "month_start", cols: [{ k: "month_start", label: "Month", kind: "day" }, W, { k: "usd_list", label: "Spend" }, { k: "credits_billed", label: "Credits" }, { k: "days_captured", label: "Days" }, { k: "is_partial_month", label: "Partial" }] },
 ];
 const IDLE: Block[] = [
-  { id: "sf_wh_keepalive_pollers", noun: ["warehouse", "warehouses"], sort: "est_idle_context_usd_list", cols: [W, { k: "top_poll_user_name", label: "Who keeps it awake", link: "user" }, { k: "top_poll_type", label: "With" }, { k: "top_poll_every_s", label: "Every" }, { k: "auto_suspend_s", label: "Stops after" }, { k: "up_hours_now", label: "Up" }, { k: "up_hours_without_polls", label: "Needed" }, { k: "keepalive_hours", label: "Kept awake" }, { k: "est_idle_context_usd_list", label: "Idle spend" }],
+  { id: "sf_wh_keepalive_pollers", noun: ["warehouse", "warehouses"], sort: "est_idle_context_usd_list", cols: [W, { k: "top_poll_user_name", label: "Who keeps it awake", link: "user" }, { k: "top_poll_type", label: "Repeats a", help: "The kind of statement that runs again and again, the most frequent one." }, { k: "top_poll_every_s", label: "Runs every", help: "The typical time between two runs of it." }, { k: "auto_suspend_s", label: "Stops after", help: "The auto-suspend setting: how long the warehouse waits without a query before it stops." }, { k: "up_hours_now", label: "Up now", help: "Hours the warehouse was up in this period." }, { k: "up_hours_without_polls", label: "Up without it", help: "Hours it would have been up if these repeated queries had not run." }, { k: "keepalive_hours", label: "Kept awake", help: "Hours the repeated queries added. Never more than the hours it was idle, so it can be less than the difference of the two columns before it." }, { k: "est_idle_context_usd_list", label: "Cost of that", help: "The price of those hours, part of what the warehouse cost while idle. Never added to it." }],
+    about: "Which repeated small queries keep a warehouse from stopping. The same short query comes again before the warehouse would suspend, so it stays up and is billed. A query that is real work, such as a dashboard that refreshes each minute, is listed too: check who sends it before you stop it.",
     title: (rows) => { const w = worst(rows, "keepalive_hours"); return numOrZero(w.keepalive_hours) > 0 ? `${w.warehouse_name} is up ${hrs(numOrZero(w.up_hours_now))}; without its repeated small query it would be up ${hrs(numOrZero(w.up_hours_without_polls))}` : null; } },
   { id: "sf_wh_auto_suspend_tuning", noun: ["warehouse", "warehouses"], sort: "idle_min_now", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "auto_suspend_s", label: "Stops after" }, { k: "idle_min_now", label: "Idle now" , kind: "min" }, { k: "idle_min_60s", label: "Idle at 60 s", kind: "min" }, { k: "idle_min_120s", label: "At 120 s", kind: "min" }, { k: "idle_min_300s", label: "At 300 s", kind: "min" }, { k: "idle_min_600s", label: "At 600 s", kind: "min" }, { k: "median_gap_s", label: "Typical gap" }, { k: "est_saving_usd_list", label: "Saving" }] },
   { id: "sf_wh_idle_minutes", noun: ["warehouse", "warehouses"], sort: "est_wasted_usd_list", cols: [WID, { k: "warehouse_size", label: "Size" }, { k: "up_minutes", label: "Up", kind: "min" }, { k: "busy_minutes", label: "Busy", kind: "min" }, { k: "idle_minutes", label: "Idle", kind: "min" }, { k: "idle_share_pct", label: "Idle share" }, { k: "resumes", label: "Starts" }, { k: "est_usd_list", label: "Spend" }, { k: "est_wasted_usd_list", label: "Ran no query" }, { k: "waste_reason", label: "Why" }] },
@@ -88,7 +90,7 @@ function Verdicts({ p, list, priced }: { p: ScreenProps; list: Wh[]; priced: boo
     const top = (f: (w: Wh) => number | null) => [...ws].sort((a, b) => (f(b) ?? -1) - (f(a) ?? -1))[0] || null, s = (f: (w: Wh) => number | null) => ws.reduce((a, w) => a + (f(w) ?? 0), 0);
     switch (k) {
       case "idle": return [`${cash(s((w) => w.idle))} ran no query`, top((w) => w.idle)];
-      case "memory": return [`${gb(s((w) => w.spillGb))} to slow disk`, top((w) => w.spillGb)];
+      case "memory": return [`${gb(s((w) => w.localGb))} to local disk, ${gb(s((w) => w.spillGb))} to slow disk`, top((w) => (w.spillGb ?? 0) * 1e6 + (w.localGb ?? 0))];
       case "full": return [`${hrs(s((w) => w.waitH))} waited for a free slot`, top((w) => w.waitH)];
       case "locks": return [`${hrs(s((w) => w.lockH))} waited on locked tables`, top((w) => w.lockH)];
       case "size": return [`${cash(s((w) => w.saving))} possible saving`, top((w) => w.saving)];
@@ -133,7 +135,7 @@ function Main(p: ScreenProps) {
   const riserName = riser ? (w.list.find((x) => x.id === String(riser.warehouse_id)) || { name: String(riser.warehouse_id) }).name : null;
   const h = now == null ? missing("The cost of the warehouses", change.why || w.spend.why) : say("Warehouses cost ", B(cash(now)), svc ? changeParts(svc.cur, svc.prev) : [], ...(idle ? ["; ", B(cash(idle)), " of it ran no query"] : []), ".");
   const top = VERDICTS.map(([k, label]) => ({ k, label, ws: w.list.filter((x) => x.verdict === k) })).find((g) => g.ws.length && g.k !== "ok");
-  const word: Record<string, string> = { idle: "run idle", memory: "run out of memory", full: "are full at peak", locks: "wait on locked tables", size: "have the wrong size", unknown: "have settings this role cannot see" };
+  const word: Record<string, string> = { idle: "run idle", memory: "spill to disk: a larger size gives more memory", full: "are full at peak", locks: "wait on locked tables", size: "have the wrong size", unknown: "have settings this role cannot see" };
   return (
     <MainTab p={p} h={h} loading={loading} ids={IDS} topic={TOPIC}
       facts={<>
@@ -153,10 +155,10 @@ function All(p: ScreenProps) {
   return (
     <SubTab p={p} title={w.loading ? "…" : `${fmtInt(w.list.length)} warehouses, ${fmtInt(w.list.filter((x) => x.verdict !== "ok" && x.verdict !== "unknown").length)} with a problem`}>
       <section className="k-sec">{w.loading ? <LoadingRows rows={6} /> : (
-        <CxTable ariaLabel="All warehouses" noun="warehouses" n={60} minWidth={1080} cols={[{ label: "Warehouse" }, { label: "First problem" }, { label: "Size" }, { label: "Spend", num: true }, { label: "Ran no query", num: true }, { label: "Idle share", num: true }, { label: "Waited, full", num: true }, { label: "Waited, locks", num: true }, { label: "To slow disk", num: true }, { label: "Queries", num: true }, { label: "Stops after", num: true }]}
+        <CxTable ariaLabel="All warehouses" noun="warehouses" n={60} minWidth={1240} cols={[{ label: "Warehouse" }, { label: "First problem" }, { label: "Size" }, { label: "Spend", num: true }, { label: "Ran no query", num: true }, { label: "Idle share", num: true }, { label: "Waited, full", num: true }, { label: "Waited, locks", num: true }, { label: "Run time that spills", num: true }, { label: "To local disk", num: true }, { label: "To slow disk", num: true }, { label: "Queries", num: true }, { label: "Stops after", num: true }]}
           rows={w.list.map((x) => ({ key: x.id, onOpen: () => DrawerBus.open({ id: "sf_wh_idle_minutes", col: "warehouse_id", val: x.id, label: x.name } as any), cells: [
             <ObjectLink kind="warehouse" name={x.name} id={x.name} goTo={p.goTo} />, label[x.verdict], x.size || "–", x.usd == null ? "–" : cash(x.usd), x.idle == null ? "–" : cash(x.idle), x.idlePct == null ? "–" : pct(x.idlePct),
-            x.waitH == null ? "–" : hrs(x.waitH), x.lockH == null ? "–" : hrs(x.lockH), x.spillGb == null ? "–" : gb(x.spillGb), x.queries == null ? "–" : fmtInt(x.queries), x.stopMin == null ? "–" : hrs(x.stopMin / 60)] }))} foot="– is not recorded for that warehouse." />)}
+            x.waitH == null ? "–" : hrs(x.waitH), x.lockH == null ? "–" : hrs(x.lockH), x.spillPct == null ? "–" : pct(x.spillPct), x.localGb == null ? "–" : gb(x.localGb), x.spillGb == null ? "–" : gb(x.spillGb), x.queries == null ? "–" : fmtInt(x.queries), x.stopMin == null ? "–" : hrs(x.stopMin / 60)] }))} foot="Spills to disk: queries needed more memory than this size gives and wrote to disk. They are slower but do not fail. Slow disk is remote storage, the slowest. – is not recorded for that warehouse." />)}
       </section>
     </SubTab>
   );
@@ -225,7 +227,7 @@ export const screen: Screen = {
   topic: TOPIC,
   parts: [
     { key: "main", label: "Overview", View: Main }, { key: "load", label: "Waits, spill, cache", View: Load }, { key: "all", label: "All warehouses", View: All },
-    tab("mem", "Memory & failures", MEM), tab("rise", "What raised it", RISE), { key: "idle", label: "Why idle", View: Idle }, tab("save", "Savings", SAVE),
+    tab("mem", "Spill & failures", MEM), tab("rise", "What raised it", RISE), { key: "idle", label: "Why idle", View: Idle }, tab("save", "Savings", SAVE),
     tab("set", "Settings", SET), tab("starts", "Starts & hours", STARTS), tab("size", "Clusters & type", SIZE), checksPart(TOPIC, IDS),
   ],
   replaces: { "warehouses.summary": "main", "warehouses.idle": "idle", "warehouses.sizing": "size", "warehouses.load": "load" },

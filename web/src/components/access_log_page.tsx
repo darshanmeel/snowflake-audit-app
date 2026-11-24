@@ -10,6 +10,7 @@ import type { ApPageProps } from "./area_pages";
 import { Columns } from "./charts_more";
 import { useAggCheck, useLede } from "./area_ai_storage";
 import { CxStat } from "./cx_e";
+import "../screens/look.css";
 import { plural } from "./cx_a";
 import { useJson } from "./use_json";
 import type { Row } from "../types";
@@ -175,14 +176,13 @@ export function ApActivityAccessLog(p: ApPageProps) {
   const s = cfg.data || { offset: 0, start: 7, end: 19 };
   return (
     <div className="ais-page cx-e">
-      <div className="al-wrap">
-        <aside className="al-side" aria-label="Access log sections">
-          <h4>Sections</h4>
-          <nav className="al-nav">
+      <div className="k-look k-wide">
+        <aside className="k-list" aria-label="Access log sections">
+          <nav>
             {([["overview", "Overview", "off hours, hours of use, busiest"], ["object", "One object", (otype === "streamlit" ? app : object) || "table, view, stage, procedure, app"],
               ["person", "One user or role", person || "pick a user or a role"]] as [Section, string, string][]).map(([k, t, sub]) => (
-              <button key={k} type="button" className={section === k ? "on" : ""} aria-current={section === k} onClick={() => setSection(k)}>
-                {t}<small>{sub}</small>
+              <button key={k} type="button" className="k-li" aria-current={section === k ? "true" : undefined} onClick={() => setSection(k)}>
+                <b>{t}</b><small>{sub}</small>
               </button>
             ))}
           </nav>
@@ -195,13 +195,13 @@ export function ApActivityAccessLog(p: ApPageProps) {
             {off !== s.offset && <><p className="al-whatif">A what-if: the findings count off hours at {utc(s.offset)}.</p><button type="button" onClick={() => setOffset(null)}>Back to {utc(s.offset)}</button></>}
           </div>
         </aside>
-        <div className="al-main">
+        <div className="k-story"><div className="k-sb al-main">
           {section === "overview" && <Overview p={p} off={off} s={s} go={go} />}
           {section === "object" && (otype === "streamlit"
             ? <AppDetail p={p} go={go} app={app} onPick={setApp} otype={otype} setOtype={setOtype} />
             : <ObjectView p={p} off={off} name={object} onPick={setObject} go={go} otype={otype} setOtype={setOtype} />)}
           {section === "person" && <PersonView p={p} off={off} s={s} name={person} onPick={setPerson} go={go} />}
-        </div>
+        </div></div>
       </div>
     </div>
   );

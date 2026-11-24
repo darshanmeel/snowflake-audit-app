@@ -52,8 +52,8 @@ const MEASURES: Measure[] = [
   { key: "qprov", label: "Queued provisioning", unit: "dur", dir: 1, what: "Time queries waited for the warehouse to resume or resize.", val: sumOf("qProv") },
   { key: "comp", label: "Compile time", unit: "dur", dir: 1, what: "Time spent compiling statements; high on complex views or many small queries.", val: sumOf("comp") },
   { key: "blocked", label: "Blocked on locks", unit: "dur", dir: 1, what: "Time statements waited for another transaction's lock, often DML on the same table.", val: sumOf("blocked") },
-  { key: "spillr", label: "Remote spill", unit: "bytes", dir: 1, what: "Data written to remote storage when memory and local disk ran out; the slowest kind of spill.", val: sumOf("spillR") },
-  { key: "spilll", label: "Local spill", unit: "bytes", dir: 1, what: "Data written to the warehouse's local disk when memory ran out.", val: sumOf("spillL") },
+  { key: "spillr", label: "Remote spill", unit: "bytes", dir: 1, what: "Data written to remote storage when neither memory nor local disk was enough; the slowest kind of spill.", val: sumOf("spillR") },
+  { key: "spilll", label: "Local spill", unit: "bytes", dir: 1, what: "Data written to the warehouse's local disk when a query needed more memory than the size gives.", val: sumOf("spillL") },
   { key: "cache", label: "Cache %", unit: "pct", dir: -1, what: "Share of scanned bytes read from the warehouse cache; it drops after the warehouse suspends.",
     val: (c) => { const s = sumOf("scanned")(c); return s > 0 ? (100 * sumOf("cacheB")(c)) / s : null; } },
 ];

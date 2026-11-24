@@ -128,7 +128,7 @@ export const REASON_INFO: Record<string, [string, string]> = {
 // Words for the code columns a table shows, per column (a code means one thing in one column only).
 export const ENUM_BY_COLUMN: Record<string, Record<string, string>> = {
   pressure: {
-    MEMORY: "Memory pressure", CAPACITY: "Waiting for capacity", MEMORY_AND_CAPACITY: "Memory and capacity pressure", NONE: "No pressure",
+    MEMORY: "Spills to disk", CAPACITY: "Waiting for capacity", MEMORY_AND_CAPACITY: "Spills to disk and waits for capacity", NONE: "No pressure",
   },
   scaling_hint: {
     SCALE_UP: "Scale up (a bigger size)", SCALE_OUT: "Scale out (more clusters)", KEEP_WARM: "Keep warm (fewer cold starts)",

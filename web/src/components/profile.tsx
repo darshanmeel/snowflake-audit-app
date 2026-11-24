@@ -90,8 +90,8 @@ const FIX_TIER: Record<string, string> = { free: "Free", config: "Config", spend
 export function fixesOf(actions: (string | null | undefined)[]): { tag: string; text: string }[] {
   const order = ["Free", "Config", "Spend", ""];
   const out = actions.filter(Boolean).map((a) => {
-    const m = /\((free|config|spend)\)\s*\.?\s*$/i.exec(String(a));
-    const text = String(a).replace(/^\d+\)\s*/, "").replace(/\s*\((free|config|spend)\)\s*\.?\s*$/i, "");
+    const m = /\((free|config|spend)(?:\s*\/\s*spend)?\)\s*\.?\s*$/i.exec(String(a));
+    const text = String(a).replace(/^\d+\)\s*/, "").replace(/\s*\((free|config|spend)(?:\s*\/\s*spend)?\)\s*\.?\s*$/i, "");
     return { tag: m ? FIX_TIER[m[1].toLowerCase()] : "", text: text.charAt(0).toUpperCase() + text.slice(1) };
   });
   const seen = new Set<string>();
@@ -234,8 +234,8 @@ function Search({ windowDays, onPick }: { windowDays: number; onPick: (t: Target
   }, [q, windowDays]);
   return (
     <div className="pf-search">
-      <input type="search" className="pf-input" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a table, view, procedure, stage, pipe, task, app, query shape or query tag"
-        placeholder="Find a table, view, procedure, task, app, query shape or query tag…" />
+      <input type="search" className="pf-input" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a table, view, warehouse, user, role, database, procedure, stage, pipe, task, app, query shape or query tag"
+        placeholder="Find a table, view, warehouse, user, role, task, app, query shape or query tag…" />
       {res && (
         <div className="pf-results" role="list">
           {!res.matches.length && <div className="muted">{`Nothing in this export is named like "${res.q}".`}</div>}

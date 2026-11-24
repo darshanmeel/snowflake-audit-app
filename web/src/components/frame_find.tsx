@@ -75,7 +75,7 @@ export function Find({ windowDays, role, findings, goTo, still, inputId }: FindP
     <div className={still ? "" : "k-find"} ref={box} role="search">
       {!still && <label htmlFor={inputId}>Find</label>}
       <input id={inputId} className="k-inp" type="search" autoComplete="off" value={q} style={still ? { width: "100%" } : undefined}
-        placeholder="Table, view, query tag, page, check" aria-label="Find a name, a page or a check"
+        placeholder="Warehouse, table, user, role, query tag" aria-label="Find a name, a page or a check"
         role="combobox" aria-expanded={show} aria-controls={listId} aria-activedescendant={show && hits[cur] ? `${listId}-${cur}` : undefined}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
       {!still && <span className="k-kbd" aria-hidden="true">/</span>}
