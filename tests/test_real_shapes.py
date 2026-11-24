@@ -53,7 +53,7 @@ def test_upper_case_invoice_types_still_tie_to_metering(export):
     total = [r for r in rows if r["usage_type"] == "ALL CREDITS"]
     assert lines and all(r["rating_type"].isupper() for r in lines)
     assert any(r["rating_type"] == "COMPUTE" and r["status"] == "OK" for r in lines)
-    assert total[0]["usage_qty"] > 0 and total[0]["effective_rate"] > 0
+    assert total[0]["invoice_usage"] > 0 and total[0]["effective_rate"] > 0
 
 
 def test_sso_admins_are_not_password_users_without_mfa(export):
