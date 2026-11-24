@@ -1,11 +1,11 @@
 # Status
 
-Last updated 23 Nov 2026.
+Last updated 24 Nov 2026.
 
 ## Where it stands
 The POC is feature-complete and on `main`. It has run on one small live trial account (3 days of use) and on the fake and demo accounts.
 
-- **Checks:** 315 in `app/queries/checks` (58 deep checks, run by default; `--standard` leaves them out), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
+- **Checks:** 316 in `app/queries/checks` (58 deep checks, run by default; `--standard` leaves them out), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
 - **Redesign, first pass (23 Nov 2026):** from a design handoff, kept in the app's own look:
   - **Object profile** (`web/src/components/profile.tsx`, tab `profile`, hash `pk`/`pid`): one table, view, procedure, stage, pipe, task, app, query shape or query tag, from `/api/profile/checks` (every check's rows for it, server-side `match=column:value`) and `/api/profile/search`. In the Data engineer and Governance sidebars; any lens opens it from a name.
   - **Query shapes by name** (`shapes.tsx`): tag, then task, then table, then a description; hash in grey. Three deep checks feed it: `sf_query_shape_names`, `sf_query_shape_objects`, `sf_query_shape_daily`.
@@ -138,14 +138,20 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
   - **Tests:** full suite 542 passed and 2 count tests fixed after (544 in all, about 31 minutes).
   - Checked in a browser on the demo DB. Not yet re-exported on the live account.
   - **Resume (17 Nov 2026):** `python start.py --resume` lists stopped exports and carries on the picked one (`--resume <stamp>` names it): finished checks are kept, failed or timed-out ones rerun, with the run's own cut-off, window and deep setting. `start.py` moves an unreadable database aside instead of reporting the app as open. Tested with a stopped-then-resumed export (tests/test_export_more.py); not yet used live.
-- **Next:**
+- **Next (24 Nov 2026):**
+  - re-export with `python start.py --refresh`: the per-call procedure cost and the unused-views fix (newest row per view name) have not run on Snowflake yet;
+  - not run since the fake data gained the real-export shapes: the full test suite and a browser check on the demo;
+  - review findings waiting for a yes: "got slower" amounts, Openflow amount, MFA admin and tag counts, unused schemas in two different counts, unpriced tasks, the PII masking card, warehouse visibility counts, Lineage Explorer speed;
+  - choices for the owner: which change figure to show, role spend against user spend, one "of N" base for tasks, users and warehouses;
+  - proposals waiting for a yes: unusual-access check, Activity Summary cards, hide duplicate on-page tabs, one home for tables by use, procedures in lineage, split Organization and Sharing, external tables off Waste, $ floors in Settings, `--all-windows`, last-used column per database;
+  - not looked into: "Who can access it" lists no grants for procedures; no grants or read objects for the Streamlit app; lineage "as rows" links shown when empty; the README IMPORTED PRIVILEGES row for the reader-account and listing checks;
   - re-export the live account and check Storage against the invoice;
   - a second review of every page for wrong or misleading numbers;
   - compile-time drill-down (proposed: a likely cause per slow-compiling statement shape), waiting for a yes.
 - **Fake data:** `tests/fake_snowflake/`.
   - Base account used by the tests: `data.py`, `gap_*.py`, `new_checks_data.py`, `batch3_data.py`. Avoid changing these: tests depend on them. `new_checks_data.py` gained a full-scan statement and a redundant grant so two checks have something to find;
   - Demo layers: `demo_*.py`. `demo_real_export.py` holds the shapes a large real export showed (copies of one schema in three databases, long and quoted names, more object kinds, priced procedure calls), pinned by `tests/test_real_export.py`.
-  - Build the demo DB with `python tools/build_demo_db.py` (about 4 min, about 2.3 GB of memory, one at a time) into `data/demo/` (git-ignored). `--list` shows the other kinds of account, `--scenario <name>` builds one, `--scenario all` builds all nine and `data/demo/coverage_report.md`. `worst_case` is the account in trouble: CRITICAL and WARN results no other account reaches. Run the app on it with `AUDIT_DB=data/demo/db_audit_demo.duckdb python -m app.api`.
+  - Build the demo DB with `python tools/build_demo_db.py` (about 4 min on an idle machine, 20–27 min on a busy one, about 2.3 GB of memory, one at a time) into `data/demo/` (git-ignored). `--list` shows the other kinds of account, `--scenario <name>` builds one, `--scenario all` builds all nine and `data/demo/coverage_report.md`. `worst_case` is the account in trouble: CRITICAL and WARN results no other account reaches. Run the app on it with `AUDIT_DB=data/demo/db_audit_demo.duckdb python -m app.api`.
 - **Docs and graph:** `docs/overview.html` (business) and `docs/technical.html` (engineers), built from the knowledge graph in `snowflake-audit-app-knowledge-graph/` (start at its `index.md`; built at commit 556a877, cites synced to commit a1d6a32 on 17 Nov 2026; both docs updated for the 17 Nov batch). Both are kept in step with the code (CLAUDE.md, How we work).
 - **History:** squashed to one commit on 15 Oct 2026.
 
