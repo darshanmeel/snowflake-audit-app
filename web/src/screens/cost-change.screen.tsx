@@ -125,11 +125,11 @@ function Why(p: ScreenProps) {
       <Band text={mv ? `${fmtInt(all.filter((g) => g.delta > 0).length)} services rose and ${fmtInt(all.filter((g) => g.delta < 0).length)} fell; the net is ${signed(mv.delta)}` : "What raised spend is not shown"} />
       {!mv ? <Gone title="No change to show" why={change.delta.why} /> : (
         <>
-          <Take title={`Every service, against the ${dates.days} days before`} of="largest move first; the total ties to the headline" />
+          <Take title={`Every service, against the ${dates.days} days before`} />
           <CxTable ariaLabel="Spend per service, before and now" cols={[{ label: "Service" }, { label: "Before", num: true }, { label: "Now", num: true }, { label: "Change", num: true }]}
             rows={all.map((g) => ({ key: g.svc, onOpen: open("cost_period_over_period", "billing_origin_product", g.svc), cells: [serviceWords(g.svc), fmtMoney(g.prev, 0), fmtMoney(g.cur, 0), signed(g.delta)] }))}
             foot={<span>{`${fmtInt(all.length)} services · before ${fmtMoney(mv.prev, 0)} · now ${fmtMoney(mv.cur, 0)} · change ${signed(mv.delta)}`}</span>} />
-          {(split.rows || []).some((r) => r.change_from_use_usd_list != null) && <Section title="More use, or a dearer unit" of="use: the change in quantity at the price before; price: the rest. The two add up to the change of the service">
+          {(split.rows || []).some((r) => r.change_from_use_usd_list != null) && <Section title="More use, or a dearer unit" of="use: more or less of it, at the price before; price: the rest">
             <Rows p={p} s={split} sort="change_usd_list" noun="services" keyCol="billing_origin_product" cols={[{ k: "billing_origin_product", label: "Service", value: (r) => serviceWords(String(r.billing_origin_product)), render: (r) => serviceWords(String(r.billing_origin_product)) }, { k: "change_usd_list", label: "Change" }, { k: "change_from_use_usd_list", label: "From use" }, { k: "change_from_price_usd_list", label: "From price" }, { k: "prev_usage_quantity", label: "Quantity before" }, { k: "usage_quantity", label: "Now" }, { k: "usage_unit", label: "Unit" }]} />
           </Section>}
         </>
@@ -169,11 +169,11 @@ function Day(p: ScreenProps) {
   return (
     <div>
       <Band text={marks.length ? `${fmtInt(marks.length)} marked ${marks.length === 1 ? "line" : "lines"} on ${fmtInt(new Set(marks.map((m) => m.day)).size)} days` : "No day is far above its own typical day"} sub={`${dates.first ? fmtDayShort(dates.first) : ""} to ${fmtDayShort(dates.partialDay || dates.dataThrough)}`} />
-      <Take title={title} of="spend per day; accent: the billing line that is far above its own typical day (median of the window)" />
+      <Take title={title} of="gold: far above its own typical day" />
       <DayMarks days={spend.days} marks={marks} partialDay={spend.partialDay} />
       {marks.length > 0 && (
         <>
-          <Take level={3} title="What is behind each marked day" of="a name is printed only when a query tag or a task says so" />
+          <Take level={3} title="What is behind each marked day" />
           <CxTable ariaLabel="Marked days" cols={[{ label: "Day", width: "70px" }, { label: "Billing line", width: "150px" }, { label: "That day", num: true, width: "90px" }, { label: "Its typical day", num: true, width: "110px" }, { label: "What is inside" }, { label: "Where the name comes from", width: "230px" }]} rows={marks.map(row)} n={12} noun="marks" />
         </>
       )}
@@ -219,7 +219,7 @@ function Month(p: ScreenProps) {
   return (
     <div>
       <Band text={fc.projected.value != null ? `${dates.month || "This month"} will end near ${fmtMoney(fc.projected.value, 0)}${last ? `, against ${fmtMoney(last.total, 0)} in ${last.label}` : ""}` : "The month-end forecast is not shown"} />
-      <Take title="Calendar months, and this month so far" of="this month is partial; a bar is metered spend at your effective rate" />
+      <Take title="Calendar months, and this month so far" of="this month is partial" />
       {months && months.length ? <MonthChart months={months} /> : <Gone title="No months to draw" why={m.why} />}
       <Take level={3} title="How the forecast is made" of="so far plus the pace of the last days; a projection, not spend" />
       {fc.projected.value == null ? <Gone title="No forecast" why={fc.projected.why} /> : (

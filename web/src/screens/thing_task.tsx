@@ -1,5 +1,5 @@
 // web/src/screens/thing_task.tsx -- the story of one task, by its full name: does it run, since when it fails and why, what it costs, what depends on it.
-import { fmtDayShort, fmtInt } from "../format";
+import { fmtDayShort, fmtInt, fmtSchedule } from "../format";
 import { Gone, Fact, money } from "./cost_kit";
 import { windowDayList } from "./totals";
 import { B, cash, n1, say, secs, shortName, sumOf, usd } from "./topic_kit";
@@ -42,7 +42,7 @@ export const task: Thing = {
     const st = (c.src.sf_task_suspended_or_stale.rows || [])[0], cost = (c.src.sf_task_cost.rows || [])[0], f = (c.src.sf_task_failures.rows || [])[0];
     const now = cost ? usd(cost, "est_task_usd_list") : null, d = cost ? usd(cost, "est_change_usd_list") : null;
     return <>
-      <Fact k="What it is" v={st ? (st.schedule ? String(st.schedule) : "runs after another task") : money(null, "not visible to this role")} n={st ? `${st.state}, on ${st.compute || "not recorded"}, owner ${st.owner || "not recorded"}` : undefined} />
+      <Fact k="What it is" v={st ? (st.schedule ? fmtSchedule(st.schedule) : "runs after another task") : money(null, "not visible to this role")} n={st ? `${st.state}, on ${st.compute || "not recorded"}, owner ${st.owner || "not recorded"}` : undefined} />
       <Fact k="Runs" v={f ? fmtInt(num(f.runs) ?? 0) : money(null, c.src.sf_task_failures.why || "no run recorded")} n={f ? `${fmtInt(num(f.failed_runs) ?? 0)} failed, ${fmtInt(num(f.skipped_runs) ?? 0)} skipped` : undefined} />
       <Fact k="Spend" v={now != null ? cash(now) : money(null, c.src.sf_task_cost.why || "none attributed")} n={d != null ? `${d >= 0 ? "+" : "−"}${cash(Math.abs(d))} on the period before` : undefined} />
     </>;

@@ -79,7 +79,7 @@ function All(p: ScreenProps) {
   return (
     <div>
       <Band text={`${fmtInt(rows.filter((e) => e.usd != null && e.usd > 0).length)} of ${fmtInt(rows.length)} priced checks flag an amount`} />
-      <Take title="Every check that prices waste, saving or storage" of="each amount is the check's own flagged rows; a table two checks both name is counted once, at the larger amount" />
+      <Take title="Every check that prices waste, saving or storage" of="a table two checks both name is counted once" />
       <CxTable ariaLabel="Every waste check" cols={[{ label: "Check" }, { label: "Kind", width: "130px" }, { label: "Amount", num: true, width: "150px" }, { label: "Why no amount", width: "260px" }]}
         rows={rows.map((e) => ({ key: e.id, status: e.band, onOpen: open(e.id), cells: [e.title, <Kind key="k" kind={KIND[e.unit as Unit]} />, e.usd != null ? `${fmtMoney(e.usd, 0)}${e.unit === "month" ? " a month" : ""}` : <Dash />, e.usd != null ? "" : why(e)] }))} n={30} noun="checks"
         foot={<span><KindLegend kinds={["cut", "save"]} /></span>} />
@@ -87,6 +87,7 @@ function All(p: ScreenProps) {
   );
 }
 
+const OWN_WORD: Record<string, string> = { saving: "possible saving", saving_month: "storage saving", spend: "spend", spend_month: "storage spend", context: "spend another check counts", change: "change" };
 function Unpriced(p: ScreenProps) {
   const w = useWaste(p.findingsById, p.filters.window);
   if (!w.entries.length) return <><Band text="…" /><LoadingRows rows={4} /></>;
@@ -94,11 +95,11 @@ function Unpriced(p: ScreenProps) {
   const notRun = w.entries.filter((e) => !e.ran);
   return (
     <div>
-      <Band text={`${fmtInt(flagged.length)} checks flag something the export cannot price; ${fmtInt(notRun.length)} did not run`} />
-      <Take title="Flagged, with no amount" of="a flagged check with no figure is shown as flagged, never as $0, and is left out of every total" />
+      <Band text={`${fmtInt(flagged.length)} checks flag something that is not added to the waste; ${fmtInt(notRun.length)} did not run`} />
+      <Take title="Flagged, with no amount" of="left out of every total, never counted as $0" />
       <CxTable ariaLabel="Flagged, not priced" cols={[{ label: "Check" }, { label: "Status", width: "120px" }, { label: "Why it has no amount" }]}
-        rows={flagged.map((e) => ({ key: e.id, status: e.band, onOpen: open(e.id), cells: [e.title, <Status key="s" band={e.band} />, e.unit == null ? "this check is context; its figure is counted on another page" : e.unpriced ? "no price in this export" : "no figure of this kind on its flagged rows"] }))} n={30} noun="checks" empty="Nothing is flagged without an amount." />
-      <Take level={3} title="Checks that did not run" of="not a clean result: the reason is the check's own" />
+        rows={flagged.map((e) => ({ key: e.id, status: e.band, onOpen: open(e.id), cells: [e.title, <Status key="s" band={e.band} />, e.unit == null ? (e.ownMoney ? `${fmtMoney(e.ownMoney.usd, 0)}${e.ownMoney.perMonth ? " a month" : ""} of ${OWN_WORD[e.ownMoney.kind] || "spend"} is on its own page; not waste by itself` : "it counts objects, not money") : e.unpriced ? "no price in this export" : "no figure of this kind on its flagged rows"] }))} n={30} noun="checks" empty="Nothing is flagged without an amount." />
+      <Take level={3} title="Checks that did not run" of="not a clean result" />
       <CxTable ariaLabel="Checks that did not run" cols={[{ label: "Check" }, { label: "Why" }]} rows={notRun.map((e) => ({ key: e.id, onOpen: open(e.id), cells: [e.title, e.notRunLabel || "did not run"] }))} n={30} noun="checks" empty="Every waste check ran." />
     </div>
   );

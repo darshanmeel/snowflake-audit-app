@@ -1,7 +1,7 @@
 // web/src/screens/today_actions.tsx -- the actions of Today. Each exists only when its rule fires on a column; its amount, count
 // and names are columns. brokenActions and the other builders return every fix (Fix first lists them all); only todayList
 // caps to five, with a place for each kind so dates alone never fill the list.
-import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtDayShort, fmtInt, fmtMoney, fmtTimeShort } from "../format";
 import { Btn, ObjectLink, UserName } from "../components/kit";
 import type { Action } from "../components/kit";
 import { DrawerBus } from "../components/drawer";
@@ -24,8 +24,9 @@ export function dateAction(it: DateItem, c: ContractT, goTo: ScreenProps["goTo"]
       effort: "1 to 2 h", steps: ["Recreate the stream on its source table.", "Reload what changed since the last read from the source: the lost changes are not in the stream any more."], acts: openBtn(it) };
   }
   if (it.kind === "lost") {
-    return { key: it.key, group, do: <>Save the unread changes of stream <ObjectLink kind="stream" id={it.id} name={it.name} goTo={goTo} /></>, kind: "deadline", amount: left(it.days), basis: it.when ? `${fmtDayShort(it.when)}, then lost` : undefined, why: it.detail,
-      effort: "1 h", steps: ["Read the stream into a table now: a statement that consumes the stream moves its position and the changes are kept.", "Then read it on a schedule shorter than the retention of its source table."], acts: openBtn(it) };
+    const reads = /^last read /.test(it.detail);
+    return { key: it.key, group, do: <>{reads ? "Check that the reads of stream " : "Read the changes of stream "}<ObjectLink kind="stream" id={it.id} name={it.name} goTo={goTo} />{reads ? " also consume it" : " before they are lost"}</>, kind: "deadline", amount: left(it.days), basis: it.when ? `${fmtDayShort(it.when)}, then lost` : undefined, why: it.detail,
+      effort: "1 h", steps: [...(reads ? ["It is read, but a SELECT alone does not consume a stream: check that a DML statement does."] : []), "Read the stream into a table now: a statement that consumes the stream moves its position and the changes are kept.", "Then read it on a schedule shorter than the retention of its source table."], acts: openBtn(it) };
   }
   if (it.kind === "limit") {
     return { key: it.key, group, do: `Raise the limit of monitor ${it.name} or leave it`, kind: "deadline", amount: it.passed ? "passed" : left(it.days), basis: it.when ? `resets ${fmtDayShort(it.when)}` : undefined, why: it.detail,
@@ -94,7 +95,7 @@ export function failoverAction(t: TodayT): Action | null {
   const basis = f.kind === "behind" ? (f.schedule != null ? `behind its ${f.schedule < 10 ? f.schedule.toFixed(1) : fmtInt(Math.round(f.schedule))} h schedule` : "behind, schedule not recorded") : f.kind === "no_copy" ? "no completed refresh in the period" : "the latest refresh";
   return {
     key: `repl|${f.name}`, group: "Recovery", do: <>Repair the failover copy {f.name}</>, kind: "risk", amount, basis,
-    why: [r.last_good_snapshot ? `last good copy ${String(r.last_good_snapshot).slice(0, 16).replace("T", " ")}` : "no good copy recorded", num(r.refreshes) != null ? `${num(r.failed_refreshes) ?? 0} of ${num(r.refreshes)} refreshes failed` : null].filter(Boolean).join("; "),
+    why: [r.last_good_snapshot ? `last good copy ${fmtTimeShort(r.last_good_snapshot)}` : "no good copy recorded", num(r.refreshes) != null ? `${num(r.failed_refreshes) ?? 0} of ${num(r.refreshes)} refreshes failed` : null].filter(Boolean).join("; "),
     effort: "1 to 2 h", steps: ["Open the refresh history of the group and read the error.", "Fix it and run a refresh by hand; confirm the copy is current."], acts: <Btn onClick={open("sf_repl_group_health", "group_name", f.name)}>Open the row</Btn>,
   };
 }

@@ -2,7 +2,7 @@
 // that goes stale, a monitor near or past its quota, the contract, an MFA bypass), what is broken, the waits, the failover
 // copies and the people who sign in with a password only. Nothing is typed here that a column does not carry; a list cut by
 // the export gives no total.
-import { fmtDayShort } from "../format";
+import { fmtDayShort, fmtTimeShort } from "../format";
 import type { Row } from "../types";
 
 export const isFlagged = (r: Row) => r.status === "CRITICAL" || r.status === "WARN";
@@ -112,7 +112,7 @@ export interface BrokenItem {
   key: string; sort: number; crit: boolean; kind: "task" | "pipe" | "load" | "stopped"; name: string; id: string | null; detail: string;
   failed: number | null; runs: number | null; partial: number; row: Row; check: string; col: string; val: string;
 }
-const ago = (t: unknown) => (t ? String(t).slice(0, 16).replace("T", " ") : null);
+const ago = (t: unknown) => (t ? fmtTimeShort(t) : null);
 
 /** A failing task that has not run for a week, beside the newest run of any: it is stopped. */
 export function isStopped(r: Row, newest: number): boolean { const t = Date.parse(String(r.last_run_time || "")); return Number.isFinite(t) && newest - t > 7 * 864e5; }

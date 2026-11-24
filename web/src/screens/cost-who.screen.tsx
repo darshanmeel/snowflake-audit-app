@@ -111,10 +111,10 @@ function ByUser(p: ScreenProps) {
   return (
     <div>
       <Band text={top ? `${top.user_name} carries the most: ${fmtMoney(numOrZero(top.est_loaded_usd_list) * (1 - s.disc), 0)} with its share of idle time` : "No user has a cost"} sub={kindCounts(rows.map((r) => String(r.user_name)), ut.types) || "User kinds are not in this export: people and services are not told apart"} />
-      <Take title="Cost per user, on its queries and with its share of idle time" of="direct is the cost of its own queries; loaded adds the share of idle time and cloud services. People, services and SYSTEM are told apart by the user kind the export records." />
+      <Take title="Cost per user, on its queries and with its share of idle time" of="direct: its own queries; with idle share: plus idle time and cloud services" />
       <CxTable ariaLabel="Cost per user" cols={[{ label: "User" }, { label: "Direct", num: true }, { label: "With idle share", num: true }, { label: "Main warehouse" }]}
         rows={rows.map((r) => ({ key: String(r.user_name), onOpen: open("sf_chg_idle_allocation", "user_name", String(r.user_name)),
-          cells: [<UserName key="u" name={String(r.user_name)} type={ut.types ? ut.types.get(String(r.user_name)) : null} />, money(usdOf(r, s, "est_direct_usd_list")), money(usdOf(r, s, "est_loaded_usd_list")), r.main_warehouse_name || <Gap>not recorded</Gap>] }))}
+          cells: [<UserName key="u" name={String(r.user_name)} type={ut.types ? ut.types.get(String(r.user_name)) : null} />, money(usdOf(r, s, "est_direct_usd_list")), money(usdOf(r, s, "est_loaded_usd_list")), r.main_warehouse_name ? <ObjectLink key="w" kind="warehouse" name={String(r.main_warehouse_name)} goTo={p.goTo} /> : <Gap>not recorded</Gap>] }))}
         n={20} noun="users" foot={<span>{s.cut ? `${fmtInt(rows.length)} users listed` : `${fmtInt(rows.length)} users · ${fmtMoney(loaded!, 0)} with idle share`}</span>} />
       <CutNote s={s} />
     </div>
@@ -132,7 +132,7 @@ function ByRole(p: ScreenProps) {
   return (
     <div>
       <Band text={s.cut ? "The export cut the roles, so no count or total is taken from the list" : `${fmtInt(none.length)} of ${fmtInt(rows.length)} roles have no cost owner: ${fmtMoney(noneUsd, 0)} of query cost`} />
-      <Take title="Query cost per role" of="a role view: it overlaps the warehouse and user views, so the rows are never added to them" />
+      <Take title="Query cost per role"  />
       <CxTable ariaLabel="Cost per role" cols={[{ label: "Role" }, { label: "Cost owner" }, { label: "Queries", num: true }, { label: "Query cost", num: true }]}
         rows={rows.map((r) => ({ key: String(r.role_name), onOpen: open("sf_chg_by_role", "role_name", String(r.role_name)),
           cells: [<ObjectLink key="r" kind="role" name={String(r.role_name)} id={null} />, r.cost_tag_value ? String(r.cost_tag_value) : <Gap>none</Gap>, fmtInt(r.queries), money(usdOf(r, s, "est_attributed_usd_list"))] }))}
@@ -181,7 +181,7 @@ function Untagged(p: ScreenProps) {
   return (
     <div>
       <Band text={`${fmtInt([...kinds.values()].reduce((a, g) => a + g.nu, 0))} spending objects carry no cost tag`} />
-      <Take title="Each kind of object is its own split of the same spend" of="the kinds are never added together" />
+      <Take title="Each kind of object is its own split of the same spend" />
       <CxBars items={items} ariaLabel="Untagged spend by kind of object" />
       <CutNote s={s} />
     </div>

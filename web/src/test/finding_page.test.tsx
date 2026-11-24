@@ -68,7 +68,7 @@ describe("actions", () => {
     const list = actionsOf(flagged, data, "T1");
     expect(list.map((x) => x.amount)).toEqual(["$120", "same rows"]);
     expect(list[0].kind).toBe("cut");
-    expect(list[0].why).toBe("2 of 9 tables flagged; worst T1");
+    expect(list[0].why).toBe("2 of 9 tables flagged; for example T1");
   });
   it("never add a mixed-currency amount", () => {
     expect(actionsOf({ ...flagged, money: { kind: "waste", usd: 120, mixed_currency: true } }, data, null)[0].amount).toBe("2 tables");

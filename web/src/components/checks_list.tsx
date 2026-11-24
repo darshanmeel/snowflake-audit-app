@@ -3,7 +3,8 @@
 // opening the drawer, its summary line inside the card), and the coverage strip that leads the page
 // when the role cannot see everything.
 import React from "react";
-import { fmtInt, fmtMoney, fmtMoneyOf } from "../format";
+import { fmtInt, fmtMoney, fmtMoneyOf, plainText } from "../format";
+import { worstWord } from "./finding_page";
 import { StatusPill, bandOf, bandPillKind } from "./primitives";
 import { getCheckLabel } from "./labels";
 import { moneyKindOf } from "./waste_total";
@@ -68,7 +69,9 @@ export function rowOf(f: Finding, refs: Set<string>): CkRow {
   const m = f.money;
   const kind = String(moneyKindOf(f) || "");
   const usd = ran && m && f.money_reason !== "unpriced" && !m.mixed_currency ? usdOf(f) : null;
-  const impact = usd != null && IMPACT_WORD[kind] ? usd : null;
+  // Impact is what the flagged rows cost; a figure over every row is the scope.
+  const own = f.money && f.money.basis === "all" && kind === "spend_month" && f.money.usd_flagged != null ? Number(f.money.usd_flagged) : usd;
+  const impact = own != null && IMPACT_WORD[kind] ? own : null;
   const scope = usd != null && SCOPE_KINDS.has(kind) ? usd : null;
   // A reference list is never counted as a finding, flagged rows or not (the badges agree).
   const isRef = refs.has(f.query_id) ? ran : !flagged && (band === "RANKED" || band === "INVENTORY");
@@ -141,11 +144,11 @@ function WorstLine({ f }: { f: Finding }) {
   const nm = kind ? resolveName(kind, null, w.name) : null;
   // Names as plain text: "WH_ETL (1001)", a shape by its name, else the value itself.
   const text = col && PROFILE_COLS[col] === "shape" ? shapeNameOf(String(w.name)).name
-    : w.id != null && String(w.id) !== String(w.name) ? `${w.name} (${w.id})`
-      : nm && String(nm) !== String(w.name) ? `${nm} (${w.name})` : String(w.name);
+    : w.id != null && String(w.id) !== String(w.name) ? `${w.label || plainText(w.name)} (${w.id})`
+      : w.label ? `${w.label} (${w.name})` : nm && String(nm) !== String(w.name) ? `${nm} (${w.name})` : /^\d{6}$/.test(String(w.name)) && /error_code/.test(col || "") ? `error ${w.name}` : plainText(w.name);
   return (
     <span className="cx-ck-worst">
-      {"worst "}{text}
+      {`${worstWord(f)} `}{text}
       {w.usd != null && w.usd > 0 && ` · ${moneyText(f.money, Number(w.usd))}`}
     </span>
   );

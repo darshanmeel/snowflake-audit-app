@@ -143,7 +143,7 @@ function Day(p: ScreenProps) {
   return (
     <div>
       <Band text={`Warehouse ${top.name} by day, around ${fmtDayShort(top.since)}`} />
-      <Take title={`${money(top.before)} a day before, ${money(top.after)} after`} of="compute per day; accent: the day the size changed, in neither average; dashed: the average of each side" />
+      <Take title={`${money(top.before)} a day before, ${money(top.after)} after`} of="gold: the day the size changed; dashed: the average of each side" />
       <DayBefore x={top} usd={c.usd.get(top.id) || new Map()} days={c.dayList} partial={c.dates.partialDay} />
     </div>
   );
@@ -156,7 +156,7 @@ function Sizes(p: ScreenProps) {
   return (
     <div>
       <Band text={`${fmtInt(c.list.length)} size changes were detected in this period`} />
-      <Take title="Every size change, with the average day on each side" of="a warehouse whose change left fewer than 3 whole days on one side is marked: one odd day moves such an average" />
+      <Take title="Every size change, with the average day on each side" of="marked: fewer than 3 whole days on one side" />
       <CxTable ariaLabel="Size changes" cols={[{ label: "Warehouse" }, { label: "Size" }, { label: "Changed", num: true }, { label: "Before, a day", num: true }, { label: "After, a day", num: true }, { label: "Move", num: true }, { label: "Queries" }]}
         rows={c.list.map((x) => ({ key: `${x.id}|${x.since}`, onOpen: () => DrawerBus.open({ id: "sf_wh_resize_left_upsized", col: "warehouse", val: `${x.name} (${x.id})` } as any),
           cells: [<span key="n">{x.name}{x.id && <span className="k-xs k-mut">{` (${x.id})`}</span>}</span>, `${x.from} to ${x.to}`, fmtDayShort(x.since), x.before == null ? <Dash why={x.missing || "no day before"} /> : `${fmtMoney(x.before, 2)}${x.nb < FEW_DAYS ? ` (${x.nb} d)` : ""}`,
@@ -173,7 +173,7 @@ function Fixes(p: ScreenProps) {
   return (
     <div>
       <Band text={fixes.length ? `${fmtInt(fixes.length)} ${fixes.length === 1 ? "fix was" : "fixes were"} marked as done` : "No fix was marked as done yet"} />
-      <Take title="Fixes marked as done, with the account's spend a day on each side" of="the whole account, not only the fix: other work moves it too" />
+      <Take title="Fixes marked as done, with the account's spend a day on each side" of="the whole account, not only the fix" />
       <CxTable ariaLabel="Fixes marked done" cols={[{ label: "Fix" }, { label: "Object" }, { label: "Done on", num: true }, { label: "Account, a day before", num: true }, { label: "Account, a day after", num: true }]}
         rows={fixes.map((f) => ({ key: f.id, cells: [f.title || f.check_id, f.object || "", fmtDayShort(f.done_on), spend.days ? money(avg(f.done_on, "b"), "no day before") : <Dash why={spend.total.why} />, spend.days ? money(avg(f.done_on, "a"), "no day after") : <Dash />] }))}
         empty="Mark a fix as done on its check page, and it is listed here." noun="fixes" />

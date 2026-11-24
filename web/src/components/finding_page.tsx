@@ -4,7 +4,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Api, acctId, downloadFindingCsv } from "../api";
-import { fmtCell, fmtInt, fmtMoneyOf, isNumericValue } from "../format";
+import { fmtCell, fmtInt, fmtMoneyOf, isNumericValue, plainText } from "../format";
 import { coveredDays } from "../range_store";
 import { BandSlot } from "./frame_band";
 import { CheckPicture, dayColumnOf, daysOfWindow, nameOfCell } from "./check_picture";
@@ -300,14 +300,14 @@ export const worstWord = (f: Finding | null): string => (f && f.affected && f.af
 export function worstText(f: Finding | null, amount = true): string | null {
   const a = f && f.affected, w = a && a.worst;
   if (!w || (a.columns || []).length > 2) return null;
-  const name = nameOfCell(a.column || "", "id", w.name);
+  const name = w.label || plainText(nameOfCell(a.column || "", "id", w.name));
   if (/^\d+$/.test(name)) return null;
   const id = w.id != null && String(w.id) !== String(w.name) ? ` (${w.id})` : "";
   return `${name}${id}${amount && w.usd ? `, ${fmtMoneyOf(f!.money, w.usd, 0)}` : ""}`;
 }
 
 // Check ids in a fix read as the check's title.
-export const withTitles = (t: string) => t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => { const n = CHECK_TITLES[id]; return n ? `“${n.title}”` : id.includes("$") ? id : id.replace(/_/g, " "); }).replace(/ \(this row's [^)]*\)/g, "");
+export const withTitles = (t: string) => t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => { const n = CHECK_TITLES[id]; return n ? `“${n.title}”` : id.includes("$") ? id : id.replace(/_/g, " "); }).replace(/ \(this row's [^)]*\)/g, "").replace(/ \([a-z]+(?:[ _][a-z]+)? (?:owner|name|id)\)/g, "");
 /** A fix in one line: its first sentence, unless that is too short to say anything ("ALTER WAREHOUSE ..."). */
 export function firstSentence(text: string): string {
   const m = /^(.{25,}?[a-z0-9)”])\.\s+(?=[A-Z])/.exec(text);
@@ -316,6 +316,8 @@ export function firstSentence(text: string): string {
 }
 
 /** The check's own fixes as action rows: the evidence is what it flagged, the amount is its money, kinds apart. */
+/** "1 view", "2 views". */
+export const nounFor = (n: number, many: string) => (n === 1 ? many.replace(/ies$/, "y").replace(/(ss|x|ch)es$/, "$1").replace(/([^s])s$/, "$1") : many);
 const CHANGE_WORD: Record<string, string> = { Free: "Costs nothing", Config: "Settings change", Spend: "Costs credits" };
 export function actionsOf(f: Finding | null, data: FindingData, worst: string | null, object?: string | null): Action[] {
   const raw = data.header && data.header.actions;
@@ -326,7 +328,8 @@ export function actionsOf(f: Finding | null, data: FindingData, worst: string | 
   if (object && !(data.rows || []).some((r) => r.status === "CRITICAL" || r.status === "WARN")) return [];
   const m = f!.money, a = f!.affected, kind = kindOfMoney(m && m.kind);
   const sql = data.header.fix_sql ? fillFixSql(data.header.fix_sql, data.rows || []) : [];
-  const why = object ? `the rows of ${object}` : [a && a.flagged ? (a.listed_only || !a.total ? `${fmtInt(a.flagged)} ${a.noun} flagged` : `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun} flagged`) : null, worst ? `${worstWord(f)} ${worst}` : null].filter(Boolean).join("; ");
+  const noun = (n: number) => nounFor(n, String((a && a.noun) || "rows"));
+  const why = object ? `the rows of ${object}` : [a && a.flagged ? (a.listed_only || !a.total ? `${fmtInt(a.flagged)} ${noun(a.flagged)} flagged` : `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${noun(a.total)} flagged`) : null, worst ? `${worstWord(f)} ${worst}` : null].filter(Boolean).join("; ");
   const usd = m ? (m.basis === "all" && m.usd_flagged != null ? m.usd_flagged : m.usd) : null;
   const priced = !object && kind && isNumericValue(usd) && !m!.mixed_currency;
   // The page holds the first rows only, so a longer list of statements says so.
@@ -334,8 +337,8 @@ export function actionsOf(f: Finding | null, data: FindingData, worst: string | 
   return list.map((x, i) => ({
     key: String(i), do: firstSentence(x.text), why: why || <Gap>not recorded</Gap>,
     // One check's money belongs to all its fixes together: it is printed once, on the first.
-    amount: i === 0 && priced ? fmtMoneyOf(m, usd, 0) : object ? "–" : i === 0 ? (a && a.flagged ? `${fmtInt(a.flagged)} ${a.noun}` : "–") : "same rows",
-    basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : kind === "ask" ? "their whole spend, not a saving" : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
+    amount: i === 0 && priced ? fmtMoneyOf(m, usd, 0) : object ? "–" : i === 0 ? (a && a.flagged ? `${fmtInt(a.flagged)} ${noun(a.flagged)}` : "–") : "same rows",
+    basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : kind === "ask" ? (m!.basis === "all" && m!.usd_flagged == null ? "spend of all rows, not a saving" : "spend of the flagged rows, not a saving") : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
     kind: priced ? kind! : "risk", effort: null, change: CHANGE_WORD[x.tag] || null,
     steps: [withTitles(x.text), ...(x.tag === "Spend" ? ["This fix costs credits: check the amount first."] : [])],
     sql: i === 0 && sql.length ? sql.slice(0, 12).map((s) => `-- ${s}`).join("\n") + (sql.length > 12 ? `\n-- ${sql.length - 12} more: see What to do` : "") + (part ? `\n-- From the first ${data.rows.length} of ${data.rows_total} rows.` : "") : null,

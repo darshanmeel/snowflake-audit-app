@@ -1014,6 +1014,21 @@ def _dim_scope_count(
     return int(row[0]) if row and row[0] is not None else 0
 
 
+def _worst_label(con, table: str, id_col: str, col_names, value) -> str | None:
+    """The name beside an id column, so a check never names its worst object by number only."""
+    if not id_col.endswith("_id"):
+        return None
+    base = id_col[:-3]
+    col = next((c for c in (f"{base}_full_name", f"{base}_fqn", f"{base}_name") if c in col_names), None)
+    if col is None:
+        return None
+    parts = [c for c in ("database_name", "schema_name") if c in col_names] if col == "table_name" else []
+    names = [f'CAST("{c}" AS VARCHAR)' for c in [*parts, col]]
+    row = con.execute(f"SELECT concat_ws('.', {', '.join(names)}) FROM {table} WHERE CAST(\"{id_col}\" AS VARCHAR) = ? "
+                      f"AND \"{col}\" IS NOT NULL LIMIT 1", [str(value)]).fetchone()
+    return row[0] if row and row[0] else None
+
+
 def _entity_key_sql(id_cols, has_account_id: bool) -> str:
     """One entity per account + identifying columns (ids repeat across accounts). NULL when every
     identifying column is NULL, so a row that names no entity is not counted as one."""
@@ -1252,7 +1267,7 @@ def finding_window_counts(
                     raw = float(row[0]) if row and row[0] is not None else None
                     priced_rows = int(row[1]) if row and row[1] is not None else 0
                     raw_flagged = None
-                    if basis == "all" and unit != "currency":
+                    if basis == "all":
                         raw_flagged = float(row[2]) if row[2] is not None else 0.0
                     currency = None
                     mixed_currency = False
@@ -1289,7 +1304,7 @@ def finding_window_counts(
                         usd = None if mixed_currency else round(raw, 2)
                     else:
                         usd = round(raw * (1 - discount_pct), 2)
-                    usd_flagged = (round(raw_flagged * (1 - discount_pct), 2)
+                    usd_flagged = (round(raw_flagged if unit == "currency" else raw_flagged * (1 - discount_pct), 2)
                                    if raw_flagged is not None and usd is not None else None)
                     money = {"column": col, "kind": kind, "usd": usd, "unit": unit, "basis": basis,
                              "usd_flagged": usd_flagged,
@@ -1357,6 +1372,9 @@ def finding_window_counts(
                         if w and w[0] is not None:
                             usd_w = None if w[2] is None or not mcol else (round(w[2], 2) if unit == "currency" else round(w[2] * (1 - discount_pct), 2))
                             affected["worst"] = {"name": w[0], "id": w[1], "usd": usd_w}
+                            label = _worst_label(con, filtered_table, name_col, col_names, w[0])
+                            if label:
+                                affected["worst"]["label"] = label
                 else:
                     # No entity column on this table -- the check's own row is the thing being
                     # counted (a grant, a classified column, an event), so fall back to its own

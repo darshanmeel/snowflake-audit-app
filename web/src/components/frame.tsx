@@ -302,7 +302,7 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
       {over && <BandSlot.Provider value={slot}><main className="k-body">{over.children}</main></BandSlot.Provider>}
       {floating}
       <footer className="k k-foot">
-        <span>{`Money: ${money || "no price loaded"}, ${span ? span.days : windowDays} days unless the row says otherwise. Days are UTC.`}</span>
+        <span>{`${money || "No price loaded"} · ${span ? span.days : windowDays} days · UTC`}</span>
         <span>{status} · <MenuLink href={navHref({ tab: "trust", subtab: "coverage.sources" })} current={false} go={() => goTo({ tab: "trust", subtab: "coverage.sources" })}>How it is worked out</MenuLink></span>
         {footer}
       </footer>

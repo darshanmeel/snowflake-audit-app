@@ -1,7 +1,7 @@
 // web/src/components/kit.tsx -- the design system's parts in React (styles: styles/css/kit.css): chips,
 // kinds, status, names, states and the action row. Each writes the kit's own classes and nothing else.
 import React from "react";
-import { fmtInt } from "../format";
+import { fmtInt, plainText } from "../format";
 
 import { openProfile } from "./profile";
 import type { ProfileKind } from "./profile";
@@ -69,7 +69,7 @@ export function userKind(type: string | null | undefined, name?: string | null):
 }
 export function UserName({ name, type }: { name: string; type?: string | null }) {
   const k = userKind(type, name);
-  return <><span className="k-ob">{name}</span> <span className={`k-uk k-${k.split(" ")[0]}`}>{k}</span></>;
+  return <><ObjectLink kind="user" name={name} /> <span className={`k-uk k-${k.split(" ")[0]}`}>{k}</span></>;
 }
 
 // ─────────── Object link: opens the object's page when it has one; a name without a page is plain text.
@@ -83,6 +83,8 @@ export function ObjectLink({ kind, id, name, gone, goTo }: { kind: string; id?: 
   const full = id || name;
   if (gone) return <span className="k-ob k-gone" title={`${full}: dropped`}>{name}</span>;
   const p = PROFILE_OF[kind];
+  // A warehouse, user or role opens by its name.
+  if (!id && ["warehouse", "user", "role"].includes(kind) && /^[^(\s–][^(]*$/.test(name) && name.toUpperCase() !== "SYSTEM" && !name.startsWith("not ")) id = name;
   if (!p || !id) return <span className="k-ob" title={full}>{name}</span>;
   return <button type="button" className="k-ob" title={full} onClick={(e) => { e.stopPropagation(); openProfile(goTo, p, id); }}>{name}</button>;
 }
@@ -182,7 +184,7 @@ export function ActionRow({ n, a, name }: { n: number; a: Action; name: string }
       <summary>
         <span className="k-rk">{n}</span>
         <span className="k-do">{a.do}</span>
-        <span className="k-wy">{a.why}</span>
+        <span className="k-wy">{typeof a.why === "string" ? plainText(a.why) : a.why}</span>
         <span className="k-ga">{a.amount}{a.basis && <small>{a.basis}</small>}</span>
         <span className="k-ki"><Kind kind={a.kind} /></span>
         <span className="k-sm k-ef">{a.effort ? `Effort ${a.effort}` : a.change ? <span title="From the check; no time is recorded for this fix">{a.change}</span> : <Gap why="No effort is recorded for this fix">effort not set</Gap>}</span>

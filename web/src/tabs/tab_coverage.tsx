@@ -614,7 +614,7 @@ export function CoverageLimitsPanel({ goTo, allFindingsIndex, filters, meta, onV
           <IssueTile label="Row cap hit" loading={!cov} headline={cov ? fmtInt(truncated.length) : null} unit={ran ? `of ${fmtInt(ran.total)} checks` : undefined}
             status={truncated.length ? "warn" : "neutral"} pill={truncated.length ? undefined : null}
             base={truncated.length ? "Only the first rows per window were kept: shares hold, totals are low." : "No check was cut short by the export row cap."} />
-          <IssueTile label="Warehouses visible" loading={!cov} headline={wh ? fmtInt(wh.visible) : null} unit={wh ? `of ${fmtInt(wh.billed)}` : undefined}
+          <IssueTile label="Billed warehouses visible" loading={!cov} headline={wh ? fmtInt(wh.visible) : null} unit={wh ? `of ${fmtInt(wh.billed)}` : undefined}
             missingReason="not probed in this export" status={wh && wh.missing > 0 ? "not_assessed" : "neutral"} pill={wh && wh.missing > 0 ? undefined : null}
             base={wh ? (wh.missing > 0 ? `SHOW lists only what the role can see; the other ${fmtInt(wh.missing)} are not assessed.` : "SHOW lists every warehouse that billed.") : null}
             onOpen={wh && wh.missing > 0 ? () => goTo({ tab: "coverage", subtab: "couldnt" }) : undefined} openLabel="Not assessed →" />

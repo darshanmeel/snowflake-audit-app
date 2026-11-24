@@ -177,6 +177,44 @@ export function fmtDayShort(dateStr: any) {
   return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric", ...(dataYear != null && Number(m[1]) !== dataYear ? { year: "numeric" as const } : {}), timeZone: "UTC" });
 }
 
+// A time as "Sep 20 23:54"; a date alone as "Sep 20".
+export function fmtTimeShort(v: any): string {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(String(v ?? ""));
+  return m ? `${fmtDayShort(m[1])}${m[2] && m[2] !== "00:00" ? ` ${m[2]}` : ""}` : String(v ?? "");
+}
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** A Snowflake schedule in words: "every 30 min", "daily at 07:00 UTC"; a harder cron stays cron. */
+export function fmtSchedule(v: any): string {
+  const s = String(v ?? "").trim(), every = /^(\d+)\s*(MINUTE|HOUR|SECOND)S?$/i.exec(s);
+  if (every) { const n = Number(every[1]), u = every[2].toUpperCase(); return u === "MINUTE" && n >= 60 && n % 60 === 0 ? `every ${n === 60 ? "hour" : `${n / 60} h`}` : `every ${n} ${u === "MINUTE" ? "min" : u === "HOUR" ? "h" : "s"}`; }
+  const c = /^USING CRON (\S+) (\S+) (\S+) (\S+) (\S+)\s+(\S+)$/i.exec(s);
+  if (!c) return s;
+  const [, mi, h, d, mo, wd, tz] = c;
+  if (mo !== "*" || !/^\d+$/.test(mi)) return `cron ${mi} ${h} ${d} ${mo} ${wd} ${tz}`;
+  const step = /^\*\/(\d+)$/.exec(h), at = /^\d+$/.test(h) ? `${h.padStart(2, "0")}:${mi.padStart(2, "0")} ${tz}` : null;
+  if (d === "*" && wd === "*" && (h === "*" || step)) return step ? `every ${step[1]} h` : `every hour at :${mi.padStart(2, "0")}`;
+  if (at && d === "*" && wd === "*") return `daily at ${at}`;
+  if (at && d === "*" && /^[0-7]$/.test(wd)) return `${WEEKDAYS[Number(wd)]}s at ${at}`;
+  if (at && /^\d+$/.test(d) && wd === "*") return `day ${d} of the month at ${at}`;
+  return `cron ${mi} ${h} ${d} ${mo} ${wd} ${tz}`;
+}
+const ONE: Record<string, string> = { runs: "run", tasks: "task", rows: "row", users: "user", tables: "table", columns: "column", warehouses: "warehouse", checks: "check", files: "file", queries: "query", objects: "object", statements: "statement", days: "day", "app(s)": "app" };
+/** Text of a check as people read it: no ISO time, JSON, raw number or doubled name in it. */
+export function plainText(v: any): string {
+  let s = String(v ?? "");
+  const t = s.trim(), list = /^\[(.*)\]$/.exec(t);
+  if (list) return list[1].split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean).join(", ") || "–";
+  if (/^\{.*\}$/.test(t)) try { s = Object.entries(JSON.parse(t)).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.join(", ") : typeof x === "object" && x ? JSON.stringify(x) : x}`).join(" · "); } catch { /* not JSON: as it is */ }
+  if (/^USING CRON |^\d+ (MINUTE|HOUR|SECOND)S?$/i.test(t)) return fmtSchedule(t);
+  return s
+    .replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, (_m, d, h) => fmtTimeShort(`${d} ${h}`))
+    .replace(/\b(\d+(?:\.\d+)?) USD\b/g, (_m, n) => fmtMoney(Number(n), Number(n) < 10 ? 2 : 0))
+    .replace(/(?<![\w.,])(\d{1,15})\.0(?=%| (?:files|rows|queries|runs|bytes|h\b|days|GB|TB))/g, (_m, n) => fmtInt(Number(n)))
+    .replace(/(?<![\w.,])(\d+) app\(s\)/g, (_m, n) => `${n} ${n === "1" ? "app" : "apps"}`)
+    .replace(/(?<![\d.,])1 (runs|tasks|rows|users|tables|columns|warehouses|checks|files|queries|objects|statements|days)\b/g, (_m, w) => `1 ${ONE[w]}`)
+    .replace(/\b((?:\w+\.){2})\1/g, "$1");
+}
+
 // Adaptive byte size (B/KB/MB/GB/TB): picks the smallest unit that keeps the number readable, so a
 // 1,000-byte figure reads "1,000 B", not "0.0 GB". Always takes a raw byte count.
 export function fmtBytes(value: any, decimals = 1) {

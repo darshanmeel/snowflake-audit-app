@@ -108,11 +108,11 @@ function Stop(p: ScreenProps) {
   return (
     <div>
       <Band text={`${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of ?? 0)} warehouses have no limit that stops them${lim.noStop.hidden ? `; ${fmtInt(lim.noStop.hidden)} more are not visible to this role` : ""}`} />
-      <Take title="Warehouses nothing stops, largest spend first" of="flagged by the check, and no resource monitor with a suspend action covers them; a monitor that only notifies does not stop spend" />
+      <Take title="Warehouses nothing stops, largest spend first" of="no resource monitor that suspends covers them" />
       <CxTable ariaLabel="Warehouses with no limit that stops them" cols={cols} rows={flagged.map(row)} n={25} noun="warehouses" empty="No warehouse is flagged without a limit that stops it."
         foot={<span>{`${fmtInt(flagged.length)} warehouses, the ${fmtInt(lim.noStop.n)} counted above`}</span>} />
       {rest.length > 0 && <>
-        <Take level={3} title={`${fmtInt(rest.length)} more have no limit that stops them, with spend under the check's floor`} of="not flagged by the check and not counted above" />
+        <Take level={3} title={`${fmtInt(rest.length)} more have no limit that stops them, with spend under the check's floor`} />
         <CxTable ariaLabel="Warehouses with no stop, not flagged" cols={cols} rows={rest.map(row)} n={10} noun="warehouses" />
       </>}
       <CutNote s={s} />
@@ -131,7 +131,7 @@ function Limits(p: ScreenProps) {
   return (
     <div>
       <Band text={m ? `${fmtInt(m.items.length)} of ${fmtInt(m.of)} monitors are passed or on pace to pass their quota${m.notJudged ? `; ${fmtInt(m.notJudged)} not judged` : ""}` : "The export cut the monitors, so no count is taken from the list"} />
-      <Take title="Every monitor, the nearest quota first" of="projected: the share of the quota used so far, at the rate of the cycle; a monitor that only notifies or has no warehouse attached stops nothing and is not counted" />
+      <Take title="Every monitor, the nearest quota first" of="projected: at the pace of this cycle; one that only notifies stops nothing" />
       <CxTable ariaLabel="Resource monitors" cols={[{ label: "Monitor" }, { label: "Level" }, { label: "Used", num: true }, { label: "Projected", num: true }, { label: "Days to quota", num: true }, { label: "At its limit" }]}
         rows={rows.map((r) => ({ key: String(r.monitor_name), status: passed.has(String(r.monitor_name)) && !idle.has(String(r.monitor_name)) ? "CRITICAL" : r.status === "NOT_ASSESSED" ? r.status : idle.has(String(r.monitor_name)) ? "WARN" : r.status === "OK" ? "OK" : r.status, onOpen: open("sf_cost_resource_monitor_projection", "monitor_name", String(r.monitor_name)),
           cells: [String(r.monitor_name), String(r.monitor_level || ""), r.used_pct == null ? <Dash /> : `${Math.round(numOrZero(r.used_pct))}%`, r.projected_pct == null ? <Dash /> : `${Math.round(numOrZero(r.projected_pct))}%`,
@@ -147,14 +147,18 @@ function Invoice(p: ScreenProps) {
   if (!s.rows) return <><Band text="Invoice against metered is not shown" /><Gone title="No invoice lines" why={s.why} /></>;
   const rows = s.rows.filter((r) => !r.is_total_row).sort((a, b) => numOrZero(b.invoice_amount) - numOrZero(a.invoice_amount));
   const foreign = [...new Set(rows.map((r) => String(r.currency || "").toUpperCase()).filter((c) => c && c !== "USD"))];
+  // Only the total row has both sides; a line has one, and an empty column says nothing.
+  const tot = s.rows.find((r) => r.is_total_row && r.est_metered_usd_list != null && r.invoice_amount != null);
+  const perLine = rows.some((r) => r.est_metered_usd_list != null), gaps = rows.some((r) => r.credit_gap_pct != null);
+  const pc = (v: any) => `${numOrZero(v) >= 0 ? "+" : "−"}${Math.abs(numOrZero(v)).toFixed(1)}%`;
   const amt = (r: Record<string, any>, v: any) => (v == null ? <Dash why="no amount" /> : String(r.currency || "USD").toUpperCase() === "USD" ? fmtMoney(numOrZero(v), 0) : `${fmtInt(Math.round(numOrZero(v)))} ${String(r.currency).toUpperCase()}`);
   return (
     <div>
-      <Band text={`${fmtInt(rows.length)} invoice lines against what the usage views metered${foreign.length ? `; in ${foreign.join(", ")}, so not compared with $` : ""}`} />
-      <Take title="Invoiced usage against metered usage, by line" of="the invoice view lags up to 72 hours; support, rebates and fees are not usage" />
-      <CxTable ariaLabel="Invoice against metered" cols={[{ label: "Usage line" }, { label: "Billing type" }, { label: "Invoiced", num: true }, { label: "Metered", num: true }, { label: "Credit gap", num: true }]}
+      <Band text={`${tot ? `Credits: ${amt(tot, tot.invoice_amount)} invoiced, ${fmtMoney(numOrZero(tot.est_metered_usd_list) * (1 - s.disc), 0)} metered${tot.credit_gap_pct != null ? `; ${pc(tot.credit_gap_pct)} in credits` : ""}` : `${fmtInt(rows.length)} invoice lines`}${foreign.length ? `; in ${foreign.join(", ")}, so not compared with $` : ""}`} />
+      <Take title={`${fmtInt(rows.length)} invoice lines`} of={`${perLine ? "" : "metered usage is compared in total, not by line; "}the invoice lags up to 72 hours`} />
+      <CxTable ariaLabel="Invoice against metered" cols={[{ label: "Usage line" }, { label: "Billing type" }, { label: "Invoiced", num: true }, ...(perLine ? [{ label: "Metered", num: true }] : []), ...(gaps ? [{ label: "Credit gap", num: true }] : [])]}
         rows={rows.map((r, i) => ({ key: `${r.usage_type}|${r.billing_type}|${i}`, status: r.status, cells: [String(r.usage_type || "").replace(/_/g, " ").toLowerCase(), String(r.billing_type || "consumption").toLowerCase(), amt(r, r.invoice_amount),
-          r.est_metered_usd_list == null ? <Dash why="not priced" /> : fmtMoney(numOrZero(r.est_metered_usd_list) * (1 - s.disc), 0), r.credit_gap_pct == null ? <Dash /> : `${numOrZero(r.credit_gap_pct) >= 0 ? "+" : "−"}${Math.abs(numOrZero(r.credit_gap_pct)).toFixed(1)}%`] }))} n={25} noun="lines" />
+          ...(perLine ? [r.est_metered_usd_list == null ? <Dash why="compared in total only" /> : fmtMoney(numOrZero(r.est_metered_usd_list) * (1 - s.disc), 0)] : []), ...(gaps ? [r.credit_gap_pct == null ? <Dash /> : pc(r.credit_gap_pct)] : [])] }))} n={25} noun="lines" />
       <CutNote s={s} />
     </div>
   );
@@ -169,7 +173,7 @@ function Rates(p: ScreenProps) {
   return (
     <div>
       <Band text={`${fmtInt(rows.length)} rates on the sheet; ${fmtInt(moved)} changed inside the period`} />
-      <Take title="The rate of every usage line" of="the contract rate, in the currency of the sheet; the app prices credits at one effective rate" />
+      <Take title="The rate of every usage line" of="in the currency of the rate sheet" />
       <CxTable ariaLabel="Rate sheet" cols={[{ label: "Usage line" }, { label: "Service" }, { label: "First rate", num: true }, { label: "Latest rate", num: true }, { label: "Change", num: true }]}
         rows={rows.map((r, i) => ({ key: `${r.usage_type}|${r.service_type}|${i}`, status: r.status, cells: [String(r.usage_type || "").replace(/_/g, " ").toLowerCase(), String(r.service_type || "") || <Gap>not recorded</Gap>,
           r.first_rate == null ? <Dash /> : `${numOrZero(r.first_rate).toFixed(2)} ${r.currency || ""}`, r.latest_rate == null ? <Dash /> : `${numOrZero(r.latest_rate).toFixed(2)} ${r.currency || ""}`,
@@ -191,7 +195,7 @@ function Budgets(p: ScreenProps) {
         <CxTable ariaLabel="Budgets" cols={[{ label: "Budget" }, { label: "Kind" }, { label: "Owner" }, { label: "Serverless spend", num: true }]}
           rows={b.rows.map((r, i) => ({ key: `${r.budget_name}|${i}`, status: r.status, cells: [String(r.budget_name || "account budget"), String(r.row_type || ""), r.budget_owner ? String(r.budget_owner) : <Gap>not recorded</Gap>, money(r.est_serverless_usd_list == null ? null : numOrZero(r.est_serverless_usd_list) * (1 - b.disc), "not priced")] }))} n={20} noun="budgets" />
       )}
-      <Take level={3} title="Account settings that bear on cost" of="the verdict is the check's own" />
+      <Take level={3} title="Account settings that bear on cost" />
       {!prm ? <Gone title="No settings to list" why={q.why} /> : (
         <CxTable ariaLabel="Parameters" cols={[{ label: "Setting" }, { label: "Now" }, { label: "Recommended" }, { label: "What it means" }]}
           rows={prm.map((r) => ({ key: String(r.parameter), status: r.status, cells: [<span key="p" className="k-mono">{String(r.parameter)}</span>, String(r.value ?? ""), String(r.recommended ?? ""), String(r.verdict || "")] }))} n={20} noun="settings" empty="No cost setting is flagged." />

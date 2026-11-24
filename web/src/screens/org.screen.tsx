@@ -1,6 +1,6 @@
 // web/src/screens/org.screen.tsx -- Organization: Accounts, Spend, Shares, Replication. Organization amounts are in the bill's own currency and are
 // never added to this account's figures.
-import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtDayShort, fmtInt, fmtMoney, fmtSchedule } from "../format";
 import { DrawerBus } from "../components/drawer";
 import { ChangeBars } from "../components/pics";
 import { missing } from "./headline";
@@ -118,7 +118,7 @@ const replication: Screen = {
       h: !g.rows ? missing("The standby copies", g.why) : !g.rows.length ? say("No copy to another account or region is set up.") : w ? (w.lag != null && w.lag > 0 ? say("Standby copy ", B(w.name), " is ", B(hrs(w.lag)), " behind", ...(w.schedule ? [`, due every ${hrs(w.schedule)}`] : []), w.kind === "failed" ? "; its last refresh failed" : "", ".") : say("Group ", B(w.name), w.kind === "failed" ? " failed its last refresh." : w.kind === "no_copy" ? " has no copy to take over." : " could not take over as it is.")) : say("Every copy that was judged is on time."),
       facts: [{ k: "Copies late, failed or missing", v: fo ? fmtInt(bad.length) : countFact(g, null), n: fo ? `of ${n1(fo.judged, "group")} judged` : "no group could be judged", part: "grp" }, { k: "Cost of copies", v: c.rows ? (cost == null ? "several currencies" : inCurrency(cost, cur)) : countFact(c, null), n: "whole organization", part: "cost" }, { k: "Data sent out", v: t.rows ? (tr == null ? "several currencies" : inCurrency(tr, tCur)) : countFact(t, null), n: t.rows ? `${gb((sumOf(t.rows, (r) => num(r.tb_total)) ?? 0) * 1024)}` : undefined, part: "tr" }],
       title: f.rows && flagged(f.rows).some(canFail) ? `${n1(flagged(f.rows).filter(canFail).length, "failover group")} could not take over as they are` : "How far each copy is behind", go: ["fo", "Can we take over"],
-      picture: bars(lagRows.slice(0, 8).map((r) => ({ key: `${r.group_name}${r.group_id}`, label: String(r.group_name), value: num(r.lag_hours)!, valueText: `${hrs(num(r.lag_hours)!)} behind`, share: r.replication_schedule ? `runs ${String(r.replication_schedule).toLowerCase()}` : "no schedule recorded", tone: bad.some((x) => x.name === r.group_name) ? "hatch" as const : "c1" as const, onClick: openTo(RG, "group_name", r.group_name) })), "How far copies are behind", g, 260, "Striped: later than its schedule allows."),
+      picture: bars(lagRows.slice(0, 8).map((r) => ({ key: `${r.group_name}${r.group_id}`, label: String(r.group_name), value: num(r.lag_hours)!, valueText: `${hrs(num(r.lag_hours)!)} behind`, share: r.replication_schedule ? `runs ${fmtSchedule(r.replication_schedule)}` : "no schedule recorded", tone: bad.some((x) => x.name === r.group_name) ? "hatch" as const : "c1" as const, onClick: openTo(RG, "group_name", r.group_name) })), "How far copies are behind", g, 260, "Striped: later than its schedule allows."),
     };
   }), tab("fo", "Can we take over", RE_FO), tab("grp", "All groups", RE_GRP), tab("tr", "Data sent out", RE_TR), tab("cost", "Cost of copies", RE_COST), checksPart("org-replication", RE_IDS)],
   replaces: { "sharing.replication": "main" },

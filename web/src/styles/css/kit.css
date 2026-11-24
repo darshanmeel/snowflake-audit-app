@@ -4,6 +4,7 @@
  color-scheme:light;
  --bg:#F5EEE0;--sheet:#FFFBF3;--sheet-2:#F8F2E6;--hover:#EBE0CC;
  --line:#D8C9AE;--line-2:#8B7355;--ink:#2A1C12;--ink-2:#5F4B39;
+ --side:#50382A;--side-2:#6B4C38;--side-word:#E6D6BD;
  --band:#2E1F15;--band-2:#453023;--band-ink:#FFF9EC;--band-word:#D3BFA3;--band-line:#6E543E;--band-mark:#D4A84B;--band-crit:#FFB0A6;--band-warn:#FFC27A;
  --accent:#74520A;--accent-ink:#FFF9EC;--accent-soft:#F1DFB4;--focus:#8A5F00;
  --d1:#6F4E37;--d2:#C9A24A;--d3:#E6D3A8;
@@ -17,6 +18,7 @@
  color-scheme:dark;
  --bg:#2E1F15;--sheet:#3A291D;--sheet-2:#443124;--hover:#4A3627;
  --line:#5C4533;--line-2:#A58A6A;--ink:#F3E6C8;--ink-2:#D3BFA3;
+ --side:#4A3324;--side-2:#654733;--side-word:#E6D6BD;
  --band:#20140C;--band-2:#3A281B;--band-ink:#FFF9EC;--band-word:#D9C6A8;--band-line:#6E543E;--band-mark:#E0B65A;--band-crit:#FFB0A6;--band-warn:#FFC27A;
  --accent:#E0B65A;--accent-ink:#20140C;--accent-soft:#54401F;--focus:#E0B65A;
  --d1:#D4A84B;--d2:#A67F45;--d3:#6E5638;

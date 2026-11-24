@@ -216,7 +216,7 @@ function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
     const s = t.spend;
     if (!s.days) return <Gone title="Spend per day is not shown" why={s.total.why} />;
     const marks = marksOf(s.service, s.days.map((d) => d.day), s.partialDay), n = new Set(marks.map((m) => m.day)).size;
-    return <section className="k-sec"><PicTake title={marks.length ? `${fmtInt(n)} ${n === 1 ? "day stands" : "days stand"} out above ${n === 1 ? "its" : "their"} usual spend` : "No day stands out above its usual spend"} of="spend per day, this account; the filled part is the billing line that is far above its own typical day" /><DayMarks days={s.days} marks={marks} partialDay={s.partialDay} /></section>;
+    return <section className="k-sec"><PicTake title={marks.length ? `${fmtInt(n)} ${n === 1 ? "day stands" : "days stand"} out above ${n === 1 ? "its" : "their"} usual spend` : "No day stands out above its usual spend"} of="filled: the billing line far above its own typical day" /><DayMarks days={s.days} marks={marks} partialDay={s.partialDay} /></section>;
   }
   if (t.streams.loading) return <LoadingBars />;
   if (!t.items.length) {
@@ -224,7 +224,7 @@ function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
     if (!t.streams.rows && !t.mon.rows) return <Gone title="Dates are not shown" why={t.streams.why || t.mon.why} />;
     return <PicTake title={unread.length ? `Nothing is lost, passed or dated in what was read; ${unread.join(", ")} not read` : "Nothing is lost, passed or dated in this export"} of="streams, monitors, the contract and MFA bypasses" />;
   }
-  return <section className="k-sec"><PicTake title={datesTitle(t)} of="stream, monitor, contract and MFA bypass dates; days count from the end of the data cut-off day" /><DateLine items={t.items} goTo={p.goTo} /></section>;
+  return <section className="k-sec"><PicTake title={datesTitle(t)} of="days count from the end of the data" /><DateLine items={t.items} goTo={p.goTo} /></section>;
 }
 
 export function TodayMain(p: ScreenProps) {

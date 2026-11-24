@@ -2,7 +2,7 @@
 // section made from one check's rows, the fixes of a topic's checks, and the last tab. A cell prints what its column
 // is (money after the discount, share, hours, size, date); a column the export does not have is left out.
 import React from "react";
-import { fmtBytes, fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtBytes, fmtDayShort, fmtInt, fmtMoney, plainText } from "../format";
 import { columnMeta } from "../components/columns";
 import { nameOfCell } from "../components/check_picture";
 import { actionsOf, checksOfTopic, withTitles, worstText } from "../components/finding_page";
@@ -125,16 +125,15 @@ export function cellText(r: Row, c: Col): string {
 }
 /** "4061.3 GB still billed" as "4.0 TB still billed", the unit the column beside it has. */
 export const inTb = (s: string) => s.replace(/(?<![\w.])(\d[\d,]*(?:\.\d+)?) GB\b/g, (m, n) => { const v = Number(String(n).replace(/,/g, "")); return v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : m; });
-/** No ISO time, no JSON list: "Sep 20 23:54", "A, B". */
-export function readable(s: string): string {
-  const list = /^\[(.*)\]$/.exec(s.trim());
-  if (list) return list[1].split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean).join(", ") || "–";
-  return s.replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, (_m, d, h) => `${fmtDayShort(d)} ${h}`);
-}
+export const readable = plainText;
+/** Columns that hold a code, never a name. */
+const CODE_COL = /(^|_)(type|kind|reason|state|topic|insight|overlap|event|action|policy|overlap_policy|scenario)$|insight|overlap|_reason$/;
 /** A code in words; a name stays as it is. */
 function wordOf(col: string, raw: unknown): string {
   const s = nameOfCell(col, "id", raw), word = columnEnumLabel(col, raw);
-  return word || (/^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : inTb(readable(s)));
+  if (word) return word;
+  if (CODE_COL.test(col) && /^[A-Z]+(_[A-Z0-9]+)+$/.test(s)) return s.replace(/^QUERY_INSIGHT_/, "").replace(/_/g, " ").toLowerCase();
+  return /^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : inTb(readable(s));
 }
 const short = (c: Col) => c.link === "table" || c.link === "object" || c.link === "task";
 /** A name as its link; a name with no page is plain text. */
@@ -231,7 +230,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
   const nameCol = have.find((c) => c.link && short(c) && !c.render), fulls = new Map<string, Set<string>>();
   if (nameCol) src.forEach((r) => { const k = shortName(r[nameCol.k]); fulls.set(k, (fulls.get(k) || new Set()).add(String(r[nameCol.k]))); });
   const twice = new Set([...fulls].filter(([, x]) => x.size > 1).map(([k]) => k));
-  const isNum = have.map((c) => c.num || numericCol(c, src));
+  const isNum = have.map((c) => c.num || numericCol(c, src)), hasStatus = src.some((x) => x.status != null);
   return (
     <div>
       <About s={s} cols={have} say={about} />
@@ -245,7 +244,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
         cols={have.map((c, i) => ({ num: isNum[i], width: c.width || (c.link ? "minmax(150px, 1.5fr)" : undefined), label: (
           <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
             onClick={() => { setTouched(true); setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] }); }}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
-        rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p, c === nameCol ? twice : undefined)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
+        rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, get cells(): React.ReactNode[] { return have.map((c) => cell(r, c, p, c === nameCol ? twice : undefined)); }, status: hasStatus ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
       <CutNote s={s} />
     </div>
   );

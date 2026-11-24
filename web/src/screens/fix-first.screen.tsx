@@ -13,6 +13,7 @@ import { BasisFoot, Band, Fact, PicTake, days } from "./cost_kit";
 import { BUCKET_LABEL, BUCKET_NOUN, BUCKET_ORDER, byWorth, toKitActions } from "./fix_kit";
 import type { Bucket, FixItem } from "./fix_kit";
 import { brokenActions, dateAction, failoverAction, peopleAction } from "./today_actions";
+import { useWaste } from "./totals";
 import { useToday } from "./today_hooks";
 import type { TodayT } from "./today_hooks";
 import { fixFirstHeadline } from "./today_headline";
@@ -96,13 +97,14 @@ function Main(p: ScreenProps) {
 
 function Kind({ k, p }: { k: Bucket; p: ScreenProps }) {
   const { items, t, loading } = useUniverse(p);
+  const w = useWaste(p.findingsById, p.filters.window), all = k === "waste" ? w.waste : k === "saving" ? w.saving : k === "storage" ? w.storage : null;
   const rows = items.filter((f) => f.bucket === k);
   if (loading) return <><Band text="…" /><LoadingBars /></>;
   const priced = rows.filter((f) => f.usd != null).length;
   return (
     <div>
       <Band text={rows.length ? `${fmtInt(rows.length)} ${BUCKET_NOUN[k]} ${rows.length === 1 ? "fix" : "fixes"}${priced ? `; ${fmtInt(priced)} with a price` : ""}` : `No ${BUCKET_NOUN[k]} fix`} />
-      <Take title={`Every fix in this kind, ${rows.some((f) => f.dated != null) ? "dated ones first" : "the largest first"}`} of={k === "waste" || k === "saving" || k === "storage" ? "every row is one kind of money; the total of the kind is on Waste & saving, where overlaps are taken out" : "no money is added across kinds"} />
+      <Take title={`Every fix in this kind, ${rows.some((f) => f.dated != null) ? "dated ones first" : "the largest first"}`} of={all && all.value != null ? `${k === "waste" ? "all possible waste" : k === "saving" ? "all possible saving" : "all storage saving, per month"}, overlaps taken out: ${fmtMoney(all.value, 0)}` : undefined} go={all && all.value != null ? <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-waste", subtab: "all" })}>Waste & saving</button> : undefined} />
       <ActionList actions={rows} top={500} rule={rows.some((f) => f.dated != null) ? "dated first, nearest first; then critical, then the largest amount." : "critical first, then the largest amount."} worth="At stake" dataTo={t.dates.asOf} />
     </div>
   );
@@ -114,7 +116,7 @@ function Done() {
   return (
     <div>
       <Band text={fixes.length ? `${fmtInt(fixes.length)} ${fixes.length === 1 ? "fix is" : "fixes are"} marked done` : "No fix is marked done yet"} />
-      <Take title="Fixes marked done, the latest first" of="marked by hand on a check's page; the check is read again on the next export" />
+      <Take title="Fixes marked done, the latest first" of="marked by hand; read again on the next export" />
       <CxTable ariaLabel="Fixes marked done" cols={[{ label: "Done on" }, { label: "Fix" }, { label: "Object" }, { label: "Worth", num: true }]}
         rows={[...fixes].sort((a, b) => String(b.done_on).localeCompare(String(a.done_on))).map((f) => ({ key: f.id, cells: [fmtDayShort(String(f.done_on).slice(0, 10)), String(f.title || f.check_id), f.object || <Gap>not recorded</Gap>, f.usd != null ? fmtMoney(Number(f.usd), 0) : "–"] }))} n={25} noun="fixes" empty="Nothing is marked done." />
     </div>
