@@ -22,7 +22,7 @@ const isTrue = (v: unknown) => v === true || v === "true" || v === 1;
 const usdOf = (r: Row, s: Src, col: string) => (r[col] == null ? null : numOrZero(r[col]) * (1 - s.disc));
 
 /** The split by cost center, from the rollup the old pages read, so the figure is the same everywhere. */
-function useSplit(p: ScreenProps) {
+export function useSplit(p: ScreenProps) {
   const cc = useCostCenterAllocation(p.filters);
   const d: Row | null = cc.phase === "ready" ? cc.data : null;
   const ok = !!d && d.outcome === "ok_rows";

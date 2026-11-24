@@ -1,0 +1,228 @@
+// web/src/screens/today_tabs.tsx -- the sub-tabs of Today: Broken, Time, Money, Risk, Sensitive data, Changes, Contract,
+// Who pays, Failover and All areas. One subject each, a takeaway first, then a picture or the whole list. A figure that is
+// not there reads "–" with why; a list the export cut says so and gives no total.
+import React from "react";
+import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { Gap, LoadingBars, LoadingRows, Take, UserName } from "../components/kit";
+import { ChangeBars, WaitBars } from "../components/pics";
+import { CxTable } from "../components/cx";
+import { DrawerBus } from "../components/drawer";
+import { numOrZero, useDims, warehouseName } from "../components/hooks";
+import { areasForRole } from "../components/frame_nav";
+import { MARK_WORD, areaFacts } from "../components/frame_menu";
+import { serviceWords } from "../tabs/tab_cost";
+import { Band, CheckLink, CutNote, Dash, Gone, days } from "./cost_kit";
+import { Runway } from "./cost-contract.screen";
+import { useSplit } from "./cost-who.screen";
+import { useToday, useSrcIf } from "./today_hooks";
+import { isFlagged, num, sensitiveOf, waitsOf } from "./today_data";
+import { useWaste } from "./totals";
+import type { ScreenProps } from "./registry";
+
+const open = (id: string, col?: string, val?: string) => () => DrawerBus.open({ id, col, val } as any);
+const hrs = (v: number) => `${v < 100 ? v.toFixed(1) : fmtInt(Math.round(v))} h`;
+const usd = (v: number) => fmtMoney(v, 0);
+const sgn = (v: number) => `${v >= 0 ? "+" : "−"}${usd(Math.abs(v))}`;
+
+// ─────────── Broken
+export function Broken(p: ScreenProps) {
+  const t = useToday(p);
+  if (t.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
+  const lost = t.stream.filter((x) => x.lost);
+  const rows = [
+    ...lost.map((x) => ({ key: x.key, state: "Lost", crit: true, name: x.name, what: `stream, ${x.detail}`, last: x.when ? `lost ${fmtDayShort(x.when)}` : null, check: x.check, col: x.col, val: x.val })),
+    ...t.taskList.map((x) => ({ key: x.key, state: x.crit ? "Fails now" : "Fails in part", crit: x.crit, name: x.name, what: `task, ${x.detail}`, last: x.row.last_success_time ? String(x.row.last_success_time).slice(0, 16).replace("T", " ") : null, check: x.check, col: x.col, val: x.val })),
+    ...t.pipeList.map((x) => ({ key: x.key, state: x.crit ? "Drops files" : "Drops some files", crit: x.crit, name: x.name, what: `pipe, ${x.detail}`, last: null as string | null, check: x.check, col: x.col, val: x.val })),
+  ];
+  const n = rows.length;
+  const s = t.silentFig;
+  return (
+    <div>
+      <Band text={n ? `${fmtInt(n)} things are broken or fail in part${lost.length ? `; ${lost.length === 1 ? "the data of 1 stream is" : `the data of ${fmtInt(lost.length)} streams is`} gone` : ""}` : "Nothing is broken in this export"} />
+      <Take title="Every failing task, pipe and stream, the worst first" of="who reads the table behind each is not mapped in this export, so the row says what failed, not who it hurts" />
+      <CxTable ariaLabel="Broken now" cols={[{ label: "State" }, { label: "What" }, { label: "Last good" }]}
+        rows={rows.map((r) => ({ key: r.key, status: r.crit ? "CRITICAL" : "WARN", onOpen: open(r.check, r.col, r.val), cells: [r.state, <span key="n"><b>{r.name}</b> <span className="k-xs k-mut">{r.what}</span></span>, r.last || <Gap>not recorded</Gap>] }))}
+        n={25} noun="rows" empty="No task, pipe or stream is flagged." />
+      <CutNote s={t.tasks} /><CutNote s={t.copy} />
+      <Take level={3} title={s ? `${fmtInt(s.runs)} failed runs told nobody` : "Failed runs told nobody are not shown"} of={s ? `${fmtInt(s.roots)} root tasks have no alert; the list of tasks that fail quietly is in Checks` : t.silent.cut ? "the check's list is cut by the export: no total is taken from it" : t.silent.why} />
+    </div>
+  );
+}
+
+// ─────────── Time
+export function Time(p: ScreenProps) {
+  const pr = useSrcIf(true, "query_warehouse_pressure", p.filters, p.findingsById), lk = useSrcIf(true, "sf_query_blocked_lock_waits", p.filters, p.findingsById);
+  const dims = useDims();
+  if (pr.loading) return <><Band text="…" /><LoadingBars /></>;
+  const w = waitsOf(pr.cut ? null : pr.rows);
+  if (!w) return <><Band text="Waiting time is not shown" /><Gone title="No waiting time to draw" why={pr.cut ? "the list is cut by the export" : pr.why} /><CutNote s={pr} /></>;
+  const total = w.lock + w.full + w.start;
+  const per = (pr.rows || []).map((r) => ({ id: String(r.warehouse_id), lock: (num(r.blocked_s_sum) ?? 0) / 3600, full: (num(r.waiting_at_capacity_s_sum) ?? 0) / 3600, start: (num(r.waiting_for_compute_s_sum) ?? 0) / 3600, compile: (num(r.compile_s_sum) ?? 0) / 3600 }))
+    .sort((a, b) => b.lock + b.full + b.start - (a.lock + a.full + a.start) || a.id.localeCompare(b.id));
+  const shown = per.slice(0, 6), rest = per.slice(6);
+  const rows = shown.map((x) => ({ key: x.id, name: <span>{warehouseName(dims, x.id)}<span className="k-xs k-mut">{` (${x.id})`}</span></span>, lock: x.lock, full: x.full, start: x.start, compile: x.compile }));
+  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other warehouses`}</span>, lock: rest.reduce((a, x) => a + x.lock, 0), full: rest.reduce((a, x) => a + x.full, 0), start: rest.reduce((a, x) => a + x.start, 0), compile: rest.reduce((a, x) => a + x.compile, 0) });
+  const worstLock = lk.rows && !lk.cut ? [...lk.rows].sort((a, b) => numOrZero(b.blocked_minutes) - numOrZero(a.blocked_minutes))[0] : null;
+  const lockAll = lk.rows && lk.rows[0] ? num(lk.rows[0].account_blocked_minutes) : null;
+  const biggest = [["locks", w.lock], ["the full warehouse", w.full], ["the warehouse start", w.start]].sort((a: any, b: any) => b[1] - a[1])[0] as [string, number];
+  return (
+    <div>
+      <Band text={total > 0 ? `Queries waited ${hrs(total)}: most of it for ${biggest[0]}` : "No query waited in this period"} />
+      <Take title={`Locks ${hrs(w.lock)}, full warehouse ${hrs(w.full)}, warehouse start ${hrs(w.start)}`} of="query hours: several queries waiting at the same time count each; compile time is work, drawn apart and never added" />
+      <WaitBars rows={rows} fmt={hrs} label="Hours queries waited, by warehouse" />
+      {worstLock && w.lock > 0 && (
+        <p className="k-sm">{`The longest lock wait is on ${String(worstLock.object_name)}: ${hrs(numOrZero(worstLock.blocked_minutes) / 60)}${lockAll ? `, ${Math.round((100 * numOrZero(worstLock.blocked_minutes)) / lockAll)}% of the lock wait of the account` : ""}, ${fmtInt(numOrZero(worstLock.blocked_statements))} statements. `}
+          <CheckLink id="sf_query_blocked_lock_waits" col="object_name" val={String(worstLock.object_name)}>Open the row</CheckLink></p>
+      )}
+      <p className="k-xs k-mut">{`Compile ${hrs(w.compile)}, apart from the waits.`}</p>
+    </div>
+  );
+}
+
+// ─────────── Money
+export function Money(p: ScreenProps) {
+  const t = useToday(p), wst = useWaste(p.findingsById, t.dates.days);
+  if (t.loading) return <><Band text="…" /><LoadingBars /></>;
+  const mv = t.change.movers;
+  if (!mv) return <><Band text="What moved the spend is not shown" /><Gone title="No change to draw" why={t.change.delta.why} /></>;
+  const sorted = [...mv.all].filter((g) => Math.abs(g.delta) >= 0.5).sort((a, b) => b.delta - a.delta || a.svc.localeCompare(b.svc));
+  const shown = sorted.slice(0, 6), rest = sorted.slice(6);
+  const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === shown[0] }));
+  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other services`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
+  const top = shown[0];
+  return (
+    <div>
+      <Band text={top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rise: ${sgn(top.delta)} of ${sgn(mv.delta)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
+      <Take title="Spend per billing line, before and now" of={`this account, ${t.dates.days} days against the ${t.dates.days} before, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-change" })}>Spend &amp; change</button>} />
+      <ChangeBars rows={rows} fmt={usd} words={["before", "now"]} label="Spend per billing line, before and now" />
+      <Take level={3} title="Three figures, each on its own" of="not added up: the same money can be in two of them" />
+      <div className="k-facts">
+        {([["Possible waste", wst.waste, "stop waste", `${t.dates.days} days`], ["Possible saving", wst.saving, "save", `${t.dates.days} days`], ["Storage to clear", wst.storage, "save", "a month"]] as const).map(([k, f, kind, basis]) => (
+          <div key={k} className="k-fact"><span className="k-k">{k}</span><span className="k-v">{f.value != null ? usd(f.value) : <Dash why={f.why} />}</span><span className="k-n"><span className={`k-kc k-${kind === "save" ? "save" : "cut"}`}>{kind}</span>{` ${basis}, ${f.source}`}</span></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─────────── Risk
+export function Risk(p: ScreenProps) {
+  const t = useToday(p);
+  if (t.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
+  const pp = t.people;
+  if (!pp) return <><Band text="Sign-ins are not shown" /><Gone title="No sign-in data" why={t.noMfa.why} /></>;
+  const rowOf = new Map((t.noMfa.rows || []).map((r) => [String(r.user_name), r]));
+  return (
+    <div>
+      <Band text={`${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""} people get in with a password alone`} />
+      <Take title="People who sign in with a password and no second factor" of="people only; services and SYSTEM are not counted; administrators first, then the most sign-ins" />
+      <CxTable ariaLabel="People with a password only" cols={[{ label: "Person" }, { label: "Administrator roles" }, { label: "Password sign-ins", num: true }, { label: "Last sign-in" }]}
+        rows={pp.names.map((n) => { const r = rowOf.get(n)!; return { key: n, status: String(r.admin_roles || "") ? "CRITICAL" : "WARN", onOpen: open("sf_sec_users_without_mfa", "user_name", n),
+          cells: [<UserName key="u" name={n} type={r.user_type} />, String(r.admin_roles || "") || "none", fmtInt(numOrZero(r.password_only_logins)), r.last_success_login ? String(r.last_success_login).slice(0, 16).replace("T", " ") : <Gap>not recorded</Gap>] }; })}
+        n={25} noun="people" empty="Nobody signs in with a password only." />
+      <CutNote s={t.noMfa} />
+      {t.bypass.length > 0 && <><Take level={3} title={`${fmtInt(t.bypass.length)} MFA ${t.bypass.length === 1 ? "bypass" : "bypasses"} in force`} of="a bypass lets a person in without the second factor until its date" />
+        <CxTable ariaLabel="MFA bypasses" cols={[{ label: "Person" }, { label: "Runs to" }]} rows={t.bypass.map((b) => ({ key: b.key, onOpen: open(b.check, b.col, b.val), cells: [<UserName key="u" name={b.name} type={b.row ? b.row.user_type : null} />, b.when ? fmtDayShort(b.when) : <Gap>not recorded</Gap>] }))} /></>}
+    </div>
+  );
+}
+
+// ─────────── Sensitive data
+export function Sensitive(p: ScreenProps) {
+  const t = useToday(p), s = useSrcIf(true, "sf_gov_sensitive_data_access", p.filters, p.findingsById);
+  if (s.loading || t.types.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
+  const fig = s.cut ? null : sensitiveOf(s.rows, t.types.types);
+  if (!fig) return <><Band text="Reads of sensitive data are not shown" /><Gone title="No reads to count" why={s.cut ? "the list is cut by the export: no total is taken from it" : s.why || t.types.why} /><CutNote s={s} /></>;
+  const by = new Map<string, number>();
+  (s.rows || []).filter((r) => String(r.unmasked_columns || "").trim() !== "").forEach((r) => by.set(String(r.table_fqn), (by.get(String(r.table_fqn)) || 0) + numOrZero(r.queries)));
+  const tables = [...by.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return (
+    <div>
+      <Band text={`${fmtInt(fig.reads)} reads of real values on ${fmtInt(fig.tables)} tables: ${fmtInt(fig.people)} by people, ${fmtInt(fig.services)} by services, ${fmtInt(fig.system)} by SYSTEM${fig.unknown ? `, ${fmtInt(fig.unknown)} kind not recorded` : ""}`} />
+      <Take title="Tables whose sensitive columns were read unmasked, the most reads first" of="a read counts when at least one sensitive column came back with its real value; people, services and SYSTEM are counted apart" />
+      <CxTable ariaLabel="Unmasked reads by table" cols={[{ label: "Table" }, { label: "Reads", num: true }]} rows={tables.map(([n, q]) => ({ key: n, onOpen: open("sf_gov_sensitive_data_access", "table_fqn", n), cells: [n, fmtInt(q)] }))} n={20} noun="tables" empty="No sensitive column was read unmasked." />
+    </div>
+  );
+}
+
+// ─────────── Changes
+export function Changes(p: ScreenProps) {
+  const s = useSrcIf(true, "sf_sec_privileged_grant_changes", p.filters, p.findingsById);
+  if (s.loading) return <><Band text="…" /><LoadingRows rows={6} /></>;
+  if (!s.rows) return <><Band text="Changes are not shown" /><Gone title="No changes to list" why={s.why} /></>;
+  const rows = s.rows.filter(isFlagged).sort((a, b) => String(b.change_time).localeCompare(String(a.change_time)));
+  return (
+    <div>
+      <Band text={`${fmtInt(rows.length)} grants of power to confirm`} />
+      <Take title="Grants of power, the latest first" of="each one is a change to confirm with the person or service that made it" />
+      <CxTable ariaLabel="Privileged grant changes" cols={[{ label: "When" }, { label: "Change" }, { label: "To" }, { label: "On" }, { label: "By" }]}
+        rows={rows.map((r, i) => ({ key: `${r.change_time}|${i}`, status: r.status, onOpen: open("sf_sec_privileged_grant_changes", "grantee", String(r.grantee)), cells: [String(r.change_time).slice(0, 16).replace("T", " "), `${String(r.change_type || "").toLowerCase()} ${String(r.privilege || "")}`, String(r.grantee || ""), `${String(r.object_type || "")} ${String(r.object_name || "")}`.trim(), String(r.user_name || r.granted_by_role || "") || <Gap>not recorded</Gap>] }))}
+        n={25} noun="changes" empty="No change of power is flagged." />
+      <CutNote s={s} />
+    </div>
+  );
+}
+
+// ─────────── Contract and limits
+export function Contract(p: ScreenProps) {
+  const t = useToday(p);
+  if (t.loading) return <><Band text="…" /><LoadingBars /></>;
+  const c = t.ct, lim = t.items.filter((x) => x.kind === "limit");
+  return (
+    <div>
+      <Band text={c.runwayDays.value != null && c.daysToEnd.value != null ? (c.runwayDays.value < c.daysToEnd.value ? `The balance runs dry ${c.gapDays ?? days(c.daysToEnd.value - c.runwayDays.value)} days before the contract ends` : "The balance lasts to the end date") : "The contract is not shown"} />
+      {c.runwayDays.value != null && c.daysToEnd.value != null ? <><Take title="The balance against the days to the end date" of={`whole organization, in ${c.currency}`} /><Runway c={c} from={t.dates.dataThrough} /></> : <Gone title="The contract is not shown" why={c.runwayDays.why} />}
+      <Take level={3} title={t.mon.rows ? `${fmtInt(lim.length)} of ${fmtInt(t.mon.rows.length)} monitors are passed or close` : "Monitors are not shown"} of="a monitor that only notifies does not stop spend" />
+      {t.mon.rows ? <CxTable ariaLabel="Monitors near their quota" cols={[{ label: "Monitor" }, { label: "Days left", num: true }, { label: "Now" }]}
+        rows={lim.map((x) => ({ key: x.key, status: x.row ? x.row.status : null, onOpen: open(x.check, x.col, x.val), cells: [x.name, x.passed ? "passed" : x.days == null ? "–" : days(x.days), x.detail] }))} empty="No monitor is passed or close." /> : <Gone title="No monitors to list" why={t.mon.why} />}
+    </div>
+  );
+}
+
+// ─────────── Who pays
+export function Who(p: ScreenProps) {
+  const sp = useSplit(p);
+  if (sp.loading) return <><Band text="…" /><LoadingBars /></>;
+  if (!sp.ok) return <><Band text="The split by cost center is not shown" /><Gone title="No split to draw" why={sp.why} /></>;
+  const tot = sp.total || 0;
+  return (
+    <div>
+      <Band text={sp.pct != null ? `${Math.round(sp.pct)}% of the spend, ${usd(sp.none)}, has no cost center` : "The split by cost center"} />
+      <Take title="Spend by cost center, the largest first" of="this account; spend with no cost center tag is the last row" go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-who" })}>Who pays</button>} />
+      <CxTable ariaLabel="Spend by cost center" cols={[{ label: "Cost center" }, { label: "Spend", num: true }, { label: "Share", num: true }]}
+        rows={[...sp.centers.map((c) => ({ key: c.name, cells: [c.name, usd(c.usd), tot ? `${Math.round((100 * c.usd) / tot)}%` : "–"] })), { key: "none", cells: [<span key="n">No cost center</span>, usd(sp.none), tot ? `${Math.round((100 * sp.none) / tot)}%` : "–"] }]} n={15} noun="cost centers" />
+    </div>
+  );
+}
+
+// ─────────── Failover
+export function Failover(p: ScreenProps) {
+  const s = useSrcIf(true, "sf_repl_group_health", p.filters, p.findingsById);
+  if (s.loading) return <><Band text="…" /><LoadingRows rows={5} /></>;
+  if (!s.rows) return <><Band text="Failover is not shown" /><Gone title="No groups to list" why={s.why} /></>;
+  const rows = [...s.rows].sort((a, b) => (num(b.lag_hours) ?? -1) - (num(a.lag_hours) ?? -1) || String(a.group_name).localeCompare(String(b.group_name)));
+  const bad = rows.filter((r) => isFlagged(r) && (num(r.lag_hours) ?? 0) > 0);
+  return (
+    <div>
+      <Band text={bad.length ? `${String(bad[0].group_name)} is ${Number(bad[0].lag_hours).toFixed(0)} h behind its primary` : "No failover or replication group is behind"} />
+      <Take title="Every replication and failover group, the furthest behind first" of="lag is the time since the last good copy; a group with no lag recorded reads not recorded" />
+      <CxTable ariaLabel="Replication and failover groups" cols={[{ label: "Group" }, { label: "Kind" }, { label: "Behind", num: true }, { label: "Refreshes failed", num: true }]}
+        rows={rows.map((r) => ({ key: String(r.group_name), status: r.status, onOpen: open("sf_repl_group_health", "group_name", String(r.group_name)), cells: [String(r.group_name), String(r.group_type || r.kind || "") || <Gap>not recorded</Gap>, num(r.lag_hours) == null ? <Gap>not recorded</Gap> : hrs(num(r.lag_hours)!), num(r.refreshes) == null ? "–" : `${fmtInt(num(r.failed_refreshes) ?? 0)} of ${fmtInt(num(r.refreshes)!)}`] }))} n={20} noun="groups" />
+      <CutNote s={s} />
+    </div>
+  );
+}
+
+// ─────────── All areas
+export function Areas(p: ScreenProps) {
+  const facts = React.useMemo(() => areaFacts(p.role, p.findings, p.meta), [p.role, p.findings, p.meta]);
+  const areas = areasForRole(p.role).filter((a) => a.id !== "today");
+  return (
+    <div>
+      <Band text={`One line for each of ${fmtInt(areas.length)} areas`} />
+      <Take title="The worst finding of each area, in plain words" of="a mark says whether to act (broken, lost, open or dated) or to look (money or time to check)" />
+      <CxTable ariaLabel="Areas" cols={[{ label: "Area" }, { label: "Mark" }, { label: "Worst finding" }]}
+        rows={areas.map((a) => { const f = facts[a.id]; return { key: a.id, onOpen: () => p.goTo({ tab: a.topics[0].id }), cells: [a.label, f && f.mark ? MARK_WORD[f.mark] : "–", f && f.fact ? f.fact : <Dash why="no check of this area ran" />] }; })} />
+    </div>
+  );
+}

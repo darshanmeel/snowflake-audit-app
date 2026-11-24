@@ -18,7 +18,7 @@ const open = (id: string, col?: string, val?: string) => () => DrawerBus.open({ 
 const cur = (c: ContractT, v: number | null) => (v == null ? null : c.usd ? fmtMoney(v, 0) : `${fmtInt(Math.round(v))} ${c.currency}`);
 
 /** The balance against the days to the contract end: the part the balance covers, and the part it does not. */
-function Runway({ c, from }: { c: ContractT; from: string | null }) {
+export function Runway({ c, from }: { c: ContractT; from: string | null }) {
   const run = c.runwayDays.value, end = c.daysToEnd.value;
   if (run == null || end == null) return null;
   const W = 1312, X0 = 0, X1 = W - 8, scale = (d: number) => X0 + ((X1 - X0) * Math.min(d, Math.max(end, run))) / Math.max(end, run, 1);

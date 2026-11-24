@@ -1,0 +1,23 @@
+/* web/src/screens/today.css -- the few classes Today adds to the kit; tokens only. */
+.k-dl{padding:6px 0 2px}
+.k-dlrow{display:grid;grid-template-columns:minmax(200px,300px) minmax(0,1fr) 120px;gap:0 24px;align-items:center;min-height:30px;border-bottom:1px solid var(--line)}
+.k-dlname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-dltrack{position:relative;height:2px;background:var(--line-2)}
+.k-dltrack i{position:absolute;top:-5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--d1)}
+.k-dltrack i.k-dlbad{background:var(--crit)}
+.k-dltrack i.k-dlsoon{background:var(--accent)}
+.k-dlwhen{text-align:right;white-space:nowrap}
+.k-dlax{display:flex;justify-content:space-between;padding:6px 0 0 324px}
+.k-line{display:grid;grid-template-columns:140px minmax(0,1fr) 60px;gap:0 24px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.k-line .k-textlink{justify-self:end}
+.k-fun{display:grid;grid-template-columns:200px minmax(0,1fr) 48px;gap:8px 16px;align-items:center;padding:8px 0}
+.k-funbar{display:block;height:18px;background:var(--d3)}
+.k-funbar i{display:block;height:100%;background:var(--d2)}
+.k-funbar i.k-funhot{background:var(--accent)}
+.k-mx{padding:6px 0}
+.k-mxh,.k-mxr{display:grid;grid-template-columns:140px 40px repeat(6,minmax(0,1fr));gap:0 12px;align-items:center}
+.k-mxh{padding-bottom:6px;color:var(--ink-2);font-size:12px}
+.k-mxr{min-height:30px;border-top:1px solid var(--line)}
+.k-mxc{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.k-mxc i{display:block;width:10px;height:10px;border-radius:50%;background:var(--d2)}
+.k-mxc i.k-mxd{border-radius:0;transform:rotate(45deg);background:var(--accent)}
