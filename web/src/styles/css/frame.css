@@ -3,7 +3,7 @@
 :root { --wide: max(var(--gut), calc((100% - 1312px) / 2)); }
 body { background: var(--bg); }
 .k-app { min-height: 100vh; display: flex; flex-direction: column; }
-.k-top, .k-areas, .k-band, .k-bar, .k-foot, .k-body, .c-content { padding-left: var(--wide); padding-right: var(--wide); }
+.k-band, .k-bar, .k-foot, .k-body, .c-content { padding-left: var(--wide); padding-right: var(--wide); }
 
 /* ─────────── Buttons that kit.css draws as radios ─────────── */
 .k-seg button { margin-left: -1px; background: none; color: var(--ink); cursor: pointer; }
@@ -21,18 +21,35 @@ body { background: var(--bg); }
 }
 .k-tabbar button:focus-visible { outline-offset: -3px; }
 
-/* ─────────── Menu ─────────── */
-.k-areas a { min-width: 0; }
-.k-areas a[aria-current] { flex: 0 1 auto; }
-.k-areas a:not([aria-current]) { flex: none; }
-.k-areas a[aria-current] .k-fa { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-.k-areas a:not([aria-current]) .k-fa { max-width: 360px; width: max-content; white-space: normal; }
-.k-areas a:nth-last-child(-n+3):not([aria-current]) .k-fa { left: auto; right: 0; }
+/* ─────────── Menu: on the left, beside the page ─────────── */
+.k-shell { flex: 1; display: flex; align-items: stretch; min-width: 0; }
+.k-col { flex: 1; min-width: 0; display: flex; flex-direction: column; --wide: max(var(--pgut, 32px), calc((100% - 1312px) / 2)); }
+.k-top { border-bottom: 1px solid var(--line); padding-left: 24px; padding-right: 24px; }
+.k-menub { padding: 0 9px; font-size: 16px; }
+.k-side { flex: none; width: 216px; background: var(--band); color: var(--band-word); }
+.k-side nav { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 14px 0 24px; scrollbar-width: thin; }
+.k-side a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 18px; color: var(--band-word); text-decoration: none; border-left: 3px solid transparent; }
+.k-side a:hover { background: var(--band-2); color: var(--band-ink); }
+.k-side a:focus-visible { outline: 2px solid var(--band-mark); outline-offset: -2px; }
+.k-side b { font: 600 15px/22px var(--fd); }
+.k-sidea.k-on > a b { color: var(--band-mark); }
+.k-sidet { padding-bottom: 8px; }
+.k-sidet a { padding: 5px 18px 5px 30px; font-size: 14px; line-height: 20px; }
+.k-side a[aria-current] { background: var(--band-2); color: var(--band-ink); border-left-color: var(--band-mark); font-weight: 600; }
+.k-side .k-mk { width: 9px; height: 9px; flex: none; background: currentColor; }
+.k-side .k-mk.k-act { color: var(--band-crit); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.k-side .k-mk.k-look { color: var(--band-warn); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.k-where { font-size: 14px; color: var(--band-word); }
+.k-where b { font-weight: 600; color: var(--band-ink); }
+.k-where i { font-style: normal; padding: 0 4px; color: var(--band-mark); }
+@media (max-width: 1000px) {
+  .k-shell { position: relative; }
+  .k-side { position: absolute; left: 0; top: 0; bottom: 0; z-index: 30; box-shadow: 4px 0 16px rgb(0 0 0 / .25); }
+}
 
 /* ─────────── Band ─────────── */
 .k-band { padding-bottom: 16px; }
 .k-bar1 .k-acts { flex: none; }
-.k-topics { flex-wrap: wrap; column-gap: 26px; min-width: 0; }
 /* the page's own headline (PageIntro) lands in the slot; the topic's name stands in until it does */
 .k-slot:not(:empty) + .k-fallback { display: none; }
 .k-band h1.k-lede { font-size: 24px; line-height: 32px; margin-top: 10px; max-width: 1180px; overflow-wrap: anywhere; }
@@ -101,8 +118,6 @@ body { background: var(--bg); }
   :root { --gut: 32px; }
   .k-top { height: auto; min-height: 54px; flex-wrap: wrap; gap: 8px 12px; padding-top: 10px; padding-bottom: 6px; }
   .k-top .k-find { flex: 1 1 240px; }
-  .k-areas { height: auto; flex-wrap: wrap; }
-  .k-areas a { min-height: 40px; }
   .k-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .k-cols3 { grid-template-columns: minmax(0, 1fr); }
 }
@@ -118,7 +133,7 @@ body { background: var(--bg); }
   .k-fix { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
 }
 @media print {
-  .k-top, .k-areas, .k-acts, .k-bar, .k-topics { display: none !important; }
-  .k-app { display: block; }
+  .k-top, .k-side, .k-acts, .k-bar { display: none !important; }
+  .k-app, .k-shell, .k-col { display: block; }
   .c-content, .k-band, .k-foot, .k-body { padding-left: 0; padding-right: 0; }
 }

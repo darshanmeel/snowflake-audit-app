@@ -7,7 +7,7 @@ import { appsOf, withOthers } from "../screens/obj-find.screen";
 import { growthTitle, monthChange } from "../screens/obj-storage.screen";
 import { partGb, SIZE_PARTS, sumGroups } from "../screens/table_size";
 import { fmtBytes } from "../format";
-import { inTb } from "../screens/topic_kit";
+import { cash, inTb, leadFirst, readable } from "../screens/topic_kit";
 import { VERDICTS, warehousesOf } from "../screens/wh_data";
 
 const link = (from: string, to: string) => ({ from, to, declared: true, copied: false, columns: 0, writers: 0, last: null });
@@ -67,4 +67,13 @@ it("bytes, GB and the text of a check are the same size", () => {
   expect(fmtBytes(4061.3 * 1024 ** 3)).toBe("4.0 TB");
   expect(inTb("4061.3 GB still billed for 719 dropped copies")).toBe("4.0 TB still billed for 719 dropped copies");
   expect(inTb("504 GB kept for clones")).toBe("504 GB kept for clones");
+});
+
+it("the fix of the headline's check comes first, the others keep their order", () => {
+  expect(leadFirst([{ query_id: "a" }, { query_id: "b" }, { query_id: "c" }] as any, ["c"]).map((f) => f.query_id)).toEqual(["c", "a", "b"]);
+});
+it("no raw time, list or minus zero reaches the reader", () => {
+  expect(readable("2026-09-20T23:54:07.543541")).toMatch(/Sep 20.* 23:54/);
+  expect(readable('["DB.S.T", "DB.S.U"]')).toBe("DB.S.T, DB.S.U");
+  expect([cash(-0.001), cash(0)]).toEqual(["$0", "$0"]);
 });

@@ -6,7 +6,7 @@ import { fmtInt } from "../format";
 import { PageCopyLink } from "./fixcopy_button";
 import { Find } from "./frame_find";
 import { BandSlot } from "./frame_band";
-import { MARK_WORD, areaFacts } from "./frame_menu";
+import { MARK_WORD, areaFacts, topicFacts } from "./frame_menu";
 import { ROLE_LABEL, ROLE_MENU, areasForRole, partKey, partLabel, partsOf } from "./frame_nav";
 import type { Area, Part, Topic } from "./frame_nav";
 import { navHref } from "./nav_hash";
@@ -153,6 +153,10 @@ function MenuLink({ href, go, current, className, children }: { href: string; go
   );
 }
 
+const narrow = () => { try { return window.matchMedia("(max-width: 1000px)").matches; } catch (e) { return false; } };
+/** The menu is open until the reader hides it; on a narrow screen it starts hidden. */
+const menuShown = () => { if (narrow()) return false; try { return localStorage.getItem("menu") !== "0"; } catch (e) { return true; } };
+
 export interface FrameProps {
   meta: Meta | null; role: string; onRoleChange: (role: string) => void;
   windows: WindowOpt[]; windowDays: number; onSetWindow: (days: number) => void;
@@ -177,12 +181,17 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
   // A link may open an area the role's menu leaves out: it joins the menu while it is open.
   const areas = mine.includes(area) ? mine : [...mine, area];
   const facts = React.useMemo(() => areaFacts(role, findings, meta), [role, findings, meta]);
+  const marks = React.useMemo(() => topicFacts(role, findings), [role, findings]);
+  const [menu, setMenu0] = React.useState(menuShown);
+  const setMenu = (on: boolean) => { try { if (!narrow()) localStorage.setItem("menu", on ? "1" : "0"); } catch (e) { /* this session's state still drives it */ } setMenu0(on); };
   const firstOf = (a: Area) => a.topics[0];
   const open = (t: Topic, p?: Part) => {
     const to = p || partsOf(t, role, findings)[0] || t.parts[0];
     goTo({ tab: t.id, subtab: partKey(to) });
     window.scrollTo?.(0, 0);
   };
+  // On a narrow screen the menu lies over the page: it closes when a page is chosen.
+  const openMenu = (t: Topic) => { open(t); if (narrow()) setMenu(false); };
   const hrefOf = (t: Topic, p?: Part) => navHref({ tab: t.id, subtab: partKey(p || partsOf(t, role, findings)[0] || t.parts[0]), focus: null, domain: null, view: null });
   useFrameKeys(areas, (a) => open(firstOf(a)));
   // The open part stays listed even when the role's menu leaves it out, so the bar always shows where one is.
@@ -204,6 +213,7 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
       <div className="k">
         <BusyBar />
         <div className="k-top">
+          <button type="button" className="k-btn k-menub" aria-expanded={menu} aria-controls="k-side" title={menu ? "Hide the menu" : "Show the menu"} onClick={() => setMenu(!menu)}><span aria-hidden="true">☰</span><span className="k-sr">Menu</span></button>
           <MenuLink className="k-logo" href={hrefOf(firstOf(mine[0]))} current={false} go={() => open(firstOf(mine[0]))}><CrossMark />{brand}</MenuLink>
           <Find windowDays={windowDays} role={role} findings={findings} goTo={goTo} inputId="k-find" />
           <RangeText meta={meta} windowDays={windowDays} />
@@ -211,23 +221,32 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
           {filters}
           <RolePicker role={role} onChange={onRoleChange} />
         </div>
-        <nav className="k-areas" aria-label="Areas">
+      </div>
+      <div className={menu ? "k-shell k-withside" : "k-shell"}>
+      <aside className="k-side" id="k-side" hidden={!menu}>
+        <nav aria-label="Pages">
           {areas.map((a) => {
-            const f = facts[a.id];
+            const f = facts[a.id], at = a === area;
             return (
-              <MenuLink key={a.id} href={hrefOf(firstOf(a))} current={a === area} go={() => open(firstOf(a))}>
-                <b>{a.label}</b>
-                {f && f.mark && <i className={`k-mk k-${f.mark}`} role="img" aria-label={MARK_WORD[f.mark]} title={MARK_WORD[f.mark]} />}
-                {f && f.fact && <span className="k-fa" title={a === area ? f.fact : undefined}>{f.fact}</span>}
-              </MenuLink>
+              <div key={a.id} className={at ? "k-sidea k-on" : "k-sidea"}>
+                <MenuLink href={hrefOf(firstOf(a))} current={at && a.topics.length === 1} go={() => openMenu(firstOf(a))}>
+                  <b>{a.label}</b>
+                  {f && f.mark && <i className={`k-mk k-${f.mark}`} role="img" aria-label={MARK_WORD[f.mark]} title={f.fact ? `${MARK_WORD[f.mark]}. ${f.fact}` : MARK_WORD[f.mark]} />}
+                </MenuLink>
+                {at && a.topics.length > 1 && <div className="k-sidet">{a.topics.map((t) => {
+                  const m = marks[t.id];
+                  return <MenuLink key={t.id} href={hrefOf(t)} current={t === topic} go={() => openMenu(t)}><span>{t.label}</span>{m && m.mark === "act" && <i className={`k-mk k-${m.mark}`} role="img" aria-label={MARK_WORD[m.mark]} title={m.fact || MARK_WORD[m.mark]} />}</MenuLink>;
+                })}</div>}
+              </div>
             );
           })}
         </nav>
+      </aside>
+      <div className="k-col">
+      <div className="k">
         <header className="k-band">
           <div className="k-bar1">
-            {over ? over.left : <nav className="k-topics" aria-label="Topics">
-              {area.topics.map((t) => <MenuLink key={t.id} href={hrefOf(t)} current={t === topic} go={() => open(t)}>{t.label}</MenuLink>)}
-            </nav>}
+            {over ? over.left : <span className="k-where">{area.label === topic.label ? topic.label : <>{area.label} <i aria-hidden="true">›</i> <b>{topic.label}</b></>}</span>}
             <div className="k-acts">
               {over ? over.acts : <><PageCopyLink className="k-btn" /><button type="button" className="k-btn" onClick={printWholePage}>Save as PDF</button></>}
             </div>
@@ -276,6 +295,8 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
         <span>{status} · <MenuLink href={navHref({ tab: "trust", subtab: "coverage.sources" })} current={false} go={() => goTo({ tab: "trust", subtab: "coverage.sources" })}>How it is worked out</MenuLink></span>
         {footer}
       </footer>
+      </div>
+      </div>
     </div>
   );
 }

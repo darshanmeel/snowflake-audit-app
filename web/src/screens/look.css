@@ -46,3 +46,6 @@
 }
 .k-look .k-sb>div>.k-facts{padding-bottom:12px;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .k-look .k-tk-h3{margin-top:18px}
+.k-look .k-fact .k-v{font-size:20px;line-height:26px;white-space:normal;overflow-wrap:anywhere}
+.k-look .k-sb{min-width:0;overflow-x:auto}
+.k-joined{margin-top:26px;border-top:1px solid var(--ink)}

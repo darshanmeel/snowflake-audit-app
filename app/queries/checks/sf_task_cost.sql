@@ -19,7 +19,8 @@
 -- healthy: status = OK when the task costs under warn_usd and did not grow by warn_growth_pct.
 -- investigate_if: WARN when est_task_usd_list >= warn_usd, or it grew >= warn_growth_pct and by at
 --   least min_growth_usd; CRITICAL when est_task_usd_list >= crit_usd.
--- actions: 1) run the task less often, or only WHEN SYSTEM$STREAM_HAS_DATA (free); 2) make the SQL
+-- actions: 1) where a run takes longer than before, find why first (sf_task_duration_regression); where it
+--   runs too often, run it less often or only WHEN SYSTEM$STREAM_HAS_DATA (free); 2) make the SQL
 --   incremental (streams, MERGE on changed rows) instead of full rebuilds (free); 3) right-size the
 --   task warehouse or serverless initial size (config).
 -- next: none

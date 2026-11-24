@@ -786,7 +786,7 @@ export function App() {
   } : null;
   // A thing's story page: drawn over, under the area it belongs to, with its own tabs.
   const thingOver = !over && thing && findings ? {
-    left: <button type="button" className="k-back" onClick={() => goTo({ tab: thingBack!.tab, subtab: thingBack!.subtab })}>{`← Back to ${thingBack!.label}`}</button>,
+    left: <button type="button" className="k-back" onClick={() => { HashState.noStep(); goTo({ tab: thingBack!.tab, subtab: thingBack!.subtab }); }}>{`← Back to ${thingBack!.label}`}</button>,
     acts: <><PageCopyLink className="k-btn" /><button type="button" className="k-btn" onClick={printWholePage}>Save as PDF</button></>,
     tabs: thingTabs(thing), tab: thingTab, onTab: setThingTab,
     children: <ErrorBoundary key={`${target!.kind}|${target!.id}`}><ThingPage thing={thing} id={target!.id} tab={thingTab} p={{ filters, meta, role: role || "", goTo, findings, findingsById: allFindingsIndex }} /></ErrorBoundary>,

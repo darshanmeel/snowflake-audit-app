@@ -48,7 +48,7 @@ export const shortName = (v: unknown) => String(v ?? "").split(".").pop() || Str
 export const hrs = (h: number) => (h === 0 ? "0" : Math.abs(h) >= 1 ? `${h < 100 ? h.toFixed(1) : fmtInt(Math.round(h))} h` : `${h * 60 >= 1 ? Math.round(h * 60) : h > 0 ? "<1" : 0} min`);
 export const secs = (s: number) => (s >= 3600 ? hrs(s / 3600) : s >= 60 ? `${Math.round(s / 60)} min` : `${s < 10 ? +s.toFixed(1) : Math.round(s)} s`);
 export const gb = (v: number) => (v === 0 ? "0" : v >= 1000 ? `${(v / 1024).toFixed(1)} TB` : v > 0 && v < 1 ? "<1 GB" : `${fmtInt(Math.round(v))} GB`);
-export const cash = (v: number) => fmtMoney(v, Math.abs(v) < 10 && v !== 0 ? 2 : 0);
+export const cash = (v: number) => (Math.abs(v) < 0.005 ? "$0" : fmtMoney(v, Math.abs(v) < 10 ? 2 : 0));
 export const pct = (v: number) => (v > 0 && v < 1 ? "<1%" : `${Math.round(v)}%`);
 export const n1 = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)} ${n === 1 ? one : many}`;
 
@@ -108,6 +108,7 @@ export function cellText(r: Row, c: Col): string {
   const kind = kindFor(c, raw), v = num(raw);
   if (kind === "yes") return raw === true || raw === "true" || raw === 1 ? "yes" : "no";
   if (kind === "day") { const d = String(raw); return /^\d{4}-\d{2}-\d{2}/.test(d) ? fmtDayShort(d.slice(0, 10)) : d; }
+  if (v != null && v < 0 && /days_to_|days_left|days_until/.test(c.k)) return `${fmtInt(Math.round(-v))} days ago`;
   if (kind === "text" || v == null) return wordOf(c.k, raw);
   switch (kind) {
     case "usd": return cash(v);
@@ -124,10 +125,16 @@ export function cellText(r: Row, c: Col): string {
 }
 /** "4061.3 GB still billed" as "4.0 TB still billed", the unit the column beside it has. */
 export const inTb = (s: string) => s.replace(/(?<![\w.])(\d[\d,]*(?:\.\d+)?) GB\b/g, (m, n) => { const v = Number(String(n).replace(/,/g, "")); return v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : m; });
+/** No ISO time, no JSON list: "Sep 20 23:54", "A, B". */
+export function readable(s: string): string {
+  const list = /^\[(.*)\]$/.exec(s.trim());
+  if (list) return list[1].split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean).join(", ") || "–";
+  return s.replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, (_m, d, h) => `${fmtDayShort(d)} ${h}`);
+}
 /** A code in words; a name stays as it is. */
 function wordOf(col: string, raw: unknown): string {
   const s = nameOfCell(col, "id", raw), word = columnEnumLabel(col, raw);
-  return word || (/^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : inTb(s));
+  return word || (/^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : inTb(readable(s)));
 }
 const short = (c: Col) => c.link === "table" || c.link === "object" || c.link === "task";
 /** A name as its link; a name with no page is plain text. */
@@ -155,24 +162,15 @@ function toCsv(cols: Col[], rows: Row[]) {
   const q = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : s).replace(/"/g, '""')}"`; };
   return [cols.map((c) => q(labelOf(c))).join(","), ...rows.map((r) => cols.map((c) => q(sortValue(r, c))).join(","))].join("\r\n");
 }
-/** "What this shows": the check's own words for its rows, when one is flagged, what to do and the limits, and the columns on screen. */
+const firstOf = (t: unknown) => { const m = /^(.*?[.!?])(\s|$)/.exec(String(t || "").trim()); return (m ? m[1] : String(t || "")).trim(); };
+/** "What this shows": at most three points with a colour, from the check's own words; the rest is on the check's page. */
 function About({ s, cols, say: own }: { s: Src; cols: Col[]; say?: string }) {
   const h: Row = (s.data && s.data.header) || {};
-  // A column the text names is printed by its name on screen.
-  const plain = (t: unknown) => withTitles(String(t).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (k) => { const c = cols.find((x) => x.k === k); return c ? `“${labelOf(c)}”` : k; }));
-  const lines = ([["What it shows", own || h.read_this], ["Flagged when", h.investigate_if], ["Fine when", h.healthy], ["Limits", h.caveats]] as [string, unknown][]).filter(([, t]) => t), meant = cols.map((c) => [labelOf(c), c.help || columnMeta(c.k, null).help] as const).filter(([, t]) => t);
-  const todo = fixesOf(Array.isArray(h.actions) ? h.actions : h.actions ? [h.actions] : []);
-  if (!lines.length && !meant.length) return null;
-  return (
-    <details className="k-about">
-      <summary>What this shows</summary>
-      <dl>
-        {lines.map(([k, t]) => <React.Fragment key={k}><dt>{k}</dt><dd>{plain(t)}</dd></React.Fragment>)}
-        {todo.length > 0 && <><dt>What to do</dt><dd>{todo.map((x) => <div key={x.text}>{withTitles(x.text)}</div>)}</dd></>}
-        {meant.map(([k, t]) => <React.Fragment key={`c${k}`}><dt>{`Column “${k}”`}</dt><dd>{t}</dd></React.Fragment>)}
-      </dl>
-    </details>
-  );
+  const plain = (t: unknown) => withTitles(String(t).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (k) => { const c = cols.find((x) => x.k === k); return c ? `“${labelOf(c)}”` : k.replace(/_/g, " "); }));
+  const todo = fixesOf(Array.isArray(h.actions) ? h.actions : h.actions ? [h.actions] : [])[0];
+  const points = ([["var(--accent)", own ? firstOf(own) : firstOf(h.read_this)], ["var(--warn-mark)", h.investigate_if && !/^n\/a/i.test(String(h.investigate_if)) ? `Flagged: ${firstOf(h.investigate_if)}` : ""], ["var(--ok)", todo ? `Do: ${firstOf(todo.text)}` : ""]] as [string, string][]).filter(([, t]) => t);
+  if (!points.length) return null;
+  return <details className="k-about"><summary>What this shows</summary><ul>{points.map(([c, t]) => <li key={t}><i style={{ background: c }} />{plain(t)}</li>)}</ul></details>;
 }
 export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, minWidth, keyCol, onOpen, foot, about }: {
   p: ScreenProps; s: Src; cols: (string | Col)[];
@@ -203,6 +201,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
   const at = given.reduce((a, c, i) => ((grouped ? GROUP_SIZE_COLS : SIZE_COLS).includes(c.k) ? i : a), -1);
   const [order, setOrder] = React.useState<{ k: string; down: boolean } | null>(sort ? { k: sort, down: true } : null);
   const [q, setQ] = React.useState("");
+  const [touched, setTouched] = React.useState(false);
   if (s.loading) return <LoadingRows rows={4} />;
   if (!s.rows) return <Gone title={`${getCheckLabel(s.id).title} is not shown`} why={s.why} />;
   const src = rows || s.rows;
@@ -213,7 +212,9 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
   const text = (r: Row, c: Col) => `${sortValue(r, c) ?? ""} ${c.render || c.link ? "" : cellText(r, c)}`.toLowerCase();
   const hit = words ? src.filter((r) => have.some((c) => text(r, c).includes(words))) : src;
   const sc = order && have.find((c) => c.k === order.k);
+  const rank = (r: Row) => (r.status === "CRITICAL" ? 0 : r.status === "WARN" ? 1 : 2), asGiven = !!order && order.k === sort && order.down && !touched;
   const list = sc ? [...hit].sort((a, b) => {
+    if (asGiven && rank(a) !== rank(b)) return rank(a) - rank(b);
     const x = sortValue(a, sc), y = sortValue(b, sc);
     if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
     const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
@@ -243,7 +244,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
       <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? 1080 : undefined)} empty={words ? "Nothing found." : undefined}
         cols={have.map((c, i) => ({ num: isNum[i], width: c.width, label: (
           <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
-            onClick={() => setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] })}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
+            onClick={() => { setTouched(true); setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] }); }}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
         rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p, c === nameCol ? twice : undefined)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
       <CutNote s={s} />
     </div>
@@ -294,9 +295,18 @@ export function rankChecks(list: Finding[]): Finding[] {
   const amount = (f: Finding) => Number((f.money && (f.money.basis === "all" && f.money.usd_flagged != null ? f.money.usd_flagged : f.money.usd)) || 0);
   return [...list].sort((a, b) => kind(a) - kind(b) || amount(b) - amount(a) || Number(countOf(b, "CRITICAL") > 0) - Number(countOf(a, "CRITICAL") > 0) || a.query_id.localeCompare(b.query_id));
 }
+/** The check behind a page's headline: its fix comes first. */
+export const LEAD: Record<string, string[]> = {
+  "compute-warehouses": ["sf_wh_idle_minutes"], "compute-waiting": ["sf_query_blocked_lock_waits", "query_queuing_waits"], "compute-serverless": ["sf_storage_search_optimization_value"], "compute-ai": ["sf_ai_services_spend_trend"],
+  "compute-slow": ["sf_query_remote_spill"], "compute-queries": ["query_top_by_cost"], "pipe-tasks": ["sf_task_duration_regression"], "obj-lineage": ["sf_lin_blast_radius", "sf_obj_broken_views"], "acc-roles": ["sf_gov_public_role_grants"],
+};
+export function leadFirst(list: Finding[], lead: string[]): Finding[] {
+  const at = (f: Finding) => { const i = lead.indexOf(f.query_id); return i < 0 ? lead.length : i; };
+  return [...list].sort((a, b) => at(a) - at(b));
+}
 /** One fix per flagged check, the check's own first one, with the money on its flagged rows, what it flagged and the worst one. */
-export function useCheckFixes(p: ScreenProps, ids: string[], top = 5): { loading: boolean; acts: Action[]; more: number } {
-  const flagged = rankChecks(ids.map((id) => p.findingsById[id]).filter((f) => f && countOf(f, "CRITICAL") + countOf(f, "WARN") > 0));
+export function useCheckFixes(p: ScreenProps, ids: string[], top = 5, lead: string[] = []): { loading: boolean; acts: Action[]; more: number } {
+  const flagged = leadFirst(rankChecks([...new Set([...lead, ...ids])].map((id) => p.findingsById[id]).filter((f) => f && countOf(f, "CRITICAL") + countOf(f, "WARN") > 0)), lead);
   const picked = flagged.slice(0, top + 3);
   const st = useMultiFindingData(picked.map((f) => f.query_id), p.filters.window, p.filters.accountIds, 20, ["CRITICAL", "WARN"]);
   if (st.phase !== "ready") return { loading: picked.length > 0, acts: [], more: 0 };
@@ -309,7 +319,7 @@ export function useCheckFixes(p: ScreenProps, ids: string[], top = 5): { loading
   return { loading: false, acts: acts.slice(0, top), more: Math.max(0, flagged.length - top) };
 }
 export function Fixes({ p, ids, topic, first = [], rule }: { p: ScreenProps; ids: string[]; topic: string; first?: Action[]; rule?: string }) {
-  const f = useCheckFixes(p, ids), d = datesOf(p.meta, p.filters.window);
+  const f = useCheckFixes(p, ids, 5, LEAD[topic]), d = datesOf(p.meta, p.filters.window);
   return (
     <section className="k-sec">
       {f.loading ? <LoadingRows rows={3} /> : <ActionList actions={[...first, ...f.acts]} dataTo={d.asOf} rule={rule || "waste, then saving, then decisions and risk; the largest first in each. Not added up: the same money can be in two rows."}

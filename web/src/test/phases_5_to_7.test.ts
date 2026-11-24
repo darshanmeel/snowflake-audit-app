@@ -1,7 +1,8 @@
 // Phases 5 to 7: the pure rules behind the Pipelines, Objects, Audit, Organization and Trust screens, on made-up rows, and the screens registry.
 import "../App";
 import { describe, expect, it } from "vitest";
-import { partsOf, TOPICS } from "../components/frame_nav";
+import { pageForLink, partsOf, TOPICS } from "../components/frame_nav";
+import { MERGE, MOST_PARTS } from "../screens/merge_parts";
 import { stillOpen } from "../screens/audit.screen";
 import { fallsOf } from "../screens/obj-activity.screen";
 import { canGo } from "../screens/obj-cleanup.screen";
@@ -63,6 +64,11 @@ describe("every redesigned topic", () => {
     const without = TOPICS.filter((t) => !SCREENS[t.id]).map((t) => t.id);
     expect(without.sort()).toEqual(["findings", "guide"]);
     Object.values(SCREENS).forEach((s) => { const keys = s.parts.map((p) => p.key); expect(new Set(keys).size).toBe(keys.length); expect(keys[0]).toBe("main"); });
+  });
+  it("has at most eight sub-tabs, and an old sub-tab opens the one that has it now", () => {
+    // What a role sees: Today has parts for each role.
+    TOPICS.forEach((t) => ["data_engineer", "finops", "governance", "cto", "cfo"].forEach((r) => { const n = partsOf(t, r).length; expect([t.id, r, n <= MOST_PARTS ? "ok" : n]).toEqual([t.id, r, "ok"]); }));
+    Object.entries(MERGE).forEach(([topic, plan]) => plan.forEach(([, keys]) => keys.forEach((k) => expect([topic, k, pageForLink(topic, k, "data_engineer")?.subtab]).toEqual([topic, k, keys[0]]))));
   });
   it("lists its parts for every role", () => { TOPICS.forEach((t) => ["data_engineer", "finops", "governance", "cto", "cfo"].forEach((r) => expect(partsOf(t, r).length).toBeGreaterThan(0))); });
   it("a story has a way back to a real topic and tabs with unique keys", () => {

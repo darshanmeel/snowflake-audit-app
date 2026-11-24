@@ -16,13 +16,15 @@
 --   (default 97) small pct: at or above this the row reads CRITICAL; :warn_saving_credits (default 50)
 --   saving credits: at or above this the row reads WARN; :crit_saving_credits (default 500) saving
 --   credits: at or above this the row reads CRITICAL; :max_spilling_pct (default 5) spilling pct: at or
---   above this the warehouse needs its size and reads OK
+--   above this the warehouse needs its size and reads OK; :max_queued_pct (default 5) percent of the
+--   queries' time spent waiting for a free slot: at or above this the warehouse is full and reads OK
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one warehouse at its current size. small_query_pct = share of its successful
 --   queries at that size that scanned under small_scan_gb, ran under small_exec_s and did not spill.
 --   est_saving_credits = half its compute credits at this size (never more than its spend), what one size
---   down saves if run times stay flat; 0 when the warehouse spills (spill_reason says why).
+--   down saves if run times stay flat; 0 when the warehouse spills or its queries wait for a free slot
+--   (spill_reason says why).
 -- healthy: status = OK when the warehouse is below Large (min_credits_per_hour), its queries are not
 --   mostly small, or it spills: any remote spill, or max_spilling_pct of its queries spill to disk (then
 --   it is short of memory, the undersized check's case, and a smaller size would spill more)
@@ -127,6 +129,7 @@ q AS (
                   AND bytes_spilled_to_local_storage + bytes_spilled_to_remote_storage = 0) AS small_query_count,
          COUNT_IF(bytes_spilled_to_local_storage + bytes_spilled_to_remote_storage > 0) AS spilling_query_count,
          COUNT_IF(bytes_spilled_to_remote_storage > 0) AS remote_spill_query_count,
+         100 * SUM(queued_overload_time) / NULLIF(SUM(total_elapsed_time), 0) AS queued_pct,
          APPROX_PERCENTILE(execution_time / 1000, 0.5) AS p50_exec_s,
          APPROX_PERCENTILE(execution_time / 1000, 0.9) AS p90_exec_s,
          APPROX_PERCENTILE(bytes_scanned / POWER(1024, 3), 0.9) AS p90_scan_gb,
@@ -149,7 +152,7 @@ j AS (
          COALESCE(q.query_count, 0) AS query_count, COALESCE(q.small_query_count, 0) AS small_query_count,
          COALESCE(q.spilling_query_count, 0) AS spilling_query_count,
          COALESCE(q.remote_spill_query_count, 0) AS remote_spill_query_count,
-         q.p50_exec_s, q.p90_exec_s, q.p90_scan_gb, q.max_scan_gb,
+         q.queued_pct, q.p50_exec_s, q.p90_exec_s, q.p90_scan_gb, q.max_scan_gb,
          COALESCE(m.compute_credits, 0) AS compute_credits,
          -- credits at the current size: the warehouse may have been resized inside the window, so the
          -- window's credits are split by the share of its statements that ran at this size
@@ -168,6 +171,8 @@ sp AS (
   SELECT j.*,
          CASE WHEN remote_spill_query_count > 0 THEN 'remote spill in ' || remote_spill_query_count || ' queries'
               WHEN spilling_query_pct >= :max_spilling_pct THEN ROUND(spilling_query_pct, 1) || '% of queries spill to disk'
+              -- a smaller size runs fewer queries at once: they would wait longer
+              WHEN queued_pct >= :max_queued_pct THEN 'queries wait for a free slot, ' || ROUND(queued_pct) || '% of their time'
          END AS spill_reason
   FROM j
 ),

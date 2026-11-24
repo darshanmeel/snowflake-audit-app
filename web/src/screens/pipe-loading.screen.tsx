@@ -9,6 +9,7 @@ import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { useSrc } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, cash, checksPart, desc, idsOf, n1, pct, say, shortName, tab, totalOf, usd } from "./topic_kit";
+import type { Action } from "../components/kit";
 import type { Block, Col } from "./topic_kit";
 import { brokenActions } from "./today_actions";
 import { useToday } from "./today_hooks";
@@ -52,6 +53,13 @@ const EXT: Block[] = [
 const IDS = idsOf(TABLES, PIPES, TIME, COST, STREAM, SMALL, EXT);
 
 const label = (r: Row) => (r.pipe_full_name ? shortName(r.pipe_full_name) : `load into ${shortName(r.table_full_name)}`);
+/** The load that misses the most rows comes first, then the failing ones. */
+function leadLoad(r: Row | undefined, rest: Action[]): Action[] {
+  if (!r) return rest.slice(0, 3);
+  const name = r.pipe_full_name ? `pipe ${shortName(r.pipe_full_name)}` : `the load of ${shortName(r.table_full_name)}`;
+  return [{ key: "most-missing", do: `Fix what stops ${name}`, why: String(r.last_error_message || "the error is not recorded"), amount: `${rowsText(num(r.error_rows)!)} rows`, basis: "missing", kind: "risk" as const, effort: null,
+    steps: ["Open the file the error names and compare it with the table and the file format.", "Fix the format, the column or the file.", "Load the failed files again and count the rows."] }, ...rest].slice(0, 3);
+}
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
   const s = useSrc("sf_load_copy_errors", f, by), un = useSrc("sf_pipe_invalid_or_unnotified", f, by), act = useSrc("sf_use_table_activity", f, by), t = useToday(p);
@@ -64,7 +72,7 @@ function Main(p: ScreenProps) {
   const c = t.counts;
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS.filter((x) => !["sf_load_copy_errors"].includes(x))} h={h} loading={s.loading || un.loading || t.loading} rule="failing pipes and loads first, the worst first; then the flagged checks, waste before risk."
-      first={brokenActions({ ...t, taskList: [], silentFig: null }, p.goTo).slice(0, 3)}
+      first={leadLoad(top[0], brokenActions({ ...t, taskList: [], silentFig: null }, p.goTo))}
       facts={<>
         <Fact k="Files that failed or loaded in part" v={files && fail != null ? pct((100 * fail) / files) : money(null, s.why || "the list is cut")} n={files && fail != null ? `${fmtInt(fail)} of ${fmtInt(files)}, of the loads with an error` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "tables" })} />
         <Fact k="Failing pipes" v={s.rows ? fmtInt(c.pipes) : money(null, s.why)} n={s.rows && c.pipesPart ? `${fmtInt(c.pipesPart)} more in part` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "pipes" })} />

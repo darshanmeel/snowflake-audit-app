@@ -85,7 +85,7 @@ const warehouse: Thing = {
     ] },
     { key: "settings", label: "Settings", blocks: [
       { id: "sf_wh_config_current", cols: [{ k: "warehouse_type", label: "Type" }, { k: "warehouse_generation", label: "Generation" }, { k: "warehouse_size", label: "Size" }, { k: "credits_per_hour", label: "Credits an hour" }, { k: "min_clusters", label: "Clusters, least" }, { k: "max_clusters", label: "Most" }, { k: "auto_stop_minutes", label: "Stops after", kind: "min" }, { k: "tags", label: "Tags" }] },
-      { id: "sf_wh_config_posture", cols: [{ k: "created_by", label: "Made by", link: "user" }, { k: "change_time", label: "Changed", kind: "day" }, { k: "reasons", label: "What is wrong" }] },
+      { id: "sf_wh_config_posture", cols: [{ k: "created_by", label: "Made by", link: "role" }, { k: "change_time", label: "Changed", kind: "day" }, { k: "reasons", label: "What is wrong" }] },
       { id: "sf_cost_resource_monitor_coverage", cols: [{ k: "monitor_name", label: "Monitor" }, { k: "monitor_level", label: "On" }, { k: "credit_quota", label: "Credits allowed" }, { k: "used_pct", label: "Used" }, { k: "notify_at", label: "Warns at %" }, { k: "suspend_at", label: "Stops at %" }, { k: "est_window_usd_list", label: "Spend" }] },
       { id: "sf_wh_starts_resumes", cols: [{ k: "resumes", label: "Starts" }, { k: "resumes_per_day", label: "A day" }, { k: "auto_resumes", label: "By a query" }, { k: "manual_resumes", label: "By hand" }, { k: "provisioning_wait_s", label: "Queries waited" }, { k: "last_resume_time", label: "Last start" }] },
     ] },

@@ -8,7 +8,7 @@ export interface ScreenProps {
   filters: Filters; meta: Meta | null; role: string; goTo: GoToFn;
   findings: Finding[]; findingsById: Record<string, Finding>;
 }
-export interface ScreenPart { key: string; label: string; View: React.ComponentType<ScreenProps>; /** The roles whose menu lists it. */ roles?: string[] }
+export interface ScreenPart { key: string; label: string; View: React.ComponentType<ScreenProps>; /** The roles whose menu lists it. */ roles?: string[]; /** The keys of the parts it joins beside its own. */ was?: string[] }
 export interface Screen {
   topic: string;
   /** The first is the main tab. */

@@ -50,7 +50,9 @@ export const HashState = (function () {
     setTimeout(() => { stepped = false; }, 0);
     try { window.history.pushState(null, "", window.location.href); } catch (e) { /* no history here */ }
   }
-  return { get, set, setGroup, step };
+  /** Going back: the next move changes the address in place. */
+  function noStep() { stepped = true; setTimeout(() => { stepped = false; }, 0); }
+  return { get, set, setGroup, step, noStep };
 })();
 
 // <CopyLinkButton label /> -- copies the page's CURRENT address (location.href) to the clipboard.

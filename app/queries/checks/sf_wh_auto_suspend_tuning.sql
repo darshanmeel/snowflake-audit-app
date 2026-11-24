@@ -39,7 +39,8 @@
 -- healthy: status = OK when the recommended setting saves under warn_saving_credits
 -- investigate_if: WARN when the saving at the recommended setting >= warn_saving_credits; CRITICAL when
 --   >= crit_saving_credits; auto_suspend 0 or NULL (never suspends) bills every gap in full
--- actions: 1) ALTER WAREHOUSE ... SET AUTO_SUSPEND = recommended_auto_suspend_s (config); 2) keep 300 s
+-- actions: 1) set the auto-suspend of the warehouse to the recommended seconds; where it is off and the
+--   warehouse was still suspended, find what stops it first (config); 2) keep 300 s
 --   or more where keep_warm says the warehouse cache is reused (config); 3) where resumes are frequent
 --   and resume_wait_p95_s is high, group the work into fewer runs (config)
 -- next: none

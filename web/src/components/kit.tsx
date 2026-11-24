@@ -213,7 +213,7 @@ export function ActionList({ actions, rule, go, worth = "Worth", top = 5, groups
   const shown = actions.slice(0, top);
   return (
     <div>
-      <div className="k-rule k-top"><span>{`Order: ${rule}`}</span>{go && <span className="k-go">{go}</span>}</div>
+      <div className="k-rule k-top" title={`Order: ${rule}`}><span>{shown.filter((a) => a.kind !== "deadline" && a.kind !== "risk").length > 1 ? "Not added up" : ""}</span>{go && <span className="k-go">{go}</span>}</div>
       <div className="k-wins k-w7">
         <div className="k-wh"><span /><span>What to do</span><span>Why</span><span className="k-r">{worth}</span><span>Kind</span><span /><span /></div>
         {shown.map((a, i) => (
@@ -223,7 +223,6 @@ export function ActionList({ actions, rule, go, worth = "Worth", top = 5, groups
           </React.Fragment>
         ))}
       </div>
-      <KindLegend kinds={shown.map((a) => a.kind)} />
     </div>
   );
 }

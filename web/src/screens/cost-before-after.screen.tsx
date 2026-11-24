@@ -84,11 +84,12 @@ function Main(p: ScreenProps) {
   const rest = c.list.filter((x) => x !== top && x.before != null && x.after != null);
   const small = c.list.filter((x) => x.before != null && x.after != null && Math.abs(c.moved(x)) < 1).length;
   const word = (x: SizeChange) => (x.dir === "up" ? "made bigger" : x.dir === "down" ? "made smaller" : "resized");
-  const acts: Action[] = c.list.filter((x) => x.before != null && x.after != null && c.moved(x) >= MOVE_MIN_USD && c.moved(x) >= 0.2 * x.before!).slice(0, 5).map((x) => ({
+  const rose = (x: SizeChange) => c.moved(x) >= MOVE_MIN_USD && c.moved(x) >= 0.2 * x.before!;
+  const acts: Action[] = c.list.filter((x) => x.before != null && x.after != null && (rose(x) || (x.dir === "up" && (x.saving ?? 0) >= 100))).sort((a, b) => Number(rose(b)) - Number(rose(a)) || c.moved(b) - c.moved(a)).slice(0, 5).map((x) => ({
     key: x.id || x.name, effort: "30 min", kind: "save" as const,
     do: <>{x.dir === "up" ? "Check the size of warehouse " : "Check what raised the cost of warehouse "}<ObjectLink kind="warehouse" name={x.name} id={x.id || null} goTo={p.goTo} />{`: ${x.from} to ${x.to}`}</>,
     amount: x.saving != null ? `up to ${fmtMoney(x.saving, 0)}` : <Dash why="no price" />, basis: `check's own estimate, ${c.dates.days} days`,
-    why: `${money(x.before)} to ${money(x.after)} a day since ${fmtDayShort(x.since)}${x.faster == null ? ", speed not compared" : x.faster ? ", queries faster" : ", queries no faster"}`,
+    why: `${money(x.before)} to ${money(x.after)} a day since ${fmtDayShort(x.since)}${x.faster == null ? ", speed not compared" : x.faster ? ", queries faster" : ", queries no faster"}${rose(x) ? "" : "; the spend hardly moved, so the estimate is a worst case"}`,
     steps: [`Ask ${x.by || "the person who changed it (not recorded)"} why it was ${word(x)} on ${fmtDayShort(x.since)}.`, x.dir === "up" ? "Go back one size for a week and compare here." : "Look at what else changed on that day: a size change that lowers the credits a size draws does not explain a rise in cost."],
     acts: <Btn onClick={() => DrawerBus.open({ id: "sf_wh_resize_left_upsized", col: "warehouse", val: `${x.name} (${x.id})` } as any)}>Open the row</Btn>,
   }));

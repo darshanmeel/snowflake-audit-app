@@ -58,7 +58,8 @@ export const clearProfile = () => setTarget(null);
 export function openProfile(goTo: GoToFn | null | undefined, kind: ProfileKind, id: string | null | undefined) {
   if (!id) return;
   HashState.step();
-  setTarget({ kind, id: String(id) });
+  // "WH_ETL (1001)": the checks know the name.
+  setTarget({ kind, id: String(id).replace(/ \(\d+\)$/, "") });
   if (goTo) { goTo({ tab: "profile" }); return; }
   const p = HashState.get();
   ["open", "ocol", "oval", "olabel", "subtab", "focus"].forEach((k) => p.delete(k));

@@ -6224,7 +6224,8 @@
     "crit_small_pct": 97,
     "warn_saving_credits": 50,
     "crit_saving_credits": 500,
-    "max_spilling_pct": 5
+    "max_spilling_pct": 5,
+    "max_queued_pct": 5
    },
    "needs_enterprise": false
   },
@@ -6475,5 +6476,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "2acb3c81c07a583d81e2ebb7d6ed470c21fbc54b98862c2d9244c27009b27a18"
+ "queries_sha256": "e1499dfc5671ae83a2d8793106c499e14371a6a3fa0fccb991472f1e892f63e2"
 }

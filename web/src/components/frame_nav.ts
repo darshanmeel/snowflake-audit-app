@@ -166,6 +166,9 @@ export function pageForLink(tab: string | null | undefined, subtab: string | nul
   const topic = TOPICS.find((t) => t.id === tab);
   const part = topic && subtab ? allParts(topic).find((p) => partKey(p) === subtab) || topic.parts.find((p) => partKey(p) === subtab) : undefined;
   if (part) return { tab: part.tab, subtab: part.subtab };
+  // A sub-tab that now shares one with its neighbour.
+  const host = topic && subtab && SCREENS[topic.id] ? SCREENS[topic.id].parts.find((x) => (x.was || []).includes(subtab)) : undefined;
+  if (host) return { tab: NEW + topic!.id, subtab: host.key };
   // A part key no topic lists yet (placeOf) names its page itself.
   const [t, sub] = (subtab || "").split(".");
   if (topic && sub && AREA_REGISTRY[t] && AREA_REGISTRY[t].subtabs.some((x) => x.key === sub)) return { tab: t, subtab: sub };

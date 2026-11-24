@@ -4,6 +4,7 @@ import { fmtInt } from "../format";
 import { bandOf, ranCountsOf } from "./primitives";
 import { getCheckLabel } from "./labels";
 import { areasForRole, checkIdsOfArea } from "./frame_nav";
+import { homeForQuery } from "./tab_registry";
 import type { Finding, Meta } from "../types";
 
 export interface AreaFact { mark: "act" | "look" | null; fact: string | null }
@@ -42,6 +43,18 @@ function factFor(ids: string[], byId: Record<string, Finding>, money = false): A
   const top = worstOf(ran.filter((f) => ["CRITICAL", "WARN"].includes(bandOf(f))));
   if (!top) return { mark: null, fact: `nothing flagged, ${fmtInt(ran.length)} of ${fmtInt(ids.length)} checks ran` };
   return { mark: bandOf(top) === "CRITICAL" && !money ? "act" : "look", fact: factOf(top) };
+}
+
+/** The mark and the fact of each page, by the same rule as its area's. */
+export function topicFacts(role: string, findings: Finding[] | null): Record<string, AreaFact> {
+  const out: Record<string, AreaFact> = {};
+  if (!findings) return out;
+  const byId: Record<string, Finding> = Object.fromEntries(findings.map((f) => [f.query_id, f])), homes = findings.map((f) => ({ id: f.query_id, h: homeForQuery(f) }));
+  areasForRole(role).filter((a) => a.id !== "today" && a.id !== "trust").forEach((a) => a.topics.forEach((t) => {
+    const ids = homes.filter(({ h }) => t.parts.some((p) => p.tab === h.tab && p.subtab === h.subtab)).map((x) => x.id);
+    if (ids.length) out[t.id] = factFor(ids, byId, MONEY_AREAS.includes(a.id));
+  }));
+  return out;
 }
 
 export function areaFacts(role: string, findings: Finding[] | null, meta: Meta | null): Record<string, AreaFact> {

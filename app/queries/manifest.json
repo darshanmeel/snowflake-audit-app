@@ -204,7 +204,7 @@
       "healthy": "status = OK when the recommended setting saves under warn_saving_credits",
       "investigate_if": "WARN when the saving at the recommended setting >= warn_saving_credits; CRITICAL when >= crit_saving_credits; auto_suspend 0 or NULL (never suspends) bills every gap in full",
       "actions": [
-        "ALTER WAREHOUSE ... SET AUTO_SUSPEND = recommended_auto_suspend_s (config)",
+        "set the auto-suspend of the warehouse to the recommended seconds; where it is off and the warehouse was still suspended, find what stops it first (config)",
         "keep 300 s or more where keep_warm says the warehouse cache is reused (config)",
         "where resumes are frequent and resume_wait_p95_s is high, group the work into fewer runs (config)"
       ],
@@ -923,11 +923,16 @@
           "name": "max_spilling_pct",
           "default": 5,
           "meaning": "spilling pct: at or above this the warehouse needs its size and reads OK"
+        },
+        {
+          "name": "max_queued_pct",
+          "default": 5,
+          "meaning": "percent of the queries' time spent waiting for a free slot: at or above this the warehouse is full and reads OK"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse at its current size. small_query_pct = share of its successful queries at that size that scanned under small_scan_gb, ran under small_exec_s and did not spill. est_saving_credits = half its compute credits at this size (never more than its spend), what one size down saves if run times stay flat; 0 when the warehouse spills (spill_reason says why).",
+      "read_this": "one row = one warehouse at its current size. small_query_pct = share of its successful queries at that size that scanned under small_scan_gb, ran under small_exec_s and did not spill. est_saving_credits = half its compute credits at this size (never more than its spend), what one size down saves if run times stay flat; 0 when the warehouse spills or its queries wait for a free slot (spill_reason says why).",
       "healthy": "status = OK when the warehouse is below Large (min_credits_per_hour), its queries are not mostly small, or it spills: any remote spill, or max_spilling_pct of its queries spill to disk (then it is short of memory, the undersized check's case, and a smaller size would spill more)",
       "investigate_if": "WARN when small_query_pct >= warn_small_pct and the saving >= warn_saving_credits; CRITICAL when small_query_pct >= crit_small_pct and the saving >= crit_saving_credits",
       "actions": [
@@ -11840,7 +11845,7 @@
       "healthy": "status = OK when the task costs under warn_usd and did not grow by warn_growth_pct.",
       "investigate_if": "WARN when est_task_usd_list >= warn_usd, or it grew >= warn_growth_pct and by at least min_growth_usd; CRITICAL when est_task_usd_list >= crit_usd.",
       "actions": [
-        "run the task less often, or only WHEN SYSTEM$STREAM_HAS_DATA (free)",
+        "where a run takes longer than before, find why first (sf_task_duration_regression); where it runs too often, run it less often or only WHEN SYSTEM$STREAM_HAS_DATA (free)",
         "make the SQL incremental (streams, MERGE on changed rows) instead of full rebuilds (free)",
         "right-size the task warehouse or serverless initial size (config)."
       ],
@@ -16240,7 +16245,7 @@
       "healthy": "status = OK when a service is live on the pool, or the pool billed little while idle.",
       "investigate_if": "WARN when idle spend is at least warn_usd; CRITICAL when the pool had no live service all window and idle spend is at least crit_usd.",
       "actions": [
-        "DROP COMPUTE POOL on pools nothing runs on (free)",
+        "check that no service or job needs the pool, then DROP COMPUTE POOL (free)",
         "set AUTO_SUSPEND_SECS on the pool so it stops between uses (config)",
         "lower MIN_NODES to 0 or 1 (config)."
       ],

@@ -30,7 +30,7 @@
 -- healthy: status = OK when a service is live on the pool, or the pool billed little while idle.
 -- investigate_if: WARN when idle spend is at least warn_usd; CRITICAL when the pool had no live service all window and idle
 --   spend is at least crit_usd.
--- actions: 1) DROP COMPUTE POOL on pools nothing runs on (free); 2) set AUTO_SUSPEND_SECS on the pool so it
+-- actions: 1) check that no service or job needs the pool, then DROP COMPUTE POOL (free); 2) set AUTO_SUSPEND_SECS on the pool so it
 --   stops between uses (config); 3) lower MIN_NODES to 0 or 1 (config).
 -- next: sf_ai_compute_pools_config, sf_ai_spcs_costs_outside_pools
 -- caveats: Pool spend stays on the Snowpark Container Services spend check; idle is a slice of it. System

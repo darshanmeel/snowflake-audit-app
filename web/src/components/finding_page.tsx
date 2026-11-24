@@ -333,7 +333,7 @@ export function actionsOf(f: Finding | null, data: FindingData, worst: string | 
     key: String(i), do: firstSentence(x.text), why: why || <Gap>not recorded</Gap>,
     // One check's money belongs to all its fixes together: it is printed once, on the first.
     amount: i === 0 && priced ? fmtMoneyOf(m, usd, 0) : object ? "–" : i === 0 ? (a && a.flagged ? `${fmtInt(a.flagged)} ${a.noun}` : "–") : "same rows",
-    basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
+    basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : kind === "ask" ? "their whole spend, not a saving" : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
     kind: priced ? kind! : "risk", effort: null, change: CHANGE_WORD[x.tag] || null,
     steps: [withTitles(x.text), ...(x.tag === "Spend" ? ["This fix costs credits: check the amount first."] : [])],
     sql: i === 0 && sql.length ? sql.slice(0, 12).map((s) => `-- ${s}`).join("\n") + (sql.length > 12 ? `\n-- ${sql.length - 12} more: see What to do` : "") + (part ? `\n-- From the first ${data.rows.length} of ${data.rows_total} rows.` : "") : null,
