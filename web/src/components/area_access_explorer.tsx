@@ -668,7 +668,7 @@ export function ApAccessExplorer(p: ApPageProps) {
         <div id="ax-graph">
           <ChartCard title={focusRow ? `How ${focusRow.label}` : openGroup ? `What ${res.name} reaches in ${openGroup.title}` : sel.kind === "user" ? "Roles and what they reach" : sel.kind === "role" ? "Where it sits in the role tree" : "Roles that reach it"}
             subtitle={focusRow ? `Every path ${pathTo ? "between the two" : "for the row picked below"}${focusRow.count > focusRow.paths.length ? ` · the first ${fmtInt(focusRow.paths.length)} of ${fmtInt(focusRow.count)}` : ""}`
-              : `${box ? `${box.label} · ${openGroup ? "one box per object" : "grouped by schema · select a box to open it"} · ` : ""}arrow = is granted to · arrow colour: blue read, amber write, red own, grey use · red box = admin role${sel.kind !== "user" ? " · N users = users granted that role directly" : ""}`}
+              : `${box ? `${box.label} · ${openGroup ? "one box per object" : "one box a schema, select one to open it"} · ` : ""}red box = admin role${sel.kind !== "user" ? " · N users = users granted that role directly" : ""}`}
             takeaway={null}>
             {(focusRow || openGroup) && <div className="ax-graph-bar"><button type="button" className="cx-linkbtn" onClick={() => { setFocusRow(null); setPathTo(""); setDrill(null); }}>
               {focusRow ? "← Show the whole graph" : "← All schemas"}</button></div>}

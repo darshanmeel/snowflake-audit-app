@@ -157,7 +157,7 @@ function factsOf(role: string, t: TodayT, p: ScreenProps) {
     n={t.tasks.rows && !t.tasks.cut ? [c.tasksPart ? `${fmtInt(c.tasksPart)} more fail in part` : null, t.silentFig ? `${fmtInt(t.silentFig.runs)} failed runs told nobody` : null].filter(Boolean).join("; ") || undefined : undefined} onClick={() => p.goTo({ tab: "today", subtab: "broken" })} />;
   const streamsF = <Fact key="s" k="Streams" scope="acct" v={t.streams.rows ? `${fmtInt(t.stream.filter((x) => x.lost).length)} lost` : <Dash why={t.streams.why} />}
     n={t.streams.rows ? `${fmtInt(t.stream.filter((x) => !x.lost).length)} more flagged, not yet stale` : undefined} />;
-  const filesFailed = t.pipeList.filter((x) => x.kind === "pipe").reduce((a, x) => a + (x.failed || 0), 0);
+  const filesFailed = t.pipeList.filter((x) => x.kind === "pipe" && x.crit).reduce((a, x) => a + (x.failed || 0), 0);
   const pipesF = <Fact key="p" k="Pipes with failed files" scope="acct" v={t.copy.rows ? (t.copy.cut ? <Dash why={cutWhy(t.copy)} /> : `${fmtInt(c.pipes)} pipes`) : <Dash why={t.copy.why} />}
     n={t.copy.rows && !t.copy.cut ? [filesFailed ? `${fmtInt(filesFailed)} files failed` : null, c.loads ? `${fmtInt(c.loads)} loads into tables fail apart` : null, c.pipesPart ? `${fmtInt(c.pipesPart)} more fail in part` : null].filter(Boolean).join("; ") || undefined : undefined} />;
   const lim = t.lim;

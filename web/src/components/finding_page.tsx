@@ -307,7 +307,7 @@ export function worstText(f: Finding | null, amount = true): string | null {
 }
 
 // Check ids in a fix read as the check's title.
-export const withTitles = (t: string) => t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => { const n = CHECK_TITLES[id]; return n ? `“${n.title}”` : id; });
+export const withTitles = (t: string) => t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => { const n = CHECK_TITLES[id]; return n ? `“${n.title}”` : id.includes("$") ? id : id.replace(/_/g, " "); }).replace(/ \(this row's [^)]*\)/g, "");
 /** A fix in one line: its first sentence, unless that is too short to say anything ("ALTER WAREHOUSE ..."). */
 export function firstSentence(text: string): string {
   const m = /^(.{25,}?[a-z0-9)”])\.\s+(?=[A-Z])/.exec(text);

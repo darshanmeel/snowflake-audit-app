@@ -10,7 +10,7 @@ import { mostOn } from "../screens/org.screen";
 import { growthTitle, monthChange } from "../screens/obj-storage.screen";
 import { partGb, SIZE_PARTS, sumGroups } from "../screens/table_size";
 import { fmtBytes } from "../format";
-import { cash, inTb, leadFirst, readable } from "../screens/topic_kit";
+import { cash, cellText, inTb, leadFirst, readable } from "../screens/topic_kit";
 import { VERDICTS, warehousesOf } from "../screens/wh_data";
 
 const link = (from: string, to: string) => ({ from, to, declared: true, copied: false, columns: 0, writers: 0, last: null });
@@ -100,3 +100,5 @@ it("an event names who got a right, and who gave it apart", () => {
 it("a spike names a kind of use only when it makes half of it", () => {
   expect([mostOn({ top_usage_type: "storage", top_usage_type_excess: 0.01, excess_amount: 4799 }), mostOn({ top_usage_type: "compute", top_usage_type_excess: 60, excess_amount: 100 })]).toEqual([null, "compute"]);
 });
+
+it("a count of deleted rows is a number, not a yes or no", () => { expect(cellText({ rows_deleted: 0 }, { k: "rows_deleted" })).toBe("0"); expect(cellText({ is_deleted: false }, { k: "is_deleted" })).toBe("no"); });

@@ -92,7 +92,7 @@ export function kindOfCol(k: string): CellKind | null {
   if (/(^|_)gb(_|$)/.test(k)) return "gb";
   if (/(^|_)tb$/.test(k)) return null;
   if (/bytes/.test(k)) return "bytes";
-  if (/^(is_|has_|flag_|needs_)|_enabled$|_deleted$/.test(k)) return "yes";
+  if (/^(is_|has_|flag_|needs_)|_enabled$|_deleted$/.test(k) && !/^rows_/.test(k)) return "yes";
   return null;
 }
 const kindFor = (c: Col, v: unknown): CellKind => c.kind || kindOfCol(c.k) || (typeof v === "boolean" ? "yes" : typeof v === "number" ? "int" : "text");
@@ -242,7 +242,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
         </div>
       )}
       <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? 1080 : undefined)} empty={words ? "Nothing found." : undefined}
-        cols={have.map((c, i) => ({ num: isNum[i], width: c.width, label: (
+        cols={have.map((c, i) => ({ num: isNum[i], width: c.width || (c.link ? "minmax(150px, 1.5fr)" : undefined), label: (
           <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
             onClick={() => { setTouched(true); setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] }); }}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
         rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p, c === nameCol ? twice : undefined)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
