@@ -2,9 +2,11 @@
 
 `add(world)` runs last in World.build when the world is built with demo=True. Each area lives in its
 own demo_<area>.py with an `add(b)` that takes a demo_data.B. Names and ids come from
-demo_entities.catalog(). The tests never build this; tools/build_demo_db.py does.
+demo_entities.catalog(). tools/build_demo_db.py builds it; only a few tests do.
 
 demo_billing.add(world) runs after the areas: attribution, daily and org rollups, anomalies.
+
+demo_real_export holds the shapes a large real export showed.
 
 DEMO_ONLY=compute,security limits the run to those areas while one is being worked on.
 """
@@ -17,7 +19,7 @@ import random
 
 from tests.fake_snowflake import demo_entities
 
-AREAS = ["compute", "tags", "security", "storage", "pipelines", "queries", "platform", "lifecycle"]
+AREAS = ["compute", "tags", "security", "storage", "pipelines", "queries", "platform", "lifecycle", "real_export"]
 
 
 class B:

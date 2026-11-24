@@ -36,6 +36,8 @@ WITH v AS (
          table_owner AS view_owner, is_secure = 'YES' AS is_secure, created, last_altered, last_ddl
   FROM SNOWFLAKE.ACCOUNT_USAGE.VIEWS
   WHERE deleted IS NULL AND table_catalog <> 'SNOWFLAKE'
+  -- a view created again can keep its old row as live too: only the newest is the view people read
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY table_catalog, table_schema, table_name ORDER BY created DESC) = 1
 ),
 reads AS (
   SELECT f.value:objectId::NUMBER AS object_id, COUNT(DISTINCT ah.query_id) AS read_queries

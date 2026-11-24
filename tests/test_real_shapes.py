@@ -9,7 +9,7 @@ from app.core.finding_columns import money_column
 from tools import load_results, sql_smoke
 
 CHECKS = ["sf_wh_idle_minutes", "sf_wh_auto_suspend_tuning", "sf_query_failed_by_error",
-          "sf_ai_spend_by_feature_reconciled", "sf_sec_admin_role_holders", "sf_obj_udfs_procedures"]
+          "sf_ai_spend_by_feature_reconciled", "sf_sec_admin_role_holders", "sf_obj_udfs_procedures", "sf_cost_invoice_vs_metered"]
 
 
 @pytest.fixture(scope="module")
@@ -45,6 +45,15 @@ def test_ai_features_above_the_ai_services_line_show_as_a_negative_gap(export):
     t = _table(export, "sf_ai_spend_by_feature_reconciled").to_pylist()
     total = [r for r in t if r["is_total_row"]]
     assert total and total[0]["unexplained_credits"] < 0
+
+
+def test_upper_case_invoice_types_still_tie_to_metering(export):
+    rows = _table(export, "sf_cost_invoice_vs_metered").to_pylist()
+    lines = [r for r in rows if r["usage_type"] != "ALL CREDITS"]
+    total = [r for r in rows if r["usage_type"] == "ALL CREDITS"]
+    assert lines and all(r["rating_type"].isupper() for r in lines)
+    assert any(r["rating_type"] == "COMPUTE" and r["status"] == "OK" for r in lines)
+    assert total[0]["usage_qty"] > 0 and total[0]["effective_rate"] > 0
 
 
 def test_sso_admins_are_not_password_users_without_mfa(export):

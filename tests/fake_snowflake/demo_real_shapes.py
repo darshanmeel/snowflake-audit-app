@@ -7,6 +7,7 @@ Each one once made the app read wrong, so the scenario keeps them in front of th
 - AI functions billed on their own line (AI_FUNCTIONS), with almost nothing on AI_SERVICES, so the
   features exceed the AI services bill line;
 - admins who sign in with SSO or a key pair: no password and no MFA, which is not a gap.
+- rating and billing types written in upper case on the invoice and the rate sheet.
 The export side (today kept as a partial day, one 30-day window, only some warehouses in SHOW) is set on
 the scenario in demo_scenarios.py.
 """
@@ -34,6 +35,8 @@ def apply(con, as_of: dt.date) -> None:
     con.execute(f"""UPDATE {AU}.METERING_DAILY_HISTORY SET credits_used_compute = credits_used_compute * {AI_SERVICES_KEPT},
         credits_used = credits_used * {AI_SERVICES_KEPT}, credits_billed = credits_billed * {AI_SERVICES_KEPT}
         WHERE service_type = 'AI_SERVICES'""")
+    for view in ("USAGE_IN_CURRENCY_DAILY", "RATE_SHEET_DAILY"):
+        con.execute(f"UPDATE {OU}.{view} SET rating_type = UPPER(rating_type), billing_type = UPPER(billing_type)")
     # Admins on SSO: no password, no MFA.
     con.execute(f"""UPDATE {AU}.USERS SET has_password = FALSE, has_mfa = FALSE
         WHERE name IN (SELECT grantee_name FROM {AU}.GRANTS_TO_USERS WHERE role = 'ACCOUNTADMIN' AND deleted_on IS NULL)

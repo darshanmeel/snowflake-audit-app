@@ -67,7 +67,8 @@ flowchart TD
 - Output: `data/demo/db_audit_demo.duckdb` (full) or `data/demo/<scenario>/db_audit_demo.duckdb`, each with `.coverage.json` (rows and statuses per check) (tools/build_demo_db.py:36, 43-44, 93-107).
 - `--scenario all` builds one process per scenario (`--jobs` 1 by default, each needs several GB) and writes `data/demo/coverage_report.md`: per-scenario counts and "Statuses a check's SQL can give that no built scenario reaches" (tools/build_demo_db.py:62-90, 110-123).
 - Guard: refuses a `--db` inside the repo outside `data/`, and refuses the real `audit.duckdb` path (tools/build_demo_db.py:139-146).
-- Expected output: `N of 313 checks have rows, M flag something; per check: ....coverage.json` then `built <db>: ...` (tools/build_demo_db.py:148-153).
+- The shapes of a large real export (copies of one schema, long and quoted names, more object kinds, priced procedure calls, a view created again) are the `real_export` area, in every demo scenario (tests/fake_snowflake/demo_real_export.py, pinned by tests/test_real_export.py).
+- Expected output: `N of 316 checks have rows, M flag something; per check: ....coverage.json` then `built <db>: ...` (tools/build_demo_db.py:148-153).
 - Run the app on it: `AUDIT_DB=data/demo/db_audit_demo.duckdb python -m app.api` (PowerShell: `$env:AUDIT_DB="..."`) (README.md:1031-1032, 1046).
 - Cost: about 4 min and 2.3 GB per build, one at a time (STATUS.md:62).
 
