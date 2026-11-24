@@ -47,6 +47,8 @@ describe("saved links", () => {
     Object.entries(AREA_REGISTRY).forEach(([tab, a]) => ROLES.forEach((role) => {
       (a.subtabs.length ? a.subtabs.map((s) => s.key) : [null]).forEach((sub) => {
         const p = place(tab, sub, role)!;
+        // A redesigned topic answers with the part that took its place (screens/registry.ts `replaces`).
+        if (p.part.tab.startsWith("screen:")) { expect(SCREENS[p.topic.id]).toBeDefined(); return; }
         expect([p.part.tab, p.part.subtab]).toEqual([tab, sub]);
       });
     }));
@@ -72,7 +74,7 @@ describe("saved links", () => {
   });
 
   it("reads back the address the app writes", () => {
-    TOPICS.forEach((t) => t.parts.forEach((p) => {
+    TOPICS.forEach((t) => (SCREENS[t.id] ? partsOf(t, null) : t.parts).forEach((p) => {
       const at = place(t.id, partKey(p))!;
       expect([at.topic.id, partKey(at.part)]).toEqual([t.id, partKey(p)]);
     }));

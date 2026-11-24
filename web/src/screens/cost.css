@@ -1,0 +1,19 @@
+/* web/src/screens/cost.css -- the few classes the cost screens add to the kit; tokens only. */
+.k-factbtn{text-align:left;background:none;border:0;border-left:1px solid var(--line);font:inherit;cursor:pointer}
+.k-factbtn:first-child{border-left:0}
+.k-factbtn:hover .k-v{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.k-cutnote,.k-basisfoot{padding:8px 0 0}
+.k-dash{stroke-dasharray:4 3}
+.k-costcols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 48px;align-items:start}
+.k-costcols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 48px;align-items:start}
+@media (max-width:1100px){.k-costcols,.k-costcols3{grid-template-columns:minmax(0,1fr)}}
+.k-bigfig{font:600 34px/40px var(--fd);letter-spacing:-.01em;white-space:nowrap}
+.k-stack{display:flex;height:22px;gap:2px;margin:6px 0}
+.k-stack i{display:block;height:100%;min-width:2px}
+.k-burn{position:relative;height:30px;margin:10px 0 4px;background:var(--d3)}
+.k-burn i{position:absolute;top:0;bottom:0;left:0;background:var(--d1)}
+.k-burn b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.k-burn .k-end{background:var(--crit)}
+.k-mono{font-family:var(--fm)}
+.k-rowlink{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-align:left}
+.k-rowlink:hover{text-decoration:underline}

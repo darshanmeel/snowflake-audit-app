@@ -658,7 +658,7 @@ export function FastestGrowingCard({ filters, maxCat }: { filters: Filters; maxC
 }
 
 /** Services by change vs the previous window, net of the discount; the rest closes the gap exactly. */
-function costMovers(rows: Row[], discountPct: any) {
+export function costMovers(rows: Row[], discountPct: any) {
   const keep = 1 - numOrZero(discountPct);
   const judged = rows.filter((r) => r.status !== "NOT_ASSESSED" && r.est_current_usd_list != null);
   // Nothing priced and compared: no change to show, never a $0 one.
