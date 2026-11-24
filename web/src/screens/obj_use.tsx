@@ -60,7 +60,7 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
   const byTask = [...new Set([...price.values()].map((x) => x.task).filter(Boolean))] as string[];
   const users = new Set((read.rows || []).filter((r) => numOrZero(r.read_queries) > 0).map((r) => r.user_name)).size;
   const Q: Col[] = [
-    { k: "shape_hash", id: "shape_hash", label: "Query", link: "query", width: "minmax(200px, 2fr)" }, { k: "runs", label: "Runs" },
+    { k: "shape_hash", id: "shape_hash", label: "Query", link: "query", width: "minmax(260px, 3fr)" }, { k: "runs", label: "Runs" },
     { k: "cost", label: "Spend of all its runs", num: true, help: "What this query pattern cost on every warehouse in this period. A query on several tables is in the list of each, so never add it up.", value: (r) => price.get(String(r.shape_hash))?.usd ?? null, render: (r) => { const x = price.get(String(r.shape_hash)); return x && x.usd != null ? cash(x.usd) : "–"; } },
     { k: "avg_elapsed_s", label: "Each run", num: true, value: (r) => num(r.avg_elapsed_s), render: (r) => (num(r.avg_elapsed_s) == null ? "–" : secs(num(r.avg_elapsed_s)!)) },
     { k: "nt", label: "Tables it reads", num: true, help: "More tables and join columns make a query harder to change.", value: (r) => many(r.tables_read), render: (r) => <span title={String(r.tables_read || "")}>{r.tables_read ? fmtInt(many(r.tables_read)) : "–"}</span> },
@@ -81,7 +81,7 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
         </div>
       )}
       <Part title="Who reads and writes it" s={read} open><Rows p={p} s={read} sort="read_queries" n={10} noun="users" cols={[U, { k: "user_type", label: "Kind" }, { k: "role_name", label: "With role", link: "role" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "ddl_queries", label: "DDL" }, { k: "active_days", label: "Days" }, { k: "last_at", label: "Last" }]} foot={users ? `${n1(users, "user")} ${users === 1 ? "reads" : "read"} it.` : undefined} /></Part>
-      <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" minWidth={1180} cols={Q} keyCol="shape_hash" /></Part>
+      <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" minWidth={1300} cols={Q} keyCol="shape_hash" /></Part>
       <Part title="Procedures that use it" s={pr}><Rows p={p} s={pr} sort="calls" n={10} noun="procedures" cols={[{ k: "procedure_name", label: "Procedure", link: "object" }, { k: "calls", label: "Calls" }, { k: "reads", label: "Reads" }, { k: "writes", label: "Writes" }, { k: "ddl_statements", label: "DDL" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
       <Part title="Tasks that use it" s={tk}><Rows p={p} s={tk} sort="runs" n={10} noun="tasks" cols={[{ k: "task_full_name", label: "Task", link: "task" }, { k: "link_kind", label: "It" }, { k: "runs", label: "Runs" }, { k: "last_at", label: "Last" }]} /></Part>
       {!tk.rows && byTask.length > 0 && <p className="k-sm">{`Tasks seen in its queries: ${byTask.slice(0, 5).map((t) => t.split(".").pop()).join(", ")}${byTask.length > 5 ? ` and ${fmtInt(byTask.length - 5)} more` : ""}.`}</p>}

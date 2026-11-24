@@ -5,12 +5,12 @@
  --bg:#F5EEE0;--sheet:#FFFBF3;--sheet-2:#F8F2E6;--hover:#EBE0CC;
  --line:#D8C9AE;--line-2:#8B7355;--ink:#2A1C12;--ink-2:#5F4B39;
  --band:#2E1F15;--band-2:#453023;--band-ink:#FFF9EC;--band-word:#D3BFA3;--band-line:#6E543E;--band-mark:#D4A84B;--band-crit:#FFB0A6;--band-warn:#FFC27A;
- --accent:#2A3EB8;--accent-ink:#FFFFFF;--accent-soft:#DDE2F7;--focus:#2A3EB8;
- --d1:#7A5A42;--d2:#BFA385;--d3:#E0D0B8;
+ --accent:#74520A;--accent-ink:#FFF9EC;--accent-soft:#F1DFB4;--focus:#8A5F00;
+ --d1:#6F4E37;--d2:#C9A24A;--d3:#E6D3A8;
  --lock:#8A2F86;--full:#0B8A70;--start:#A0662B;--compile:#3A86C0;
  --h1:#EAD9BC;--h2:#D8BC8C;--h3:#B58F56;--h4:#86632F;--h5:#54391A;--h-ink:#FFFFFF;
- --crit:#9E1B1B;--crit-soft:#F6E0DC;--warn:#9A4400;--warn-soft:#FBE3C8;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#5F4B39;
- --sel:#D4A84B;--gone:#6B5A48;--warn-mark:#C86400;
+ --crit:#9E1B1B;--crit-soft:#F6E0DC;--warn:#A63C00;--warn-soft:#FBDCC6;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#5F4B39;
+ --sel:#D4A84B;--gone:#6B5A48;--warn-mark:#D65A00;
 }
 :root{
  --fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;
@@ -98,12 +98,12 @@
 .k-topics{display:flex;gap:26px}
 .k-topics a{color:var(--band-word);text-decoration:none;padding:6px 0 5px;border-bottom:2px solid transparent}
 .k-topics a:hover{color:var(--band-ink)}
-.k-topics a[aria-current]{color:var(--band-ink);font-weight:600;border-color:var(--band-ink)}
+.k-topics a[aria-current]{color:var(--band-ink);font-weight:600;border-color:var(--band-mark)}
 .k-acts{display:flex;gap:8px;align-items:center}
 .k-band .k-btn{color:var(--band-ink)!important;border-color:var(--band-line)}
 .k-band .k-btn:hover{background:var(--band-2)}
 .k-band h1{font:300 44px/54px var(--fd);letter-spacing:-.01em;color:var(--band-word);margin:14px 0 0;text-wrap:pretty}
-.k-band h1 b{font-weight:600;color:var(--band-ink)}
+.k-band h1 b{font-weight:600;color:var(--band-mark)}
 .k-band h1 a{font-weight:600;color:var(--band-ink);text-decoration-thickness:1px;text-underline-offset:8px;text-decoration-color:var(--band-mark)}
 .k-band h1 a:hover{text-decoration-color:var(--band-ink)}
 .k-band h1.k-m{font-size:36px;line-height:46px}
@@ -440,3 +440,5 @@ table.k-mx td.k-q{border:1px dashed var(--line-2);background:none;color:var(--in
 .k .k-list.k-scr a.k-li[aria-current]{margin-left:0;padding-left:12px}
 .k-list.k-scr .k-lk{padding-left:12px}
 .k-mainp>.k-tb:last-child{margin-bottom:14px}
+/* the figure of a fact, the chosen tab: gold */
+.k-band .k-fact .k-v{color:var(--band-mark)}
