@@ -1,0 +1,336 @@
+// web/src/screens/topic_kit.tsx -- what the redesigned topics share beyond the cost screens: a table, bars and a
+// section made from one check's rows, the fixes of a topic's checks, and the last tab. A cell prints what its column
+// is (money after the discount, share, hours, size, date); a column the export does not have is left out.
+import React from "react";
+import { fmtBytes, fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { columnMeta } from "../components/columns";
+import { nameOfCell } from "../components/check_picture";
+import { actionsOf, checksOfTopic, worstText } from "../components/finding_page";
+import { useMultiFindingData } from "../components/hooks";
+import { columnEnumLabel, getCheckLabel } from "../components/labels";
+import { useNames } from "../components/names";
+import { ActionList, Btn, LoadingRows, ObjectLink, kindOfMoney } from "../components/kit";
+import type { Action } from "../components/kit";
+import { CxBars, CxTable } from "../components/cx";
+import type { CxBarItem } from "../components/cx";
+import { DrawerBus } from "../components/drawer";
+import { openProfile } from "../components/profile";
+import { useShapeNames, shapeNameOf } from "../components/shapes";
+import { TOPICS } from "../components/frame_nav";
+import { ACTION_TEMPLATES } from "../tabs/tab_actions";
+import { Band, BasisFoot, ChecksPart, CutNote, Gone } from "./cost_kit";
+import { datesOf, useSrc } from "./totals";
+import type { Src } from "./totals";
+import type { Headline, Part } from "./headline";
+import { num } from "./today_data";
+import type { ScreenPart, ScreenProps } from "./registry";
+import type { Finding, Row } from "../types";
+import "./topic.css";
+
+// ─────────── Reading a row
+/** A money column after the discount. */
+export const usd = (r: Row, k: string): number | null => num(r[`${k}_disc`] ?? r[k]);
+/** A sum over the rows that have the value; null when none has one, never $0. */
+export function sumOf(rows: Row[] | null, f: (r: Row) => number | null): number | null {
+  if (!rows) return null;
+  const v = rows.map(f).filter((x): x is number => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) : null;
+}
+/** A total of a whole check: null when the export cut the list. */
+export const totalOf = (s: Src, f: (r: Row) => number | null, keep: (r: Row) => boolean = () => true): number | null => (s.rows && !s.cut ? sumOf(s.rows.filter(keep), f) : null);
+export const byValue = (f: (r: Row) => number | null) => (a: Row, b: Row) => (f(b) ?? -Infinity) - (f(a) ?? -Infinity);
+export const desc = (k: string) => byValue((r) => (/usd/.test(k) ? usd(r, k) : num(r[k])));
+export const pctOf = (part: number | null, whole: number | null): number | null => (part != null && whole ? (100 * part) / whole : null);
+export const changePct = (now: number | null, before: number | null): number | null => (now != null && before ? (100 * (now - before)) / before : null);
+export const shortName = (v: unknown) => String(v ?? "").split(".").pop() || String(v ?? "");
+/** Hours as people read them. */
+export const hrs = (h: number) => (h === 0 ? "0" : Math.abs(h) >= 1 ? `${h < 100 ? h.toFixed(1) : fmtInt(Math.round(h))} h` : `${h * 60 >= 1 ? Math.round(h * 60) : h > 0 ? "<1" : 0} min`);
+export const secs = (s: number) => (s >= 3600 ? hrs(s / 3600) : s >= 60 ? `${Math.round(s / 60)} min` : `${s < 10 ? +s.toFixed(1) : Math.round(s)} s`);
+export const gb = (v: number) => (v === 0 ? "0" : v >= 1000 ? `${(v / 1024).toFixed(1)} TB` : v > 0 && v < 1 ? "<1 GB" : `${fmtInt(Math.round(v))} GB`);
+export const cash = (v: number) => fmtMoney(v, Math.abs(v) < 10 && v !== 0 ? 2 : 0);
+export const pct = (v: number) => (v > 0 && v < 1 ? "<1%" : `${Math.round(v)}%`);
+export const n1 = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)} ${n === 1 ? one : many}`;
+
+// ─────────── Headline
+export const B = (t: string): Part => ({ t, b: true });
+/** ", up 25%" from now and before; nothing when there is nothing before. */
+export function changeParts(now: number | null, before: number | null): Part[] {
+  const c = changePct(now, before);
+  if (c == null) return [];
+  if (Math.abs(c) < 5) return [{ t: ", about the same as before" }];
+  if (c >= 100) return [{ t: ", " }, B(`${(now! / before!).toFixed(1)} times`), { t: " the period before" }];
+  return [{ t: c > 0 ? ", up " : ", down " }, B(pct(Math.abs(c)))];
+}
+export const say = (...parts: (Part | Part[] | string)[]): Headline => ({ variant: "problem", subject: "money", parts: parts.flatMap((x) => (typeof x === "string" ? [{ t: x }] : x)) });
+
+// ─────────── Cells
+export type CellKind = "usd" | "pct" | "hours" | "secs" | "ms" | "min" | "gb" | "bytes" | "int" | "day" | "text" | "yes" | "x";
+export type LinkKind = "table" | "object" | "warehouse" | "user" | "task" | "query" | "role" | "tag" | "database";
+export interface Col {
+  k: string; label?: string; kind?: CellKind; link?: LinkKind;
+  /** The column that has the full name or the id behind the printed one. */
+  id?: string;
+  render?: (r: Row) => React.ReactNode;
+  /** What the column sorts and is found by when `render` is given. */
+  value?: (r: Row) => number | string | null;
+  width?: string;
+}
+/** What a column holds, from its name; null: the value decides. */
+export function kindOfCol(k: string): CellKind | null {
+  if (/usd/.test(k)) return "usd";
+  if (/(_pct$|_pct_|^pct_|percent)/.test(k)) return "pct";
+  if (/(_time|_at|_on|_date|_seen|^day|^created|_altered|_day|^last_run|^last_call|^last_used|^last_read|^last_load)$/.test(k) && !/(per_day|active_day)/.test(k)) return "day";
+  if (/(^|_)hours(_|$)|total_elapsed_h$/.test(k)) return "hours";
+  if (/_ms(_|$)/.test(k)) return "ms";
+  if (/(_s|_secs|_seconds)$|_s_sum$/.test(k)) return "secs";
+  if (/_min$|_minutes$|minutes_/.test(k)) return "min";
+  if (/(^|_)gb(_|$)/.test(k)) return "gb";
+  if (/(^|_)tb$/.test(k)) return null;
+  if (/bytes/.test(k)) return "bytes";
+  if (/^(is_|has_|flag_|needs_)|_enabled$|_deleted$/.test(k)) return "yes";
+  return null;
+}
+const kindFor = (c: Col, v: unknown): CellKind => c.kind || kindOfCol(c.k) || (typeof v === "boolean" ? "yes" : typeof v === "number" ? "int" : "text");
+const numericCol = (c: Col, rows: Row[]): boolean => {
+  if (c.link) return false;
+  const r = rows.find((x) => x[c.k] != null && x[c.k] !== "");
+  if (c.render && c.value) { const v = rows.length ? c.value(rows[0]) : null; return typeof v === "number"; }
+  return !!r && !c.render && !["text", "yes", "day"].includes(kindFor(c, r[c.k]));
+};
+export function cellText(r: Row, c: Col): string {
+  const raw = kindOfCol(c.k) === "usd" || c.kind === "usd" ? usd(r, c.k) : r[c.k];
+  if (raw == null || raw === "") return "–";
+  const kind = kindFor(c, raw), v = num(raw);
+  if (kind === "yes") return raw === true || raw === "true" || raw === 1 ? "yes" : "no";
+  if (kind === "day") { const d = String(raw); return /^\d{4}-\d{2}-\d{2}/.test(d) ? fmtDayShort(d.slice(0, 10)) : d; }
+  if (kind === "text" || v == null) return wordOf(c.k, raw);
+  switch (kind) {
+    case "usd": return cash(v);
+    case "pct": return pct(v);
+    case "hours": return hrs(v);
+    case "secs": return secs(v);
+    case "ms": return secs(v / 1000);
+    case "min": return hrs(v / 60);
+    case "gb": return gb(v);
+    case "bytes": return fmtBytes(v);
+    case "x": return `${v.toFixed(1)}x`;
+    default: return Number.isInteger(v) ? fmtInt(v) : Math.abs(v) < 100 ? String(Number(v.toFixed(2))) : fmtInt(Math.round(v));
+  }
+}
+/** A code in words; a name stays as it is. */
+function wordOf(col: string, raw: unknown): string {
+  const s = nameOfCell(col, "id", raw), word = columnEnumLabel(col, raw);
+  return word || (/^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : s);
+}
+const short = (c: Col) => c.link === "table" || c.link === "object" || c.link === "task";
+/** A name as its link; a name with no page is plain text. */
+export function NameLink({ r, c, p }: { r: Row; c: Col; p: ScreenProps }) {
+  const v = r[c.k];
+  if (c.link === "query") {
+    const h = String(r[c.id || c.k] || "");
+    return h ? <button type="button" className="k-ob" title={h} onClick={(e) => { e.stopPropagation(); openProfile(p.goTo, "shape", h); }}>{shapeNameOf(h, r, p.filters.window).name}</button> : <span>–</span>;
+  }
+  if (v == null || v === "") return <span>–</span>;
+  const name = nameOfCell(c.k, "id", v), id = c.link === "warehouse" ? name : String(r[c.id || c.k] ?? v);
+  return <ObjectLink kind={c.link!} name={short(c) ? shortName(name) : name} id={id.startsWith("(") ? null : id} goTo={p.goTo} />;
+}
+const cell = (r: Row, c: Col, p: ScreenProps): React.ReactNode => (c.render ? c.render(r) : c.link ? <NameLink r={r} c={c} p={p} /> : cellText(r, c));
+const sortValue = (r: Row, c: Col): number | string | null => {
+  if (c.value) return c.value(r);
+  if (c.link === "query") return shapeNameOf(String(r[c.id || c.k] || ""), r).name;
+  const v = kindOfCol(c.k) === "usd" ? usd(r, c.k) : r[c.k];
+  return v == null || v === "" ? null : num(v) ?? String(v);
+};
+export const labelOf = (c: Col): string => c.label ?? columnMeta(c.k, null).label.replace(/^Est\. /, "").replace(/ List$/, "");
+
+// ─────────── Rows of one check as a table: sort by a click, find, CSV; the first rows, then the rest.
+function toCsv(cols: Col[], rows: Row[]) {
+  const q = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+  return [cols.map((c) => q(labelOf(c))).join(","), ...rows.map((r) => cols.map((c) => q(sortValue(r, c))).join(","))].join("\r\n");
+}
+export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, minWidth, keyCol, onOpen, foot }: {
+  p: ScreenProps; s: Src; cols: (string | Col)[];
+  /** The rows to list when it is not every row of the check. */
+  rows?: Row[]; sort?: string; n?: number; noun?: string; empty?: string; minWidth?: number;
+  /** The column the row's own check page is narrowed to. */
+  keyCol?: string; onOpen?: (r: Row) => void; foot?: React.ReactNode;
+}) {
+  useNames();
+  useShapeNames(p.filters.window, p.filters.accountIds);
+  const [order, setOrder] = React.useState<{ k: string; down: boolean } | null>(sort ? { k: sort, down: true } : null);
+  const [q, setQ] = React.useState("");
+  if (s.loading) return <LoadingRows rows={4} />;
+  if (!s.rows) return <Gone title={`${getCheckLabel(s.id).title} is not shown`} why={s.why} />;
+  const src = rows || s.rows;
+  if (!src.length) return <p className="k-sm k-mut k-none">{empty || "The check ran and found nothing here."}</p>;
+  // A column the check does not send at all is left out, never drawn as a column of dashes.
+  const have = cols.map((c): Col => (typeof c === "string" ? { k: c } : c)).filter((c) => c.render || src.some((r) => c.k in r));
+  const words = q.trim().toLowerCase();
+  const text = (r: Row, c: Col) => `${sortValue(r, c) ?? ""} ${c.render || c.link ? "" : cellText(r, c)}`.toLowerCase();
+  const hit = words ? src.filter((r) => have.some((c) => text(r, c).includes(words))) : src;
+  const sc = order && have.find((c) => c.k === order.k);
+  const list = sc ? [...hit].sort((a, b) => {
+    const x = sortValue(a, sc), y = sortValue(b, sc);
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+    const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+    return order!.down ? -d : d;
+  }) : hit;
+  const key = keyCol || (have.find((c) => c.link) || have[0]).k;
+  const open = (r: Row) => (onOpen ? onOpen(r) : DrawerBus.open({ id: s.id, ...(r[key] != null && r[key] !== "" ? { col: key, val: String(r[key]), label: nameOfCell(key, "id", r[key]) } : {}) } as any));
+  const csv = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([toCsv(have, list)], { type: "text/csv" }));
+    a.download = `${s.id}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  const isNum = have.map((c) => numericCol(c, src));
+  return (
+    <div>
+      {src.length > 8 && (
+        <div className="k-tk-tools">
+          <label className="k-sm">Find <input type="search" className="k-in" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Find in ${noun}`} /></label>
+          <Btn small onClick={csv}>{`CSV, ${n1(list.length, "row")}`}</Btn>
+        </div>
+      )}
+      <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? 1080 : undefined)} empty={words ? "Nothing found." : undefined}
+        cols={have.map((c, i) => ({ num: isNum[i], width: c.width, label: (
+          <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={columnMeta(c.k, null).help || undefined}
+            onClick={() => setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] })}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
+        rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, cells: have.map((c) => cell(r, c, p)), status: src.some((x) => x.status != null) ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
+      <CutNote s={s} />
+    </div>
+  );
+}
+
+/** One ranked list as bars; a bar opens the row in its check. */
+export function BarsOf({ p, s, name, value, fmt = cash, n = 7, rows, label, sub, tone, share, keyCol, max }: {
+  p: ScreenProps; s: Src; name: Col; value: (r: Row) => number | null; fmt?: (v: number) => string; n?: number; rows?: Row[]; label: string;
+  sub?: (r: Row) => React.ReactNode; tone?: (r: Row) => CxBarItem["tone"]; share?: (r: Row) => string | null; keyCol?: string; max?: number;
+}) {
+  useNames();
+  useShapeNames(p.filters.window, p.filters.accountIds);
+  if (s.loading) return <LoadingRows rows={4} />;
+  if (!s.rows) return <Gone title={`${label} is not shown`} why={s.why} />;
+  const list = [...(rows || s.rows)].filter((r) => (value(r) ?? 0) > 0).sort(byValue(value));
+  if (!list.length) return <p className="k-sm k-mut k-none">The check ran and found nothing here.</p>;
+  const key = keyCol || name.k;
+  const text = (r: Row) => (name.link === "query" ? shapeNameOf(String(r[name.id || name.k] || ""), r, p.filters.window).name : short(name) ? shortName(r[name.k]) : nameOfCell(name.k, "id", r[name.k]));
+  return <CxBars ariaLabel={label} layout="grid" n={n} max={max} noun="rows" items={list.map((r, i) => ({
+    key: `${i}|${r[key]}`, label: text(r), value: value(r)!, valueText: fmt(value(r)!), share: share ? share(r) : undefined, sub: sub ? sub(r) : undefined, tone: tone ? tone(r) : "c1",
+    onClick: () => DrawerBus.open({ id: s.id, col: key, val: String(r[key] ?? ""), label: text(r) } as any) }))} />;
+}
+
+/** A section: its title is the finding; scope and method are a hover. */
+export const Section = ({ title, go, children, of }: { title: React.ReactNode; go?: React.ReactNode; of?: string; children: React.ReactNode }) => (
+  <section className="k-sec"><div className="k-take" title={of}><div><h2>{title}</h2></div>{go && <div className="k-go">{go}</div>}</div>{children}</section>
+);
+/** A sub-tab: its first finding is the band's headline, the rest are sections. */
+export const SubTab = ({ title, children, p }: { title: React.ReactNode; children: React.ReactNode; p: ScreenProps }) => (
+  <div><Band text={title} />{children}<BasisFoot basis={datesOf(p.meta, p.filters.window).basis} /></div>
+);
+
+// ─────────── The fixes of a topic's checks
+/** The check's own effort in the catalog of fixes; not set when the catalog has none. */
+/** The catalog's own words for a check: what to do, on how many, and the effort. */
+function catalogOf(f: Finding): { do: string | null; effort: string | null } {
+  const t = ACTION_TEMPLATES.find((x) => x.checks.includes(f.query_id)), n = Number((f.affected && f.affected.flagged) || 0);
+  if (!t) return { do: null, effort: null };
+  const c = t.byCheck && t.byCheck[f.query_id], noun = (c || t).noun, own = t.checks[0] === f.query_id || !!c;
+  return { do: own && n > 0 ? (c || t).title(fmtInt(n), n === 1 ? noun[0] : noun[1]) : null, effort: t.effort };
+}
+const KIND_RANK: Record<string, number> = { cut: 0, save: 1, ask: 2, deadline: 3, risk: 4 };
+const countOf = (f: Finding, k: string) => Number((f.status_counts && f.status_counts[k]) || 0);
+/** Waste, then saving, then decisions, then risk; inside each the larger amount, then critical before warning. */
+export function rankChecks(list: Finding[]): Finding[] {
+  const kind = (f: Finding) => KIND_RANK[kindOfMoney(f.money && f.money.kind) || "risk"] ?? 4;
+  const amount = (f: Finding) => Number((f.money && (f.money.basis === "all" && f.money.usd_flagged != null ? f.money.usd_flagged : f.money.usd)) || 0);
+  return [...list].sort((a, b) => kind(a) - kind(b) || amount(b) - amount(a) || Number(countOf(b, "CRITICAL") > 0) - Number(countOf(a, "CRITICAL") > 0) || a.query_id.localeCompare(b.query_id));
+}
+/** One fix per flagged check, the check's own first one, with the money on its flagged rows, what it flagged and the worst one. */
+export function useCheckFixes(p: ScreenProps, ids: string[], top = 5): { loading: boolean; acts: Action[]; more: number } {
+  const flagged = rankChecks(ids.map((id) => p.findingsById[id]).filter((f) => f && countOf(f, "CRITICAL") + countOf(f, "WARN") > 0));
+  const picked = flagged.slice(0, top + 3);
+  const st = useMultiFindingData(picked.map((f) => f.query_id), p.filters.window, p.filters.accountIds, 20, ["CRITICAL", "WARN"]);
+  if (st.phase !== "ready") return { loading: picked.length > 0, acts: [], more: 0 };
+  const acts: Action[] = [];
+  picked.forEach((f) => {
+    const d = st.byId[f.query_id] && st.byId[f.query_id].data;
+    const a = d && d.header ? actionsOf(f, d, worstText(f))[0] : null;
+    if (a) acts.push({ ...a, key: f.query_id, do: catalogOf(f).do || a.do, effort: catalogOf(f).effort, acts: <>{a.acts}<Btn onClick={() => DrawerBus.open({ id: f.query_id } as any)}>Open the check</Btn></> });
+  });
+  return { loading: false, acts: acts.slice(0, top), more: Math.max(0, flagged.length - top) };
+}
+export function Fixes({ p, ids, topic, first = [], rule }: { p: ScreenProps; ids: string[]; topic: string; first?: Action[]; rule?: string }) {
+  const f = useCheckFixes(p, ids), d = datesOf(p.meta, p.filters.window);
+  return (
+    <section className="k-sec">
+      {f.loading ? <LoadingRows rows={3} /> : <ActionList actions={[...first, ...f.acts]} dataTo={d.asOf} rule={rule || "waste, then saving, then decisions and risk; the largest first in each. Not added up: the same money can be in two rows."}
+        go={<><GoPart p={p} topic={topic} part="checks">{f.more ? `${fmtInt(f.more)} more flagged checks` : "All checks"}</GoPart> <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button></>} />}
+    </section>
+  );
+}
+export const GoPart = ({ p, topic, part, children }: { p: ScreenProps; topic: string; part: string; children: React.ReactNode }) =>
+  <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: topic, subtab: part })}>{children}</button>;
+
+/** The main tab: headline, at most three facts, one picture, at most five fixes. */
+export function MainTab({ p, h, facts, title, picture, go, ids, topic, first, of, loading, rule }: {
+  p: ScreenProps; h: Headline | null; facts?: React.ReactNode; title: React.ReactNode; of?: string; picture: React.ReactNode; go?: React.ReactNode; ids: string[]; topic: string; first?: Action[]; loading?: boolean; rule?: string;
+}) {
+  const d = datesOf(p.meta, p.filters.window);
+  return (
+    <div className="k-mainp">
+      {loading || !h ? <Band text="…" /> : <Band h={h} facts={facts} />}
+      {loading ? <LoadingRows rows={5} /> : <Section title={title} go={go} of={of}>{picture}</Section>}
+      <Fixes p={p} ids={ids} topic={topic} first={first} rule={rule} />
+      <BasisFoot basis={d.basis} partial={d.partialDay ? fmtDayShort(d.partialDay) : null} />
+    </div>
+  );
+}
+
+/** The topic's checks: the ones its screens name, and every other check at home there, so a new check is listed with no change here. */
+export function topicChecks(topic: string, ids: string[], findings: Finding[]): string[] {
+  const t = TOPICS.find((x) => x.id === topic);
+  return [...new Set([...ids, ...(t ? checksOfTopic(t.parts, "", findings).map((f) => f.query_id) : [])])];
+}
+export const checksPart = (topic: string, ids: string[]): ScreenPart =>
+  ({ key: "checks", label: "Checks", View: (p: ScreenProps) => <ChecksPart ids={topicChecks(topic, ids, p.findings)} p={p} /> });
+
+// ─────────── A sub-tab made of checks: one table per check, the first one's finding in the band.
+export interface Block {
+  id: string; cols: (string | Col)[]; noun?: [string, string]; sort?: string; n?: number; empty?: string; keyCol?: string;
+  title?: (rows: Row[], s: Src) => string | null;
+  keep?: (r: Row) => boolean;
+  /** A picture over the table. */
+  pic?: (rows: Row[], s: Src, p: ScreenProps) => React.ReactNode;
+}
+/** What a block found, when it names nothing better: how many are flagged, of how many. */
+export function blockTitle(b: Block, s: Src): string {
+  const name = getCheckLabel(b.id).title;
+  if (s.loading) return "…";
+  if (!s.rows) return `${name}: not shown`;
+  const rows = b.keep ? s.rows.filter(b.keep) : s.rows;
+  const own = b.title && rows.length ? b.title(rows, s) : null;
+  if (own) return own;
+  if (!rows.length) return `${name}: nothing found`;
+  const [one, many] = b.noun || ["row", "rows"], flagged = rows.filter((r) => r.status === "CRITICAL" || r.status === "WARN").length;
+  if (s.cut) return `${name}: ${flagged ? `${fmtInt(flagged)} flagged among the listed ${many}` : `the list holds ${fmtInt(rows.length)} of more ${many}`}`;
+  return rows.some((r) => r.status != null) ? `${name}: ${fmtInt(flagged)} of ${n1(rows.length, one, many)} flagged` : `${name}: ${n1(rows.length, one, many)}`;
+}
+export function BlockBody({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
+  const rows = s.rows ? (b.keep ? s.rows.filter(b.keep) : s.rows) : undefined;
+  return <>{b.pic && rows && rows.length ? b.pic(rows, s, p) : null}<Rows p={p} s={s} cols={b.cols} rows={rows} sort={b.sort} n={b.n} noun={b.noun ? b.noun[1] : undefined} empty={b.empty} keyCol={b.keyCol} /></>;
+}
+export function tab(key: string, label: string, blocks: Block[], roles?: string[]): ScreenPart {
+  function View(p: ScreenProps) {
+    // The number of blocks never changes for a sub-tab, so the order of the hooks is fixed.
+    const src = blocks.map((b) => useSrc(b.id, p.filters, p.findingsById)); // eslint-disable-line react-hooks/rules-of-hooks
+    return (
+      <SubTab p={p} title={blockTitle(blocks[0], src[0])}>
+        <section className="k-sec"><BlockBody p={p} b={blocks[0]} s={src[0]} /></section>
+        {blocks.slice(1).map((b, i) => <Section key={b.id + i} title={blockTitle(b, src[i + 1])}><BlockBody p={p} b={b} s={src[i + 1]} /></Section>)}
+      </SubTab>
+    );
+  }
+  return { key, label, View, roles };
+}
+/** The checks a list of tabs reads, for the Checks part and the fixes. */
+export const idsOf = (...blocks: Block[][]): string[] => [...new Set(blocks.flat().map((b) => b.id))];

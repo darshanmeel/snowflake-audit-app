@@ -1,0 +1,22 @@
+/* web/src/screens/topic.css -- the few classes the topic screens add to the kit; tokens only. */
+.k-tk-tools{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:0 0 8px}
+.k-tk-sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:inherit}
+.k-tk-sort:hover,.k-tk-sort.k-on{color:var(--ink)}
+.k-none{padding:8px 0}
+.k-tk-seg{display:grid;grid-template-columns:150px 40px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:0 20px}
+.k-tk-seg>*{padding:5px 0;border-bottom:1px solid var(--line);min-width:0;min-height:30px}
+.k-tk-segbar{display:flex;align-items:center;gap:1px}
+.k-tk-segbar i{display:block;height:18px;min-width:2px;background:var(--d1)}
+.k-tk-segbar i.k-light{background:var(--d2)}
+.k-tk-segbar b{padding-left:8px}
+.k-tk-strip{display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:4px 14px;align-items:end}
+.k-tk-strip .k-spark{height:22px;width:100%}
+.k-tk-strip .k-spark i{flex:1}
+.k-tk-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start}
+.k-tk-up{display:inline-block;position:relative;width:120px;height:10px;background:var(--d3);vertical-align:middle}
+.k-tk-up i{position:absolute;inset:0 auto 0 0;background:var(--d1)}
+@media (max-width:900px){.k-tk-cols,.k-tk-seg{grid-template-columns:minmax(0,1fr)}}
+.k-tk-hot{padding:1px 6px;margin-right:-6px}
+.k-tk-hot.k-1{background:var(--h1)}
+.k-tk-hot.k-2{background:var(--h2)}
+.k-tk-hot.k-3{background:var(--h5);color:var(--h-ink)}
