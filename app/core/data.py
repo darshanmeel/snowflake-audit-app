@@ -1016,9 +1016,9 @@ def _dim_scope_count(
 
 def _worst_label(con, table: str, id_col: str, col_names, value) -> str | None:
     """The name beside an id column, so a check never names its worst object by number only."""
-    if not id_col.endswith("_id"):
+    base = next((id_col[: -len(x)] for x in ("_id", "_locator") if id_col.endswith(x)), None)
+    if base is None:
         return None
-    base = id_col[:-3]
     col = next((c for c in (f"{base}_full_name", f"{base}_fqn", f"{base}_name") if c in col_names), None)
     if col is None:
         return None

@@ -1,6 +1,6 @@
 // web/src/screens/compute-queries.screen.tsx -- Compute > Queries: the query patterns that take the money, the ones that came back and the one
 // that ran on a single day, then runs again, long runs, failures, what they do and who sends them. SQL text is never shown.
-import { fmtDayShort, fmtInt } from "../format";
+import { fmtDayShort, fmtInt, plainText } from "../format";
 import { DayBars } from "../components/pics";
 import { numOrZero } from "../components/hooks";
 import { shapeNameOf, useShapeNames } from "../components/shapes";
@@ -124,7 +124,7 @@ function Tags(p: ScreenProps) {
   const total = list.reduce((s, x) => s + x.usd, 0), none = list.find((x) => !x.tag);
   return (
     <SubTab p={p} title={a.loading ? "…" : !a.groups || a.unpriced ? "Spend by query tag is not shown" : total ? `${pct((100 * (none ? none.usd : 0)) / total)} of the spend of the listed patterns has no query tag` : "No spend to split by query tag"}>
-      <section className="k-sec">{!a.groups || a.unpriced ? <Gone title="Not shown" why={a.why} /> : <CxBars ariaLabel="Spend by query tag" layout="grid" labelWidth={380} n={25} noun="tags" items={list.map((x) => ({ key: x.tag || "-", label: x.tag || "no query tag", value: x.usd, valueText: cash(x.usd), share: `${fmtInt(x.runs)} runs`, tone: x.tag ? "c1" as const : "hatch" as const, onClick: x.tag ? () => openProfile(p.goTo, "tag", x.tag!) : () => DrawerBus.open({ id: "sf_query_shape_names" } as any) }))} />}</section>
+      <section className="k-sec">{!a.groups || a.unpriced ? <Gone title="Not shown" why={a.why} /> : <CxBars ariaLabel="Spend by query tag" layout="grid" labelWidth={380} n={25} noun="tags" items={list.map((x) => ({ key: x.tag || "-", label: x.tag ? plainText(x.tag) : "no query tag", value: x.usd, valueText: cash(x.usd), share: n1(x.runs, "run"), tone: x.tag ? "c1" as const : "hatch" as const, onClick: x.tag ? () => openProfile(p.goTo, "tag", x.tag!) : () => DrawerBus.open({ id: "sf_query_shape_names" } as any) }))} />}</section>
     </SubTab>
   );
 }

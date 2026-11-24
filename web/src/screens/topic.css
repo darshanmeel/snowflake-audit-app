@@ -41,3 +41,14 @@
 .k-about ul{list-style:none;margin:8px 0 10px;padding:0;max-width:900px}
 .k-about li{display:flex;gap:8px;padding:2px 0}
 .k-about li i{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%}
+/* A phone: a bar's label and figure share a line over the bar; a wide picture scrolls in its own box. */
+@media (max-width:700px){
+.k-grid>.k-cxbar{grid-template-columns:minmax(0,1fr) auto!important}
+.k-grid>.k-cxbar .k-cxl{grid-column:1;grid-row:1;white-space:normal;overflow-wrap:anywhere}
+.k-grid>.k-cxbar .k-cxv{grid-column:2;grid-row:1;max-width:52vw;overflow-wrap:anywhere}
+.k-grid>.k-cxbar .k-cxk{grid-column:1/-1;grid-row:2}
+.k-sec,.k-joined{overflow-x:auto;min-width:0}
+.k-dlwhen{white-space:normal}
+.k-look .k-seg,.k .k-seg{flex-wrap:wrap;max-width:100%}
+}
+@media (max-width:700px){.k-body{overflow-x:auto}.k-tools,.k-tools>div{flex-wrap:wrap}}

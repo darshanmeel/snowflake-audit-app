@@ -42,6 +42,7 @@
 .k :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .k button,.k input,.k select{font:13px/18px var(--fb);color:inherit}
 .k svg{display:block}
+.k input,.k-look input,input[type=range]{accent-color:var(--accent)}
 .k .k-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .k-mut{color:var(--ink-2)}.k-sm{font-size:13px;line-height:18px}.k-xs{font-size:12px;line-height:16px}.k-b{font-weight:600}.k-nw{white-space:nowrap}.k-r{text-align:right}
 .k-num{font-family:var(--fd);font-weight:600}

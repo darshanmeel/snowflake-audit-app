@@ -127,7 +127,7 @@ export function cellText(r: Row, c: Col): string {
 export const inTb = (s: string) => s.replace(/(?<![\w.])(\d[\d,]*(?:\.\d+)?) GB\b/g, (m, n) => { const v = Number(String(n).replace(/,/g, "")); return v >= 1024 ? `${(v / 1024).toFixed(1)} TB` : m; });
 export const readable = plainText;
 /** Columns that hold a code, never a name. */
-const CODE_COL = /(^|_)(type|kind|reason|state|topic|insight|overlap|event|action|policy|overlap_policy|scenario)$|insight|overlap|_reason$/;
+const CODE_COL = /(^|_)(type|subtype|domain|kind|reason|state|topic|event|action|scenario)$|insight|overlap/;
 /** A code in words; a name stays as it is. */
 function wordOf(col: string, raw: unknown): string {
   const s = nameOfCell(col, "id", raw), word = columnEnumLabel(col, raw);

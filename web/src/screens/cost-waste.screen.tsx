@@ -95,10 +95,10 @@ function Unpriced(p: ScreenProps) {
   const notRun = w.entries.filter((e) => !e.ran);
   return (
     <div>
-      <Band text={`${fmtInt(flagged.length)} checks flag something that is not added to the waste; ${fmtInt(notRun.length)} did not run`} />
-      <Take title="Flagged, with no amount" of="left out of every total, never counted as $0" />
-      <CxTable ariaLabel="Flagged, not priced" cols={[{ label: "Check" }, { label: "Status", width: "120px" }, { label: "Why it has no amount" }]}
-        rows={flagged.map((e) => ({ key: e.id, status: e.band, onOpen: open(e.id), cells: [e.title, <Status key="s" band={e.band} />, e.unit == null ? (e.ownMoney ? `${fmtMoney(e.ownMoney.usd, 0)}${e.ownMoney.perMonth ? " a month" : ""} of ${OWN_WORD[e.ownMoney.kind] || "spend"} is on its own page; not waste by itself` : "it counts objects, not money") : e.unpriced ? "no price in this export" : "no figure of this kind on its flagged rows"] }))} n={30} noun="checks" empty="Nothing is flagged without an amount." />
+      <Band text={`${fmtInt(flagged.length)} checks flag something that is not added to the waste${notRun.length ? `; ${fmtInt(notRun.length)} did not run` : ""}`} />
+      <Take title="Flagged, and not added to a total" of="left out of every total, never counted as $0" />
+      <CxTable ariaLabel="Flagged, not priced" cols={[{ label: "Check" }, { label: "Status", width: "120px" }, { label: "Why it is not added" }]}
+        rows={flagged.map((e) => ({ key: e.id, status: e.band, onOpen: open(e.id), cells: [e.title, <Status key="s" band={e.band} />, e.unit == null ? (e.ownMoney ? `${fmtMoney(e.ownMoney.usd, 0)}${e.ownMoney.perMonth ? " a month" : ""} of ${OWN_WORD[e.ownMoney.kind] || "spend"}; not waste by itself` : "it counts objects, not money") : e.unpriced ? "no price in this export" : "no figure of this kind on its flagged rows"] }))} n={30} noun="checks" empty="Nothing is flagged without an amount." />
       <Take level={3} title="Checks that did not run" of="not a clean result" />
       <CxTable ariaLabel="Checks that did not run" cols={[{ label: "Check" }, { label: "Why" }]} rows={notRun.map((e) => ({ key: e.id, onOpen: open(e.id), cells: [e.title, e.notRunLabel || "did not run"] }))} n={30} noun="checks" empty="Every waste check ran." />
     </div>
@@ -135,7 +135,7 @@ export const screen: Screen = {
   parts: [
     { key: "main", label: "Overview", View: Main },
     { key: "all", label: "All checks", View: All },
-    { key: "unpriced", label: "Flagged, not priced", View: Unpriced },
+    { key: "unpriced", label: "Flagged, not added", View: Unpriced },
     { key: "method", label: "How it is counted", View: Method },
   ],
   replaces: { "waste.priced": "main", "waste.unpriced": "unpriced", "waste.method": "method" },

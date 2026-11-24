@@ -1,6 +1,6 @@
 // web/src/screens/cost-who.screen.tsx -- Cost > Who pays. Main tab: how much spend reaches a cost center, one picture of
 // spend per cost center and the tags to set first. Sub-tabs: by user, by role, by warehouse, untagged, query tags.
-import { fmtDayShort, fmtInt, fmtMoney } from "../format";
+import { fmtDayShort, fmtInt, fmtMoney, plainText } from "../format";
 import { ActionList, Gap, LoadingBars, LoadingRows, ObjectLink, Take, UserName } from "../components/kit";
 import type { Action } from "../components/kit";
 import { CxBars, CxTable } from "../components/cx";
@@ -200,7 +200,7 @@ function QueryTags(p: ScreenProps) {
       <Band text={untagged ? `${fmtInt(untagged.queries)} queries send no query tag: ${fmtMoney(numOrZero(untagged.est_attributed_usd_list) * (1 - s.disc), 0)} of query cost` : "Every query sends a query tag"} />
       <Take title="Query cost per query tag" of="query cost leaves out idle time" />
       <CxTable ariaLabel="Query cost per query tag" cols={[{ label: "Query tag" }, { label: "Queries", num: true }, { label: "Users", num: true }, { label: "Query cost", num: true }]}
-        rows={rows.map((r) => ({ key: String(r.query_tag), cells: [<span key="t" className="k-mono">{String(r.query_tag)}</span>, fmtInt(r.queries), fmtInt(r.users), money(usdOf(r, s, "est_attributed_usd_list"))] }))} n={20} noun="query tags" />
+        rows={rows.map((r) => ({ key: String(r.query_tag), cells: [<span key="t" className="k-mono">{plainText(r.query_tag)}</span>, fmtInt(r.queries), fmtInt(r.users), money(usdOf(r, s, "est_attributed_usd_list"))] }))} n={20} noun="query tags" />
       <CutNote s={s} />
     </div>
   );

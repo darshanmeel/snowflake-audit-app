@@ -206,7 +206,10 @@ export function plainText(v: any): string {
   if (list) return list[1].split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean).join(", ") || "–";
   if (/^\{.*\}$/.test(t)) try { s = Object.entries(JSON.parse(t)).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.join(", ") : typeof x === "object" && x ? JSON.stringify(x) : x}`).join(" · "); } catch { /* not JSON: as it is */ }
   if (/^USING CRON |^\d+ (MINUTE|HOUR|SECOND)S?$/i.test(t)) return fmtSchedule(t);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return fmtDayShort(t);
   return s
+    .replace(/\bLEGACY_SERVICE\b/g, "legacy service")
+    .replace(/\bWAREHOUSE_AUTO(RESUME|SUSPEND)\b/g, (_m, w) => `auto-${w.toLowerCase()}`)
     .replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, (_m, d, h) => fmtTimeShort(`${d} ${h}`))
     .replace(/\b(\d+(?:\.\d+)?) USD\b/g, (_m, n) => fmtMoney(Number(n), Number(n) < 10 ? 2 : 0))
     .replace(/(?<![\w.,])(\d{1,15})\.0(?=%| (?:files|rows|queries|runs|bytes|h\b|days|GB|TB))/g, (_m, n) => fmtInt(Number(n)))
