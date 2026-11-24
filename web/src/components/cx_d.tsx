@@ -2,7 +2,8 @@
 // Queries pages share: ranked label-above-bar rows with full names, one fixed-column table, the
 // grouped checks table, status tabs, a dashed empty strip and one duration format.
 import React from "react";
-import { flatNote } from "./flat_bars";
+import { CxTable } from "./cx";
+import type { CxRow } from "./cx";
 import { fmtInt, fmtMoneyOf } from "../format";
 import { getCheckLabel } from "./labels";
 import { moneyKindOf } from "./waste_total";
@@ -42,118 +43,12 @@ export function Dot({ status }: { status?: unknown }) {
 
 // ═══════════════════════ Ranked bars, label above the bar ═══════════════════════
 
-export interface CxBarItem {
-  key: string;
-  name: React.ReactNode;
-  value: number;
-  /** The bold figure on the right, e.g. "$1,293". */
-  valueText?: React.ReactNode;
-  /** Muted words after the figure, e.g. "93% scanned · 240 runs". */
-  extra?: React.ReactNode;
-  /** A line under the bar. */
-  sub?: React.ReactNode;
-  status?: unknown;
-  hatched?: boolean;
-  /** A fill other than the one series colour, e.g. var(--c-other) for "Other". */
-  color?: string;
-}
-
-/** Ranked bars with the full name above each bar; scaled to the largest shown (or `max`). The tail is counted, never dropped. */
-export function CxBars({ items, n = 8, max, onClick, noun = "rows", emptyText, ariaLabel, dots = true }: {
-  items: CxBarItem[]; n?: number; max?: number; onClick?: ((it: CxBarItem) => void) | null; noun?: string;
-  emptyText?: string; ariaLabel?: string; dots?: boolean;
-}) {
-  const [all, setAll] = React.useState(false);
-  if (!items.length) return <div className="chart-note-oneline">{emptyText || "Nothing to show."}</div>;
-  const flat = flatNote(items.map((i) => ({ key: i.key, label: i.name, value: i.value, valueText: i.valueText, onClick: onClick ? () => onClick(i) : null })));
-  if (flat) return <>{flat}</>;
-  const shown = all ? items : items.slice(0, n);
-  const top = max != null ? max : Math.max(0, ...items.map((it) => it.value));
-  return (
-    <div className="cxd-bars" role="list" aria-label={ariaLabel}>
-      {shown.map((it) => {
-        const w = top > 0 ? Math.max(it.value > 0 ? 1 : 0, Math.min(100, (100 * it.value) / top)) : 0;
-        const body = (
-          <>
-            <span className="cxd-bar-head">
-              <span className="cxd-bar-name" title={typeof it.name === "string" ? it.name : undefined}>{dots && it.status !== undefined && <Dot status={it.status} />}{it.name}</span>
-              <span className="cxd-bar-val">{it.valueText != null && <b>{it.valueText}</b>}{it.extra != null && <>{it.valueText != null ? " · " : ""}{it.extra}</>}</span>
-            </span>
-            <span className="cxd-track"><span className={`cxd-fill${it.hatched ? " hatched" : ""}`} style={{ width: `${w}%`, background: it.color }} /></span>
-            {it.sub != null && <span className="cxd-bar-sub">{it.sub}</span>}
-          </>
-        );
-        return onClick
-          ? <button type="button" role="listitem" key={it.key} className="cxd-bar-row click" onClick={() => onClick(it)}>{body}</button>
-          : <div role="listitem" key={it.key} className="cxd-bar-row">{body}</div>;
-      })}
-      {items.length > n && (
-        <div className="cxd-foot">
-          {`${fmtInt(shown.length)} of ${fmtInt(items.length)} ${noun} shown · `}
-          <button type="button" className="ck-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `${fmtInt(items.length - n)} more →`}</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ═══════════════════════ One table ═══════════════════════
-
-export interface CxCol { label: React.ReactNode; num?: boolean; cls?: string; width?: string }
-export interface CxRow { key: string; cells?: React.ReactNode[]; status?: unknown; onOpen?: (() => void) | null; group?: React.ReactNode; title?: string }
 
 /** A bar inside a table cell: fixed track, scaled to `max`. */
 export function CxCellBar({ value, max, hatched, color }: { value: number; max: number; hatched?: boolean; color?: string }) {
   const w = max > 0 ? Math.max(value > 0 ? 1 : 0, Math.min(100, (100 * value) / max)) : 0;
   return <span className="cxd-track in-cell"><span className={`cxd-fill${hatched ? " hatched" : ""}`} style={{ width: `${w}%`, background: hatched ? undefined : color }} /></span>;
-}
-
-/** Header 11px uppercase; rows 12px padding; numbers right-aligned; a status dot before the first cell; scrolls inside its own box. */
-export function CxTable({ cols, rows, n, aria, noun = "rows", foot }: {
-  cols: CxCol[]; rows: CxRow[]; n?: number; aria: string; noun?: string; foot?: React.ReactNode;
-}) {
-  const [all, setAll] = React.useState(false);
-  const data = rows.filter((r) => !r.group);
-  const limit = n && !all ? n : Infinity;
-  let seen = 0;
-  const shown = rows.filter((r) => (r.group ? true : (seen += 1) <= limit));
-  return (
-    <div>
-      <div className="cxd-scroll">
-        <table className="cxd-tbl" aria-label={aria}>
-          <thead>
-            <tr>{cols.map((c, i) => <th key={i} scope="col" className={[c.num ? "num" : "", c.cls || ""].join(" ").trim() || undefined} style={c.width ? { width: c.width } : undefined}>{c.label}</th>)}</tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => r.group ? (
-              <tr key={r.key} className="group"><td colSpan={cols.length}>{r.group}</td></tr>
-            ) : (
-              <tr key={r.key} className={r.onOpen ? "click" : undefined} title={r.title}
-                onClick={r.onOpen || undefined} tabIndex={r.onOpen ? 0 : undefined}
-                onKeyDown={r.onOpen ? (e) => { if (e.key === "Enter") r.onOpen!(); } : undefined}>
-                {(r.cells || []).map((c, i) => (
-                  <td key={i} className={[cols[i] && cols[i].num ? "num" : "", cols[i] && cols[i].cls ? cols[i].cls : ""].join(" ").trim() || undefined}>
-                    {i === 0 && r.status !== undefined ? <span className="cxd-first"><Dot status={r.status} /><span>{c}</span></span> : c}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {((n && data.length > n) || foot) && (
-        <div className="cxd-foot">
-          {n && data.length > n ? (
-            <>
-              {`${fmtInt(Math.min(n, data.length) === data.length || all ? data.length : n)} of ${fmtInt(data.length)} ${noun} shown · `}
-              <button type="button" className="ck-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `${fmtInt(data.length - n)} more →`}</button>
-            </>
-          ) : null}
-          {foot}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /** A dashed one-line strip for a chart that has no data: title, reason, and an optional fix line. No controls. */

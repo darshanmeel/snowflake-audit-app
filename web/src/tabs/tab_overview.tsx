@@ -4,6 +4,8 @@
 // Dollars are credits times the effective $ per credit. A figure that could not be computed reads
 // "–" and why, never $0; while a figure loads it reads "…".
 import React from "react";
+import { CxBars } from "../components/cx";
+import type { CxBarItem } from "../components/cx";
 import { CREDITS_COLUMNS, TOTAL_CREDITS_COLUMNS } from "../api";
 import { fmtDuration, fmtInt, fmtMoney, errorCode } from "../format";
 import { IgnoredFilterTracker, aggTotal, numOrZero, useFindingAgg, useFindingData } from "../components/hooks";
@@ -20,8 +22,7 @@ import { AreaContent } from "../area_content";
 import { ChartNote } from "../components/charts";
 import { NO_PRICE_LEDE, NO_PRICE_READING, isUnpricedAgg, notAssessedText } from "../components/scope";
 import { KpiRow, windowShortLabel } from "../components/overview_tile";
-import { CxBars, RanLine, ReconChain, TieLine, plural } from "../components/cx_a";
-import type { CxBarItem } from "../components/cx_a";
+import { RanLine, ReconChain, TieLine, plural } from "../components/cx_a";
 import { IssueTile, fmtShare, pctOf } from "../components/blocks";
 import { withoutTotalRows } from "./tab_area";
 import { DoTheseFirst, rankActions, useActions } from "./tab_actions";

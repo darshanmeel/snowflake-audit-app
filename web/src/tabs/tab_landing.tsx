@@ -3,6 +3,8 @@
 // opens the shared check drawer. Spend, waste, saving and storage per month are separate kinds and
 // are never added; a check that did not run reads "–" and why.
 import React from "react";
+import { CxBars, CxTable } from "../components/cx";
+import type { CxBarItem } from "../components/cx";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { FLAGGED_STATUSES, fmtChangePct, aggTotal, monitorCoverage, numOrZero, totalSpikeDays, useFindingAgg, useFindingData } from "../components/hooks";
 import { AREA_REGISTRY, COST_MONEY_COL } from "../components/tab_registry";
@@ -11,7 +13,7 @@ import { useNames } from "../components/names";
 import { reconciliationLine, useCostCenterAllocation } from "../components/tag_rollup";
 import { DayKindTimeline, fmtShare, IssueTile, pctOf, statusBarColor } from "../components/blocks";
 import { NameId } from "../components/blocks_2";
-import { CxAreaCounts, CxChip, CxDot, CxRanked, CxStrip, CxTable } from "../components/cx_e";
+import { CxAreaCounts, CxChip, CxDot, CxRanked, CxStrip } from "../components/cx_e";
 import type { CxAreaRow, CxRankItem } from "../components/cx_e";
 import { whNameId } from "../components/de_blocks";
 import { ChartNote } from "../components/charts";
@@ -19,8 +21,7 @@ import { ChecksList } from "../components/checks_list";
 import { DrawerBus } from "../components/drawer";
 import { NO_PRICE_LEDE, NO_PRICE_READING, isUnpricedAgg, notAssessedText } from "../components/scope";
 import { KpiRow, windowShortLabel } from "../components/overview_tile";
-import { CxBars, RanLine, TieLine, costCenterBars } from "../components/cx_a";
-import type { CxBarItem } from "../components/cx_a";
+import { RanLine, TieLine, costCenterBars } from "../components/cx_a";
 import { buildWasteWorklist, overlapNote, wasteTotal } from "../components/waste_total";
 import { getCheckLabel } from "../components/labels";
 import { SpendMoversCard, buildSpendMovers } from "./tab_money";

@@ -2,13 +2,14 @@
 // (who saw clear text, who can bypass each policy, policy use by role) and Audit › Changes (policy changes).
 // Read through /api/policies/*, which joins the policy log, the policy bodies' exempt roles and the grant links.
 import React from "react";
+import { CxTable } from "./cx";
 import { fmtDayShort, fmtInt } from "../format";
 import { numOrZero } from "./hooks";
 import type { ApPageProps } from "./area_pages";
 import { ChartCard } from "./primitives";
 import { useAggCheck } from "./area_ai_storage";
 import { plural } from "./cx_a";
-import { CxObjName, CxStat, CxTable } from "./cx_e";
+import { CxObjName, CxStat } from "./cx_e";
 import { useJson } from "./use_json";
 import type { Row } from "../types";
 

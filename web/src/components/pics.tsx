@@ -1,0 +1,157 @@
+// web/src/components/pics.tsx -- the kit's pictures, drawn once: bars per day, the split of waiting time, the
+// heat grid, the connected picture and the before/now bars. Each takes ready values; nothing here fetches.
+import React from "react";
+import { fmtDayShort, fmtInt } from "../format";
+
+type Fmt = (v: number) => string;
+const top = (vals: (number | null)[]) => Math.max(0, ...vals.map((v) => v || 0)) || 1;
+
+/** One value per day; null is a day the source has no row for, drawn hatched, never as zero. */
+export interface DayValue { day: string; value: number | null }
+
+/** Small bars in a table row, each on its own scale. */
+export function Spark({ days, fmt = fmtInt }: { days: DayValue[]; fmt?: Fmt }) {
+  if (!days.length) return null;
+  const max = top(days.map((d) => d.value));
+  return (
+    <span className="k-spark" role="img" aria-label={`${days.length} days, highest ${fmt(max)}`}>
+      {days.map((d) => <i key={d.day} className={d.value == null ? "k-hatch" : undefined} title={`${fmtDayShort(d.day)}: ${d.value == null ? "no data" : fmt(d.value)}`}
+        style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 6 : 0, (100 * d.value) / max)}%` }} />)}
+    </span>
+  );
+}
+
+/** Bars per day with the highest day named; `partial` marks today. */
+export function DayBars({ days, fmt = fmtInt, unit, height = 130, partial, label }: {
+  days: DayValue[]; fmt?: Fmt; unit: string; height?: number; partial?: string | null; label: string;
+}) {
+  if (!days.length) return null;
+  const max = top(days.map((d) => d.value));
+  const peak = days.reduce((a, d) => ((d.value || 0) > (a.value || 0) ? d : a), days[0]);
+  const gaps = days.some((d) => d.value == null);
+  return (
+    <figure className="k-days" role="img" aria-label={`${label}: highest ${fmtDayShort(peak.day)}, ${fmt(peak.value || 0)} ${unit}`}>
+      <div className="k-days-top"><b className="k-num">{fmt(max)}</b> <span className="k-mut k-xs">{`${unit}, ${fmtDayShort(peak.day)}`}</span></div>
+      <div className="k-days-bars" style={{ height }}>
+        {days.map((d) => <i key={d.day} className={d.value == null ? "k-hatch" : d.day === partial ? "k-two" : undefined}
+          title={`${fmtDayShort(d.day)}: ${d.value == null ? "no data" : `${fmt(d.value)} ${unit}`}${d.day === partial ? ", partial" : ""}`}
+          style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 1 : 0, (100 * d.value) / max)}%` }} />)}
+      </div>
+      <div className="k-days-ax k-xs k-mut"><span>{fmtDayShort(days[0].day)}</span>{gaps && <span>hatched: no data</span>}<span>{fmtDayShort(days[days.length - 1].day)}</span></div>
+    </figure>
+  );
+}
+
+/** Waiting time per row: lock, full, start on one scale; compile is work and sits beside, never added. */
+export interface WaitRow { key: string; name: React.ReactNode; lock?: number | null; full?: number | null; start?: number | null; compile?: number | null }
+const WAITS: ["lock" | "full" | "start", string, string][] = [
+  ["lock", "lock", "another query had the table locked"], ["full", "full", "every slot of the warehouse was taken"], ["start", "start", "the warehouse was starting"],
+];
+export function WaitBars({ rows, fmt, label }: { rows: WaitRow[]; fmt: Fmt; label: string }) {
+  const total = (r: WaitRow) => WAITS.reduce((a, [k]) => a + (r[k] || 0), 0);
+  const max = Math.max(0, ...rows.map((r) => Math.max(total(r), r.compile || 0))) || 1;
+  const kinds = WAITS.filter(([k]) => rows.some((r) => r[k] != null));
+  const compile = rows.some((r) => r.compile != null);
+  return (
+    <div role="img" aria-label={label}>
+      <div className="k-key k-mb">
+        {kinds.map(([k, w, says]) => <span key={k} title={says}><i style={{ background: `var(--${k})` }} />{w}: {says}</span>)}
+        {compile && <span><i style={{ background: "var(--compile)" }} />compile: work, not waiting, never added</span>}
+      </div>
+      <div className="k-waits">
+        {rows.map((r) => (
+          <React.Fragment key={r.key}>
+            <span className="k-ell">{r.name}</span>
+            <span className="k-wait">{kinds.map(([k, w]) => (r[k] ? <i key={k} title={`${w} ${fmt(r[k]!)}`} style={{ width: `${(62 * r[k]!) / max}%`, background: `var(--${k})` }} /> : null))}<b className="k-num">{fmt(total(r))}</b></span>
+            <span className="k-wait">{r.compile != null && <><i title={`compile ${fmt(r.compile)}`} style={{ width: `${(62 * r.compile) / max}%`, background: "var(--compile)" }} /><span className="k-xs k-mut">{fmt(r.compile)}</span></>}</span>
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Rows by columns, five steps of one colour; a cell without a value is dashed, never the lightest step. */
+export function HeatGrid({ rows, cols, value, fmt, unit, label, colLabel, showValue }: {
+  rows: { key: string; label: React.ReactNode }[]; cols: { key: string; label: string }[];
+  value: (row: string, col: string) => number | null; fmt: Fmt; unit: string; label: string; colLabel?: string;
+  /** Few columns: the number stands in its cell. */
+  showValue?: boolean;
+}) {
+  const all = rows.flatMap((r) => cols.map((c) => value(r.key, c.key)));
+  const max = top(all);
+  const step = (v: number) => (v <= 0 ? 0 : Math.min(5, Math.ceil((5 * v) / max)));
+  return (
+    <div className="k-heatbox">
+      <table className={showValue ? "k-heat k-few" : "k-heat"} aria-label={label}>
+        <thead><tr><th scope="col" className="k-xs k-mut">{colLabel}</th>{cols.map((c) => <th key={c.key} scope="col">{c.label}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row">{r.label}</th>
+              {cols.map((c) => {
+                const v = value(r.key, c.key);
+                return <td key={c.key} className={v == null ? "k-q" : `k-h${step(v)}`} title={`${c.label}: ${v == null ? "no data" : `${fmt(v)} ${unit}`}`}><span className={showValue ? "k-cellv" : "k-sr"}>{v == null ? (showValue ? "" : "no data") : showValue && !v ? "" : fmt(v)}</span></td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="k-key k-xs"><span>0</span>{[1, 2, 3, 4, 5].filter((i) => max >= 5 || i % Math.ceil(5 / max) === 0).map((i) => <span key={i}><i style={{ background: `var(--h${i})` }} />{`to ${fmt((max * i) / 5)}`}</span>)}<span>{unit}</span></div>
+    </div>
+  );
+}
+
+/** What is linked to what: names left and right, one line per link, as wide as its value. */
+export interface Link { from: string; to: string; value: number; bad?: boolean }
+export function Linked({ links, left, right, fmt, unit, cut }: { links: Link[]; left: string; right: string; fmt: Fmt; unit: string; cut?: boolean }) {
+  const rank = (side: "from" | "to") => {
+    const m = new Map<string, number>();
+    links.forEach((l) => m.set(l[side], (m.get(l[side]) || 0) + l.value));
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((x) => x[0]);
+  };
+  const L = rank("from"), R = rank("to"), row = 30, h = Math.max(L.length, R.length, 1) * row + 8;
+  const y = (list: string[], n: string) => list.indexOf(n) * row + (h - list.length * row) / 2 + row / 2;
+  const max = top(links.map((l) => l.value));
+  const short = (n: string) => (n.length > 46 ? `…${n.slice(-45)}` : n);
+  return (
+    <div>
+      <div className="k-linkhead k-xs k-mut"><span>{left}</span><span>{right}</span></div>
+      <svg viewBox={`0 0 1312 ${h}`} width="100%" role="img" aria-label={`${fmtInt(links.length)} links from ${left} to ${right}`}>
+        {links.map((l, i) => {
+          const a = y(L, l.from), b = y(R, l.to);
+          return <path key={i} className={l.bad ? "k-s-crit k-f-none" : "k-s-d2 k-f-none"} strokeWidth={Math.max(1.5, (12 * l.value) / max)} d={`M440 ${a}C640 ${a} 672 ${b} 872 ${b}`}><title>{`${l.from} to ${l.to}: ${fmt(l.value)} ${unit}`}</title></path>;
+        })}
+        {L.map((n) => <text key={n} x={428} y={y(L, n) + 5} className="k-tw k-end"><title>{n}</title>{short(n)}</text>)}
+        {R.map((n) => <text key={n} x={884} y={y(R, n) + 5} className="k-tw"><title>{n}</title>{short(n)}</text>)}
+      </svg>
+      <p className="k-xs k-mut">{`Line width: ${unit}.${cut ? " The rest is in All rows." : ""}`}</p>
+    </div>
+  );
+}
+
+/** Before and now per row on one scale; the change is printed, and a fall keeps its light end. */
+export interface ChangeRow { key: string; name: React.ReactNode; before: number | null; now: number | null; hot?: boolean }
+export function ChangeBars({ rows, fmt, words, label }: { rows: ChangeRow[]; fmt: Fmt; words: [string, string]; label: string }) {
+  const max = top(rows.flatMap((r) => [r.before, r.now]));
+  return (
+    <div role="img" aria-label={label}>
+      <div className="k-key k-mb"><span><i style={{ background: "var(--d2)" }} />{words[0]}</span><span><i style={{ background: "var(--d1)" }} />{words[1]}</span></div>
+      <div className="k-change">
+        {rows.map((r) => {
+          const d = r.before != null && r.now != null ? r.now - r.before : null;
+          return (
+            <React.Fragment key={r.key}>
+              <span className="k-ell">{r.name}</span>
+              <span className="k-two-bars">
+                <i style={{ width: `${(70 * (r.before || 0)) / max}%`, background: "var(--d2)" }} title={r.before == null ? `${words[0]}: not recorded` : `${words[0]} ${fmt(r.before)}`} />
+                <i style={{ width: `${(70 * (r.now || 0)) / max}%`, background: "var(--d1)" }} title={r.now == null ? `${words[1]}: not recorded` : `${words[1]} ${fmt(r.now)}`} />
+              </span>
+              <span className="k-r"><b className="k-num">{d == null ? "–" : `${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt(Math.abs(d))}`}</b> <span className="k-xs k-mut">{`${r.before == null ? "–" : fmt(r.before)} to ${r.now == null ? "–" : fmt(r.now)}`}</span></span>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

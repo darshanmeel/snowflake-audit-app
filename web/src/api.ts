@@ -173,11 +173,14 @@ export function _dimParams() {
   return out;
 }
 
+/** Order and search over every row of a check, done on the server. */
+export interface RowFind { sort?: string; desc?: boolean; q?: string }
+
 // GET /api/finding/{id}/rows.csv (contract 11.6) as a file download. Resolves {filename, rows,
 // matching, truncated}; rejects with the server's plain detail (409 = not assessed, 404 = unknown).
-export async function downloadFindingCsv(queryId: string, window_: number, accountIds: AccountIds, statuses?: string[] | null, taskId?: string | null, match?: string[] | null) {
+export async function downloadFindingCsv(queryId: string, window_: number, accountIds: AccountIds, statuses?: string[] | null, taskId?: string | null, match?: string[] | null, find?: RowFind | null) {
   const params = {
-    window: window_, [ACCOUNT_PARAM]: accountIds, status: statuses, job_id: taskId, match: match || undefined,
+    window: window_, [ACCOUNT_PARAM]: accountIds, status: statuses, job_id: taskId, match: match || undefined, ...(find || {}),
     ..._tagParams(), ..._ownerParams(), ..._dimParams(),
   };
   const res = await fetch(`/api/finding/${encodeURIComponent(queryId)}/rows.csv${qs(params)}`);
@@ -262,7 +265,7 @@ export const Api = {
   // `statuses` scopes to those status values server-side, so a tile that needs only flagged rows
   // fetches only those instead of a capped page.
   // `match` ("column:value", any of them) keeps one object's rows server-side: the profile page.
-  finding: (queryId: string, window_: number, accountIds: AccountIds, limit?: number, offset?: number, taskId?: string | null, statuses?: string[] | null, match?: string[] | null) =>
+  finding: (queryId: string, window_: number, accountIds: AccountIds, limit?: number, offset?: number, taskId?: string | null, statuses?: string[] | null, match?: string[] | null, find?: RowFind | null) =>
     getJson(`/api/finding/${encodeURIComponent(queryId)}`, {
       window: window_,
       [ACCOUNT_PARAM]: accountIds,
@@ -271,6 +274,7 @@ export const Api = {
       job_id: taskId,
       status: statuses,
       match,
+      ...(find || {}),
       ...(taskId ? {} : { ..._tagParams(), ..._ownerParams() }),
       ..._dimParams(),
     }),

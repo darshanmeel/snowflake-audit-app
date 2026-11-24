@@ -1,6 +1,7 @@
 // web/src/components/area_access_log.tsx -- PII › Tags (a tag's objects, who can read them, who did), and the
 // suggested-tags and downloads blocks of PII. Activity › Access log is in access_log_page.tsx.
 import React from "react";
+import { CxTable } from "./cx";
 import { useJson } from "./use_json";
 import { openInAccessLog } from "./access_log_page";
 import { fmtDayShort, fmtInt } from "../format";
@@ -8,7 +9,7 @@ import { numOrZero, useFindingAgg } from "./hooks";
 import type { ApPageProps } from "./area_pages";
 import { ChartCard } from "./primitives";
 import { Slot, isFlagged, useAggCheck, useCheck, useLede } from "./area_ai_storage";
-import { CxObjName, CxStat, CxTable } from "./cx_e";
+import { CxObjName, CxStat } from "./cx_e";
 import { plural } from "./cx_a";
 import type { Row } from "../types";
 

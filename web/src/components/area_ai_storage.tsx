@@ -2,6 +2,7 @@
 // first (a % or flagged $, "N of M", the top cause, Open), then the charts that show the driver.
 // Every figure is read off the checks' own rows; a check that did not run reads "–" and why.
 import React from "react";
+import { CxBars, CxTable } from "./cx";
 import "../styles/css/p_area_ai_storage.css";
 import { fmtChange, fmtDayShort, fmtInt, fmtMoney, fmtMoneyOf } from "../format";
 import { numOrZero, useFindingAgg, useFindingData } from "./hooks";
@@ -26,7 +27,7 @@ import type { IssueTileProps, ShareSegment } from "./blocks";
 import { MONEY_KIND_WORD, findingForId, moneyPeriodWord, notJudgedNote, upToWord, withoutTotalRows } from "../tabs/tab_area";
 import { moneyKindOf } from "./waste_total";
 import { CortexAgentsPanel, cortexProductCells, useCortexProducts } from "./ai_cortex_agents";
-import { CxBars, CxDayStack, CxGridBars, cxMoney, CxKindsNote, CxName, CxRow2, CxSlot, CxStrip, CxTable } from "./cx_c";
+import { CxDayStack, CxGridBars, cxMoney, CxKindsNote, CxName, CxRow2, CxSlot, CxStrip } from "./cx_c";
 import type { CxBarRow, CxStripCell } from "./cx_c";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";

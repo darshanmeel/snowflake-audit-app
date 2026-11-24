@@ -3,6 +3,7 @@
 // exists), warehouse load over the window and the top query patterns. Every figure is a check's own;
 // a check that did not run reads "–" and why, "…" while loading. Spend is context, never added to waste.
 import React from "react";
+import { CxTable } from "../components/cx";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { IgnoredFilterTracker, fillDays, numOrZero, totalSpikeDays, useFindingAgg, useFindingData } from "../components/hooks";
 import { FreshnessLine, PageFooter, PageIntro, PatternCard, StatusPill, bandOf, pageEyebrow } from "../components/primitives";
@@ -11,7 +12,7 @@ import { IssueTile, fmtShare, pctOf } from "../components/blocks";
 import { QueryPatternTable, aggNote, useQueryPatterns, useWarehouseLoad, whNameId } from "../components/de_blocks";
 import { useTaskRunDays, windowDayList } from "../components/run_blocks";
 import { NameId } from "../components/blocks_2";
-import { CxCellBar, CxTable, fmtDur } from "../components/cx_d";
+import { CxCellBar, fmtDur } from "../components/cx_d";
 import { withoutTotalRows } from "./tab_area";
 import { ChecksRanStrip, OV_CREDITS, OV_TOTAL_CREDITS, OV_USD, fillGaps, pickNum, sumPick } from "./tab_overview";
 import type { FetchState, Filters, Finding, GoToFn, Meta, Row } from "../types";

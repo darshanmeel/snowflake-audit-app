@@ -2,13 +2,14 @@
 // (Overview, One object, One person) and a UTC-offset slider that recounts off-hours use in place. Hours
 // are stored in UTC; the slider is a what-if, the check's status uses the offset in config/thresholds.yml.
 import React from "react";
+import { CxTable } from "./cx";
 import "../styles/css/p_access_log.css";
 import { fmtDayShort, fmtInt } from "../format";
 import { numOrZero } from "./hooks";
 import type { ApPageProps } from "./area_pages";
 import { Columns } from "./charts_more";
 import { useAggCheck, useLede } from "./area_ai_storage";
-import { CxStat, CxTable } from "./cx_e";
+import { CxStat } from "./cx_e";
 import { plural } from "./cx_a";
 import { useJson } from "./use_json";
 import type { Row } from "../types";

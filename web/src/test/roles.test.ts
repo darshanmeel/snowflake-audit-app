@@ -1,49 +1,111 @@
 import { describe, expect, it } from "vitest";
-import { clampTabForRole, homeForRole, ROLES, roleAreasFor, sidebarKeysForRole } from "../App";
-import { OLD_TAB_REDIRECTS } from "../components/tab_registry";
-import { activeNavItem, lensNav } from "../components/lens_nav";
+// tab_area first: it loads the registry cycle in the same order the app does
+import "../tabs/tab_area";
+import { AREA_REGISTRY, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS } from "../components/tab_registry";
+import { AREAS, ROLES, TOPICS, areasForRole, homeForRole, isKnownTab, pageForLink, partKey, placeOf, roleAreasFor } from "../components/frame_nav";
+import { areaFacts, factOf, worstOf } from "../components/frame_menu";
 
-describe("roles to pages", () => {
-  it("gives the CFO Money, What to do, money pages and the reference group", () => {
-    expect(sidebarKeysForRole("cfo")).toEqual(["money", "actions", "cost", "waste", "coverage", "findings", "guide"]);
-    expect(homeForRole("cfo")).toBe("money");
+const place = (tab: string, subtab: string | null = null, role = "data_engineer") => {
+  const p = pageForLink(tab, subtab, role);
+  return p && placeOf(p, role);
+};
+
+describe("the menu", () => {
+  it("has 10 areas and shows each role its own", () => {
+    expect(AREAS.map((a) => a.id)).toEqual(["today", "cost", "compute", "pipelines", "objects", "access", "governance", "audit", "organization", "trust"]);
+    expect(areasForRole("data_engineer")).toHaveLength(10);
+    expect(areasForRole("cfo").map((a) => a.id)).toEqual(["today", "cost", "trust"]);
+    ROLES.forEach((r) => {
+      expect(areasForRole(r)[0].id).toBe("today");
+      expect(areasForRole(r).map((a) => a.id)).toContain(placeOf({ tab: homeForRole(r), subtab: null }, r).area.id);
+    });
   });
 
-  it("starts every other role on Overview and ends on the reference group", () => {
-    for (const role of ROLES.filter((r) => r !== "cfo")) {
-      const keys = sidebarKeysForRole(role);
-      expect(keys.slice(0, 2)).toEqual(["overview", "actions"]);
-      expect(keys.slice(-3)).toEqual(["coverage", "findings", "guide"]);
-      expect(homeForRole(role)).toBe("overview");
-    }
+  it("gives every sub-tab of the registry exactly one place", () => {
+    const listed = TOPICS.flatMap((t) => t.parts).map(partKey);
+    expect(new Set(listed).size).toBe(listed.length);
+    const missing = Object.entries(AREA_REGISTRY).flatMap(([tab, a]) => (a.subtabs.length ? a.subtabs.map((s) => `${tab}.${s.key}`) : [tab])).filter((k) => !listed.includes(k));
+    expect(missing).toEqual([]);
   });
 
-  it("groups each lens's sidebar", () => {
-    const labels = (role: string) => lensNav(role).map((g) => g.label).filter(Boolean);
-    expect(labels("cto")).toEqual(["Cost", "Reliability", "Performance", "Security", "Reference"]);
-    expect(labels("cfo")).toEqual(["Explore", "Reference"]);
-    expect(labels("finops")).toEqual(["Spend", "Waste", "Reference"]);
-    expect(labels("data_engineer")).toEqual(["Pipelines", "Queries & compute", "Cost", "Access & security", "Reference"]);
-    expect(labels("governance")).toEqual(["Access", "Data", "Trail", "Reference"]);
+  it("still opens a sub-tab no topic lists, beside its area's other pages", () => {
+    AREA_REGISTRY.warehouses.subtabs.push({ key: "brandnew", label: "Brand new", ids: ["a_new_check"], refIds: [] });
+    const p = placeOf({ tab: "warehouses", subtab: "brandnew" }, "finops");
+    AREA_REGISTRY.warehouses.subtabs.pop();
+    expect([p.area.id, partKey(p.part), p.hidden]).toEqual(["compute", "warehouses.brandnew", false]);
   });
 
-  it("filters Actions and All findings to the sidebar's areas", () => {
-    expect(roleAreasFor("governance")).toEqual(["actions", "access", "pii", "lineage", "activity", "accesslog", "sharing", "storage", "audit", "coverage"]);
+  it("filters Actions and All findings to the menu's areas", () => {
+    expect(roleAreasFor("cfo")).toEqual(["actions", "cost", "waste", "coverage", "ai"]);
     expect(roleAreasFor("nobody")).toEqual(roleAreasFor("finops"));
   });
+});
 
-  it("lights the sub-tab entry that is open", () => {
-    expect(activeNavItem("governance", "access", "users")?.label).toBe("Users & sign-ins");
-    expect(activeNavItem("cfo", "cost", "trend")?.subtab).toBeUndefined();
+describe("saved links", () => {
+  it("opens every old tab and sub-tab on its own page, for every role", () => {
+    Object.entries(AREA_REGISTRY).forEach(([tab, a]) => ROLES.forEach((role) => {
+      (a.subtabs.length ? a.subtabs.map((s) => s.key) : [null]).forEach((sub) => {
+        const p = place(tab, sub, role)!;
+        expect([p.part.tab, p.part.subtab]).toEqual([tab, sub]);
+      });
+    }));
   });
 
-  it("sends a page the role does not show to the role's home", () => {
-    expect(clampTabForRole("queries", "finops")).toBe("overview");
-    expect(clampTabForRole("queries", "data_engineer")).toBe("queries");
-    expect(clampTabForRole("tasks", "cfo")).toBe("money");
+  it("opens an old tab without a sub-tab on the area's first one", () => {
+    expect(place("cost")!.topic.id).toBe("cost-change");
+    expect(partKey(place("access")!.part)).toBe("access.summary");
   });
 
-  it("keeps the old-hash redirects", () => {
-    expect(Object.keys(OLD_TAB_REDIRECTS).length).toBeGreaterThan(0);
+  it("keeps the older redirects", () => {
+    Object.keys(OLD_TAB_REDIRECTS).forEach((t) => expect(place(t)!.part.tab).toBe(OLD_TAB_REDIRECTS[t]));
+    expect(partKey(place("access", "admins")!.part)).toBe("audit.admins");
+    expect(partKey(place("lineage", "usage")!.part)).toBe("activity.databases");
+    expect(partKey(place("activity", "accesslog")!.part)).toBe("accesslog.log");
+    expect(partKey(place("compute", "config")!.part)).toBe("warehouses.idle");
+    expect(Object.keys(OLD_SUBTAB_REDIRECTS).length).toBeGreaterThan(0);
+  });
+
+  it("opens the pages that are not registry areas", () => {
+    expect(["money", "tags", "profile", "guide", "findings", "states"].map((t) => place(t)!.topic.id))
+      .toEqual(["today", "cost-who", "obj-find", "guide", "findings", "guide"]);
+  });
+
+  it("reads back the address the app writes", () => {
+    TOPICS.forEach((t) => t.parts.forEach((p) => {
+      const at = place(t.id, partKey(p))!;
+      expect([at.topic.id, partKey(at.part)]).toEqual([t.id, partKey(p)]);
+    }));
+  });
+
+  it("drops an unknown tab and a sub-tab the area does not have", () => {
+    expect(isKnownTab("nope")).toBe(false);
+    expect(pageForLink("nope", null, "cto")).toBeNull();
+    expect(pageForLink("cost", "nope", "cto")).toEqual({ tab: "cost", subtab: null });
+  });
+
+  it("opens a page outside the role's menu instead of sending the reader home", () => {
+    expect(place("tasks", "cost", "cfo")!.area.id).toBe("pipelines");
+  });
+});
+
+describe("the mark and the fact of an area", () => {
+  const f = (query_id: string, status_counts: any, affected?: any, outcome = "ok_rows") => ({ query_id, title: query_id, outcome, status_counts, affected }) as any;
+  const id = AREA_REGISTRY.warehouses.subtabs.find((s) => s.key === "idle")!.ids;
+  it("takes the worst check: critical first, then the larger share", () => {
+    const warn = f(id[0], { WARN: 9 }, { flagged: 9, total: 10, noun: "warehouses" }), crit = f(id[1], { CRITICAL: 1 }, { flagged: 1, total: 10, noun: "warehouses" });
+    expect(worstOf([warn, crit])).toBe(crit);
+    expect(factOf(crit)).toMatch(/1 of 10 warehouses$/);
+    expect(areaFacts("finops", [warn, crit], null).compute.mark).toBe("look");
+    const open = f(AREA_REGISTRY.access.subtabs.find((s) => s.key === "users")!.ids[0], { CRITICAL: 1 });
+    expect(areaFacts("governance", [open], null).access.mark).toBe("act");
+    expect(areaFacts("finops", [warn], null).compute.mark).toBe("look");
+  });
+  it("never reads clean when nothing ran", () => {
+    expect(areaFacts("finops", [f(id[0], null, null, "not_assessed")], null).compute).toEqual({ mark: null, fact: "– no check ran in this export" });
+    expect(areaFacts("finops", [f(id[0], { OK: 3 })], null).compute.fact).toMatch(/^nothing flagged, 1 of \d+ checks ran$/);
+  });
+  it("counts the checks of the export, whatever their number", () => {
+    const meta = { checks_ran: { ran: 400, total: 412, unit: "checks" } } as any;
+    expect(areaFacts("cfo", [], meta).trust).toEqual({ mark: "look", fact: "12 of 412 checks did not run" });
   });
 });

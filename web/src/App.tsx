@@ -1,16 +1,13 @@
-// web/src/App.tsx -- root orchestrator: filters (window + account, ALL accounts selected by default),
-// the shell (a left rail with the lens's grouped pages, a top bar with the window, export status, a
-// Filters popover and Save as PDF, a menu drawer below ~900px), and cross-tab navigation (next:
-// chips, Overview's fix-first list and every "How is this worked out?" link land on the right area via
-// QUERY_HOME / homeForQuery, tab_registry.tsx). Every area (except Guide) renders through AreaPage
-// (primitives.tsx): this file owns the shell only, never an area's own content.
+// web/src/App.tsx -- root orchestrator: filters (window + account, ALL accounts selected by default), the
+// role and where the reader is (the hash), and which page renders. The shell around the page (menu, band,
+// sub-tabs) is frame.tsx; the menu's map from links to pages is frame_nav.ts.
 
 // An account id no real account can equal: an attribute filter matching none of the currently
 // picked accounts sends this rather than [] (this app's own "no filter = every account" convention).
 import React from "react";
 import { setAuditRange, setWindowCoverage } from "./range_store";
-import { Api, acctId, BRAND_NAME, Busy, HOSTED } from "./api";
-import { LOCALE, fmtInt, fmtMoneyShort } from "./format";
+import { Api, acctId, BRAND_NAME, HOSTED } from "./api";
+import { LOCALE, fmtInt } from "./format";
 import { HashState } from "./components/hash_state";
 import { setCanDrill } from "./components/names";
 import { useDims } from "./components/hooks";
@@ -18,19 +15,24 @@ import { FirstRunScreen } from "./components/first_run";
 import { AttributeFilters, DimFilters, OwnerFilter, useDimFilterKey } from "./components/filters";
 import { SettingsGearButton } from "./components/settings_panel";
 import { TagPicker, TagScopeBanner, narrowingTag } from "./components/tag_picker";
-import { AREA_ORDER, AREA_REGISTRY, FAILURE_SOURCES, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS, countsForIds, homeForQuery, visibleSubtabs } from "./components/tab_registry";
-import { AreaPage, SevCounts, sevCountsTitle, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, printWholePage, priceLabelOf, ranCountsOf, ranCountsText, subtabBadge, subtabRowsFor } from "./components/primitives";
-import { LENS_LABEL, activeNavItem, lensNav, lensTabs, navItemLabel, navSubtabKeys, pageLabel } from "./components/lens_nav";
-import type { NavItem } from "./components/lens_nav";
-import { buildWasteWorklist, wasteTotal } from "./components/waste_total";
-import { registerCheckTitles } from "./components/labels";
+import { AREA_ORDER, QUERY_HOME, homeForQuery } from "./components/tab_registry";
+import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, priceLabelOf, ranCountsOf, ranCountsText } from "./components/primitives";
+import { Frame } from "./components/frame";
+import type { WindowOpt } from "./components/frame";
+import { ROLES, homeForRole, isKnownTab, pageForLink, partKey, placeOf, roleAreasFor } from "./components/frame_nav";
+import { State } from "./components/kit";
+import { getCheckLabel, registerCheckTitles } from "./components/labels";
 import { setCostCutoff, windowRangeLabel } from "./components/overview_tile";
 import { TagsPage } from "./tabs/tab_tags";
 import { MoneyTab } from "./tabs/tab_money";
 import { ProfilePage, clearProfile } from "./components/profile";
 import { TaskPanelOverlay } from "./components/task_panel";
 import { readNavHash } from "./components/nav_hash";
+import { DrawerBus, useDrawer } from "./components/drawer";
+import { FINDING_TABS, FindingActs, FindingPage, checksOfTopic } from "./components/finding_page";
 import { GuideTab } from "./components/guide";
+import { ChecksPage } from "./tabs/tab_checks";
+import { StatesPage } from "./tabs/tab_states";
 // Each tab module registers its sub-tab content into AreaContent when it loads; some export nothing else.
 import { CtoOverview } from "./tabs/tab_overview";
 import { DeOverview } from "./tabs/tab_overview_de";
@@ -38,12 +40,9 @@ import "./tabs/tab_cost";
 import "./tabs/tab_area";
 import "./tabs/tab_waste";
 import "./tabs/tab_actions";
-import "./tabs/tab_findings";
 import "./tabs/tab_coverage";
-import { PageCopyLink } from "./components/fixcopy_button";
 import type { Filters, Finding, GoTo, Meta, Row, TagFilter } from "./types";
 
-interface WindowOpt { days: number; available: boolean; covered_days: number; partial: boolean }
 interface RefreshStatus { running?: boolean; elapsed_s?: number | null; step?: string; error?: string | null; [key: string]: any }
 interface NavState { tab: string; subtab: string | null; domain: string | null; focusQueryId: string | null }
 type AttrFilters = Record<string, Set<string>>;
@@ -57,12 +56,10 @@ interface AccountPickerProps {
   onSetMany: (ids: string[]) => void;
 }
 
-/** The filter controls the top bar and the mobile drawer both carry. */
+/** What the Filters popover narrows by. */
 interface FilterControlProps {
   meta: Meta | null;
-  windows: WindowOpt[] | null;
   filtersWindow: number;
-  onSetWindow: (days: number) => void;
   accounts: Row[];
   pickerSelected: Set<string> | null;
   toggleAccount: (id: string) => void;
@@ -76,46 +73,17 @@ interface FilterControlProps {
   ownerFilter: string;
   onOwnerChange: (next: string) => void;
   accountIds: string[];
-  role: string;
-  onRoleChange: (role: string) => void;
   /** "applies to N of M checks" while an owner filter is set, else null. */
   ownerReach?: string | null;
 }
 
-interface NavProps {
-  role: string;
-  activeArea: string;
-  activeSubtab: string | null;
-  onSelectItem: (item: NavItem) => void;
-  findings: Finding[] | null;
-  meta: Meta | null;
-  /** Possible waste $ (the one wasteTotal figure); null when no waste check gives one. */
-  wasteUsd: number | null | undefined;
-}
-
 export const NO_ACCOUNT_MATCH = "__no_account_matches_filters__";
 
-// Area keys (tab_registry.tsx's AREA_REGISTRY) plus "guide", the one tab with no AreaPage: the
-// sidebar's own row order (every area, not a curated subset).
-export const TAB_KEYS = [...AREA_ORDER, "guide"];
-// "money" is in the CFO and Data engineer sidebars (lens_nav.ts) but still a real, linkable tab:
-// accepted here so a shared link naming it, or a bookmark from before a role switch, still opens it.
-// A hash may carry an old tab key: accepted here, translated once below.
-// "tags" is the mandatory-tag page (tab_tags.tsx): a page of its own, listed under Cost, not an AreaPage.
-// "profile" is the object profile (profile.tsx): one object, query shape or tag, opened from any name.
-export const ALL_ACCEPTED_HASH_TABS = [...TAB_KEYS, "money", "tags", "profile", ...Object.keys(OLD_TAB_REDIRECTS)];
-export const hasTagsPage = () => typeof TagsPage !== "undefined";
+// Every content area (AREA_ORDER) minus "overview" and "findings".
+export const CONTENT_AREAS = AREA_ORDER.filter((k) => k !== "overview" && k !== "findings");
 
-export function areaLabel(key: string, role?: string) {
-  return pageLabel(key, role);
-}
-
-// ─────────── Roles ("View as", top bar): a persona, never a permission boundary -- it only picks
-// which areas the sidebar shows, their order, the landing area, and (CTO) whether an area opens
-// its summary or its full drill-down. Kept in the hash (role=) and localStorage, same convention
-// theme family/mode already use below.
-export const ROLES = ["finops", "data_engineer", "governance", "cto", "cfo"];
-export const ROLE_LABEL: Record<string, string> = LENS_LABEL;
+// The role is a persona, never a permission: it picks the menu's areas and the landing page, and lives in
+// the hash (role=) and localStorage.
 export function getStoredRole() {
   try {
     const v = localStorage.getItem("role");
@@ -123,121 +91,6 @@ export function getStoredRole() {
   } catch (e) {
     return null; // localStorage unavailable -- FinOps stays the default
   }
-}
-// Every role lands on its Overview (the CFO's is the money page).
-export function homeForRole(role: string) {
-  return role === "cfo" ? "money" : "overview";
-}
-// Every content area (AREA_ORDER) minus "overview" and "findings".
-export const CONTENT_AREAS = AREA_ORDER.filter((k) => k !== "overview" && k !== "findings");
-export const inAreaOrder = (list: string[]) => AREA_ORDER.filter((k) => list.includes(k));
-// roleAreasFor: the area keys a lens lists in its sidebar (lens_nav.ts), passed into AreaPage so
-// Actions and "All findings" filter to the same set. The CFO's money actions also cover AI spend.
-const NOT_CONTENT = new Set(["overview", "findings", "money", "tags", "guide", "profile"]);
-export const ROLE_AREAS: Record<string, string[]> = Object.fromEntries(ROLES.map((r) => {
-  const areas = lensTabs(r).filter((k) => !NOT_CONTENT.has(k));
-  return [r, r === "cfo" ? inAreaOrder([...areas, "ai"]) : areas];
-}));
-export function roleAreasFor(role: string) {
-  return ROLE_AREAS[role] || ROLE_AREAS.finops;
-}
-// The pages a lens lists, each once, in sidebar order.
-export function sidebarKeysForRole(role: string) {
-  return lensTabs(ROLES.includes(role) ? role : "finops");
-}
-// A link or bookmark to a page this role does not show lands on the role's home page instead.
-// The object profile opens from a name on any page, so every lens can show it.
-export function clampTabForRole(tab: string, role: string) {
-  if (tab === "profile") return tab;
-  return sidebarKeysForRole(role).includes(tab) ? tab : homeForRole(role);
-}
-
-// While any data is loading: a moving bar along the top and "Loading…", shown after a short delay so quick
-// requests do not flicker.
-function BusyBar() {
-  const n = React.useSyncExternalStore(Busy.subscribe, Busy.count, Busy.count);
-  const [shown, setShown] = React.useState(false);
-  React.useEffect(() => {
-    if (!n) { setShown(false); return undefined; }
-    const t = setTimeout(() => setShown(true), 250);
-    return () => clearTimeout(t);
-  }, [n > 0]);  // eslint-disable-line react-hooks/exhaustive-deps
-  if (!shown || !n) return null;
-  return <div className="busy" role="status" aria-live="polite"><span className="busy-bar" /><span className="busy-text">Loading…</span></div>;
-}
-
-// ─────────── Theme: light or dark; with nothing stored it follows the OS. ───────────
-export function getStoredThemeMode() {
-  try {
-    const v = localStorage.getItem("theme");
-    return v === "light" || v === "dark" ? v : null;
-  } catch (e) {
-    return null;
-  }
-}
-export function prefersDark() {
-  return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-}
-export function applyTheme(mode: string | null) {
-  const dark = mode === "dark" || (mode === null && prefersDark());
-  if (dark) document.documentElement.setAttribute("data-theme", "dark");
-  else document.documentElement.removeAttribute("data-theme");
-  // Charts that read CSS variables at render time re-render on this event.
-  window.dispatchEvent(new Event("themechange"));
-}
-
-// One choice for the page: the rail's toggle and the mobile drawer's both read and set it.
-export let themeMode: string | null = getStoredThemeMode(); // null = follow the OS
-
-export function ThemeToggle() {
-  const [mode, setMode] = React.useState(themeMode);
-  const [osDark, setOsDark] = React.useState(prefersDark);
-  React.useEffect(() => { applyTheme(mode); }, [mode, osDark]);
-  React.useEffect(() => {
-    const onTheme = () => setMode(themeMode);
-    window.addEventListener("themechange", onTheme);
-    const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => setOsDark(mq.matches);
-    if (mq) { if (mq.addEventListener) mq.addEventListener("change", onChange); else mq.addListener(onChange); }
-    return () => {
-      window.removeEventListener("themechange", onTheme);
-      if (mq) { if (mq.removeEventListener) mq.removeEventListener("change", onChange); else mq.removeListener(onChange); }
-    };
-  }, []);
-  const isDark = mode === "dark" || (mode === null && osDark);
-  const choose = (next: string) => {
-    try { localStorage.setItem("theme", next); } catch (e) { /* this session's state still drives it */ }
-    themeMode = next;
-    setMode(next);
-  };
-  return (
-    <div className="c-theme" role="group" aria-label="Theme">
-      <button type="button" aria-pressed={!isDark} onClick={() => choose("light")}>Light</button>
-      <button type="button" aria-pressed={isDark} onClick={() => choose("dark")}>Dark</button>
-    </div>
-  );
-}
-
-// The role ("lens") picks which pages the rail lists.
-export function LensSelect({ role, onChange }: { role: string; onChange: (role: string) => void }) {
-  return (
-    <label className="c-lens" title="Picks which pages you see. The data is the same in every lens.">
-      <span className="c-rail-label">Lens</span>
-      <select value={role} onChange={(e) => onChange(e.target.value)} aria-label="View as">
-        {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-      </select>
-    </label>
-  );
-}
-
-export function BrandMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-        <path d="M8 1V15M1 8H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
 }
 
 // "25 Sep 19:06" (direct export's real as-of instant) or "25 Sep" (a snapshot's as-of date, no
@@ -354,32 +207,6 @@ function RefreshButton({ meta }: { meta: Meta | null }) {
   );
 }
 
-// ─────────── Window control: one segmented button per GET /api/meta `windows` entry.
-// A window this database never exported is disabled with the reason, never a page of "not run";
-// a partially exported one is labelled "partial", so "30d" never silently reads as a full 30 days
-// of money when the export only ran 10. ───────────
-export function WindowControl({ windows, value, onChange }: { windows: WindowOpt[] | null; value: number; onChange: (days: number) => void }) {
-  const list: WindowOpt[] = windows && windows.length ? windows : [7, 30, 90].map((d) => ({ days: d, available: true, covered_days: d, partial: false }));
-  const held = Math.max(0, ...list.filter((w) => w.available).map((w) => w.covered_days || 0));
-  return (
-    <div className="seg window-seg">
-      {list.map((w) => (
-        <button
-          key={w.days}
-          type="button"
-          className={value === w.days ? "active" : ""}
-          disabled={!w.available}
-          title={!w.available ? (held ? `This export holds ${fmtInt(held)} days` : "Not in this export")
-            : w.partial ? `Partial: ${fmtInt(w.covered_days)} of ${w.days} days exported` : `${w.days} days`}
-          onClick={() => onChange(w.days)}
-        >
-          {w.days}d{w.partial ? " partial" : ""}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ─────────── Accounts: a dropdown, not a wall of chips (an organization can carry many). Hidden when
 // the export holds a single account: there is nothing to pick. ───────
 export function AccountPickerBody({ accounts, selected, onToggle, onAll, onNone, onSetMany }: AccountPickerProps) {
@@ -475,7 +302,7 @@ export function FiltersControl({
   const countText = activeCount > 0 ? `${fmtInt(activeCount)} filter${activeCount === 1 ? "" : "s"} on` : "No filters on";
   return (
     <div className="ws-picker filters-control" ref={boxRef}>
-      <button type="button" className="topbar-btn" aria-expanded={open} onClick={() => setOpen(!open)} title={countText}>
+      <button type="button" className={open ? "k-btn k-on" : "k-btn"} aria-expanded={open} onClick={() => setOpen(!open)} title={countText}>
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M2 3.5h12M4.5 8h7M7 12.5h2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
@@ -507,210 +334,6 @@ export function FiltersControl({
         </div>
       )}
     </div>
-  );
-}
-
-// ─────────── Top bar: window, export status, then Filters and Save as PDF. Pages are in the rail.
-export function TopBar(props: FilterControlProps & { onOpenNavDrawer: () => void; activeFilterCount: number }) {
-  const { meta, onOpenNavDrawer, filtersWindow, windows, onSetWindow, activeFilterCount } = props;
-  // Sticky panels below the bar offset themselves by its real height; it wraps on narrow screens.
-  const barRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    const el = barRef.current;
-    if (!el || !window.ResizeObserver) return undefined;
-    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--topbar-h", `${el.offsetHeight}px`));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <div className="topbar" ref={barRef}>
-      <BusyBar />
-      <button type="button" className="topbar-menu-btn" onClick={onOpenNavDrawer} aria-label="Open areas menu">☰</button>
-      <div className="brand topbar-brand">
-        <BrandMark />
-        <span className="brand-title">{(meta && meta.brand && meta.brand.name) || BRAND_NAME}</span>
-      </div>
-
-      <div className="topbar-controls">
-        <WindowControl windows={windows} value={filtersWindow} onChange={onSetWindow} />
-        <SnapshotStatus meta={meta} />
-        <span className="topbar-spacer" />
-        <FiltersControl {...props} activeCount={activeFilterCount} />
-        <PageCopyLink />
-        <button type="button" className="topbar-btn print-page-btn" onClick={printWholePage}>Save as PDF</button>
-      </div>
-    </div>
-  );
-}
-
-// ─────────── Left sidebar: the lens's pages in its groups (lens_nav.ts), each with one count. Sub-tabs
-// nest under the open page (NavSubtabs). Hidden below ~900px -- SideNavDrawer takes over. ───────────
-interface NavCount { text: React.ReactNode; crit?: boolean; title: string }
-
-// The count beside an entry: critical checks in that area or sub-tab (crit colour); Waste & savings
-// its possible-waste $; Coverage the checks that did not run; All findings the checks that ran.
-export function navCountFor(item: NavItem, findings: Finding[] | null, meta: Meta | null, wasteUsd: number | null | undefined, role?: string): NavCount | null {
-  const ran = ranCountsOf(meta);
-  if (item.tab === "findings") return ran ? { text: fmtInt(ran.assessed), title: ranCountsText(meta) } : null;
-  if (item.tab === "coverage") {
-    if (!ran) return null;
-    const notRun = ran.total - ran.assessed;
-    return { text: `${fmtInt(notRun)} not run`, title: `${fmtInt(notRun)} of ${fmtInt(ran.total)} ${ran.unit} did not run` };
-  }
-  if (!findings) return null;
-  if (item.tab === "waste") {
-    return wasteUsd != null
-      ? { text: fmtMoneyShort(wasteUsd), title: "Possible waste over the window, the same figure as on Waste & savings" }
-      : { text: "–", title: "No possible-waste figure: no waste check ran, or the flagged ones carry no $" };
-  }
-  if (item.tab === "failures") {
-    const t = FAILURE_SOURCES.map((s) => countsForIds(findings, s.ids));
-    const crit = t.reduce((n, x) => n + x.critical, 0), warn = t.reduce((n, x) => n + x.warn, 0);
-    return crit + warn > 0 ? { text: <SevCounts critical={crit} warn={warn} />, crit: crit > 0, title: sevCountsTitle(crit, warn, "here") } : null;
-  }
-  const area = AREA_REGISTRY[item.tab];
-  if (!area || !area.subtabs.length) return null;
-  // An area entry leaves out the sub-tabs the lens lists as their own entries: they carry their own count.
-  const listed = role ? lensNav(role).flatMap((g) => g.items).filter((x) => x.tab === item.tab && x.subtab).map((x) => x.subtab) : [];
-  const subs = item.subtab ? area.subtabs.filter((s) => s.key === item.subtab) : visibleSubtabs(item.tab, findings).filter((s) => !listed.includes(s.key));
-  const tallies = subs.map((s) => countsForIds(findings, s.ids, s.refIds));
-  const crit = tallies.reduce((n, t) => n + t.critical, 0), warn = tallies.reduce((n, t) => n + t.warn, 0);
-  return crit + warn > 0 ? { text: <SevCounts critical={crit} warn={warn} />, crit: crit > 0, title: sevCountsTitle(crit, warn, "here") } : null;
-}
-
-// The lit entry: AreaPage opens an area on its first visible sub-tab when the hash names none.
-export function useActiveNavItem(role: string, activeArea: string, activeSubtab: string | null, findings: Finding[] | null) {
-  const subs = AREA_REGISTRY[activeArea] ? visibleSubtabs(activeArea, findings) : [];
-  const currentSub = subs.some((s) => s.key === activeSubtab) ? activeSubtab : (subs[0] ? subs[0].key : null);
-  return activeNavItem(role, activeArea, currentSub);
-}
-
-// The open page's sub-tabs, nested under its entry (navSubtabKeys picks which).
-function NavSubtabs({ role, item, activeSubtab, findings, onSelectItem, drawer }: {
-  role: string; item: NavItem; activeSubtab: string | null; findings: Finding[] | null; onSelectItem: (it: NavItem) => void; drawer: boolean;
-}) {
-  const all = subtabRowsFor(item.tab, findings);
-  const current = all.some((r) => r.key === activeSubtab) ? activeSubtab : (all[0] ? all[0].key : null);
-  const keys = navSubtabKeys(role, item.tab, current, all.map((r) => r.key));
-  const rows = all.filter((r) => keys.includes(r.key));
-  if (!rows.length) return null;
-  return (
-    <div className="side-nav-subtabs" role="tablist" aria-label={`${navItemLabel(item, role)} sections`}>
-      {rows.map((r) => {
-        const on = r.key === current;
-        const b = subtabBadge(r);
-        return (
-          <button
-            key={r.key}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            className={`${drawer ? "mobile-nav-link mobile-nav-sub" : "side-nav-link side-nav-sub"} ${on ? "active" : ""}`}
-            onClick={() => onSelectItem({ tab: item.tab, subtab: r.key })}
-          >
-            <span className="side-nav-text">{r.label}</span>
-            {b && <span className={`side-nav-count${b.cls === "critical" ? " crit" : ""}`} title={b.title}>{b.text}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function SideNav({ role, activeArea, activeSubtab, onSelectItem, findings, meta, wasteUsd, variant = "rail" }: NavProps & { variant?: "rail" | "drawer" }) {
-  const active = useActiveNavItem(role, activeArea, activeSubtab, findings);
-  const drawer = variant === "drawer";
-  return (
-    <nav className={drawer ? "mobile-nav-list" : "side-nav"} aria-label="Pages">
-      {lensNav(role).map((g, gi) => (
-        <div key={gi} className="side-nav-group">
-          {g.label && <div className={drawer ? "mobile-nav-group" : "c-rail-label side-nav-label"}>{g.label}</div>}
-          {g.items.map((it) => {
-            const isActive = active === it;
-            const c = navCountFor(it, findings, meta, wasteUsd, role);
-            return (
-              <React.Fragment key={`${it.tab}:${it.subtab || ""}`}>
-                <button
-                  type="button"
-                  className={`${drawer ? "mobile-nav-link" : "side-nav-link"} ${isActive ? "active" : ""}`}
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => onSelectItem(it)}
-                >
-                  <span className="side-nav-text">{navItemLabel(it, role)}</span>
-                  {c && <span className={`side-nav-count${c.crit ? " crit" : ""}`} title={c.title}>{c.text}</span>}
-                </button>
-                {isActive && !it.subtab && AREA_REGISTRY[it.tab] && (
-                  <NavSubtabs role={role} item={it} activeSubtab={activeSubtab} findings={findings} onSelectItem={onSelectItem} drawer={drawer} />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-// The dark left rail: brand, lens, the lens's grouped pages, then the theme pinned at the bottom.
-export function Rail(props: NavProps & { onRoleChange: (role: string) => void; onCollapse: () => void }) {
-  const { meta, role, onRoleChange, onCollapse } = props;
-  return (
-    <aside className="c-rail">
-      <div className="brand c-brand">
-        <BrandMark />
-        <span className="brand-title">{(meta && meta.brand && meta.brand.name) || BRAND_NAME}</span>
-        <button type="button" className="c-rail-collapse" onClick={onCollapse} aria-label="Hide the menu" title="Hide the menu">«</button>
-      </div>
-      <LensSelect role={role} onChange={onRoleChange} />
-      <div className="c-rail-nav">
-        <SideNav {...props} />
-      </div>
-      <div className="c-rail-foot">
-        <ThemeToggle />
-      </div>
-    </aside>
-  );
-}
-
-// ─────────── Mobile nav drawer (below ~900px): the same grouped pages as the rail, plus the window
-// control, every filter and the theme: the top bar's controls are hidden at this width. ───────
-export function SideNavDrawer(props: FilterControlProps & NavProps & { onClose: () => void }) {
-  const {
-    onClose, windows, filtersWindow, onSetWindow, meta,
-    accounts, pickerSelected, toggleAccount, selectAll, selectNone, setManyAccounts,
-    attrFilters, onAttrChange, tagFilter, onTagChange, ownerFilter, onOwnerChange, accountIds,
-    role, onRoleChange, onSelectItem,
-  } = props;
-  return (
-    <React.Fragment>
-      <div className="mobile-nav-backdrop" onClick={onClose}></div>
-      <div className="mobile-nav">
-        <button type="button" className="mobile-nav-close" onClick={onClose} aria-label="Close">✕</button>
-        <WindowControl windows={windows} value={filtersWindow} onChange={onSetWindow} />
-        <div className="mobile-nav-filters">
-          <AttributeFilters
-            accounts={accounts}
-            populatedKeys={(meta && meta.attribute_keys_populated) || []}
-            selected={attrFilters}
-            onChange={onAttrChange}
-          />
-          <TagPicker value={tagFilter} onChange={onTagChange} windowDays={filtersWindow} />
-          <OwnerFilter value={ownerFilter} onChange={onOwnerChange} />
-          <DimFilters accountIds={accountIds} />
-          <AccountsControl
-            accounts={accounts} selected={pickerSelected} onToggle={toggleAccount}
-            onAll={selectAll} onNone={selectNone} onSetMany={setManyAccounts}
-          />
-        </div>
-        <div className="mobile-nav-row">
-          <LensSelect role={role} onChange={onRoleChange} />
-          {!HOSTED && <SettingsGearButton />}
-          <ThemeToggle />
-          <PageCopyLink className="topbar-btn" />
-        </div>
-        <SideNav {...props} variant="drawer" onSelectItem={(it) => { onSelectItem(it); onClose(); }} />
-      </div>
-    </React.Fragment>
   );
 }
 
@@ -754,26 +377,6 @@ export const attrFiltersKey = (a: AttrFilters) => JSON.stringify(Object.keys(a).
   .map((k) => [k, Array.from(a[k]).sort()]));
 export const tagFilterStateKey = (t: TagFilter | null) => (t ? JSON.stringify(t.groups) : "");
 
-// A link carrying an old tab/sub-tab key still lands on the right place.
-export function applyOldKeyRedirects<T extends { tab: string; subtab: string | null }>(nav: T | null): T | null {
-  if (!nav) return nav;
-  let tab = nav.tab;
-  let subtab = nav.subtab;
-  if (OLD_TAB_REDIRECTS[tab] && !AREA_REGISTRY[tab]) tab = OLD_TAB_REDIRECTS[tab];
-  // A key in the map can also be a real sub-tab of the resolved area: the real key always wins over
-  // the stale redirect.
-  // Admin and change checks moved from Access to their own Audit tab.
-  if (tab === "access" && subtab === "admins") tab = "audit";
-  // Usage moved from Lineage to its own Activity tab.
-  if (tab === "lineage" && subtab === "usage") { tab = "activity"; subtab = "databases"; }
-  // The Access log moved from Activity to its own tab.
-  if (tab === "activity" && subtab === "accesslog") { tab = "accesslog"; subtab = "log"; }
-  const area = AREA_REGISTRY[tab];
-  const isLiveSubtab = area && (area.subtabs || []).some((s) => s.key === subtab);
-  if (subtab && !isLiveSubtab && OLD_SUBTAB_REDIRECTS[subtab]) subtab = OLD_SUBTAB_REDIRECTS[subtab];
-  return { ...nav, tab, subtab };
-}
-
 // An empty brand part is dropped with its separator, so the line never shows a gap.
 export function BrandFooter({ meta }: { meta: Meta | null }) {
   const brand = (meta && meta.brand) || {};
@@ -788,14 +391,14 @@ export function BrandFooter({ meta }: { meta: Meta | null }) {
     parts.push(<a key="mail" href={`mailto:${brand.contact_email}`}>{brand.contact_email}</a>);
   }
   return (
-    <div className="footer-note">
+    <span className="k-brandline">
       {parts.map((part, i) => (
         <React.Fragment key={i}>
           {i > 0 && " · "}
           {part}
         </React.Fragment>
       ))}
-    </div>
+    </span>
   );
 }
 
@@ -818,6 +421,16 @@ export function TagsRoute({ filters, meta, role }: { filters: Filters; meta: Met
   );
 }
 
+// Where the hash says the reader is; null when it names no page (then the role's home opens).
+function navFromHash(role: string): NavState | null {
+  const h = readNavHash(isKnownTab);
+  const p = h && pageForLink(h.tab, h.subtab, role, null, h.view);
+  // A link that only names a check opens over the check's own page.
+  const open = HashState.get().get("open");
+  if (!h && open && QUERY_HOME[open]) return { ...QUERY_HOME[open], domain: null, focusQueryId: null };
+  return h && p ? { ...p, domain: h.domain, focusQueryId: h.focusQueryId } : null;
+}
+
 export function App() {
   const initHash = useInitialHash();
   const [meta, setMeta] = React.useState<Meta | null>(null);
@@ -825,20 +438,6 @@ export function App() {
   const [findings, setFindings] = React.useState<Finding[] | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [appState, setAppState] = React.useState<Row | null>(null);
-  const [navDrawerOpen, setNavDrawerOpen] = React.useState(false);
-  // The rail can be hidden on wide screens for more room; the choice is kept per browser.
-  const [railOpen, setRailOpen] = React.useState(() => {
-    try { return localStorage.getItem("rail") !== "closed"; } catch (e) { return true; }
-  });
-  const showRail = (open: boolean) => {
-    try { localStorage.setItem("rail", open ? "open" : "closed"); } catch (e) { /* this session's state still drives it */ }
-    setRailOpen(open);
-  };
-  // The ☰ button reopens the rail on wide screens and opens the drawer on narrow ones.
-  const openNav = () => {
-    if (!railOpen && window.matchMedia && window.matchMedia("(min-width: 901px)").matches) showRail(true);
-    else setNavDrawerOpen(true);
-  };
   const initFilters = React.useMemo(() => filtersFromHash(initHash), [initHash]);
   const initHashWindow = initFilters.window;
   const [window_, setWindow_] = React.useState(initHashWindow || 30);
@@ -858,40 +457,27 @@ export function App() {
   }, [initHash]);
   const [role, setRoleState] = React.useState(initialRole);
   const [nav, setNav] = React.useState<NavState>(() => {
-    const fromHash = applyOldKeyRedirects(readNavHash(ALL_ACCEPTED_HASH_TABS));
-    return fromHash
-      ? { tab: clampTabForRole(fromHash.tab, initialRole), subtab: fromHash.subtab, domain: fromHash.domain, focusQueryId: fromHash.focusQueryId }
-      : { tab: homeForRole(initialRole), subtab: null, domain: null, focusQueryId: null };
+    const p = navFromHash(initialRole);
+    return p || { tab: homeForRole(initialRole), subtab: null, domain: null, focusQueryId: null };
   });
-  // `navigateHome: false` keeps the current area (CTO's "Full view" switches persona without
-  // jumping away from whatever area was open); the picker (applyRole, the role menu's onChange)
-  // always wants the new persona's own landing area.
-  const applyRole = (next: string, opts?: { navigateHome?: boolean }) => {
+  const roleRef = React.useRef(initialRole);
+  roleRef.current = role;
+  const findingsRef = React.useRef<Finding[] | null>(null);
+  findingsRef.current = findings;
+  // Picking a role always lands on its home page.
+  const applyRole = (next: string) => {
     try { localStorage.setItem("role", next); } catch (e) { /* this session's state still drives it */ }
     setRoleState(next);
-    if (!opts || opts.navigateHome !== false) {
-      setNav({ tab: homeForRole(next), subtab: null, domain: null, focusQueryId: null });
-    }
+    DrawerBus.close();
+    setNav({ tab: homeForRole(next), subtab: null, domain: null, focusQueryId: null });
   };
-  // Safety net for every path that can hand a role a page it does not list (a pasted link, browser
-  // back/forward): it lands on the role's home.
-  React.useEffect(() => {
-    if (clampTabForRole(nav.tab, role) !== nav.tab) {
-      setNav((prev) => ({ ...prev, tab: homeForRole(role), subtab: null, focusQueryId: null }));
-    }
-  }, [role, nav.tab]);
-  React.useEffect(() => {
-    HashState.set({ role: role === "finops" ? null : role });
-    // Switching to a role that does not show the current page goes to that role's home page.
-    if (clampTabForRole(nav.tab, role) !== nav.tab) {
-      setNav((prev) => ({ ...prev, tab: homeForRole(role), subtab: null, focusQueryId: null }));
-    }
-  }, [role]);
+  React.useEffect(() => { HashState.set({ role: role === "finops" ? null : role }); }, [role]);
   React.useEffect(() => {
     const onHash = () => {
-      const n = applyOldKeyRedirects(readNavHash(ALL_ACCEPTED_HASH_TABS));
+      const hashRole = HashState.get().get("role");
+      const n = navFromHash(ROLES.includes(hashRole as string) ? hashRole! : roleRef.current);
       if (!n) return;
-      setNav((prev) => ({ ...prev, tab: n.tab, subtab: n.subtab, domain: n.domain, focusQueryId: n.focusQueryId }));
+      setNav(n);
       const f = filtersFromHash(HashState.get());
       // A hand-edited w= the export never ran is ignored, as the window control disables it.
       const ws = metaRef.current && metaRef.current.windows;
@@ -912,6 +498,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const dims = useDims();
+  const place = placeOf(nav, role, findings);
 
   // A name with every value ticked stays in the picker but filters nothing.
   const activeTag = React.useMemo(() => narrowingTag(tagFilter), [tagFilter]);
@@ -990,11 +577,13 @@ export function App() {
   }, [window_, JSON.stringify(accountIds), accountIdSet === null, Api.tagFilterKey(), Api.ownerFilterKey(), dimKey]);
 
   React.useEffect(() => {
+    // The address names the place in the menu, so it survives the page behind it being replaced.
     HashState.set({
-      tab: nav.tab, subtab: nav.subtab || null, domain: nav.domain || null, focus: nav.focusQueryId || null,
+      tab: place.topic.id, subtab: partKey(place.part), domain: nav.domain || null, focus: place.part.tab === "guide" ? nav.focusQueryId || null : null,
       w: String(window_),
     });
-  }, [nav, window_]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav, window_, place.topic.id, partKey(place.part)]);
 
   React.useEffect(() => {
     if (!accountIdSet) return;
@@ -1053,14 +642,52 @@ export function App() {
     return idx;
   }, [findings]);
 
+  // A target names a page (tab, subtab) or a place in the menu (topic id, part key).
   const goTo = React.useCallback((target: GoTo) => {
+    // Going somewhere leaves the opened check.
+    DrawerBus.close();
+    const p = pageForLink(target.tab || "findings", target.subtab || null, roleRef.current, findingsRef.current);
+    if (target.tab === "obj-find" && !target.focusQueryId) clearProfile();
     setNav({
-      tab: target.tab || "findings",
-      subtab: target.subtab || null,
+      tab: p ? p.tab : "findings",
+      subtab: p ? p.subtab : null,
       domain: target.domain || null,
       focusQueryId: target.focusQueryId || null,
     });
   }, []);
+
+  // A link that names a check opens it over its page; the Guide shows it itself.
+  // `focus` is used up by that, so Back, a reload and a copied link follow `open` alone.
+  React.useEffect(() => {
+    if (!nav.focusQueryId || nav.tab === "guide") return;
+    const id = nav.focusQueryId;
+    setNav((prev) => ({ ...prev, focusQueryId: null }));
+    if (!DrawerBus.get()) DrawerBus.open({ id });
+  }, [nav]);
+  const opened = useDrawer();
+  const partFromHash = () => { const t = HashState.get().get("part"); return FINDING_TABS.some(([k]) => k === t) ? t! : "main"; };
+  const [checkTab, setCheckTab] = React.useState(partFromHash);
+  const openedKey = opened ? `${opened.id}|${opened.val || ""}` : "";
+  const wasOpen = React.useRef(openedKey);
+  const scrollAt = React.useRef(0);
+  // Opening keeps the page's place and starts the check at the top; Back puts the place back.
+  const pageAt = React.useRef("");
+  const pageNow = `${nav.tab}|${nav.subtab}`;
+  React.useLayoutEffect(() => {
+    if (openedKey === wasOpen.current) return;
+    if (openedKey && wasOpen.current === "") { setCheckTab(partFromHash()); pageAt.current = pageNow; }
+    window.scrollTo?.(0, openedKey || pageNow !== pageAt.current ? 0 : scrollAt.current);
+    wasOpen.current = openedKey;
+  }, [openedKey]);
+  React.useEffect(() => {
+    const onScroll = () => { if (!DrawerBus.get()) scrollAt.current = window.scrollY; };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  React.useEffect(() => { HashState.set({ part: openedKey && checkTab !== "main" ? checkTab : null }); }, [openedKey, checkTab]);
+  const closeCheck = () => {
+    DrawerBus.close();
+  };
 
   const onExternalJump = React.useCallback((queryId: string) => {
     const row = allFindingsIndex[queryId];
@@ -1069,20 +696,11 @@ export function App() {
     goTo({ ...home, focusQueryId: queryId, domain: row.domain });
   }, [allFindingsIndex, goTo]);
 
-  // The Object profile entry in the menu opens the profile's start page, never the object seen last.
-  const selectNavItem = (it: NavItem) => { if (it.tab === "profile") clearProfile(); setNav({ tab: it.tab, subtab: it.subtab || null, domain: null, focusQueryId: null }); };
-  const onSubtabChange = (key: string) => setNav((prev) => ({ ...prev, subtab: key, focusQueryId: null }));
-  // The one possible-waste $ (waste_total.tsx), the same figure Overview and Waste & savings show.
-  const wasteUsd = React.useMemo(
-    () => (findings ? wasteTotal(buildWasteWorklist(allFindingsIndex)).waste.usd : undefined),
-    [findings, allFindingsIndex]
-  );
   const activeFilterCount = Object.keys(attrFilters).filter((k) => attrFilters[k] && attrFilters[k].size > 0).length
     + (activeTag ? activeTag.groups.length : 0)
     + (ownerFilter.trim() ? 1 : 0)
     + (dimKey ? Object.values(Api.dimFilter()).filter((v) => v && v.length).length : 0)
     + (accountIdSet && accounts.length > 1 && accountIdSet.size !== accounts.length ? 1 : 0);
-  const navProps = { role, activeArea: nav.tab, activeSubtab: nav.subtab, onSelectItem: selectNavItem, findings, meta, wasteUsd };
 
   const brandOf = (src: Row | null) => src && src.brand && src.brand.name;
   const brandName = brandOf(meta) || brandOf(appState) || BRAND_NAME;
@@ -1121,42 +739,58 @@ export function App() {
   setWindowCoverage(meta && meta.windows);
   setAuditRange(windowRangeLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days));
 
+  const page = { tab: place.part.tab, subtab: place.part.subtab };
+  const ownPages = ["guide", "money", "tags", "profile", "states", "findings", "findings-all", "findings-object", "findings-kinds"];
+  // What the organization pages would need, when none of a topic's parts can show.
+  const requires = place.hidden ? [...new Set((findings || []).filter((f) => place.topic.parts.some((x) => {
+    const h = homeForQuery(f);
+    return h.tab === x.tab && h.subtab === x.subtab;
+  })).map((f) => f.not_assessed && f.not_assessed.requires).filter(Boolean))] : [];
+  const openedFinding = opened ? allFindingsIndex[opened.id] || null : null;
+  const openedList = opened && findings ? checksOfTopic(place.topic.parts, opened.id, findings) : [];
+  const openCheck = (id: string) => { DrawerBus.open({ id }); window.scrollTo?.(0, 0); };
+  const over = opened && findings ? {
+    left: <button type="button" className="k-back" onClick={closeCheck}>{`← Back to ${place.topic.label}, where you were`}</button>,
+    acts: <FindingActs list={openedList} id={opened.id} filters={filters} title={getCheckLabel(opened.id, openedFinding && openedFinding.title).title} onOpen={openCheck}
+      match={opened.col && opened.val != null ? [`${opened.col}:${opened.val}`] : null} label={opened.label} />,
+    tabs: FINDING_TABS, tab: checkTab, onTab: setCheckTab,
+    children: (
+      <ErrorBoundary key={openedKey}>
+        {openedFinding
+          ? <FindingPage target={opened} finding={openedFinding} filters={filters} meta={meta} tab={checkTab} onTab={setCheckTab} goTo={goTo} findingsById={allFindingsIndex}
+            onOpen={openCheck} onWiden={() => DrawerBus.open({ id: opened.id })} />
+          : <div className="k"><State tone="warn" title="This check is not in this export">{`${opened.id} is unknown here: the link may be from another version.`}</State></div>}
+      </ErrorBoundary>
+    ),
+  } : null;
   return (
-    <div className={railOpen ? "c-app" : "c-app rail-closed"}>
-      <Rail {...navProps} onRoleChange={applyRole} onCollapse={() => showRail(false)} />
-      <div className="c-main">
-      <TopBar
-        meta={meta}
-        onOpenNavDrawer={openNav}
-        filtersWindow={window_}
-        windows={windows}
-        onSetWindow={setWindow_}
-        accounts={accounts}
-        pickerSelected={pickerSelected}
-        toggleAccount={toggleAccount}
-        selectAll={selectAll}
-        selectNone={selectNone}
-        setManyAccounts={setManyAccounts}
-        attrFilters={attrFilters}
-        onAttrChange={onAttrChange}
-        tagFilter={tagFilter}
-        onTagChange={setTagFilterState}
-        ownerFilter={ownerFilter}
-        onOwnerChange={setOwnerFilter}
-        accountIds={accountIds}
-        role={role}
-        onRoleChange={applyRole}
-        ownerReach={ownerReach}
-        activeFilterCount={activeFilterCount}
-      />
-      {navDrawerOpen && (
-        <SideNavDrawer
-          {...navProps}
-          onClose={() => setNavDrawerOpen(false)}
-          windows={windows}
-          filtersWindow={window_}
-          onSetWindow={setWindow_}
+    <Frame
+      over={over}
+      notes={<>
+      <TagScopeBanner tag={activeTag} />
+
+      {loadError && (
+        <div className="honest-card error" style={{ marginBottom: 16 }}>
+          <div className="h-title">Could not load</div>
+          <div className="h-note mono">{loadError}</div>
+        </div>
+      )}
+      </>}
+      floating={<TaskPanelOverlay windowDays={window_} />}
+      meta={meta} role={role} onRoleChange={applyRole}
+      windows={windows} windowDays={window_} onSetWindow={setWindow_}
+      findings={findings} goTo={goTo}
+      area={place.area} topic={place.topic} part={place.part}
+      headline={page.tab === "states" ? <>Examples only: every state says <b>what happened</b> and <b>what to do next</b>.</>
+        : page.tab === "guide" ? "What every page shows, and where its numbers come from" : undefined}
+      sub={page.tab === "states" ? "The words are examples and no finding of your account; the figures are read from their checks." : undefined}
+      status={<SnapshotStatus meta={meta} />}
+      money={priceLabelOf(meta)}
+      footer={<BrandFooter meta={meta} />}
+      filters={(
+        <FiltersControl
           meta={meta}
+          filtersWindow={window_}
           accounts={accounts}
           pickerSelected={pickerSelected}
           toggleAccount={toggleAccount}
@@ -1170,33 +804,23 @@ export function App() {
           ownerFilter={ownerFilter}
           onOwnerChange={setOwnerFilter}
           accountIds={accountIds}
-          role={role}
-          onRoleChange={applyRole}
-          findings={findings}
+          ownerReach={ownerReach}
+          activeCount={activeFilterCount}
         />
       )}
-
+    >
       <div className="c-content">
-      <TagScopeBanner tag={activeTag} />
-
-      {loadError && (
-        <div className="honest-card error" style={{ marginBottom: 16 }}>
-          <div className="h-title">Could not load</div>
-          <div className="h-note mono">{loadError}</div>
-        </div>
-      )}
-
       <div className="app-body">
         {/* Overviews and Actions get the roomier executive look (c_exec.css). */}
-        <div className={`app-main${["overview", "money", "actions"].includes(nav.tab) ? " exec" : ""}`}>
+        <div className={`app-main${["overview", "money", "actions"].includes(page.tab) ? " exec" : ""}`}>
           {findings === null && !loadError && <div className="loading-note">…</div>}
 
-          {findings !== null && nav.tab !== "guide" && nav.tab !== "money" && nav.tab !== "tags" && nav.tab !== "profile"
-            && !((role === "cto" || role === "data_engineer") && nav.tab === "overview") && (
+          {findings !== null && !place.hidden && !ownPages.includes(page.tab)
+            && !((role === "cto" || role === "data_engineer") && page.tab === "overview") && (
             <ErrorBoundary>
               <AreaPage
                 key={Api.ownerFilterKey() + dimKey}
-                areaKey={nav.tab}
+                areaKey={page.tab}
                 findings={findings}
                 filters={filters}
                 dims={dims}
@@ -1204,9 +828,8 @@ export function App() {
                 meta={meta}
                 allFindingsIndex={allFindingsIndex}
                 onExternalJump={onExternalJump}
-                initialFocusId={nav.focusQueryId || undefined}
-                initialSubtab={nav.subtab}
-                onSubtabChange={onSubtabChange}
+                initialSubtab={page.subtab}
+                topicLabel={place.topic.label}
                 setManyAccounts={setManyAccounts}
                 goTo={goTo}
                 summaryOnly={false}
@@ -1217,41 +840,55 @@ export function App() {
           )}
 
           {/* CFO's Money home; the CTO's Overview is its posture page. */}
-          {findings !== null && nav.tab === "money" && (
+          {findings !== null && page.tab === "money" && (
             <ErrorBoundary>
               <MoneyTab filters={filters} meta={meta} findingsById={allFindingsIndex} goTo={goTo} role={role} />
             </ErrorBoundary>
           )}
-          {findings !== null && role === "cto" && nav.tab === "overview" && (
+          {findings !== null && role === "cto" && page.tab === "overview" && (
             <ErrorBoundary>
               <CtoOverview filters={filters} meta={meta} findingsById={allFindingsIndex} goTo={goTo} role={role} roleAreas={roleAreasFor(role)} />
             </ErrorBoundary>
           )}
-          {findings !== null && role === "data_engineer" && nav.tab === "overview" && (
+          {findings !== null && role === "data_engineer" && page.tab === "overview" && (
             <ErrorBoundary>
               <DeOverview filters={filters} meta={meta} findingsById={allFindingsIndex} goTo={goTo} role={role} />
             </ErrorBoundary>
           )}
 
-          {findings !== null && nav.tab === "tags" && hasTagsPage() && (
+          {findings !== null && page.tab === "tags" && (
             <ErrorBoundary><TagsRoute filters={filters} meta={meta} role={role} /></ErrorBoundary>
           )}
 
-          {findings !== null && nav.tab === "profile" && (
+          {findings !== null && page.tab === "profile" && (
             <ErrorBoundary><ProfilePage filters={filters} meta={meta} findingsById={allFindingsIndex} goTo={goTo} role={role} /></ErrorBoundary>
           )}
 
-          {nav.tab === "guide" && (
+          {findings !== null && place.hidden && (
+            <div className="k">
+              <State tone="warn" title={`${place.topic.label}: no check behind this page ran`}
+                acts={<button type="button" className="k-btn" onClick={() => goTo({ tab: "trust", subtab: "coverage.couldnt" })}>What did not run, and how to get access</button>}>
+                {`Not a clean result, and not $0. It needs ${requires.length ? requires.join("; ") : "the organization views (ORGANIZATION_USAGE)"}.`}
+              </State>
+            </div>
+          )}
+
+          {findings !== null && page.tab.startsWith("findings") && (
+            <ErrorBoundary><ChecksPage part={page.tab} findings={findings} filters={filters} meta={meta} role={role} goTo={goTo} /></ErrorBoundary>
+          )}
+
+          {page.tab === "states" && (
+            <ErrorBoundary><StatesPage filters={filters} meta={meta} role={role} findings={findings} goTo={goTo} /></ErrorBoundary>
+          )}
+
+          {page.tab === "guide" && (
             <ErrorBoundary><GuideTab focus={nav.focusQueryId} filters={filters} findingsById={allFindingsIndex} meta={meta} role={role} /></ErrorBoundary>
           )}
         </div>
       </div>
 
-      <TaskPanelOverlay windowDays={window_} />
-      <BrandFooter meta={meta} />
       </div>
-      </div>
-    </div>
+    </Frame>
   );
 }
 

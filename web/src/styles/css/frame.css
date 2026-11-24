@@ -1,0 +1,122 @@
+/* web/src/styles/css/frame.css -- the app's frame over the kit: full-width bands around a 1312px column,
+   the menu, the headline slot, Find, and the parts kit.css draws with radios but the app with buttons. */
+:root { --wide: max(var(--gut), calc((100% - 1312px) / 2)); }
+body { background: var(--bg); }
+.k-app { min-height: 100vh; display: flex; flex-direction: column; }
+.k-top, .k-areas, .k-band, .k-bar, .k-foot, .k-body, .c-content { padding-left: var(--wide); padding-right: var(--wide); }
+
+/* ─────────── Buttons that kit.css draws as radios ─────────── */
+.k-seg button { margin-left: -1px; background: none; color: var(--ink); cursor: pointer; }
+.k-seg button:first-child { border-radius: var(--r) 0 0 var(--r); margin-left: 0; }
+.k-seg button:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.k-seg button:only-child { border-radius: var(--r); }
+.k-seg button:hover:not([aria-pressed="true"], :disabled) { background: var(--hover); }
+.k-seg button[aria-pressed="true"] { background: var(--ink); }
+.k-seg button:disabled { color: var(--gone); border-color: var(--line); cursor: default; }
+.k-seg button:focus-visible { z-index: 1; position: relative; }
+.k-tabbar button { position: relative; margin-bottom: -1px; background: none; cursor: pointer; flex: none; }
+.k-tabbar button[aria-selected="true"] {
+  font-weight: 600; color: var(--ink); background: var(--bg); border-color: var(--ink);
+  box-shadow: 0 1px 0 var(--bg), inset 0 3px 0 var(--ink);
+}
+.k-tabbar button:focus-visible { outline-offset: -3px; }
+
+/* ─────────── Menu ─────────── */
+.k-areas a { min-width: 0; }
+.k-areas a[aria-current] { flex: 0 1 auto; }
+.k-areas a:not([aria-current]) { flex: none; }
+.k-areas a[aria-current] .k-fa { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.k-areas a:not([aria-current]) .k-fa { max-width: 360px; width: max-content; white-space: normal; }
+.k-areas a:nth-last-child(-n+3):not([aria-current]) .k-fa { left: auto; right: 0; }
+
+/* ─────────── Band ─────────── */
+.k-band { padding-bottom: 16px; }
+.k-bar1 .k-acts { flex: none; }
+.k-topics { flex-wrap: wrap; column-gap: 26px; min-width: 0; }
+/* the page's own headline (PageIntro) lands in the slot; the topic's name stands in until it does */
+.k-slot:not(:empty) + .k-fallback { display: none; }
+.k-band h1.k-lede { font-size: 24px; line-height: 32px; margin-top: 10px; max-width: 1180px; overflow-wrap: anywhere; }
+.k-band h1.k-lede :is(b, strong) { font-family: inherit; font-weight: 600; color: var(--band-ink); }
+.k-band h1.k-lede :is(a, button) {
+  font: inherit; font-weight: 600; color: var(--band-ink); background: none; border: 0; padding: 0; text-align: left; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--band-mark);
+}
+.k-band h1.k-lede :is(span, div, p, li) { color: inherit; background: none; }
+.k-band .k-sub { max-width: 1180px; }
+.k-band :focus-visible { outline-color: var(--band-ink); }
+
+/* ─────────── Sub-tabs, page, footer ─────────── */
+.k-bar .k-tabbar { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; margin-top: 8px; }
+.k-page { padding-bottom: 22px; }
+.k-notes > * { margin-top: 14px; }
+.k-foot { margin-top: auto; flex-wrap: wrap; }
+.k-foot .snapshot-status { display: inline-flex; }
+
+/* ─────────── Find ─────────── */
+.k-top .k-find { position: relative; }
+.k-found {
+  position: absolute; left: 34px; top: 36px; z-index: 40; width: min(520px, 90vw); padding: 8px; color: var(--ink);
+  background: var(--sheet); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .16);
+}
+.k-found.k-still { position: static; width: 100%; box-shadow: none; margin-top: 6px; }
+.k-found button {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) minmax(0, auto); gap: 0 10px; width: 100%; padding: 4px 8px;
+  border: 0; background: none; text-align: left; cursor: pointer; align-items: baseline;
+}
+.k-found button:hover, .k-found button[aria-selected="true"] { background: var(--accent-soft); }
+.k-found p { padding: 6px 8px 0 !important; }
+
+/* ─────────── Names, states, the states page ─────────── */
+.k button.k-ob {
+  border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; text-align: left; color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.k button.k-ob:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+.k span.k-ob { text-decoration: none; }
+.k .k-ob.k-gone { color: var(--gone); text-decoration: line-through; }
+.k-state .k-acts { margin-top: 6px; flex-wrap: wrap; }
+.k-state .k-sql { margin-top: 2px; }
+.k-fix .k-acts { display: flex; }
+.k-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
+.k-cols3 { display: grid; grid-template-columns: 500px 360px minmax(0, 1fr); gap: 24px 40px; align-items: start; }
+.k-cols3 > * { min-width: 0; }
+.k-bars { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 13px; }
+.k-bars > span:nth-child(even) { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.k-fill { display: block; height: 12px; min-width: 2px; background: var(--d1); }
+.k-fill.k-two { background: var(--d2); }
+.k-loadbars { display: flex; align-items: flex-end; gap: 2px; height: 110px; border-bottom: 1px solid var(--ink); }
+.k-loadbars i { flex: 1; background: var(--d3); }
+.k .k-ex { margin-bottom: 5px; }
+.k-gaps { display: flex; gap: 10px 34px; flex-wrap: wrap; align-items: center; }
+/* Empty and error cards of the pages drawn before the kit take the kit's state look. */
+.honest-card { background: var(--sheet); border: 0; border-left: 3px solid var(--line-2); border-radius: 0; box-shadow: none; padding: 16px 20px; }
+.honest-card.error { border-color: var(--crit); }
+.honest-card:is(.warn, .not_assessed) { border-color: var(--warn); }
+.honest-card .h-title { font: 600 17px/24px var(--fd); color: var(--ink); }
+.honest-card .h-note { font-size: 13px; line-height: 18px; color: var(--ink); }
+
+@media (max-width: 1439px) {
+  :root { --gut: 32px; }
+  .k-top { height: auto; min-height: 54px; flex-wrap: wrap; gap: 8px 12px; padding-top: 10px; padding-bottom: 6px; }
+  .k-top .k-find { flex: 1 1 240px; }
+  .k-areas { height: auto; flex-wrap: wrap; }
+  .k-areas a { min-height: 40px; }
+  .k-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k-cols3 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  :root { --gut: 16px; }
+  .k-grid4 { grid-template-columns: minmax(0, 1fr); }
+  .k-top .k-find input { width: 100%; min-width: 0; }
+  .k-bar1 { flex-wrap: wrap; }
+  .k-band h1, .k-band h1.k-m { font-size: 28px; line-height: 36px; }
+  .k-wins.k-w7 { --c: 22px minmax(0, 1fr) 92px; }
+  .k-w7 .k-win > summary > :is(.k-wy, .k-ga, .k-ki, .k-ef) { grid-column: 2; text-align: left; }
+  .k-w7 .k-wh { display: none; }
+  .k-fix { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
+}
+@media print {
+  .k-top, .k-areas, .k-acts, .k-bar, .k-topics { display: none !important; }
+  .k-app { display: block; }
+  .c-content, .k-band, .k-foot, .k-body { padding-left: 0; padding-right: 0; }
+}

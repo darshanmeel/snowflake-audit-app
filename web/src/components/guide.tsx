@@ -20,7 +20,8 @@ import { rowLabelOf } from "../tabs/tab_area";
 import { notAssessedText } from "./scope";
 import { ACTION_TEMPLATES } from "../tabs/tab_actions";
 import { navHref } from "./nav_hash";
-import { ROLES, ROLE_AREAS, ROLE_LABEL, fmtSnapshotWhen } from "../App";
+import { fmtSnapshotWhen } from "../App";
+import { ROLES, ROLE_LABEL, roleAreasFor } from "./frame_nav";
 import type { Dims, Filters, Finding, Meta } from "../types";
 import { coveredDays } from "../range_store";
 
@@ -1840,8 +1841,8 @@ export function RailCard({ title, children }: { title?: string; children?: React
 
 // The picker's own lens names for an area; the CFO lens has its own page, not these areas.
 export function lensesForArea(areaKey: string) {
-  const roles = ROLES.filter((r) => r !== "cfo" && (ROLE_AREAS[r as keyof typeof ROLE_AREAS] || []).includes(areaKey));
-  return roles.length ? roles.map((r) => ROLE_LABEL[r as keyof typeof ROLE_LABEL]).join(", ") : null;
+  const roles = ROLES.filter((r) => r !== "cfo" && roleAreasFor(r).includes(areaKey));
+  return roles.length ? roles.map((r) => ROLE_LABEL[r]).join(", ") : null;
 }
 
 export const GUIDE_RULES = [
@@ -1899,7 +1900,7 @@ export function GuideHome({ data, guideIndex, meta }: { data: GuideData; guideIn
           </div>
           <h1 className="gd-display">How it works</h1>
           <p className="gd-lede">What every tab shows, where its numbers come from, and what to do when they look wrong.</p>
-          <p className="muted gd-intro">This app reads your Snowflake usage views and shows what you spend, what is wasted and what is risky, at your price per credit. New here? Start on Overview, then Fix these first. Pick the lens for your role at the top left.</p>
+          <p className="muted gd-intro">This app reads your Snowflake usage views and shows what you spend, what is wasted and what is risky, at your price per credit. New here? Start on Overview, then Fix these first. Pick your role at the top right.</p>
           <label className="guide2-search">
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="9" cy="9" r="6"></circle><path d="M13.5 13.5L18 18"></path></svg>
             <input

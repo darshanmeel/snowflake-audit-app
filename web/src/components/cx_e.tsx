@@ -261,39 +261,6 @@ export function CxMissing({ title, reason, onOpen }: { title: React.ReactNode; r
   );
 }
 
-export interface CxCol { label: string; num?: boolean; width?: string }
-export interface CxTableRow { key: string; cells: React.ReactNode[]; status?: string | null; onClick?: (() => void) | null; on?: boolean }
-
-/** The standard table: 11px uppercase header, 12px row padding, full-row dividers, numbers right-aligned.
- *  A leading status dot when rows carry a status; scrolls inside its own box on a phone. */
-export function CxTable({ cols, rows, n, ariaLabel, foot }: { cols: CxCol[]; rows: CxTableRow[]; n?: number; ariaLabel?: string; foot?: React.ReactNode }) {
-  const [all, setAll] = React.useState(false);
-  const dots = rows.some((r) => r.status);
-  const shown = n && !all ? rows.slice(0, n) : rows;
-  return (
-    <div>
-      <div className="cx-table-box">
-        <table className="cx-table" aria-label={ariaLabel}>
-          <thead><tr>{dots && <th aria-hidden="true" className="cx-td-dot" />}{cols.map((c) => <th key={c.label} className={c.num ? "cx-num" : undefined} style={c.width ? { width: c.width } : undefined}>{c.label}</th>)}</tr></thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={r.key} className={[r.onClick ? "clickable" : "", r.on ? "on" : ""].join(" ").trim() || undefined} onClick={r.onClick || undefined}>
-                {dots && <td className="cx-td-dot"><CxDot status={r.status} /></td>}
-                {r.cells.map((c, i) => <td key={i} className={cols[i] && cols[i].num ? "cx-num" : undefined}>{c}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {(foot || (n && rows.length > n)) && (
-        <div className="cx-foot"><span>{foot}</span>
-          {n && rows.length > n ? <button type="button" className="cx-linkbtn" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${fmtInt(rows.length - n)} more`}</button> : null}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** An inline bar for a table cell, scaled to `max`, with its value after it. */
 export function CxCellBar({ value, max, text }: { value: number; max: number; text: React.ReactNode }) {
   return (

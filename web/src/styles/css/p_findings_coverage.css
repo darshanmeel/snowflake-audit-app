@@ -10,13 +10,13 @@
   color: var(--text-2); font-size: 12.5px; cursor: pointer;
 }
 .af-chip:hover { border-color: var(--focus); }
-.af-chip.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.af-chip.active { background: var(--text); color: var(--surface); border-color: var(--text); }
 .af-chip-count { font-family: var(--f-mono); font-size: 10.5px; color: var(--text-dim); }
-.af-chip.active .af-chip-count { color: var(--accent-contrast); opacity: .8; }
+.af-chip.active .af-chip-count { color: var(--surface); opacity: .8; }
 
 /* ─────────── "Show reference tables" switch ─────────── */
-.af-toggle.on .af-toggle-track { background: var(--accent); }
-.af-toggle.on .af-toggle-thumb { left: 14px; background: var(--accent-contrast); }
+.af-toggle.on .af-toggle-track { background: var(--text); }
+.af-toggle.on .af-toggle-thumb { left: 14px; background: var(--surface); }
 
 /* Not captured in this build -- a gap, distinct from a real read error (no background tint) and
    from a verified empty read (no warn tint either). */

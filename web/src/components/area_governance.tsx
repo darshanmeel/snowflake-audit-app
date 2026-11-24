@@ -5,6 +5,7 @@
 // Registered into AREA_CHART_PAGES by area_pages.tsx. Never import this file from a module that
 // area_pages.tsx does not already load first: the two import each other.
 import React from "react";
+import { CxBars, CxTable } from "./cx";
 import "../styles/css/p_area_governance.css";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { numOrZero, useFindingAgg, useFindingData } from "./hooks";
@@ -24,9 +25,9 @@ import { SummaryTileRow, scrollToAnchor, windowShortLabel, windowSpan } from "./
 import {
   CheckTile, MoneyTile, Row2, Slot, dtChip, fmtSize, isFlagged, nameId, sumCol, useCheck, useLede,
 } from "./area_ai_storage";
-import { CxBars, CxGridBars, CxRow2, CxSlot, CxTable, cxCurrency, cxMoney } from "./cx_c";
+import { CxGridBars, CxRow2, CxSlot, cxCurrency, cxMoney } from "./cx_c";
 import type { Chk } from "./area_ai_storage";
-import { CxBarRows, CxChip, CxDot, CxDotLegend, CxEyebrow, CxMiniCols, CxMissing, CxObjName, CxRanked, CxStat, CxSwatches, CxTable as CxTableE, CxTwoBar, rankTally } from "./cx_e";
+import { CxBarRows, CxChip, CxDot, CxDotLegend, CxEyebrow, CxMiniCols, CxMissing, CxObjName, CxRanked, CxStat, CxSwatches, CxTwoBar, rankTally } from "./cx_e";
 import type { CxBarRow, CxRankItem } from "./cx_e";
 import type { FetchState, Finding, Row } from "../types";
 import { ApLineageExplorer } from "./area_lineage_explorer";
@@ -263,7 +264,7 @@ export function ApAccessRoles(p: ApPageProps) {
             const max = Math.max(...items.map((x) => x.whole));
             const writeOn = items.filter((x) => x.value > 0).map((x) => `${fmtInt(x.value)} ${x.name}`);
             return (
-              <CxTableE ariaLabel="Grants to PUBLIC by object type"
+              <CxTable ariaLabel="Grants to PUBLIC by object type"
                 cols={[{ label: "Object type" }, { label: "", width: "45%" }, { label: "Grants", num: true }, { label: "Write or own", num: true }]}
                 foot={`${plural(items.length, "object type")}${writeOn.length ? ` · the ${plural(pubWrite, "grant")} that can write or own ${pubWrite === 1 ? "is" : "are"} on ${writeOn.join(" and ")}` : ""}.`}
                 rows={items.map((x) => ({ key: x.name, cells: [x.name, <CxTwoBar part={x.value} whole={x.whole} max={max} />, fmtInt(x.whole), x.value ? <b>{fmtInt(x.value)}</b> : "–"] }))} />
@@ -432,7 +433,7 @@ export function ApAccessUsers(p: ApPageProps) {
             .sort((x, y) => y.n - x.n || y.value - x.value);
           if (!groups.length) return null;
           const max = Math.max(...groups.map((g) => g.n));
-          return <CxTableE ariaLabel="People without MFA by default role" n={8}
+          return <CxTable ariaLabel="People without MFA by default role" n={8}
             cols={[{ label: "Role" }, { label: "", width: "45%" }, { label: "Users", num: true }, { label: "Password sign-ins", num: true }]}
             rows={groups.map((g) => ({ key: g.name, status: g.status,
               onClick: () => DrawerBus.open({ id: "sf_sec_users_without_mfa", col: "default_role", val: g.name, label: g.name }),
@@ -443,7 +444,7 @@ export function ApAccessUsers(p: ApPageProps) {
       <AccDisabledUsers p={p} />
       <Slot c={mfa} title="People signing in with a password and no MFA" subtitle="Admins first · select a row for its sign-ins and the fix">
         {(rows) => (
-          <CxTableE ariaLabel="People without MFA" n={10}
+          <CxTable ariaLabel="People without MFA" n={10}
             cols={[{ label: "User" }, { label: "Admin role" }, { label: "Password sign-ins", num: true }, { label: "Last sign-in", num: true }]}
             rows={rows.filter(isFlagged)
               .sort((a, b) => Number(ADMIN_RE.test(String(b.admin_roles || ""))) - Number(ADMIN_RE.test(String(a.admin_roles || ""))) || numOrZero(b.password_only_logins) - numOrZero(a.password_only_logins))
@@ -497,7 +498,7 @@ function ControlRows({ p }: { p: ApPageProps }) {
   const flagged = judged.filter((r) => r.status !== "OK").length;
   return (
     <ChartCard title="Account perimeter, control by control" subtitle={`Share of each control's objects that are flagged · ${fmtInt(flagged)} of ${plural(judged.length, "control")} flagged${rows.length > judged.length ? ` · ${fmtInt(rows.length - judged.length)} not judged` : ""}`} takeaway={null}>
-      <CxTableE ariaLabel="Perimeter controls" cols={[{ label: "Control" }, { label: "Flagged share", width: "45%" }, { label: "Share", num: true }, { label: "Flagged", num: true }]} rows={rows} />
+      <CxTable ariaLabel="Perimeter controls" cols={[{ label: "Control" }, { label: "Flagged share", width: "45%" }, { label: "Share", num: true }, { label: "Flagged", num: true }]} rows={rows} />
     </ChartCard>
   );
 }
@@ -535,7 +536,7 @@ export function ApAccessPerimeter(p: ApPageProps) {
       <ControlRows p={p} />
       <Slot c={set} title="Account-level settings" subtitle="What the account itself enforces, for every user and session · snapshot at export">
         {(rows) => (
-          <CxTableE ariaLabel="Account security settings"
+          <CxTable ariaLabel="Account security settings"
             cols={[{ label: "Setting" }, { label: "Why it matters" }, { label: "State" }]}
             rows={[...rows].sort((a, b) => (STATUS_RANK[String(b.status)] ?? 0) - (STATUS_RANK[String(a.status)] ?? 0)).map((r) => ({
               key: String(r.setting), status: r.status, onClick: drawerBy("sf_sec_account_security_settings", "setting", r.setting, String(r.setting)),
@@ -550,7 +551,7 @@ export function ApAccessPerimeter(p: ApPageProps) {
             const groups = tally(userRows(rows), (r) => (r.effective_policy ? String(r.effective_policy) : "No policy")).sort((x, y) => y.n - x.n);
             if (!groups.length) return null;
             const max = Math.max(...groups.map((g) => g.n));
-            return <CxTableE ariaLabel="Users by network policy" n={8} cols={[{ label: "Policy" }, { label: "", width: "45%" }, { label: "Users", num: true }]}
+            return <CxTable ariaLabel="Users by network policy" n={8} cols={[{ label: "Policy" }, { label: "", width: "45%" }, { label: "Users", num: true }]}
               rows={groups.map((g) => ({ key: g.name, status: g.status, onClick: () => np.open(), cells: [<code className="cx-code">{g.name}</code>, <CxTwoBar part={g.n} whole={g.n} max={max} />, plural(g.n, "user")] }))} />;
           }}
         </Slot>
@@ -660,7 +661,7 @@ export function ApAuditAdmins(p: ApPageProps) {
             return (
               <div>
                 <CxSwatches items={[["var(--c1)", "No MFA"], ["color-mix(in srgb, var(--c1) 35%, var(--surface))", "All users whose highest admin role it is"]]} />
-                <CxTableE ariaLabel="Admins by highest role, without MFA" cols={[{ label: "Role" }, { label: "", width: "45%" }, { label: "No MFA", num: true }]}
+                <CxTable ariaLabel="Admins by highest role, without MFA" cols={[{ label: "Role" }, { label: "", width: "45%" }, { label: "No MFA", num: true }]}
                   rows={items.map(([name, v]) => ({ key: name, cells: [name, <CxTwoBar part={v.value} whole={v.whole} max={max} />, <span><b>{fmtInt(v.value)}</b>{` of ${fmtInt(v.whole)}`}</span>] }))} />
               </div>
             );
@@ -679,7 +680,7 @@ export function ApAuditAdmins(p: ApPageProps) {
       </Row2>
       <Slot c={du} title="Everyday data work under admin roles" subtitle="Statements run as an admin role in the window · select a row">
         {(rows) => rows.some(isFlagged) ? (
-          <CxTableE ariaLabel="Data work under admin roles" n={10}
+          <CxTable ariaLabel="Data work under admin roles" n={10}
             cols={[{ label: "User" }, { label: "Role" }, { label: "Kind" }, { label: "Statements", num: true }, { label: "Last", num: true }]}
             rows={rows.filter(isFlagged).sort((a, b) => numOrZero(b.queries) - numOrZero(a.queries)).map((r, i) => ({
               key: `${r.user_id ?? r.user_name}|${r.role_name}|${r.work_kind}|${i}`, status: r.status,
@@ -914,7 +915,7 @@ export function ApPiiSensitive(p: ApPageProps) {
             .filter((g) => g.open.length > 0).sort((a, b) => b.open.length - a.open.length || b.n - a.n);
           if (!groups.length) return okNote("Every sensitive column has a masking policy.");
           return (
-            <CxTableE ariaLabel="Tables with unmasked sensitive columns" n={10}
+            <CxTable ariaLabel="Tables with unmasked sensitive columns" n={10}
               cols={[{ label: "Table" }, { label: "Unmasked", width: "28%" }, { label: "Columns", num: true }, { label: "Holds" }]}
               rows={groups.map((g) => ({
                 key: g.name, status: g.status, onClick: drawerBy("sf_gov_sensitive_columns_unprotected", "table_fqn", g.name, g.name),
@@ -1020,7 +1021,7 @@ export function ApPiiPolicies(p: ApPageProps) {
           const fl = rows.filter(isFlagged).sort((a, b) => numOrZero(a.attachments) - numOrZero(b.attachments));
           if (!fl.length) return okNote("Every policy protects something.");
           return (
-            <CxTableE ariaLabel="Policies that protect nothing" n={10}
+            <CxTable ariaLabel="Policies that protect nothing" n={10}
               cols={[{ label: "Policy" }, { label: "Kind" }, { label: "State" }, { label: "References", num: true }, { label: "Last evaluated", num: true }]}
               rows={fl.map((r) => ({
                 key: `${r.account_id}|${r.policy_id ?? r.policy_fqn}`, status: r.status,
@@ -1125,7 +1126,7 @@ export function ApPiiReads(p: ApPageProps) {
       </Slot>
       <Slot c={sa} title="The people behind the reads" subtitle="Users who read sensitive columns in clear · worst first · select a row">
         {(rows) => (
-          <CxTableE ariaLabel="Users reading sensitive columns" n={10}
+          <CxTable ariaLabel="Users reading sensitive columns" n={10}
             cols={[{ label: "User" }, { label: "Roles used" }, { label: "Queries", num: true }, { label: "Tables", num: true }, { label: "Last read", num: true }]}
             rows={tally(rows, (r) => String(r.user_name || "(no user)"), (r) => numOrZero(r.queries)).sort((a, b) => (STATUS_RANK[b.status] ?? 0) - (STATUS_RANK[a.status] ?? 0) || b.value - a.value).map((g) => ({
               key: g.name, status: g.status, onClick: drawerBy("sf_gov_sensitive_data_access", "user_name", g.name, g.name),
@@ -1171,7 +1172,7 @@ export function ApPiiQuality(p: ApPageProps) {
       <Row2>
         <Slot c={dmf} title="Unwatched databases that matter most" subtitle="Most sensitive tables with no DMF first · select a row">
           {(rows) => (
-            <CxTableE ariaLabel="Databases by unwatched tables" n={8}
+            <CxTable ariaLabel="Databases by unwatched tables" n={8}
               cols={[{ label: "Database" }, { label: "Base tables", num: true }, { label: "Watched", num: true }, { label: "Sensitive unwatched", num: true }]}
               rows={[...rows].sort((a, b) => numOrZero(b.sensitive_uncovered) - numOrZero(a.sensitive_uncovered) || (numOrZero(b.base_tables) - numOrZero(b.covered_tables)) - (numOrZero(a.base_tables) - numOrZero(a.covered_tables)))
                 .map((r) => ({
@@ -1274,7 +1275,7 @@ export function ApLineageDeps(p: ApPageProps) {
       </Row2>
       <Slot c={br} title="Views and functions that point at dropped objects" subtitle="They fail on first use · select a row for the fix">
         {(rows) => rows.length ? (
-          <CxTableE ariaLabel="Broken views and functions" n={10}
+          <CxTable ariaLabel="Broken views and functions" n={10}
             cols={[{ label: "Object" }, { label: "Kind" }, { label: "Points at (missing)" }, { label: "Dependents", num: true }]}
             rows={[...rows].sort((a, b) => numOrZero(b.dependents) - numOrZero(a.dependents)).map((r) => ({
               key: `${r.account_id}|${r.object_id ?? r.object_fqn}`, status: r.status,
@@ -1745,7 +1746,7 @@ function GovQualityFit({ p }: { p: ApPageProps }) {
         {(rows) => {
           const fl = flaggedFirst(rows).sort((a, b) => byStatus(a, b) || numOrZero(b.failing_days) - numOrZero(a.failing_days));
           return fl.length ? (
-            <CxTableE ariaLabel="Failing expectations" n={8}
+            <CxTable ariaLabel="Failing expectations" n={8}
               cols={[{ label: "Table" }, { label: "Expectation" }, { label: "Latest" }, { label: "Days failing", num: true }, { label: "Runs failed", num: true }]}
               rows={fl.map((r, i) => ({
                 key: `${r.table_fqn}-${r.expectation_id}-${i}`, status: r.status, onClick: drawerBy("sf_gov_dmf_expectation_failures", "table_fqn", r.table_fqn, String(r.table_fqn)),
@@ -1760,7 +1761,7 @@ function GovQualityFit({ p }: { p: ApPageProps }) {
         {(rows) => {
           const fl = flaggedFirst(rows).sort((a, b) => numOrZero(b.dmf_credits) - numOrZero(a.dmf_credits));
           return fl.length ? (
-            <CxTableE ariaLabel="DMFs on unchanged tables" n={8}
+            <CxTable ariaLabel="DMFs on unchanged tables" n={8}
               cols={[{ label: "Table" }, { label: "Schedule" }, { label: "Credits", num: true }, { label: "Possible waste", num: true }]}
               rows={fl.map((r) => ({
                 key: String(r.table_fqn), status: r.status, onClick: drawerBy("sf_gov_dmf_static_table_schedules", "table_fqn", r.table_fqn, String(r.table_fqn)),
@@ -1779,7 +1780,7 @@ function GovAgentsFit({ p }: { p: ApPageProps }) {
   return (
     <Slot c={ag} title="Tables AI agents read" subtitle="The agent nearest each read · unmasked sensitive columns first · select a row">
       {(rows) => rows.length ? (
-        <CxTableE ariaLabel="Tables read by AI agents" n={8}
+        <CxTable ariaLabel="Tables read by AI agents" n={8}
           cols={[{ label: "Agent" }, { label: "Kind" }, { label: "Table" }, { label: "Queries", num: true }, { label: "Users", num: true }, { label: "Unmasked sensitive" }]}
           rows={[...rows].sort((a, b) => byStatus(a, b) || numOrZero(b.queries) - numOrZero(a.queries)).map((r, i) => ({
             key: `${r.agent_name}-${r.table_fqn}-${i}`, status: r.status, onClick: drawerBy("sf_gov_ai_agent_data_access", "table_fqn", r.table_fqn, String(r.table_fqn)),
@@ -1799,7 +1800,7 @@ function GovPolicyOwnerFit({ p }: { p: ApPageProps }) {
       {(rows) => {
         const fl = flaggedFirst(rows);
         return fl.length ? (
-          <CxTableE ariaLabel="Policies owned by the data owner" n={8}
+          <CxTable ariaLabel="Policies owned by the data owner" n={8}
             cols={[{ label: "Table" }, { label: "Policy" }, { label: "Owner of both" }, { label: "Applied through" }]}
             rows={fl.map((r, i) => ({
               key: `${r.table_fqn}-${r.policy_fqn}-${i}`, status: r.status, onClick: drawerBy("sf_gov_policy_separation_of_duties", "table_fqn", r.table_fqn, String(r.table_fqn)),
@@ -1948,7 +1949,7 @@ function GovLineageUntagged({ p }: { p: ApPageProps }) {
         });
         // Equal bars carry nothing: list target, count and source as rows.
         return (
-          <CxTableE ariaLabel="Target tables that took sensitive columns into untagged columns"
+          <CxTable ariaLabel="Target tables that took sensitive columns into untagged columns"
             cols={[{ label: "Target table" }, { label: "Copied", num: true }, { label: "From" }]}
             rows={items.map((it) => {
               const g = fl.filter((r) => String(r.target_table || "(no target)") === it.key);

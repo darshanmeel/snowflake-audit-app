@@ -2,7 +2,7 @@
 // rows (one colour, scaled to the largest shown), the "ties to the bill" line, the account-wide ran
 // line inside a checks card, calendar months as rows, and the dashed one-line empty strip.
 import React from "react";
-import { flatNote } from "./flat_bars";
+import type { CxBarItem } from "./cx";
 import { fmtInt, fmtMoney, fmtMoneyShort } from "../format";
 import { fmtChangePct } from "./hooks";
 import { bandOf, ranCountsOf } from "./primitives";
@@ -12,46 +12,6 @@ import type { Finding, GoToFn, Meta } from "../types";
 /** "1 run", "3 runs": a count with its noun, never "(s)". */
 export function plural(n: number, one: string, many?: string) {
   return `${fmtInt(n)} ${n === 1 ? one : (many || `${one}s`)}`;
-}
-
-/** One ranked row. `tone` picks the bar: series blue, orange (a rise), teal (a fall), grey (a rest), hatched (untagged). */
-export interface CxBarItem {
-  key: string;
-  label: React.ReactNode;
-  value: number;
-  valueText: React.ReactNode;
-  share?: string | null;
-  tone?: "c1" | "c2" | "c3" | "other" | "hatch";
-  strong?: boolean;
-  onClick?: (() => void) | null;
-  title?: string;
-  /** Shown right under this row (an opened row's breakdown). */
-  after?: React.ReactNode;
-}
-
-// Ranked bars, either the label above each bar ("above") or a fixed grid label | bar | value, so every
-// track starts and ends at the same x. Bars scale to the largest shown, not to 100%.
-export function CxBars({ items, layout = "grid", ariaLabel, labelWidth }: { items: CxBarItem[]; layout?: "grid" | "above"; ariaLabel: string; labelWidth?: number }) {
-  const flat = flatNote(items);
-  if (flat) return <>{flat}</>;
-  const max = Math.max(0, ...items.map((it) => Math.abs(it.value)));
-  const pct = (v: number) => (max > 0 ? Math.max(1.5, (100 * Math.abs(v)) / max) : 0);
-  return (
-    <div className={`cx-bars cx-bars-${layout}`} role="list" aria-label={ariaLabel}
-      style={labelWidth ? ({ "--cx-label-w": `${labelWidth}px` } as React.CSSProperties) : undefined}>
-      {items.map((it) => {
-        const val = <span className="cx-bar-val">{it.valueText}{it.share && <span className="cx-bar-share">{` · ${it.share}`}</span>}</span>;
-        const bar = <span className="cx-bar-track" aria-hidden="true"><span className={`cx-bar-fill t-${it.tone || "c1"}`} style={{ width: `${pct(it.value)}%` }} /></span>;
-        const body = layout === "above"
-          ? <><span className="cx-bar-top"><span className="cx-bar-label">{it.label}</span>{val}</span>{bar}</>
-          : <><span className={`cx-bar-label${it.strong ? " strong" : ""}`}>{it.label}</span>{bar}{val}</>;
-        const row = it.onClick
-          ? <button type="button" role="listitem" key={it.key} className="cx-bar-row clickable" onClick={it.onClick} title={it.title} aria-expanded={it.after ? true : undefined}>{body}</button>
-          : <div role="listitem" key={it.key} className="cx-bar-row" title={it.title}>{body}</div>;
-        return it.after ? <React.Fragment key={it.key}>{row}{it.after}</React.Fragment> : row;
-      })}
-    </div>
-  );
 }
 
 /** "Ties to the bill: …" as one line with a tick, or a warning mark when it is off. */

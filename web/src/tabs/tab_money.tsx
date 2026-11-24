@@ -6,6 +6,8 @@
 // Dollars are credits times the effective $ per credit. Spend, change and possible waste are shown
 // side by side and never added. A figure that could not be computed reads "–" and why.
 import React from "react";
+import { CxBars } from "../components/cx";
+import type { CxBarItem } from "../components/cx";
 import { acctId } from "../api";
 import { fmtDate, fmtDayShort, fmtInt, fmtMoney, fmtMoneyOf, fmtMoneyShort, fmtPct } from "../format";
 import { resolveName, useNames } from "../components/names";
@@ -19,8 +21,7 @@ import { IssueTile, ShareBar, fmtShare, pctOf } from "../components/blocks";
 import { StatStrip } from "../components/blocks_2";
 import { NO_PRICE_LEDE, NO_PRICE_READING, isUnpricedAgg, notAssessedText } from "../components/scope";
 import { KpiRow, windowShortLabel } from "../components/overview_tile";
-import { CalMonthRows, CxBars, RanLine, ReconChain, TieLine, costCenterBars } from "../components/cx_a";
-import type { CxBarItem } from "../components/cx_a";
+import { CalMonthRows, RanLine, ReconChain, TieLine, costCenterBars } from "../components/cx_a";
 import { buildWasteWorklist, wasteMissingReason, wasteTotal } from "../components/waste_total";
 import { MoneyPrintHeader } from "../components/print_summary";
 import { OV_TOTAL_CREDITS, pickNum, priceBasisText, sumPick } from "./tab_overview";

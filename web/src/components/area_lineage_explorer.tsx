@@ -1,6 +1,7 @@
 // web/src/components/area_lineage_explorer.tsx -- Lineage › Explorer: pick a table or view and see everything
 // upstream and downstream, walked in the browser from sf_lin_declared_links and sf_lin_copied_links.
 import React from "react";
+import { CxTable } from "./cx";
 import { fmtDayShort, fmtInt } from "../format";
 import { numOrZero } from "./hooks";
 import type { ApPageProps } from "./area_pages";
@@ -10,7 +11,7 @@ import { useCheck, useLede } from "./area_ai_storage";
 import { NamePicker, RoleGraph } from "./area_access_explorer";
 import type { Row } from "../types";
 import { SummaryTileRow } from "./overview_tile";
-import { CxChip, CxStat, CxTable } from "./cx_e";
+import { CxChip, CxStat } from "./cx_e";
 
 const plural = (n: number, one: string) => `${fmtInt(n)} ${n === 1 ? one : `${one}s`}`;
 const MAX_DEPTH = 8, MAX_PATHS = 400;   // keeps a very connected object readable; the tables still list every object

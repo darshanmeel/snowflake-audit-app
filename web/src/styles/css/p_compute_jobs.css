@@ -13,7 +13,7 @@
 .cj-wh-autostop.crit { color: var(--st-crit-ink); }
 
 /* ─────────── Jobs: table of jobs with failed runs ─────────── */
-.cj-job-row.active { background: var(--st-na-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.cj-job-row.active { background: var(--st-na-tint); box-shadow: inset 3px 0 0 var(--text); }
 
 /* ─────────── Runs-by-result stacked bar + legend ─────────── */
 .cj-results-legend-item .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex: none; }

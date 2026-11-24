@@ -3,6 +3,7 @@
 // Also the sections of the role-model checks shown on Access › Roles & grants, Users and PII › Reads.
 // area_governance.tsx registers the page and renders the sections.
 import React from "react";
+import { CxTable } from "./cx";
 import { getJson } from "../api";
 import { fmtDayShort, fmtInt } from "../format";
 import { numOrZero } from "./hooks";
@@ -13,7 +14,7 @@ import { ChartCard } from "./primitives";
 import { Row2, Slot, isFlagged, useCheck, useLede } from "./area_ai_storage";
 import type { Row } from "../types";
 import { SummaryTileRow } from "./overview_tile";
-import { CxChip, CxStat, CxTable } from "./cx_e";
+import { CxChip, CxStat } from "./cx_e";
 
 const plural = (n: number, one: string, many?: string) => `${fmtInt(n)} ${n === 1 ? one : (many || `${one}s`)}`;
 const drawerBy = (id: string, col: string, val: any, label: string) => () => DrawerBus.open({ id, col, val: String(val), label });

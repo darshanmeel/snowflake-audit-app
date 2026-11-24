@@ -4,11 +4,11 @@ export const NAV_HASH_KEYS: [string, string][] = [["tab", "tab"], ["subtab", "su
 export const NAV_VIEW_KEYS = ["overview", "critical", "warning", "ok", "not_assessed", "reference"];
 export const NAV_TOKEN_RE = /^[A-Za-z0-9_.:-]{1,200}$/;
 
-export function readNavHash(validTabs: string[] | null | undefined) {
+export function readNavHash(valid: (tab: string) => boolean) {
   let p;
   try { p = new URLSearchParams((window.location.hash || "").replace(/^#/, "")); } catch (e) { return null; }
   const tab = p.get("tab");
-  if (!tab || !(validTabs || []).includes(tab)) return null;
+  if (!tab || !valid(tab)) return null;
   const tok = (k: string) => { const v = p.get(k); return v && NAV_TOKEN_RE.test(v) ? v : null; };
   const view = p.get("view");
   return {

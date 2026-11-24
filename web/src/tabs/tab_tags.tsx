@@ -3,14 +3,15 @@
 // (GET /api/tags/compliance). A page that could not be built reads "-" and why, never zeros.
 // Mounted by App.tsx's route for the tags page: <TagsPage filters={filters} windowDays={filters.window} />.
 import React from "react";
+import { CxBars } from "../components/cx";
+import type { CxBarItem } from "../components/cx";
 import { Api } from "../api";
 import { fmtInt, fmtMoney, fmtPct } from "../format";
 import { IssueTile, fmtShare } from "../components/blocks";
 import { PatternCard, StatusPill } from "../components/primitives";
 import { DrillTable, MiniBar, SplitBar } from "../components/drill_table";
 import { KpiRow, scrollToAnchor } from "../components/overview_tile";
-import { CxBars, NaStrip } from "../components/cx_a";
-import type { CxBarItem } from "../components/cx_a";
+import { NaStrip } from "../components/cx_a";
 import { CsvButton } from "../components/csv";
 import type { CsvColumn } from "../components/csv";
 import type { Filters, Row } from "../types";

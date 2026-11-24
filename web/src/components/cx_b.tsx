@@ -97,52 +97,6 @@ export function NameBars({ rows, max, ariaLabel, nameCol = "minmax(150px, 1.1fr)
   );
 }
 
-export interface CxCol { label: React.ReactNode; num?: boolean; width: string }
-export interface CxRow { key: string; cells: React.ReactNode[]; title?: string; onOpen?: (() => void) | null; open?: boolean; body?: React.ReactNode }
-export interface CxGroup { key: string; head: React.ReactNode; total?: React.ReactNode; rows: CxRow[] }
-
-/** The standard table: 11px uppercase header, 12px row padding, full-width dividers, numbers right.
- * Wide tables scroll inside their own box. `groups` adds a small uppercase head over each set.
- * `phone` keeps only those columns on a phone, at the widths given, so the key figures stay in view. */
-export function CxTable({ cols, rows, groups, aria, minWidth = 720, foot, phone }: {
-  cols: CxCol[]; rows?: CxRow[]; groups?: CxGroup[]; aria: string; minWidth?: number; foot?: React.ReactNode;
-  phone?: { cols: number[]; widths: string };
-}) {
-  const style = { ["--cx-cols" as any]: cols.map((c) => c.width).join(" "), ["--cx-ph-cols" as any]: phone ? phone.widths : undefined } as React.CSSProperties;
-  const hide = (i: number) => (phone && !phone.cols.includes(i) ? " cx-ph-hide" : "");
-  const cell = (c: React.ReactNode, i: number) => (
-    <span key={i} role="cell" className={`${cols[i] && cols[i].num ? "cx-td cx-num" : "cx-td"}${hide(i)}`}>{c}</span>
-  );
-  const row = (r: CxRow) => (
-    <React.Fragment key={r.key}>
-      {r.onOpen
-        // A div, not a button, so a cell can hold a link (the Guide "?").
-        ? <div role="row" tabIndex={0} className={`cx-tr cx-click${r.open ? " open" : ""}`} style={style} title={r.title} aria-expanded={r.body !== undefined ? !!r.open : undefined} onClick={r.onOpen}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onOpen!(); } }}>{r.cells.map(cell)}</div>
-        : <div role="row" className="cx-tr" style={style} title={r.title}>{r.cells.map(cell)}</div>}
-      {r.open && r.body ? <div className="cx-tr-body">{r.body}</div> : null}
-    </React.Fragment>
-  );
-  return (
-    <div className="cx-table-wrap">
-      <div className={`cx-table${phone ? " cx-has-ph" : ""}`} role="table" aria-label={aria} style={{ minWidth }}>
-        <div className="cx-tr cx-th" role="row" style={style}>
-          {cols.map((c, i) => <span key={i} role="columnheader" className={`${c.num ? "cx-num" : ""}${hide(i)}`}>{c.label}</span>)}
-        </div>
-        {groups
-          ? groups.map((g) => (
-            <div role="rowgroup" key={g.key}>
-              <div className="cx-group-head"><span>{g.head}</span>{g.total != null && <span className="cx-group-total">{g.total}</span>}</div>
-              {g.rows.map(row)}
-            </div>
-          ))
-          : (rows || []).map(row)}
-      </div>
-      {foot && <div className="cx-table-foot">{foot}</div>}
-    </div>
-  );
-}
-
 /** The first `n` rows, then "Show N more" under them. */
 export function ShowRows({ n, total, children }: { n: number; total: number; noun?: string; children: (k: number) => React.ReactNode }) {
   const [all, setAll] = React.useState(false);

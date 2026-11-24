@@ -8,6 +8,8 @@
 // Three money units are shown side by side and NEVER added together: possible waste over the
 // window, possible saving over the window (a resize), and storage $ per month.
 import React from "react";
+import { CxTable } from "../components/cx";
+import type { CxGroup, CxRow } from "../components/cx";
 import { FixSqlSection } from "../components/fixcopy_button";
 import { fmtInt, fmtMoney, fmtMoneyShort } from "../format";
 import { useNames } from "../components/names";
@@ -17,8 +19,8 @@ import { ErrorBoundary, PatternCard, StatusPill } from "../components/primitives
 import { AreaContent } from "../area_content";
 import { firstAction, scrollToAnchor } from "../components/overview_tile";
 import { DrawerBus } from "../components/drawer";
-import { CellBar, CxTable, LabelBars, NameBars, NameIdText, SevWord } from "../components/cx_b";
-import type { CxBarRow, CxGroup, CxRow } from "../components/cx_b";
+import { CellBar, LabelBars, NameBars, NameIdText, SevWord } from "../components/cx_b";
+import type { CxBarRow } from "../components/cx_b";
 import { IssueTile, fmtShare, pctOf } from "../components/blocks";
 import { buildWasteWorklist, useBelowFloorWaste, useWasteTopRows, overlapNote, wasteMissingReason, wasteTotal, wasteUnitOf } from "../components/waste_total";
 import { pickNum, priceBasisText } from "./tab_overview";
@@ -346,7 +348,7 @@ export function WastePricedContent({ filters, dims, goTo, setVerdict, allFinding
         <PatternCard title="Checks on this tab" sub={`${fmtInt(pricedN)} priced checks, grouped by unit and ordered by dollars · bars compare within a group only · open a row for its rows and the fix`}
           link="All findings →" onLink={() => goTo({ tab: "findings" })}>
           {!ready ? <div className="chart-note-oneline">…</div> : (
-            <CxTable aria="Priced checks, by unit" phone={{ cols: [1, 3], widths: "minmax(0, 1fr) 128px" }} minWidth={860} groups={groups}
+            <CxTable aria="Priced checks, by unit" minWidth={860} groups={groups}
               cols={[{ label: "Severity", width: "96px" }, { label: "Check", width: "minmax(260px, 1fr)" }, { label: "Found", width: "170px" }, { label: "Impact", width: "260px" }, { label: "", width: "64px", num: true }]}
               foot={<>
                 <span>{`${fmtInt(pricedN)} priced check${pricedN === 1 ? "" : "s"} on this tab`}</span>
@@ -426,7 +428,7 @@ export function WasteUnpricedContent({ goTo, setVerdict, allFindingsIndex }: Was
           {!ready ? <div className="chart-note-oneline">…</div> : unpriced.length === 0
             ? <div className="chart-note-oneline">Nothing flagged without a $ figure in the checks that ran.</div>
             : (
-              <CxTable aria="Flagged checks with no $ figure" phone={{ cols: [1, 3], widths: "minmax(0, 1fr) 110px" }} minWidth={760}
+              <CxTable aria="Flagged checks with no $ figure" minWidth={760}
                 cols={[{ label: "Severity", width: "96px" }, { label: "Check", width: "minmax(240px, 1fr)" }, { label: "Flagged", width: "150px" }, { label: "Share flagged", width: "200px" }, { label: "", width: "64px", num: true }]}
                 rows={byShare.map((w) => ({
                   key: w.id, onOpen: drawer(w.id), title: w.why || undefined,
@@ -445,7 +447,7 @@ export function WasteUnpricedContent({ goTo, setVerdict, allFindingsIndex }: Was
       {ready && elsewhere.length > 0 && (
         <div id="wu-elsewhere">
           <PatternCard title="Flagged, priced on its own page" sub={`${fmtInt(elsewhere.length)} checks · grouped by what the $ means, largest first · not added here, or to each other`}>
-            <CxTable aria="Flagged checks priced on their own page" phone={{ cols: [1, 2], widths: "minmax(0, 1fr) auto" }} minWidth={760}
+            <CxTable aria="Flagged checks priced on their own page" minWidth={760}
               cols={[{ label: "Severity", width: "96px" }, { label: "Check", width: "minmax(240px, 1fr)" }, { label: "Amount", width: "96px", num: true }, { label: "What the $ is", width: "130px" }, { label: "Priced on", width: "170px", num: true }]}
               rows={byKind.map((w) => {
                 const { home } = openTarget(w.id);
@@ -591,7 +593,7 @@ export function WasteMethodContent({ setVerdict, goTo, filters, allFindingsIndex
       </PatternCard>
 
       <PatternCard title={`The ${fmtInt(worklist.length)} checks behind the figures`} sub="By unit: how many are priced, flagged with no $, or did not run">
-        <CxTable aria="Checks behind the figures, by unit" phone={{ cols: [0, 1, 2, 3, 4], widths: "minmax(0, 1fr) 46px 56px 48px 46px" }} minWidth={560}
+        <CxTable aria="Checks behind the figures, by unit" minWidth={560}
           cols={[{ label: "Unit", width: "minmax(180px, 1fr)" }, { label: "Priced", width: "90px", num: true }, { label: "Flagged, no $", width: "110px", num: true }, { label: "Did not run", width: "100px", num: true }, { label: "Checks", width: "80px", num: true }]}
           rows={[
             ...counts.map((c) => ({ key: c.key, cells: [c.label, fmtInt(c.priced), fmtInt(c.noUsd), fmtInt(c.notRun), <b key="n">{fmtInt(c.entries.length)}</b>] })),

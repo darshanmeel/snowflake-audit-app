@@ -938,3 +938,51 @@ def test_static_index_and_app_bundle_are_served():
     assert client.get(asset).status_code == 200
     assert client.get("/costs/any/page").text == index.text, "a page path gets index.html"
     assert client.get("/api/no-such-route").status_code == 404
+
+
+# Sort, find and paging run over every row on the server.
+
+def test_finding_sort_find_and_paging_cover_every_row():
+    base = client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 5000}).json()
+    assert base["outcome"] == "ok_rows"
+    col = next(c["name"] for c in base["columns"] if isinstance(base["rows"][0][c["name"]], (int, float))
+               and not isinstance(base["rows"][0][c["name"]], bool) and c["name"] != "window_days")
+    for desc in (True, False):
+        got = client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 5000, "sort": col, "desc": desc}).json()["rows"]
+        vals = [r[col] for r in got if r[col] is not None]
+        assert vals == sorted(vals, reverse=desc)
+        assert all(r[col] is None for r in got[len(vals):]), "blanks last"
+    paged = [client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 1, "offset": i, "sort": col}).json()["rows"][0][col]
+             for i in range(min(3, base["rows_total"]))]
+    assert paged == [r[col] for r in client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 3, "sort": col}).json()["rows"]]
+    # an unknown column keeps the store's order
+    odd = client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 5000, "sort": 'x"; DROP'}).json()
+    assert odd["rows"] == base["rows"]
+
+
+def test_finding_find_keeps_matching_rows_only():
+    hit = client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "q": "zz_no_such_name_%"}).json()
+    assert hit["outcome"] == "ok_empty_filters" and hit["scope"].get("none_flagged") is False
+    base = client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 5000}).json()
+    text = next(v for r in base["rows"] for k, v in r.items() if isinstance(v, str) and k == "status")
+    got = client.get("/api/finding/sf_wh_idle_minutes", params={"window": 30, "limit": 5000, "q": text.lower()}).json()
+    assert 0 < got["rows_total"] <= base["rows_total"]
+    assert all(text.lower() in " ".join(str(v).lower() for v in r.values()) for r in got["rows"])
+
+
+def test_find_matches_names_with_like_characters():
+    """"_" is in most Snowflake names: it matches itself, and only itself."""
+    from app.core import data
+    sql, params = data._find_clause([("n", "VARCHAR")], "A_B%!")
+    con = duckdb.connect()
+    for name, hit in (("x a_b%! y", True), ("x aXb%! y", False)):
+        assert con.execute(f"SELECT count(*) FROM (SELECT ? AS n) WHERE TRUE {sql}", [name, *params]).fetchone()[0] == int(hit)
+
+
+def test_find_does_not_read_through_the_mask(monkeypatch):
+    from app.core import data, identity
+    cols = [("user_name", "VARCHAR"), ("role_name", "VARCHAR")]
+    monkeypatch.setattr(identity, "masking_enabled", lambda: True)
+    sql, params = data._find_clause(cols, "x")
+    assert '"user_name"' not in sql and '"role_name"' in sql and len(params) == 1
+    assert "user_name" not in data._sort_clause("sf_wh_idle_minutes", cols, "user_name", True)

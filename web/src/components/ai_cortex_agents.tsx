@@ -1,6 +1,7 @@
 // AI > Cortex: Cortex Analyst, Agents, Cortex Code and CoWork: one strip cell per product, then one
 // panel of who uses them (top agents, Cortex Code clients, spend by user).
 import React from "react";
+import { CxBars, CxTable } from "./cx";
 import "../styles/css/p_ai_cortex_agents.css";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { fmtChangePct, numOrZero } from "./hooks";
@@ -10,7 +11,7 @@ import { StackedShareBar } from "./blocks";
 import type { ShareSegment } from "./blocks";
 import { dtChip, groupBy, isFlagged, isPriced, sumCol, useCheck } from "./area_ai_storage";
 import type { Chk } from "./area_ai_storage";
-import { CxBars, CxEmpty, CxRow2, CxTable } from "./cx_c";
+import { CxEmpty, CxRow2 } from "./cx_c";
 import type { CxStripCell } from "./cx_c";
 import type { ApPageProps } from "./area_pages";
 import type { Row } from "../types";

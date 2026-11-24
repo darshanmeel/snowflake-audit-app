@@ -5,6 +5,8 @@
 // Money is credits times the effective $ per credit, net of the discount; a check that did not run
 // reads "–" and why, never $0. Spend, change and shares of different bases are never added together.
 import React from "react";
+import { CxBars } from "./cx";
+import type { CxBarItem } from "./cx";
 import "../styles/css/p_shared_tabs.css";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { fmtChangePct, monitorCoverage, numOrZero, useFindingAgg, useFindingData } from "./hooks";
@@ -20,8 +22,8 @@ import { ROLLUP_LEVEL_LABEL, TagRollupTreeRow, reconciliationLine, rollupNote, r
 import { usePopoverClose } from "./tag_picker";
 import { ROLLUP_ACCOUNT_LEVEL } from "../api";
 import { KpiRow, scrollToAnchor, windowShortLabel } from "./overview_tile";
-import { CxBars, RankedTable, SplitBar as CxSplitBar, TieLine, plural } from "./cx_a";
-import type { CxBarItem, RankedRow } from "./cx_a";
+import { RankedTable, SplitBar as CxSplitBar, TieLine, plural } from "./cx_a";
+import type { RankedRow } from "./cx_a";
 import { ChargebackByDimension } from "./cost_chargeback_picker";
 import { withoutTotalRows } from "../tabs/tab_area";
 import { worstContract } from "../tabs/tab_money";

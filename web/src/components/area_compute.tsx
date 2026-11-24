@@ -3,6 +3,8 @@
 // figure reads the check's own rows; a check that did not run reads "–" and why, never 0. Spend,
 // waste and saving figures sit side by side and are never added together.
 import React from "react";
+import { CxBars, CxTable } from "./cx";
+import type { CxBarItem } from "./cx";
 import "../styles/css/p_area_compute.css";
 import { fmtCredits, fmtDate, fmtDayShort, fmtInt, fmtMoney, errorCode } from "../format";
 import { GrainSwitch, GrainLines, partialMonths, fmtMonth } from "./grain";
@@ -13,7 +15,7 @@ import { ChartCard, KindChip, StatusPill, bandOf } from "./primitives";
 import { COST_MONEY_COL, WASTE_ITEMS } from "./tab_registry";
 import { buildWasteEntry, wasteTotal } from "./waste_total";
 import { DrillTable, SplitBar } from "./drill_table";
-import { CellBar, CxTable, EmptyStrip, HourLine, NameBars, NameIdText, SevWord } from "./cx_b";
+import { CellBar, EmptyStrip, HourLine, NameBars, NameIdText, SevWord } from "./cx_b";
 import { chartLabel } from "./charts";
 import { notAssessedText } from "./scope";
 import { REASON_INFO } from "./labels";
@@ -29,8 +31,7 @@ import type { Offender } from "./wh_idle_detail";
 import { QueryPatternTable, WarehouseLoadBands, aggNote, useQueryPatterns, useWarehouseLoad } from "./de_blocks";
 import { WarehouseSpendMonths, windowDayList } from "./run_blocks";
 import { QTrend } from "./query_trend";
-import { CxBars, CxCellBar, CxTable as CxTableD, Dot, dotOf, fmtDur } from "./cx_d";
-import type { CxBarItem } from "./cx_d";
+import { CxCellBar, Dot, dotOf, fmtDur } from "./cx_d";
 import type { ApPageProps } from "./area_pages";
 import type { FetchState, Finding, Row } from "../types";
 import { coveredDays } from "../range_store";
@@ -399,7 +400,7 @@ function WhIdle(p: ApPageProps) {
         <WPanel p={p} src={tune} title="Resumes and resume time" subtitle={`Resumes in ${fmtInt(coveredDays(p.filters.window))} days · p95 time to resume and query wait · a shorter auto-suspend adds resumes`}>
           {resumeItems.length === 0 ? <div className="chart-note-oneline">{`No resumes in ${rangeOf(p) || "this window"}.`}</div> : (
             <ShowMore n={8} total={resumeItems.length} noun="warehouses">{(k) => (
-              <CxTable aria="Resumes by warehouse" phone={{ cols: [0, 2, 4], widths: "minmax(0, 1fr) 60px 56px" }} minWidth={460}
+              <CxTable aria="Resumes by warehouse" minWidth={460}
                 cols={[{ label: "Warehouse", width: "minmax(150px, 1.3fr)" }, { label: "", width: "minmax(50px, 1fr)" }, { label: "Resumes", width: "72px", num: true }, { label: "p95 resume", width: "84px", num: true }, { label: "p95 wait", width: "72px", num: true }]}
                 rows={resumeItems.slice(0, k).map((it) => {
                   const r = tuneByKey.get(String(it.key));
@@ -420,7 +421,7 @@ function WhIdle(p: ApPageProps) {
       <div className="cx-row">
         <WPanel p={p} src={keep} title="Kept awake by repeated polls" subtitle="A tiny statement that repeats sooner than the auto-suspend · $ on its own basis (the idle $ above leaves very short queries out), never added to it">
           {keepItems.length === 0 ? <div className="chart-note-oneline">{`No warehouse kept awake by polls in ${rangeOf(p) || "this window"}.`}</div> : (
-            <CxTable aria="Warehouses kept awake by polls" phone={{ cols: [0, 1, 2], widths: "minmax(0, 1fr) 64px 64px" }} minWidth={420}
+            <CxTable aria="Warehouses kept awake by polls" minWidth={420}
               cols={[{ label: "Warehouse · polling user", width: "minmax(180px, 1fr)" }, { label: "Idle $", width: "84px", num: true }, { label: "Poll every", width: "84px", num: true }]}
               rows={keepItems.map((it) => {
                 const r = (rowsOf(keep) || []).find((x) => whKey(x) === it.key) || {};
@@ -437,7 +438,7 @@ function WhIdle(p: ApPageProps) {
         </WPanel>
         <WPanel p={p} src={churn} title="Runs under the 60 s minimum" subtitle="Each resume bills at least 60 s · runs that ended sooner, and what ended them · $ is part of the idle $">
           {churnItems.length === 0 ? <div className="chart-note-oneline">{`No run under 60 s in ${rangeOf(p) || "this window"}.`}</div> : (
-            <CxTable aria="Warehouses with runs under 60 seconds" phone={{ cols: [0, 1, 2], widths: "minmax(0, 1fr) 96px 64px" }} minWidth={420}
+            <CxTable aria="Warehouses with runs under 60 seconds" minWidth={420}
               cols={[{ label: "Warehouse · ended by", width: "minmax(170px, 1fr)" }, { label: "Short runs", width: "120px", num: true }, { label: "Minimum $", width: "84px", num: true }]}
               rows={churnItems.map((it) => {
                 const r = (rowsOf(churn) || []).find((x) => whKey(x) === it.key) || {};
@@ -822,7 +823,7 @@ function WhSizing(p: ApPageProps) {
           <WPanel p={p} src={cons} title="Warehouses that could share" subtitle="Same size, each lightly loaded at the same hours · saving = the second warehouse's bill while both run">
             {consFlagged.length === 0 ? <div className="chart-note-oneline">No same-size warehouses idle together in this window.</div> : (
               <ShowMore n={8} total={consFlagged.length} noun="pairs">{(k) => (
-                <CxTable aria="Warehouses that could share, by saving" phone={{ cols: [0, 2], widths: "minmax(0, 1fr) 70px" }} minWidth={420}
+                <CxTable aria="Warehouses that could share, by saving" minWidth={420}
                   cols={[{ label: "Warehouse · could share with", width: "minmax(190px, 1.4fr)" }, { label: "", width: "minmax(60px, 1fr)" }, { label: "Saving", width: "76px", num: true }]}
                   rows={consFlagged.slice(0, k).map(({ r, usd }) => ({
                     key: whKey(r), title: `${fmtInt(r.shared_hours)} h together${r.partners ? ` · with ${String(r.partners)}` : ""}`,
@@ -837,7 +838,7 @@ function WhSizing(p: ApPageProps) {
         <div className="cx-stack" id="ac-resize">
           <WPanel p={p} src={over} title="Resize candidates" subtitle={`One size down · by possible saving, ${coveredDays(p.filters.window)} days`}>
             {resize.length === 0 ? <div className="chart-note-oneline">{`No warehouse is too big for its queries in ${rangeOf(p) || "this window"}.`}</div> : (
-              <CxTable aria="Resize candidates" phone={{ cols: [0, 1, 2], widths: "minmax(0, 1fr) 110px 56px" }} minWidth={400}
+              <CxTable aria="Resize candidates" minWidth={400}
                 cols={[{ label: "Warehouse", width: "minmax(140px, 1.2fr)" }, { label: "Size now → next", width: "minmax(120px, 1fr)" }, { label: "Saving", width: "64px", num: true }, { label: "Small", width: "48px", num: true }]}
                 rows={resize.map(({ r, usd }) => ({
                   key: `${whKey(r)}|${usd}`,
@@ -850,7 +851,7 @@ function WhSizing(p: ApPageProps) {
           </WPanel>
           <WPanel p={p} src={sof} title="Snowpark-optimized: Snowpark work or plain SQL?" subtitle="Plain SQL pays the premium for nothing · possible saving, not waste">
             {soRows.length === 0 ? <div className="chart-note-oneline">No Snowpark-optimized warehouse ran queries in this window.</div> : (
-              <CxTable aria="Snowpark-optimized warehouses by fit" phone={{ cols: [0, 1, 3], widths: "minmax(0, 1fr) 96px 56px" }} minWidth={400}
+              <CxTable aria="Snowpark-optimized warehouses by fit" minWidth={400}
                 cols={[{ label: "Warehouse", width: "minmax(140px, 1.2fr)" }, { label: "Verdict", width: "minmax(110px, 1fr)" }, { label: "In procedures", width: "88px", num: true }, { label: "Saving", width: "64px", num: true }]}
                 rows={soRows.map((r) => {
                   const usd = numOrZero(r.est_saving_usd_list) * (1 - sDisc);
@@ -1060,7 +1061,7 @@ function ClusterRows({ rows, p, n = 10 }: { rows: Row[]; p: ApPageProps; n?: num
   const cap = (s: any) => { const t = String(s); return t.charAt(0) + t.slice(1).toLowerCase(); };
   return (
     <>
-      <CxTable aria="Clusters allowed vs used, by warehouse" phone={{ cols: [0, 3], widths: "minmax(0, 1fr) 56px" }} minWidth={560}
+      <CxTable aria="Clusters allowed vs used, by warehouse" minWidth={560}
         cols={[{ label: "Warehouse", width: "minmax(170px, 1.2fr)" }, { label: "Clusters", width: "70px" }, { label: "Setting", width: "minmax(220px, 1.3fr)" }, { label: "Queued", width: "60px", num: true }]}
         rows={shown.map((r) => {
           const allowed = Math.max(1, numOrZero(r.max_clusters));
@@ -1194,7 +1195,7 @@ function EfficiencyByWarehouse({ p, press, cache, prune }: { p: ApPageProps; pre
       subtitle="Warehouse queries only · spill as a share of run time · queued and start-up wait as a share of statement time · cache miss of repeat runs · click a header to sort">
       {rows && (list.length ? (
         <>
-          <CxTable aria="Efficiency by warehouse" phone={{ cols: [0, 1], widths: "minmax(0, 1fr) 72px" }} minWidth={860}
+          <CxTable aria="Efficiency by warehouse" minWidth={860}
             cols={[{ label: "Warehouse", width: "minmax(200px, 1.6fr)" }, ...EFF_COLS.map((c) => ({
               num: true, width: c.k === "cold" ? "96px" : "80px",
               label: <button type="button" title={c.title} aria-sort={sort === c.k ? "descending" : undefined} className={`cx-sort${sort === c.k ? " on" : ""}`} onClick={() => setSort(c.k)}>{c.label}{sort === c.k ? " ↓" : ""}</button>,
@@ -1571,7 +1572,7 @@ function QEfficiency(p: ApPageProps) {
             {!cacheWh.length ? <div className="chart-note-oneline">{`None in ${rangeOf(p) || "this window"}.`}</div> : cacheSame ? (
               <>
                 <div className="ac-one-sentence">{"On every warehouse shown, "}<b>{fmtShare(pctOf(cacheWh[0].part, cacheWh[0].whole))}</b>{" of repeat runs re-ran instead of being served from the result cache."}</div>
-                <CxTableD aria="Warehouses with cache misses" n={10} noun="warehouses"
+                <CxTable aria="Warehouses with cache misses" n={10} noun="warehouses"
                   cols={[{ label: "Warehouse" }, { label: "Repeat runs missed", num: true }, { label: "Status" }]}
                   rows={cacheWh.map((w) => ({ key: w.key, cells: [w.name, fmtInt(w.part), <span key="s" className={`cxd-sev ${dotOf(w.status)}`}><Dot status={flagDot(w.status) || ""} />{statusWord(w.status)}</span>] }))} />
               </>
@@ -1589,7 +1590,7 @@ function QEfficiency(p: ApPageProps) {
               // Shares sit together near 100% on most accounts: one sentence, then the warehouses with the most such runs.
               <>
                 <div className="chart-note-oneline">{`${fmtInt(compWh.filter((w) => pctOf(w.part, w.whole)! >= 50).length)} of ${fmtInt(compWh.length)} warehouses spend more time compiling than running in most runs · many small statements: batch them, or move them off the warehouse.`}</div>
-                <CxTableD aria="Compile-heavy runs, by warehouse" n={5} noun="warehouses"
+                <CxTable aria="Compile-heavy runs, by warehouse" n={5} noun="warehouses"
                   cols={[{ label: "Warehouse", width: "50%" }, { label: "Compile-heavy runs", num: true }, { label: "Share", num: true }]}
                   rows={[...compWh].sort((a, b) => b.part - a.part).map((w) => ({ key: w.key, status: flagDot(w.status) || "", cells: [w.name, fmtInt(w.part), fmtShare(pctOf(w.part, w.whole))] }))} />
               </>
@@ -1604,7 +1605,7 @@ function QEfficiency(p: ApPageProps) {
       </Row2>
       <Panel p={p} src={slow} title="Statement shapes that got slower" subtitle="Median run time, last week vs the days before · compile + execution, no queueing · $ is a change, not waste">
         {slowRows.length ? (
-          <CxTableD aria="Statement shapes that got slower" n={8} noun="shapes"
+          <CxTable aria="Statement shapes that got slower" n={8} noun="shapes"
             cols={[{ label: "Shape · warehouse" }, { label: "Before", num: true }, { label: "Last week", num: true }, { label: "Why" }, { label: "$ change", num: true }]}
             rows={slowRows.map((r) => {
               const usd = numOrZero(r.est_change_usd_list) * (1 - discOf(slow));
@@ -1759,7 +1760,7 @@ function QFailures(p: ApPageProps) {
       <div id="qf-where">
         <Panel p={p} src={whFail} title="Where failures land, by warehouse" subtitle={`${fmtInt(whAll)} failed or cancelled statements on warehouses; retried ones are under retries · failed-SQL $ is compute used, possible waste only on a flagged warehouse${whList.length > 6 ? ` · the top 6 of ${fmtInt(whList.length)} warehouses hold ${fmtShare(pctOf(whList.slice(0, 6).reduce((s, w) => s + w.n, 0), whAll))}` : ""}`}>
           {whRows && (whList.length ? (
-            <CxTableD aria="Failures by warehouse" n={8} noun="warehouses"
+            <CxTable aria="Failures by warehouse" n={8} noun="warehouses"
               cols={[{ label: "Warehouse · top error", width: "34%" }, { label: "Failed or cancelled", cls: "c-bar" }, { label: "", num: true }, { label: "% of warehouse's queries", num: true }, { label: "Top user" }, { label: "Failed SQL $", num: true }]}
               rows={whList.map((w) => ({
                 key: whKey(w.r), status: w.r.status,
@@ -1924,7 +1925,7 @@ function QWaiting(p: ApPageProps) {
               // every warehouse ranked by share, so a small one that queues badly is not cut by count
               const ranked = [...whs.entries()].filter(([, w]) => w.q > 0 && w.a >= QUEUE_MIN_QUERIES).map(([id, w]) => ({ id, name: whName(id), pct: pctOf(w.q, w.a) ?? 0, q: w.q, a: w.a })).sort((x, y) => y.pct - x.pct);
               return (
-                <CxTableD aria="Queued share by warehouse" n={10} noun="warehouses"
+                <CxTable aria="Queued share by warehouse" n={10} noun="warehouses"
                   cols={[{ label: "Warehouse", width: "40%" }, { label: "Queued", cls: "c-bar" }, { label: "", num: true }]}
                   rows={ranked.map((r) => ({ key: r.id, title: `${fmtInt(r.q)} of ${fmtInt(r.a)} queries queued`, cells: [r.name, <CxCellBar key="b" value={r.pct} max={ranked[0].pct} />, <b key="p">{fmtShare(r.pct)}</b>] }))} />
               );
@@ -2075,7 +2076,7 @@ function QTeam(p: ApPageProps) {
       </Tiles>
       <div id="qt-client">
         <Panel p={p} src={client} title="Compute by client tool" subtitle={`${fmtV(all)} across ${fmtInt(named.length)} client tools${unk ? " and compute with no session record" : ""} · share of queries with no tag · share that failed · click a row`}>
-          <CxTableD aria="Compute by client tool" n={10} noun="rows"
+          <CxTable aria="Compute by client tool" n={10} noun="rows"
             cols={[{ label: "Client" }, { label: "Queries", num: true }, { label: `${priced ? "Spend" : "Credits"} · share`, cls: "c-bar" }, { label: "", num: true }, { label: "No tag", num: true }, { label: "Failed", num: true }]}
             rows={clientRows.map((c) => {
               const failedQ = c.rows.reduce((s, r) => s + numOrZero(r.queries) * numOrZero(r.failed_pct) / 100, 0);
@@ -2093,7 +2094,7 @@ function QTeam(p: ApPageProps) {
       <div id="qt-source">
         <Panel p={p} src={prov} title="Queries by source" subtitle="Queries, with average and p95 run time from start to end, queueing included">
           {srcSorted.length ? (
-            <CxTableD aria="Queries by source"
+            <CxTable aria="Queries by source"
               cols={[{ label: "Source", width: "16%" }, { label: "Queries", cls: "c-bar" }, { label: "", num: true }, { label: "Avg", num: true }, { label: "p95", num: true }]}
               rows={srcSorted.map((s) => {
                 const p95 = p95Of(s.rows);
@@ -2109,7 +2110,7 @@ function QTeam(p: ApPageProps) {
       <Panel p={p} src={mix} title="What each warehouse is used for" subtitle="Share of each warehouse's statements, by kind · most statements first · dot = status">
         {mixRows && <div className="blk-legend ac-mix-legend">{MIX.map(([, w, color]) => <span key={w} className="blk-legend-item"><span className="blk-sw" style={{ background: color }} />{w}</span>)}</div>}
         {mixRows && (
-          <CxTableD aria="Statement kinds by warehouse" n={10} noun="rows"
+          <CxTable aria="Statement kinds by warehouse" n={10} noun="rows"
             cols={[{ label: "Warehouse", width: "30%" }, { label: "Statements", num: true }, { label: "Mix", cls: "c-bar" }, { label: "Mainly" }]}
             rows={[...mixRows].sort((a, b) => numOrZero(b.queries) - numOrZero(a.queries)).map((r) => ({
               key: whKey(r), status: r.status === "CRITICAL" || r.status === "WARN" ? r.status : "",
@@ -2198,7 +2199,7 @@ export function WarehouseHealth(p: ApPageProps) {
       subtitle="One row per warehouse: spend, possible waste (idle time, part of the spend), idle share of billed time, queued and spill share of statement time, failed share of queries · $ bars against the biggest in their column, the rest on 0 to 100% · click a header to sort, a row to open it">
       {busy && !list.length ? null : list.length ? (
         <>
-          <CxTable aria="Warehouse health" phone={{ cols: [0, 1], widths: "minmax(0, 1fr) 80px" }} minWidth={940}
+          <CxTable aria="Warehouse health" minWidth={940}
             cols={[{ label: "Warehouse", width: "minmax(200px, 1.6fr)" }, ...HEALTH_COLS.map((c) => ({
               num: true, width: c.k === "usd" || c.k === "waste" ? "minmax(120px, 1.2fr)" : "minmax(76px, .9fr)",
               label: <button type="button" title={c.title} aria-sort={sort === c.k ? "descending" : undefined} className={`cx-sort${sort === c.k ? " on" : ""}`} onClick={() => setSort(c.k)}>{c.label}{sort === c.k ? " ↓" : ""}</button>,

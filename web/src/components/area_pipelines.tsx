@@ -3,6 +3,7 @@
 // driver, each bar opening its task or check. One fetch per check feeds both the tiles and charts.
 // A check that did not run reads "-" and why; a figure still loading reads "…".
 import React from "react";
+import { CxTable } from "./cx";
 import "../styles/css/p_area_pipelines.css";
 import { fmtBytes, fmtCredits, fmtDayShort, fmtInt, fmtMoney, errorCode } from "../format";
 import { FLAGGED_STATUSES, aggTotal, numOrZero, taskName, useFindingAgg, useFindingData, useMultiFindingData } from "./hooks";
@@ -10,14 +11,14 @@ import type { DimMaps } from "./hooks";
 import { ChartCard, KindChip } from "./primitives";
 import { COST_MONEY_COL } from "./tab_registry";
 import { DrillTable } from "./drill_table";
-import { CellBar, CxTable, FqnText, SevWord, ShowRows } from "./cx_b";
+import { CellBar, FqnText, SevWord, ShowRows } from "./cx_b";
 import { DrawerBus } from "./drawer";
 import { notAssessedText } from "./scope";
 import { scrollToAnchor, windowShortLabel } from "./overview_tile";
 import { TaskFocus } from "./names";
 import { CauseSplitBar, IssueTile, StackedShareBar, StatusBars, fmtShare, pctOf } from "./blocks";
 import type { IssueTileProps, StatusBarItem } from "./blocks";
-import { CxBarRows, CxCellBar, CxChip, CxDotLegend, CxDumbbell, CxEyebrow, CxMissing, CxObjName, CxRanked, CxStat, CxStrip, CxSwatches, CxTable as CxTableE, CxTrackRows, rankTally, scheduleText } from "./cx_e";
+import { CxBarRows, CxCellBar, CxChip, CxDotLegend, CxDumbbell, CxEyebrow, CxMissing, CxObjName, CxRanked, CxStat, CxStrip, CxSwatches, CxTrackRows, rankTally, scheduleText } from "./cx_e";
 import type { CxBarRow, CxRankItem } from "./cx_e";
 import { TaskRunGrid, useTaskRunDays } from "./run_blocks";
 import { CsvButton } from "./csv";
@@ -688,7 +689,7 @@ export function PlTasksHygiene(p: ApPageProps) {
           const maxDays = Math.max(1, ...staleRows.map((r) => daysOf(r) ?? 0));
           const neverRan = staleRows.filter((r) => !r.last_run_time).length;
           return (
-            <CxTableE ariaLabel="Stopped tasks"
+            <CxTable ariaLabel="Stopped tasks"
               cols={[{ label: "Task" }, { label: "Owner" }, { label: "State" }, { label: "Last run" }, { label: "Why" }, { label: "Days suspended or idle", num: true }]}
               foot={neverRan === staleRows.length ? `Last run: none of these ${fmtInt(neverRan)} ran inside the lookback that TASK_HISTORY keeps.` : undefined}
               rows={staleRows.map((r) => {
@@ -847,7 +848,7 @@ export function PlTasksDynamic(p: ApPageProps) {
           const suspBy = new Map(susp.rows.filter(isFlagged).map((r) => [`${r.account_id}|${r.dt_full_name}`, r]));
           const rows = [...c.rows].sort((a, b) => numOrZero(b.failure_pct) + numOrZero(b.lag_breach_pct) - numOrZero(a.failure_pct) - numOrZero(a.lag_breach_pct));
           return (
-            <CxTableE ariaLabel="Refresh state by dynamic table" n={10}
+            <CxTable ariaLabel="Refresh state by dynamic table" n={10}
               cols={[{ label: "Dynamic table" }, { label: "Refreshes", num: true }, { label: "Failed", num: true }, { label: "Behind target", num: true }, { label: "Full refresh", num: true }, { label: "State" }]}
               rows={rows.map((r) => {
                 const s = suspBy.get(`${r.account_id}|${r.dt_full_name}`);
@@ -1022,7 +1023,7 @@ export function PlLoadingPipes(p: ApPageProps) {
             const rows = c.rows.filter(isFlagged).sort((x, y) => (num(y.days_since_load) ?? -1) - (num(x.days_since_load) ?? -1));
             if (!rows.length) return null;
             const word = (v: any) => { const t = String(v || "").toLowerCase().replace(/_/g, " "); return t ? t.charAt(0).toUpperCase() + t.slice(1) : "No load in the lookback"; };
-            return <CxTableE ariaLabel="Days since last load by pipe" cols={[{ label: "Pipe" }, { label: "Since last load", num: true }, { label: "Last load" }]}
+            return <CxTable ariaLabel="Days since last load by pipe" cols={[{ label: "Pipe" }, { label: "Since last load", num: true }, { label: "Last load" }]}
               rows={rows.map((r) => {
                 const days = num(r.days_since_load);
                 return { key: `${r.account_id}|${r.pipe_full_name}`, status: rowStatus(r),
@@ -1051,7 +1052,7 @@ export function PlLoadingPipes(p: ApPageProps) {
           const rows = c.rows.filter(isFlagged).sort((a, b) => rank(a) - rank(b) || numOrZero(b.failed_files) - numOrZero(a.failed_files));
           if (!rows.length) return null;
           return (
-            <CxTableE ariaLabel="Pipes that are broken or send no error alerts" n={8}
+            <CxTable ariaLabel="Pipes that are broken or send no error alerts" n={8}
               cols={[{ label: "Pipe" }, { label: "Failed files", num: true }, { label: "Why" }]}
               rows={rows.map((r) => ({
                 key: `${r.account_id}|${r.pipe_full_name}`, status: rowStatus(r),
@@ -1259,7 +1260,7 @@ export function PlLoadingCopy(p: ApPageProps) {
           if (!list.length) return <Note>No external or Iceberg tables in this export.</Note>;
           const reason = (v: any) => { const t = String(v || "flagged").split(";").map((x) => x.trim()).filter(Boolean).join("; "); return t.charAt(0).toUpperCase() + t.slice(1); };
           return (
-            <CxTableE ariaLabel="External and Iceberg tables, freshness" n={10}
+            <CxTable ariaLabel="External and Iceberg tables, freshness" n={10}
               foot={ext.note || ice.note ? (ext.note ? `External tables: ${ext.note.replace(/^– /, "")}` : `Iceberg tables: ${String(ice.note).replace(/^– /, "")}`) : undefined}
               cols={[{ label: "Table" }, { label: "Kind" }, { label: "Days since", num: true }, { label: "Reads", num: true }, { label: "Why" }]}
               rows={list.map((o) => ({
@@ -1377,7 +1378,7 @@ export function PlServerlessFeature(p: ApPageProps) {
         <div id="sv-feature">
           <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Spend by feature" subtitle={`${fmtV(now)} across ${fmtInt(live.length)} features · change vs previous ${fmtInt(coveredDays(p.filters.window))} days`}>
             {() => !featRows.length ? null : (
-              <CxTable aria="Serverless spend by feature" phone={{ cols: [0, 2, 3, 4], widths: "minmax(0, 1fr) 64px 44px 52px" }} minWidth={420}
+              <CxTable aria="Serverless spend by feature" minWidth={420}
                 cols={[{ label: "Feature", width: "minmax(130px, 1.2fr)" }, { label: "", width: "minmax(60px, 1fr)" }, { label: "Spend", width: "72px", num: true }, { label: "Share", width: "52px", num: true }, { label: "Vs prev.", width: "64px", num: true }]}
                 rows={featRows.map((f) => {
                   const pc = pcOf(f.now, f.prev);
@@ -1396,7 +1397,7 @@ export function PlServerlessFeature(p: ApPageProps) {
         <div id="sv-movers">
           <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Biggest movers" subtitle={`Top ${fmtInt(movers.length)} objects by change vs previous ${fmtInt(coveredDays(p.filters.window))} days${movers.length && movers.every((m) => m.d > 0) ? " · all rose" : ""}`}>
             {() => !movers.length ? null : (
-              <CxTable aria="Serverless spend change by object" phone={{ cols: [0, 2], widths: "minmax(0, 1fr) 64px" }} minWidth={400}
+              <CxTable aria="Serverless spend change by object" minWidth={400}
                 cols={[{ label: "Object", width: "minmax(200px, 2.2fr)" }, { label: "", width: "minmax(50px, 1fr)" }, { label: "Change", width: "72px", num: true }]}
                 rows={movers.map(({ r, d }) => ({
                   key: `${r.account_id}|${r.feature}|${r.object_id ?? r.object_name}`,
@@ -1412,7 +1413,7 @@ export function PlServerlessFeature(p: ApPageProps) {
       <PlCard c={c0} open={open("sf_cost_serverless_features")} title="Serverless objects, by spend" subtitle={`${fmtInt(objects.length)} objects · bars on one scale · open a row for its days and the fix`}>
         {() => (
           <ShowRows n={10} total={objRows.length} noun="more">{(k) => (
-            <CxTable aria="Serverless objects by spend" phone={{ cols: [1, 3], widths: "minmax(0, 1fr) 64px" }} minWidth={820}
+            <CxTable aria="Serverless objects by spend" minWidth={820}
               cols={[{ label: "Flag", width: "92px" }, { label: "Object", width: "minmax(240px, 2fr)" }, { label: "Feature", width: "minmax(130px, 1fr)" }, { label: "Spend", width: "76px", num: true }, { label: "Vs prev.", width: "68px", num: true }, { label: "Share of top object", width: "minmax(110px, 1fr)" }]}
               rows={objRows.slice(0, k).map((r) => {
                 const delta = val(r, nowCol) - val(r, prevCol);
@@ -1491,7 +1492,7 @@ export function PlServerlessClustering(p: ApPageProps) {
         <PlCard c={cv} open={open("sf_storage_clustering_value")} title="Clustering $ vs the reads that benefit"
           subtitle={`${fmtInt(cv.rows.length)} clustered tables, ${fmtInt(cvFlag.length)} flagged · what each pays to stay sorted, and what it gets back · open a table for its days`}>
           {(c) => (
-            <CxTable aria="Clustering cost vs reads, by table" phone={{ cols: [1, 3, 6], widths: "minmax(0, 1fr) 56px 64px" }} minWidth={860}
+            <CxTable aria="Clustering cost vs reads, by table" minWidth={860}
               cols={[{ label: "Status", width: "92px" }, { label: "Table", width: "minmax(240px, 2fr)" }, { label: "Rewritten", width: "84px", num: true }, { label: `$ · ${win}`, width: "72px", num: true },
                 { label: "", width: "minmax(80px, 1.2fr)" }, { label: "Reads", width: "60px", num: true }, { label: "$ per read", width: "80px", num: true }]}
               rows={[...c.rows].sort((a, b) => usd(c, b, "est_clustering_usd_list") - usd(c, a, "est_clustering_usd_list")).map((r) => {
@@ -1515,7 +1516,7 @@ export function PlServerlessClustering(p: ApPageProps) {
         <PlCard c={km} open={open("sf_storage_clustering_key_mismatch")} title="Clustering key vs the column queries filter on"
           subtitle={`Top filter column from the WHERE and JOIN clauses of each table's queries · ${fmtInt(kmOffN)} of ${fmtInt(km.rows.length)} tables mismatched`}>
           {(c) => (
-            <CxTable aria="Clustering key vs top filter column" phone={{ cols: [0, 3], widths: "minmax(0, 1fr) 84px" }} minWidth={760}
+            <CxTable aria="Clustering key vs top filter column" minWidth={760}
               cols={[{ label: "Table", width: "minmax(240px, 2fr)" }, { label: "Clustering key", width: "minmax(130px, 1fr)" }, { label: "Top filter", width: "minmax(120px, 1fr)" }, { label: "Key vs filter", width: "110px" }, { label: `$ · ${win}`, width: "76px", num: true }]}
               rows={[...c.rows].sort((a, b) => usd(c, b, "est_clustering_usd_list") - usd(c, a, "est_clustering_usd_list")).map((r) => {
                 const key = keyOf.get(`${r.account_id}|${r.table_id}`);
@@ -1593,7 +1594,7 @@ export function PlServerlessMvso(p: ApPageProps) {
           subtitle={`${mvSorted.length > 10 ? `Top 10 of ${fmtInt(mvSorted.length)}` : `All ${fmtInt(mvSorted.length)}`} materialized views by refresh $ · ${fmtInt(mvFlag.length)} flagged · open a row for its days and the fix`}>
           {(c) => !mvSorted.length ? null : (
             <ShowRows n={10} total={mvSorted.length}>{(k) => (
-              <CxTable aria="MV refresh cost vs reads" phone={{ cols: [1, 2, 5], widths: "minmax(0, 1fr) 52px 56px" }} minWidth={880}
+              <CxTable aria="MV refresh cost vs reads" minWidth={880}
                 cols={[{ label: "Status", width: "92px" }, { label: "Materialized view", width: "minmax(240px, 2fr)" }, { label: `$ · ${win}`, width: "72px", num: true }, { label: "", width: "minmax(80px, 1fr)" },
                   { label: "Reads", width: "60px", num: true }, { label: "$ per read", width: "80px", num: true }, { label: "Why", width: "minmax(170px, 1.2fr)" }]}
                 rows={mvSorted.slice(0, k).map((r) => {
@@ -1616,7 +1617,7 @@ export function PlServerlessMvso(p: ApPageProps) {
           subtitle={`${soSorted.length > 10 ? `Top 10 of ${fmtInt(soSorted.length)}` : `All ${fmtInt(soSorted.length)}`} search-optimized tables by maintenance $ · ${fmtInt(soFlag.length)} flagged · scans helped = scans search optimization actually sped up`}>
           {(c) => !soSorted.length ? null : (
             <ShowRows n={10} total={soSorted.length}>{(k) => (
-              <CxTable aria="Search optimization cost vs reads" phone={{ cols: [1, 2, 6], widths: "minmax(0, 1fr) 52px 84px" }} minWidth={880}
+              <CxTable aria="Search optimization cost vs reads" minWidth={880}
                 cols={[{ label: "Status", width: "92px" }, { label: "Table", width: "minmax(240px, 2fr)" }, { label: `$ · ${win}`, width: "72px", num: true }, { label: "", width: "minmax(80px, 1fr)" },
                   { label: "Reads", width: "60px", num: true }, { label: "$ per read", width: "80px", num: true }, { label: "Scans helped", width: "minmax(130px, 1fr)" }]}
                 rows={soSorted.slice(0, k).map((r) => {

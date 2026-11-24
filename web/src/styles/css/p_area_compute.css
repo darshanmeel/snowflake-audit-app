@@ -30,7 +30,7 @@
 .ac-multiple-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Efficiency: four meters that pick the measure below. */
-.ac-meter.selected { border-left-color: var(--accent); background: var(--panel-2); }
+.ac-meter.selected { border-left-color: var(--text); background: var(--panel-2); }
 .ac-meter .summary-tile-label { margin-bottom: 0; }
 
 /* Failures: one clicked day. */

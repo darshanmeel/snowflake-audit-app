@@ -976,6 +976,10 @@ def get_finding(
     dims: "app_core_data.DimFilter | None" = Depends(dim_scope),
     # One object's rows: "column:value", repeatable, any of them matching (the profile page).
     match: list[str] = Query(default=[]),
+    # Order by one of the check's columns and keep the rows holding `q`, over every row, not the page.
+    sort: str | None = Query(default=None),
+    desc: bool = Query(default=True),
+    q: str | None = Query(default=None, max_length=200),
 ) -> dict:
     settings = app_config.load_settings()
     requested_window = _resolve_window(window, settings)
@@ -991,6 +995,7 @@ def get_finding(
             query_id, requested_window, account_ids or None, env or None,
             limit=offset + limit, attributes=attributes, job_id=job_id, statuses=status or None,
             tag=tag_filter, owner=owner, dims=dims, match=pairs or None,
+            sort=sort, desc=desc, q=q,
         )
     except service.QueryNotFoundError:
         raise HTTPException(404, f"unknown query_id: {query_id!r}")
@@ -1292,6 +1297,9 @@ def get_finding_rows_csv(
     owner: str | None = Query(default=None),
     dims: "app_core_data.DimFilter | None" = Depends(dim_scope),
     match: list[str] = Query(default=[]),
+    sort: str | None = Query(default=None),
+    desc: bool = Query(default=True),
+    q: str | None = Query(default=None, max_length=200),
 ) -> Response:
     settings = app_config.load_settings()
     requested_window = _resolve_window(window, settings)
@@ -1303,6 +1311,7 @@ def get_finding_rows_csv(
             query_id, requested_window, account_ids or None, env or None, limit=CSV_MAX_ROWS,
             attributes=attributes, job_id=job_id, statuses=status or None, tag=tag_filter, owner=owner, dims=dims,
             match=[tuple(m.split(":", 1)) for m in match if ":" in m] or None,
+            sort=sort, desc=desc, q=q,
         )
     except service.QueryNotFoundError:
         raise HTTPException(404, f"unknown query_id: {query_id!r}")

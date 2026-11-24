@@ -4,6 +4,8 @@
 // to get access, never "nothing found". The "checks that ran" count here is the same one the top bar
 // and Overview show (meta.checks_ran, read through ranCountsOf in primitives.tsx).
 import { FixCopyButton } from "../components/fixcopy_button";
+import { CxBars, CxTable } from "../components/cx";
+import type { CxRow } from "../components/cx";
 import React from "react";
 import { SplitBar } from "../components/cx_a";
 import { Api } from "../api";
@@ -17,8 +19,7 @@ import { SummaryTileRow } from "../components/overview_tile";
 import "../styles/css/p_area_governance.css";
 import { notAssessedText } from "../components/scope";
 import { AREA_REGISTRY, homeForQuery } from "../components/tab_registry";
-import { CxBars, CxCellBar, CxTable, afHomeOf, fmtDur } from "../components/cx_d";
-import type { CxRow } from "../components/cx_d";
+import { CxCellBar, afHomeOf, fmtDur } from "../components/cx_d";
 import { navHref } from "../components/nav_hash";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 import { GuideHelp } from "../components/guide_links";

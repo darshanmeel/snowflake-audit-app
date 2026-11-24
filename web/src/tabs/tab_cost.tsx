@@ -8,6 +8,8 @@
 
 // ── small local presentational helpers: a per-sub-tab metric grid and a one-line caveat ──────────
 import React from "react";
+import { CxBars } from "../components/cx";
+import type { CxBarItem } from "../components/cx";
 import { acctId } from "../api";
 import { fmtCredits, fmtDayShort, fmtInt, fmtMoney, fmtMoneyShort } from "../format";
 import { acctPhrase, resolveName, useNames } from "../components/names";
@@ -16,8 +18,7 @@ import { COST_MONEY_COL } from "../components/tab_registry";
 import { Card, PatternCard, bandOf, noDataText } from "../components/primitives";
 import { AreaContent } from "../area_content";
 import { ChartNote, paletteColor } from "../components/charts";
-import { CxBars, SmallMultiples } from "../components/cx_a";
-import type { CxBarItem } from "../components/cx_a";
+import { SmallMultiples } from "../components/cx_a";
 import { DayKindTimeline, IssueTile, ReconciliationStrip, fmtShare, pctOf } from "../components/blocks";
 import type { ReconStep } from "../components/blocks";
 import { NameId } from "../components/blocks_2";

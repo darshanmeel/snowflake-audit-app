@@ -143,75 +143,7 @@ export function CxGridBars({ rows, cols, n = 8, max, aria, nameWidth = "minmax(1
   );
 }
 
-/** Label-above-bar rows: a full name and its figure on one line, the bar under it. For long names in a half-width card. */
-export function CxBars({ rows, n = 8, max, aria, legend = true, foot }: {
-  rows: CxBarRow[]; n?: number; max?: number; aria: string; legend?: boolean; foot?: React.ReactNode;
-}) {
-  const { shown, more } = useShowAll(rows.length, n);
-  if (!rows.length) return null;
-  const scale = max && max > 0 ? max : Math.max(...rows.map((r) => r.value), 0) || 1;
-  const hasStatus = rows.some((r) => r.status !== undefined);
-  return (
-    <div className="cx-bars" role="list" aria-label={aria}>
-      {rows.slice(0, shown).map((r) => {
-        const inner = (
-          <>
-            <span className="cx-bar-top">
-              <span className="cx-bar-name">{hasStatus && <CxDot status={r.status} />}<CxName name={r.name} /></span>
-              <span className="cx-bar-val">{r.cells.map((c, i) => <span key={i} className={i === 0 ? "cx-strong" : "cx-sub"}>{i > 0 ? " · " : ""}{c}</span>)}</span>
-            </span>
-            <span className="cx-track cx-track-thin">
-              <span className={`cx-fill${r.hatched ? " cx-hatch" : ""}`} style={{ width: `${Math.max(r.value > 0 ? 1 : 0, Math.min(100, (r.value / scale) * 100))}%`, background: r.hatched ? undefined : (r.color || "var(--c1)") }} />
-            </span>
-          </>
-        );
-        return r.onOpen
-          ? <button type="button" role="listitem" key={r.key} className="cx-bar cx-click" onClick={r.onOpen}>{inner}</button>
-          : <div role="listitem" key={r.key} className="cx-bar">{inner}</div>;
-      })}
-      {(more || foot || (legend && hasStatus)) && (
-        <div className="cx-foot">{legend && hasStatus && <CxLegend statuses={rows.map((r) => r.status)} />}{foot}{more}</div>
-      )}
-    </div>
-  );
-}
-
 // ═══════════════════════ one table style ═══════════════════════
-
-export interface CxCol { label: string; num?: boolean; width?: string }
-export interface CxRow { key: string; cells: React.ReactNode[]; status?: any; onOpen?: (() => void) | null }
-
-/** Header 11px uppercase · rows 12px padded with a full divider · text left, numbers right · status
- * as dot + word in its own first column · scrolls inside its own box on a phone. */
-export function CxTable({ cols, rows, n = 10, aria, empty, minWidth = 560, foot }: {
-  cols: CxCol[]; rows: CxRow[]; n?: number; aria: string; empty?: React.ReactNode; minWidth?: number; foot?: React.ReactNode;
-}) {
-  const { shown, more } = useShowAll(rows.length, n);
-  if (!rows.length) return <div className="cx-empty-line">{empty || "Nothing to list."}</div>;
-  const hasStatus = rows.some((r) => r.status !== undefined);
-  const all = hasStatus ? [{ label: "Status", width: "auto" } as CxCol, ...cols] : cols;
-  const style = {
-    ["--cx-cols" as any]: all.map((c, i) => c.width || (i === (hasStatus ? 1 : 0) ? "minmax(160px, 2fr)" : "minmax(72px, 1fr)")).join(" "),
-    ["--cx-minw" as any]: `${minWidth}px`,
-  } as React.CSSProperties;
-  const cellsOf = (r: CxRow) => (hasStatus ? [<CxStatus key="s" status={r.status} />, ...r.cells] : r.cells);
-  return (
-    <div className="cx-table-box">
-      <div className="cx-table" role="table" aria-label={aria} style={style}>
-        <div className="cx-tr cx-th" role="row">
-          {all.map((c, i) => <span key={i} role="columnheader" className={c.num ? "cx-num" : hasStatus && i === 0 ? "cx-th-status" : undefined}>{c.label}</span>)}
-        </div>
-        {rows.slice(0, shown).map((r) => {
-          const cells = cellsOf(r).map((c, i) => <span key={i} role="cell" className={all[i] && all[i].num ? "cx-num" : "cx-txt"}>{c}</span>);
-          return r.onOpen
-            ? <button type="button" role="row" key={r.key} className="cx-tr cx-click" onClick={r.onOpen}>{cells}</button>
-            : <div role="row" key={r.key} className="cx-tr">{cells}</div>;
-        })}
-      </div>
-      {(more || foot) && <div className="cx-foot">{foot}{more}</div>}
-    </div>
-  );
-}
 
 // ═══════════════════════ KPI strip and notes ═══════════════════════
 

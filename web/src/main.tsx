@@ -24,6 +24,9 @@ import "./styles/css/cx_c.css";
 import "./styles/css/cx_d.css";
 import "./styles/css/cx_e.css";
 import "./styles/css/p_profile.css";
+import "./styles/css/kit.css";
+import "./styles/css/frame.css";
+import "./styles/css/parts.css";
 import { App } from "./App";
 
 // Every bare "…" placeholder (a card, tile or list still loading) gets the .ld class, which CSS turns into a

@@ -62,6 +62,7 @@ if str(_ROOT) not in sys.path:
 from app.core import config as app_config  # noqa: E402
 from app.core import cost_center as app_cost_center  # noqa: E402  -- lazy-imports this module back
 from app.core import datasource  # noqa: E402
+from app.core import identity as app_identity
 from app.core import finding_columns as app_finding_columns  # noqa: E402
 from app.core import materiality as app_materiality  # noqa: E402
 from app.core import reasons as app_reasons  # noqa: E402
@@ -730,6 +731,40 @@ def _status_rank_sql(status_sql: str) -> str:
     )
 
 
+def _masked_columns(col_names: list[str]) -> set[str]:
+    """The columns shown masked now: a search or a sort must not read through the mask."""
+    if not app_identity.masking_enabled():
+        return set()
+    return {c for c in col_names if app_identity.is_person_column(c)
+            or (c.lower() == "grantee" and "grantee_type" in col_names)}
+
+
+def _find_clause(cols: list[tuple[str, str]], q: str | None) -> tuple[str, list]:
+    """(SQL, params) keeping the rows with `q` in any text column, or in the name of the row's warehouse.
+    Masked columns are left out."""
+    text = (q or "").strip()
+    if not text:
+        return "", []
+    like = "%" + re.sub(r"([!%_])", r"!\1", text) + "%"
+    col_names = [n for n, _ in cols]
+    hidden = _masked_columns(col_names)
+    parts = [f"\"{n}\" ILIKE ? ESCAPE '!'" for n, dtype in cols if dtype == "VARCHAR" and n not in hidden]
+    if "warehouse_id" in col_names:
+        parts.append("CAST(warehouse_id AS VARCHAR) IN (SELECT CAST(warehouse_id AS VARCHAR) FROM dims.dim_warehouse "
+                     "WHERE warehouse_name ILIKE ? ESCAPE '!')")
+    return (" AND (" + " OR ".join(parts) + ")", [like] * len(parts)) if parts else (" AND FALSE", [])
+
+
+def _sort_clause(query_id: str, cols: list[tuple[str, str]], sort: str | None, desc: bool) -> str:
+    """ORDER BY one of the check's own columns, blanks last, then the store's order; any other name keeps
+    the store's order."""
+    col_names = [n for n, _ in cols]
+    default = _order_by_clause(query_id, col_names)
+    if sort == "status" or sort not in col_names or sort in _masked_columns(col_names):
+        return default
+    return f' ORDER BY "{sort}" {"DESC" if desc else "ASC"} NULLS LAST,' + default.removeprefix(" ORDER BY")
+
+
 def _order_by_clause(query_id: str, col_names: list[str]) -> str:
     """The ORDER BY the store emits: worst status first whenever the table has a status band (on
     the EFFECTIVE, floored status, so a row a materiality floor suppresses also sorts as OK), then
@@ -757,6 +792,9 @@ def read_finding(
     owner: str | None = None,
     dims: "DimFilter | None" = None,
     match: "list[tuple[str, str]] | None" = None,
+    sort: str | None = None,
+    desc: bool = True,
+    q: str | None = None,
 ) -> FindingResult:
     """SELECT ... FROM findings."f_<query_id>" WHERE window_days = ? [AND account_id IN (...)]
     [AND account_id IN (SELECT ... WHERE env IN (...))]
@@ -794,6 +832,8 @@ def read_finding(
             query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims,
             match=match,
         )
+        find_sql, find_params = _find_clause(cols, q)
+        where_sql, params = where_sql + find_sql, [*params, *find_params]
 
         rows_total = con.execute(f"SELECT count(*) FROM {table} WHERE {where_sql}", params).fetchone()[0]
 
@@ -833,7 +873,7 @@ def read_finding(
         select_list = _select_list(cols, query_id)
         if tag_app.select_sql:
             select_list = f"{select_list}, {tag_app.select_sql}"
-        order_sql = _order_by_clause(query_id, col_names)
+        order_sql = _sort_clause(query_id, cols, sort, desc)
         sql = f"SELECT {select_list} FROM {table} WHERE {where_sql}{order_sql} LIMIT ?"
         df = con.execute(sql, [*tag_app.select_params, *params, eff_limit]).df()
     finally:

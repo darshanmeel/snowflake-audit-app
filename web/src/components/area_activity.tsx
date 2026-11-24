@@ -4,6 +4,7 @@
 // the storage of never-used schemas, which sf_use_database_activity carries.
 // Registered into AREA_CHART_PAGES by area_pages.tsx.
 import React from "react";
+import { CxTable } from "./cx";
 import { Api } from "../api";
 import { ApActivityAccessLog } from "./access_log_page";
 import { fmtDayShort, fmtDuration, fmtInt, fmtMoney } from "../format";
@@ -16,7 +17,7 @@ import { StackedShareBar, fmtShare, pctOf } from "./blocks";
 import type { ShareSegment } from "./blocks";
 import { CheckTile, Row2, Slot, fmtSize, isFlagged, useCheck, useLede } from "./area_ai_storage";
 import { SummaryTile, SummaryTileRow, windowSpan } from "./overview_tile";
-import { CxBarRows, CxChip, CxMiniCols, CxObjName, CxRanked, CxStat, CxStrip, CxTable, CxTwoBar } from "./cx_e";
+import { CxBarRows, CxChip, CxMiniCols, CxObjName, CxRanked, CxStat, CxStrip, CxTwoBar } from "./cx_e";
 import type { CxBarRow, CxRankItem } from "./cx_e";
 import type { Row } from "../types";
 import { ShapeLabel, shapeNameOf, useShapeCache, useShapeNames } from "./shapes";

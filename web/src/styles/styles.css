@@ -1,29 +1,25 @@
-/* web/src/styles.css -- Crosshire web front end, design C: warm paper neutrals, a dark left rail,
-   one blue for links and focus. One theme, light and dark; every component reads these tokens. */
+/* web/src/styles.css -- the pages drawn before the kit (kit.css): their token names and shared rules. */
 
-:root {                      /* LIGHT */
-  color-scheme: light;
-  --bg: #f3efe6; --surface: #ffffff; --surface-2: #faf8f3; --surface-3: #efebe2;
-  --border-subtle: #ece8df; --border: #e5dfd1; --border-strong: #b9b3a5;
-  --text: #1c1b18; --text-2: #4a463e; --text-3: #5f5b52; --text-faint: #6b665b;
-  --accent: var(--text); --accent-contrast: var(--surface); --focus: #2356a0;
-  --link: #2356a0; --link-tint: #e3ecf8;
-  --shadow-card: 0 1px 2px rgba(28, 27, 24, .04), 0 8px 24px rgba(28, 27, 24, .05);
+:root {
+  /* The pages drawn before the kit read these names; every colour is a kit token (kit.css), so light and
+     dark live there only. */
+  --surface: var(--sheet); --surface-2: var(--sheet-2); --surface-3: var(--hover);
+  --border-subtle: var(--line); --border: var(--line); --border-strong: var(--line-2);
+  --text: var(--ink); --text-2: var(--ink-2); --text-3: var(--ink-2); --text-faint: var(--ink-2);
+  --link: var(--accent); --link-tint: var(--accent-soft);
+  --shadow-card: none;
   /* status: mark = dot/icon/rule, ink = text, tint = pill/banner fill */
-  --st-crit: #a8261d; --st-crit-ink: #7e1c15; --st-crit-tint: #f8e1de;
-  --st-warn: #c2610c; --st-warn-ink: #8a4308; --st-warn-tint: #fbebd9;
-  --st-ok: #2f6b4b;   --st-ok-ink: #22513a;   --st-ok-tint: #e1efe6;
-  --st-na: #7a6fb0;   --st-na-ink: #4f4583;   --st-na-tint: #ece9f6;   /* Not assessed */
-  --st-ref: #6b665b;  --st-ref-ink: #4a463e;  --st-ref-tint: #efebe2;   /* Reference lists */
+  --st-crit: var(--crit); --st-crit-ink: var(--crit); --st-crit-tint: var(--crit-soft);
+  --st-warn: var(--warn-mark); --st-warn-ink: var(--warn); --st-warn-tint: var(--warn-soft);
+  --st-ok: var(--ok); --st-ok-ink: var(--ok); --st-ok-tint: var(--ok-soft);
+  --st-na: var(--na); --st-na-ink: var(--na); --st-na-tint: var(--sheet-2);   /* Not assessed */
+  --st-ref: var(--ink-2); --st-ref-ink: var(--ink-2); --st-ref-tint: var(--sheet-2);   /* Reference lists */
   /* charts */
-  --c1: #2356a0; --c2: #d9822b; --c3: #3e8e88; --c4: #7a6fb0; --c5: #9a7b4f;   /* blue, orange, teal, purple, bronze */
-  --c-other: #b9b3a5; --c-untagged-bg: #efebe2; --c-untagged-line: #9c9483;
-  --seq-0: #efebe2; --seq-1: #b7cbe8; --seq-2: #7fa2d4; --seq-3: #2356a0; --seq-4: #1a4480; --seq-5: #102c55;
-  --heat-1: #cfe9bf; --heat-2: #e8d77a; --heat-3: #eea155; --heat-4: #d8583a; --heat-5: #9e1c1c;   /* cost heat: light green (low) to dark red (high) */
-  --div-down: #3e8e88; --div-up: #d9822b; --div-mid: #efebe2; --grid: #ece8df; --axis: #d5cfc1;
-  /* the left rail stays dark in both modes */
-  --rail: #1e1d1b; --rail-2: #2b2a27; --rail-active: #34322e; --rail-border: #3a3833;
-  --rail-text: #ece8df; --rail-muted: #a29d92; --rail-strong: #ffffff; --rail-crit: #a29d92;
+  --c1: var(--d1); --c2: var(--start); --c3: var(--full); --c4: var(--lock); --c5: var(--compile);
+  --c-other: var(--d2); --c-untagged-bg: var(--d3); --c-untagged-line: var(--line-2);
+  --seq-0: var(--sheet-2); --seq-1: var(--h1); --seq-2: var(--h2); --seq-3: var(--h3); --seq-4: var(--h4); --seq-5: var(--h5);
+  --heat-1: var(--h1); --heat-2: var(--h2); --heat-3: var(--h3); --heat-4: var(--h4); --heat-5: var(--h5);
+  --div-down: var(--full); --div-up: var(--start); --div-mid: var(--d3); --grid: var(--line); --axis: var(--line-2);
 
   /* type scale; size / line-height */
   --fs-xs: 11.5px;  --lh-xs: 15px;   /* captions, chart ticks, chips, ids, footnotes -- the floor */
@@ -35,34 +31,13 @@
   --fs-3xl: 30px; --lh-3xl: 36px;  /* area page title, Guide H1 */
   --fs-kpi: 28px; --lh-kpi: 32px;  /* KPI value (unit at 14, --text-3) */
 
-  --radius-sm: 6px;   /* chips */
-  --radius-md: 10px;  /* cards */
-  --radius-lg: 12px;  /* panels */
+  --radius-sm: 3px;   /* chips */
+  --radius-md: 4px;  /* cards */
+  --radius-lg: 4px;  /* panels */
 
-  --f-serif: "Newsreader", "Source Serif 4", Georgia, serif;
-  --f-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
-  --f-mono: "Geist Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-:root[data-theme="dark"] {   /* DARK */
-  color-scheme: dark;
-  --bg: #0d1015; --surface: #151a21; --surface-2: #1b212a; --surface-3: #222935;
-  --border-subtle: #1f252f; --border: #262d38; --border-strong: #3a4453;
-  --text: #e7eaee; --text-2: #c3cad4; --text-3: #9ba5b3; --text-faint: #7d8796;
-  --accent: var(--text); --accent-contrast: var(--bg); --focus: #5aa9ff;
-  --link: #5aa9ff; --link-tint: rgba(90, 169, 255, .14);
-  --shadow-card: none;
-  --st-crit: #f26b67; --st-crit-ink: #f7a09d; --st-crit-tint: rgba(242, 107, 103, .14);
-  --st-warn: #f3a04b; --st-warn-ink: #f7c189; --st-warn-tint: rgba(243, 160, 75, .14);
-  --st-ok: #43b883;   --st-ok-ink: #86d7b1;   --st-ok-tint: rgba(67, 184, 131, .14);
-  --st-na: #a28bfa;   --st-na-ink: #c3b0ff;   --st-na-tint: rgba(162, 139, 250, .14);
-  --st-ref: #7d8796;  --st-ref-ink: #c3cad4;  --st-ref-tint: #1b212a;
-  --c1: #5aa9ff; --c2: #f3a04b; --c3: #3cc6c0; --c4: #a28bfa; --c5: #c9a36b;
-  --c-other: #4a5361; --c-untagged-bg: #1b212a; --c-untagged-line: #7d8796;
-  --seq-0: #1b212a; --seq-1: #1e3f66; --seq-2: #2f6cb0; --seq-3: #5aa9ff; --seq-4: #8ec5ff; --seq-5: #c4e0ff;
-  --heat-1: #2e5a3a; --heat-2: #7d7a2c; --heat-3: #b8702a; --heat-4: #d24a2e; --heat-5: #ef3b2c;   /* muted green recedes, red stands out */
-  --div-down: #3cc6c0; --div-up: #f3a04b; --div-mid: #222935; --grid: #262d38; --axis: #323a47;
-  --rail: #0a0c10; --rail-2: #151a21; --rail-active: #1b212a; --rail-border: #1b212a;
-  --rail-text: #b7bfca; --rail-muted: #7c8696; --rail-strong: #ffffff; --rail-crit: #7c8696;
+  --f-serif: var(--fd);
+  --f-sans: var(--fb);
+  --f-mono: var(--fm);
 }
 /* Older names some components still use. (A star right before a slash anywhere in this comment
    would close it early and silently drop the rule below.) */
@@ -71,27 +46,6 @@
   --coral: var(--st-crit); --sage: var(--st-ok); --lavender: var(--st-na); --amber: var(--st-warn);
   --coral-tint: var(--st-crit-tint); --sage-tint: var(--st-ok-tint); --lavender-tint: var(--st-na-tint); --amber-tint: var(--st-warn-tint);
 }
-@media print {
-  /* Reports get printed and pasted into decks -- print is always light. */
-  :root[data-theme="dark"] {
-    color-scheme: light;
-    --bg: #f3efe6; --surface: #ffffff; --surface-2: #faf8f3; --surface-3: #efebe2;
-    --border-subtle: #ece8df; --border: #e5dfd1; --border-strong: #b9b3a5;
-    --text: #1c1b18; --text-2: #4a463e; --text-3: #5f5b52; --text-faint: #6b665b;
-    --accent: var(--text); --accent-contrast: var(--surface); --focus: #2356a0; --link: #2356a0;
-    --shadow-card: none;
-    --st-crit: #a8261d; --st-crit-ink: #7e1c15; --st-crit-tint: #f8e1de;
-    --st-warn: #c2610c; --st-warn-ink: #8a4308; --st-warn-tint: #fbebd9;
-    --st-ok: #2f6b4b;   --st-ok-ink: #22513a;   --st-ok-tint: #e1efe6;
-    --st-na: #7a6fb0;   --st-na-ink: #4f4583;   --st-na-tint: #ece9f6;
-    --st-ref: #6b665b;  --st-ref-ink: #4a463e;  --st-ref-tint: #efebe2;
-    --c1: #2356a0; --c2: #d9822b; --c3: #3e8e88; --c4: #7a6fb0; --c5: #9a7b4f;
-    --c-other: #b9b3a5; --c-untagged-bg: #efebe2; --c-untagged-line: #9c9483;
-    --seq-0: #efebe2; --seq-1: #b7cbe8; --seq-2: #7fa2d4; --seq-3: #2356a0; --seq-4: #1a4480; --seq-5: #102c55;
-    --div-down: #3e8e88; --div-up: #d9822b; --div-mid: #efebe2; --grid: #ece8df; --axis: #d5cfc1;
-  }
-}
-
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -137,7 +91,7 @@ button { font-family: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 9px; flex: none; }
 .brand-mark {
-  width: 20px; height: 20px; border-radius: 5px; background: var(--accent);
+  width: 20px; height: 20px; border-radius: 5px; background: var(--text);
   display: flex; align-items: center; justify-content: center; flex: none;
 }
 .brand-title {
@@ -158,25 +112,6 @@ button { font-family: inherit; }
   .topbar { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
 }
 
-/* ─────────── Left sidebar: every area (tab_registry.tsx AREA_REGISTRY) plus Guide,
-   the active one expanded to show its own sub-tabs. Hidden below ~900px -- see the .side-nav-only
-   media query right below (it must come after this base rule: same selector specificity, so
-   whichever is later in the file wins) and SideNavDrawer's own .mobile-nav* rules further down. */
-.side-nav {
-  width: 196px; flex: none; position: sticky; top: 76px;
-  max-height: calc(100vh - 96px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 1px; padding-bottom: 24px;
-}
-@media (max-width: 900px) {
-  .side-nav { display: none; }
-}
-.side-nav-link {
-  display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
-  font: inherit; font-size: 13px; color: var(--text-2); padding: 7px 10px; border-radius: 6px;
-}
-.side-nav-link:hover { background: var(--surface-2); color: var(--text); }
-.side-nav-link.active { background: var(--surface-2); color: var(--text); font-weight: 600; }
-.side-nav-sub.active { color: var(--text); font-weight: 600; background: var(--surface-2); }
 
 /* ─────────── Filter pickers (window/cost centre/tag/owner/account) ─── */
 .filter-group { display: flex; align-items: center; gap: 8px; }
@@ -195,7 +130,7 @@ button { font-family: inherit; }
   border-right: 1px solid var(--border);
 }
 .seg button:last-child { border-right: none; }
-.seg button.active { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.seg button.active { background: var(--text); color: var(--surface); font-weight: 600; }
 .seg button:hover:not(.active):not(:disabled) { background: var(--panel-2); color: var(--text); }
 .seg button:disabled { color: var(--text-faint); cursor: not-allowed; opacity: 0.6; }
 /* The "10 of 30 days" line WindowCoverageNote (primitives.tsx) puts under a partial window's page
@@ -293,8 +228,8 @@ table.findings tbody tr.summary-row { cursor: pointer; background: rgba(255,255,
 table.findings tbody tr.summary-row:hover { background: var(--panel-2); }
 table.findings td { padding: 7px 12px; vertical-align: middle; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 table.findings tbody tr:last-child td { border-bottom: none; }
-.td-title .stars { color: var(--accent); margin-right: 4px; }
-.chevron.open { transform: rotate(90deg); color: var(--accent); }
+.td-title .stars { color: var(--text); margin-right: 4px; }
+.chevron.open { transform: rotate(90deg); color: var(--text); }
 
 .ck-money.crit { color: var(--st-crit-ink); }
 .ck-link { background: none; border: none; padding: 0; color: var(--link); font: inherit; font-size: 12px; cursor: pointer; text-decoration: none; }
@@ -426,7 +361,7 @@ table.data td.status-OK { color: var(--st-ok-ink); font-weight: 600; }
 table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
 .data-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
 .load-more {
-  font-size: 11.5px; color: var(--accent); background: none; border: 1px solid var(--border);
+  font-size: 11.5px; color: var(--text); background: none; border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 5px 12px; cursor: pointer;
 }
 .load-more:hover { border-color: var(--focus); }
@@ -514,34 +449,12 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
 .page-footer a { color: var(--text-faint); text-decoration: underline; }
 .page-footer a:hover { color: var(--link); }
 
-/* ─────────── Sidebar drawer (App.tsx SideNavDrawer, below the ~900px breakpoint): the same
-   area/sub-tab tree as .side-nav, plus the window control. ─────────── */
-.mobile-nav-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 60; }
-.mobile-nav {
-  position: fixed; top: 0; left: 0; bottom: 0; z-index: 61; width: 84vw; max-width: 320px;
-  background: var(--surface); box-shadow: 0 0 30px rgba(0,0,0,.3); padding: 16px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 4px;
-}
-.mobile-nav-close { align-self: flex-end; background: none; border: none; color: var(--text-3); font-size: 17px; cursor: pointer; }
-.mobile-nav .window-seg { margin-bottom: 10px; }
-/* Below ~900px these are the only place tag/account/attribute filters render at all --
-   .topbar-controls (their usual home) is hidden at this width. */
-.mobile-nav-filters { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 12px; }
-/* The theme menu -- also only reachable here below ~900px, same reason as the filters above. */
-.mobile-nav-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-.mobile-nav a, .mobile-nav button.mobile-nav-link {
-  display: block; text-align: left; background: none; border: none; text-decoration: none;
-  color: var(--text-2); font: inherit; font-size: 14.5px; padding: 9px 6px; cursor: pointer; border-radius: 6px;
-}
-.mobile-nav button.mobile-nav-link.active, .mobile-nav a.active { color: var(--text); font-weight: 600; background: var(--surface-2); }
-.mobile-nav button.mobile-nav-sub { font-size: 13px; padding-left: 20px; color: var(--text-3); }
-
 .subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
 .subtabs button {
   background: var(--panel); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer;
   padding: 5px 12px; font-size: 11.5px; border-radius: 999px;
 }
-.subtabs button.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.subtabs button.active { border-color: var(--text); color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); }
 .subtabs button:hover:not(.active) { color: var(--text); }
 
 .section-title {
@@ -712,7 +625,7 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
    (overview_tile.tsx). Reuses the existing .badge/.tip components verbatim. */
 .summary-tile-library .badge { margin-right: 0; }
 .summary-tile-link { font-size: 11.5px; color: var(--text-faint); margin-top: 7px; }
-.summary-tile.clickable:hover .summary-tile-link { color: var(--accent); }
+.summary-tile.clickable:hover .summary-tile-link { color: var(--text); }
 .summary-tile.sev-critical { border-left-color: var(--st-crit); }
 .summary-tile.sev-critical .summary-tile-value { color: var(--st-crit-ink); }
 .summary-tile.sev-warn { border-left-color: var(--st-warn); }
@@ -753,7 +666,7 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
 .findings-search-input:focus { outline: none; border-color: var(--focus); }
 .findings-search-input::placeholder { color: var(--text-faint); }
 .csv-download-btn {
-  font-size: 11.5px; color: var(--accent); background: none; border: 1px solid var(--border);
+  font-size: 11.5px; color: var(--text); background: none; border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 5px 12px; cursor: pointer; white-space: nowrap;
   font-family: inherit;
 }
@@ -833,7 +746,7 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
 .print-only { display: none; }
 
 @media print {
-  .no-print, .topbar, .side-nav, .page-footer, .footer-note, .scope-banner { display: none !important; }
+  .no-print, .topbar, .page-footer, .footer-note, .scope-banner { display: none !important; }
   .print-only { display: block; }
   body { background: #fff; color: #111; }
   .print-summary { font-size: 11.5px; line-height: 1.5; color: #111; }
@@ -916,7 +829,7 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
 .summary-tile-delta.down .summary-tile-delta-arrow { color: var(--div-down); }
 .summary-tile-spark { display: block; margin: 6px 0 2px; }
 .summary-tile-footnote { font-size: 11.5px; color: var(--text-3); margin-top: 6px; line-height: 1.4; }
-.summary-tile-open { font-size: 11.5px; color: var(--accent); }
+.summary-tile-open { font-size: 11.5px; color: var(--text); }
 .summary-tile.clickable:hover .summary-tile-open { text-decoration: underline; }
 
 /* ─────────── ChartCard (section 6): its own class, distinct from the existing .chart-card the
@@ -938,7 +851,7 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
   border-radius: 4px; padding: 4px 10px; cursor: pointer; white-space: nowrap; font-family: inherit;
 }
 .chart-card-v2-toggle:hover, .chart-card-v2-open:hover { border-color: var(--focus); color: var(--text); }
-.chart-card-v2-open { color: var(--accent); border-color: transparent; padding-left: 2px; padding-right: 2px; }
+.chart-card-v2-open { color: var(--text); border-color: transparent; padding-left: 2px; padding-right: 2px; }
 .chart-card-v2-open:hover { border-color: transparent; text-decoration: underline; }
 .chart-card-v2-takeaway { font-size: 12.5px; color: var(--text-2); margin-top: 10px; line-height: 1.5; }
 

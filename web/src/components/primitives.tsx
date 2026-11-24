@@ -7,21 +7,22 @@
 // a free-text chip like a domain/tier label) draws no icon and renders exactly as before -- it was
 // never a status colour to begin with.
 import React from "react";
+import { createPortal } from "react-dom";
 import { AreaContent } from "../area_content";
 import { Api } from "../api";
 import { estLabel, fmtDayShort, fmtInt } from "../format";
 import { coveredDays } from "../range_store";
 import { IgnoredFilterTracker, useIgnoredFilterSummary } from "./hooks";
-import { AREA_REGISTRY, EST_SPEND_CAVEAT, countsForIds, visibleSubtabs } from "./tab_registry";
+import { AREA_REGISTRY, EST_SPEND_CAVEAT, visibleSubtabs } from "./tab_registry";
 import { getCheckLabel } from "./labels";
 import { TabScopeNote } from "./scope";
 import { ChecksList, CoverageStrip } from "./checks_list";
-import { CheckDrawer, DrawerBus, useDrawer } from "./drawer";
 import "./wh_idle_detail"; // registers the Idle drawer block
 import { windowRangeLabel } from "./overview_tile";
 import { navHref } from "./nav_hash";
 import { GuideConceptLinks, TAB_CONCEPTS, tabGuideHref } from "./guide_links";
-import { LENS_LABEL, navSubtabKeys, pageLabel } from "./lens_nav";
+import { BandSlot } from "./frame_band";
+import { ROLE_LABEL } from "./frame_nav";
 import { RunInSnowflakeButton } from "./run_in_snowflake";
 import type { Dims, Filters, Finding, GoTo, GoToFn, Meta, Row } from "../types";
 
@@ -358,17 +359,29 @@ export function printWholePage() {
 
 // The page head's eyebrow: "CTO · Cost · last 30 days · <dates>", or the snapshot label instead.
 export function pageEyebrow(role: string | null | undefined, section: string, meta: Meta | null | undefined, windowDays: number, snapshot?: string | null) {
-  const lens = role ? LENS_LABEL[role] || null : null;
+  const lens = role ? ROLE_LABEL[role] || null : null;
   const when = snapshot || [`last ${coveredDays(windowDays)} days`, windowRangeLabel(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days)].filter(Boolean).join(" · ");
   return [lens, section, when].filter(Boolean).join(" · ");
 }
 
-// PageIntro: overline (small caps scope/date label), title, one verdict sentence with real numbers,
-// the method line under it, and an optional right-aligned action (e.g. Export).
-export function PageIntro({ overline, title, scope, verdict, action, guideTab }: {
+// PageIntro: the page's headline, in the frame's band: the verdict sentence when the page has one, else its
+// title; the method line under it. Outside the frame (the first-run Guide) it draws in place.
+export function PageIntro({ overline, title, scope, verdict, action, guideTab, snapshot }: {
   overline?: React.ReactNode; title?: React.ReactNode; scope?: React.ReactNode; verdict?: React.ReactNode; action?: React.ReactNode;
   guideTab?: string | null;
+  /** Said under the headline when the page is a snapshot, so the period in the top bar is not read into it. */
+  snapshot?: string | null;
 }) {
+  const slot = React.useContext(BandSlot);
+  const method = (scope || guideTab) ? <>{scope}{scope && guideTab && TAB_CONCEPTS[guideTab] ? " · " : null}<GuideConceptLinks tab={guideTab} /></> : null;
+  if (slot) {
+    return createPortal(
+      <>
+        <h1 className={verdict ? "k-lede" : "k-m"}>{verdict || title}</h1>
+        {(snapshot || method) && <p className="k-sub">{snapshot}{snapshot && method ? " · " : null}{method}</p>}
+        {action}
+      </>, slot);
+  }
   return (
     <div className="page-intro">
       {overline && <div className="page-intro-overline">{overline}</div>}
@@ -376,83 +389,10 @@ export function PageIntro({ overline, title, scope, verdict, action, guideTab }:
         <div>
           <h1 className="page-intro-title">{title}</h1>
           {verdict && <div className="page-intro-verdict">{verdict}</div>}
-          {(scope || guideTab) && <div className="page-intro-scope">{scope}{scope && guideTab && TAB_CONCEPTS[guideTab] ? " · " : null}<GuideConceptLinks tab={guideTab} /></div>}
+          {method && <div className="page-intro-scope">{method}</div>}
         </div>
         {action && <div className="page-intro-action">{action}</div>}
       </div>
-    </div>
-  );
-}
-
-// SubTabs: pill sub-tab bar with a count badge per tab -- red = criticals, amber = warns only,
-// grey "no data" text when every owned check on that sub-tab has nothing to report. `tabs` is
-// [{key, label, critical, warn, noData}] -- countsForIds (tab_registry.tsx) builds this shape so
-// this bar and a caller's own badges can never disagree (section 4.1).
-/** One sub-tab in the SubTabs bar, with its badge counts. */
-export interface SubTabRow {
-  key: string;
-  label: React.ReactNode;
-  critical: number;
-  warn: number;
-  noData?: boolean;
-  notRun?: boolean;
-}
-
-/** Critical and warning counts side by side, each with its colour dot; a zero part is left out. */
-export function SevCounts({ critical, warn }: { critical: number; warn: number }) {
-  return (
-    <span className="sev-counts">
-      {critical > 0 && <span className="sev-n crit"><span className="sev-n-dot" aria-hidden="true" />{fmtInt(critical)}</span>}
-      {warn > 0 && <span className="sev-n warn"><span className="sev-n-dot" aria-hidden="true" />{fmtInt(warn)}</span>}
-    </span>
-  );
-}
-export function sevCountsTitle(critical: number, warn: number, where: string) {
-  return [critical ? `${fmtInt(critical)} critical` : null, warn ? `${fmtInt(warn)} warning` : null].filter(Boolean).join(", ") + ` check${critical + warn === 1 ? "" : "s"} ${where}`;
-}
-
-// Critical and warning counts; the unit is in the title. A tab where no check ran reads "–".
-export function subtabBadge(t: SubTabRow): { text: React.ReactNode; cls: string; title: string } | null {
-  return t.critical > 0 || t.warn > 0
-    ? { text: <SevCounts critical={t.critical} warn={t.warn} />, cls: t.critical > 0 ? "critical" : "warn", title: sevCountsTitle(t.critical, t.warn, "on this tab") }
-    : t.noData && t.notRun ? { text: "–", cls: "", title: "No check on this tab ran" } : null;
-}
-
-// One row per visible sub-tab with its counts; the left nav and the page's sub-tab bar both read it.
-// A sub-tab that owns no checks (ids: []) -- Coverage & Gaps' three, or a page's "method" tab --
-// is content, not a checks table, so it never reads "no data".
-export function subtabRowsFor(areaKey: string, findings: Finding[] | null | undefined): (SubTabRow & { label: string })[] {
-  return visibleSubtabs(areaKey, findings).map((s) => {
-    const counts = countsForIds(findings, s.ids, s.refIds);
-    // A reference list with rows is content too: the page is not empty.
-    const refHasRows = (s.refIds || []).some((id) => (findings || []).some((f) => f.query_id === id && (f.row_count ?? 0) > 0));
-    // Coverage pages read the export's own record, not their checks, so they are never empty.
-    const badgeable = s.ids && s.ids.length > 0 && areaKey !== "coverage";
-    return { key: s.key, label: s.label, ...counts, noData: badgeable ? counts.noData && !refHasRows : false };
-  });
-}
-
-// inNav: the left nav lists these sub-tabs, so the bar shows only where the nav is hidden (phone,
-// print).
-export function SubTabs({ tabs, active, onChange, inNav }: { tabs?: SubTabRow[] | null; active?: string | null; onChange: (key: string) => void; inNav?: boolean }) {
-  return (
-    <div className={`area-subtabs${inNav ? " in-nav" : ""}`} role="tablist">
-      {(tabs || []).map((t) => {
-        const badge = subtabBadge(t);
-        return (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active === t.key}
-            className={`area-subtab ${active === t.key ? "active" : ""}`}
-            onClick={() => onChange(t.key)}
-          >
-            {t.label}
-            {badge && <span className={`area-subtab-badge ${badge.cls}`} title={badge.title} aria-label={badge.title}>{badge.text}</span>}
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -643,9 +583,9 @@ export interface AreaPageProps {
   meta?: Meta | null;
   allFindingsIndex?: Record<string, Finding> | null;
   onExternalJump?: any;
-  initialFocusId?: string | null;
   initialSubtab?: string | null;
-  onSubtabChange?: ((key: string) => void) | null;
+  /** The topic the menu shows this page under: its headline when the page has no verdict. */
+  topicLabel?: string | null;
   setManyAccounts?: any;
   goTo?: GoToFn | null;
   summaryOnly?: boolean;
@@ -670,7 +610,7 @@ export const AREA_BASIS: Record<string, string> = {
 
 export function AreaPage({
   areaKey, findings, filters, dims, maxCat, meta, allFindingsIndex, onExternalJump,
-  initialFocusId, initialSubtab, onSubtabChange, setManyAccounts, goTo,
+  initialSubtab, topicLabel, setManyAccounts, goTo,
   // CTO role (roles/App.tsx): an area opens its summary only -- no sub-tab bar, no checks table.
   // `role`/`roleAreas` (contract H) ride into every registered Content's own props unchanged;
   // `canDrill` is false exactly when summaryOnly is (CTO's own view, the only one that sets it).
@@ -686,18 +626,8 @@ export function AreaPage({
     );
   }
   const subtabs = visibleSubtabs(areaKey, findings);
-  const validInitial = initialSubtab && subtabs.some((s) => s.key === initialSubtab) ? initialSubtab : null;
-  const [subtab, setSubtabState] = React.useState(validInitial || (subtabs[0] ? subtabs[0].key : null));
-  React.useEffect(() => { if (validInitial && validInitial !== subtab) setSubtabState(validInitial); }, [validInitial]);
-
-  const onSelect = (key: string) => {
-    setSubtabState(key);
-    if (onSubtabChange) onSubtabChange(key);
-  };
-
-  // summaryOnly always reads the area's first sub-tab, whatever `subtab` state or a stale hash
-  // says -- there is no SubTabs bar to change it away from that in this mode anyway.
-  const active = summaryOnly ? (subtabs[0] || null) : (subtabs.find((s) => s.key === subtab) || subtabs[0] || null);
+  // The frame's sub-tabs pick the sub-tab; summaryOnly always reads the area's first one.
+  const active = (!summaryOnly && subtabs.find((s) => s.key === initialSubtab)) || subtabs[0] || null;
 
   // A registered Content computes its OWN real verdict sentence from data this frame never sees
   // (a roll-up page like Overview/Waste has ids:[] everywhere, so genericVerdict(ownedFindings)
@@ -726,25 +656,6 @@ export function AreaPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scopedFindings, ownedIds.join(",")]
   );
-
-  // The drawer: a check's "Open" (focusQueryId) opens it; leaving the sub-tab closes it.
-  const drawer = useDrawer();
-  const activeKey = active ? active.key : null;
-  const mounted = React.useRef(false);
-  React.useEffect(() => {
-    if (!mounted.current) { mounted.current = true; return; }
-    if (!initialFocusId) DrawerBus.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaKey, activeKey]);
-  React.useEffect(() => { if (initialFocusId && !summaryOnly) DrawerBus.open({ id: initialFocusId }); }, [initialFocusId, summaryOnly]);
-  const closeDrawer = React.useCallback(() => {
-    DrawerBus.close();
-    // Clear the focus too, so the same tile opens the drawer again.
-    if (initialFocusId && goTo) goTo({ tab: areaKey, subtab: activeKey, focusQueryId: null });
-  }, [initialFocusId, goTo, areaKey, activeKey]);
-  const drawerFinding = !summaryOnly && drawer && allFindingsIndex ? allFindingsIndex[drawer.id] || null : null;
-
-  const subtabRows = subtabRowsFor(areaKey, findings);
 
   // Every check on the tab found nothing (or could not run) and no reference list has rows: one line
   // instead of empty tiles and charts; the checks list below still names each check and why.
@@ -784,7 +695,7 @@ export function AreaPage({
   };
 
   const scopeText = area.scope;
-  const title = pageLabel(areaKey, role);
+  const title = topicLabel || area.label;
   // A sub-tab whose checks all read the account as it is says so, not "last N days".
   const snapshot = scopedFindings.length > 0 && scopedFindings.every((f: any) => f && f.windowed === false)
     ? `snapshot at export${meta && meta.as_of_date ? `, ${fmtDayShort(meta.as_of_date)}` : ""} — the ${filters.window}-day window does not apply` : null;
@@ -794,6 +705,7 @@ export function AreaPage({
       <PageIntro
         overline={pageEyebrow(role, title, meta, filters.window, snapshot)}
         title={title}
+        snapshot={snapshot}
         // The money basis takes the scope line's place, so a page says which money it shows once.
         scope={AREA_BASIS[areaKey] || scopeText}
         guideTab={areaKey}
@@ -803,12 +715,6 @@ export function AreaPage({
         // shows "Nothing is placed on this screen yet." above content that is very much there.
         verdict={contentVerdict != null ? contentVerdict : (Content ? null : genericVerdict(ownedFindings))}
       />
-      {!summaryOnly && subtabs.length > 1 && (
-        <SubTabs
-          tabs={subtabRows} active={active ? active.key : null} onChange={onSelect}
-          inNav={navSubtabKeys(role || "", areaKey, active ? active.key : null, subtabs.map((s) => s.key)).length > 0}
-        />
-      )}
       {!summaryOnly && allIds.length > 0 && (
         <div className="ris-bar"><RunInSnowflakeButton ids={allIds} pageDays={filters.window} title={active && subtabs.length > 1 ? `${title} › ${active.label}` : title} /></div>
       )}
@@ -825,18 +731,12 @@ export function AreaPage({
           {!summaryOnly && areaKey !== "overview" && (allIds.length > 0 ? (
             <React.Fragment>
               <ChecksList key={`${areaKey}:${active ? active.key : ""}`} findings={scopedFindings} refIds={refIds}
-                filters={filters} meta={meta} goTo={goTo} openId={drawer ? drawer.id : null} />
+                filters={filters} meta={meta} goTo={goTo} />
             </React.Fragment>
           ) : (!Content && (
             <div className="card"><span className="muted">Nothing is placed on this screen yet.</span></div>
           )))}
         </div>
-        {drawerFinding && drawer && (
-          <ErrorBoundary>
-            <CheckDrawer target={drawer} finding={drawerFinding} filters={filters} goTo={goTo} onClose={closeDrawer}
-              areaLabel={area.label} findingsIndex={allFindingsIndex} meta={meta} />
-          </ErrorBoundary>
-        )}
       </div>
       <PageFooter meta={meta} tab={areaKey} />
     </div>
