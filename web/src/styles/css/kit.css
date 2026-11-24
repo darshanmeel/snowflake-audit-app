@@ -1,4 +1,4 @@
-/* web/src/styles/css/kit.css -- the design system: tokens on :root, light only, then components. Every class starts with k-, and element rules apply inside
+/* web/src/styles/css/kit.css -- the design system: tokens on :root (cream) and :root[data-theme="coffee"], then components. Every class starts with k-, and element rules apply inside
    .k only, so nothing here reaches a page drawn before the kit. */
 :root{
  color-scheme:light;
@@ -11,6 +11,21 @@
  --h1:#EAD9BC;--h2:#D8BC8C;--h3:#B58F56;--h4:#86632F;--h5:#54391A;--h-ink:#FFFFFF;
  --crit:#9E1B1B;--crit-soft:#F6E0DC;--warn:#A63C00;--warn-soft:#FBDCC6;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#5F4B39;
  --sel:#D4A84B;--gone:#6B5A48;--warn-mark:#D65A00;
+}
+@media screen{
+:root[data-theme="coffee"]{
+ color-scheme:dark;
+ --bg:#2E1F15;--sheet:#3A291D;--sheet-2:#443124;--hover:#4A3627;
+ --line:#5C4533;--line-2:#A58A6A;--ink:#F3E6C8;--ink-2:#D3BFA3;
+ --band:#20140C;--band-2:#3A281B;--band-ink:#FFF9EC;--band-word:#D9C6A8;--band-line:#6E543E;--band-mark:#E0B65A;--band-crit:#FFB0A6;--band-warn:#FFC27A;
+ --accent:#E0B65A;--accent-ink:#20140C;--accent-soft:#54401F;--focus:#E0B65A;
+ --d1:#D4A84B;--d2:#A67F45;--d3:#6E5638;
+ --lock:#D58BD2;--full:#3DB99C;--start:#D99A55;--compile:#6FB2E0;
+ --h1:#4F3D28;--h2:#735731;--h3:#9A773F;--h4:#C79F52;--h5:#EFD79E;--h-ink:#20140C;
+ --crit:#FF9A92;--crit-soft:#5A2620;--warn:#FFB070;--warn-soft:#573010;--ok:#86D1A0;--ok-soft:#1F3D28;--na:#D3BFA3;
+ --sel:#E0B65A;--gone:#BBA384;--warn-mark:#F08A2C;
+}
+:root[data-theme="coffee"] .k h2,:root[data-theme="coffee"] .k h3,:root[data-theme="coffee"] .k-tabbar button[aria-selected="true"],:root[data-theme="coffee"] .k-logo{color:var(--accent)}
 }
 :root{
  --fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;

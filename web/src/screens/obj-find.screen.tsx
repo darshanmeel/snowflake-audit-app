@@ -116,7 +116,7 @@ function Owner(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "How it is counted", HOW), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "Use by kind", HOW), checksPart(TOPIC, IDS)],
   replaces: { "activity.lastactive": "quiet", "activity.objects": "kinds" },
   keeps: ["profile"],
 };

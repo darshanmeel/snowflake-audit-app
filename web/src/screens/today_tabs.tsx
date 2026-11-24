@@ -31,7 +31,7 @@ export function Broken(p: ScreenProps) {
   const lost = t.stream.filter((x) => x.lost);
   const rows = [
     ...lost.map((x) => ({ key: x.key, state: "Lost", crit: true, name: x.name, what: `stream, ${x.detail}`, last: x.when ? `lost ${fmtDayShort(x.when)}` : null, check: x.check, col: x.col, val: x.val })),
-    ...t.taskList.map((x) => ({ key: x.key, state: x.crit ? "Fails now" : "Fails in part", crit: x.crit, name: x.name, what: `task, ${x.detail}`, last: x.row.last_success_time ? String(x.row.last_success_time).slice(0, 16).replace("T", " ") : null, check: x.check, col: x.col, val: x.val })),
+    ...t.taskList.map((x) => ({ key: x.key, state: /^.*stopped, last ran/.test(x.detail) ? "Stopped" : x.crit ? "Fails now" : "Fails in part", crit: x.crit, name: x.name, what: `task, ${x.detail}`, last: x.row.last_success_time ? String(x.row.last_success_time).slice(0, 16).replace("T", " ") : null, check: x.check, col: x.col, val: x.val })),
     ...t.pipeList.map((x) => ({ key: x.key, state: x.crit ? "Drops files" : "Drops some files", crit: x.crit, name: x.name, what: `${x.kind === "pipe" ? "pipe" : "bulk load into a table"}, ${x.detail}`, last: null as string | null, check: x.check, col: x.col, val: x.val })),
   ];
   const n = rows.length, cc = t.counts, now = cc.tasks + cc.pipes + cc.loads, part = cc.tasksPart + cc.pipesPart + cc.loadsPart;

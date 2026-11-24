@@ -55,11 +55,11 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   reads: ["sf_use_table_activity", "sf_use_table_daily", "sf_acc_sensitive_reach", "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_lin_copied_links", "sf_use_last_active"],
   headline: (c) => {
     const reach = r0(c, "sf_acc_sensitive_reach"), open = (c.src.sf_gov_sensitive_columns_unprotected.rows || []).filter((r) => !isOn(r.is_masked)), read = new Set((c.src.sf_gov_sensitive_data_access.rows || []).filter((r) => !!r.unmasked_columns).map((r) => r.user_name)).size, a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active");
-    const name = shortName(c.id), can = reach ? num(reach.people_readers) ?? num(reach.readers) : null;
-    if (open.length && can) return say(`${word} `, B(name), ": ", B(n1(can, "person", "people")), ` can read ${open.length === 1 ? `column ${open[0].column_name}` : `${fmtInt(open.length)} sensitive columns`} unmasked`, read ? [{ t: ", " }, B(fmtInt(read)), { t: " did" }] : [], ".");
-    if (a) { const rd = num(a.read_queries) ?? 0, wr = num(a.write_queries) ?? 0; return rd || wr ? say(`${word} `, B(name), " was read ", B(fmtInt(rd)), " times and written ", B(fmtInt(wr)), " times.") : say(`${word} `, B(name), ": ", B("no use"), " in this period", a.last_read_at ? `; last read ${fmtDayShort(String(a.last_read_at).slice(0, 10))}` : "", "."); }
-    if (l && l.last_active_at) return say(`${word} `, B(name), " was last used ", B(fmtDayShort(String(l.last_active_at).slice(0, 10))), ".");
-    return say(`${word} `, B(name), `: ${n1(c.named.length, "check")} name it.`);
+    const name = shortName(c.id), kind = l && l.object_kind ? String(l.object_kind).charAt(0) + String(l.object_kind).slice(1).toLowerCase() : word, can = reach ? num(reach.people_readers) ?? num(reach.readers) : null;
+    if (open.length && can) return say(`${kind} `, B(name), ": ", B(n1(can, "person", "people")), ` can read ${open.length === 1 ? `column ${open[0].column_name}` : `${fmtInt(open.length)} sensitive columns`} unmasked`, read ? [{ t: ", " }, B(fmtInt(read)), { t: " did" }] : [], ".");
+    if (a) { const rd = num(a.read_queries) ?? 0, wr = num(a.write_queries) ?? 0; return rd || wr ? say(`${kind} `, B(name), " was read ", B(fmtInt(rd)), " times and written ", B(fmtInt(wr)), " times.") : say(`${kind} `, B(name), ": ", B("no use"), " in this period", a.last_read_at ? `; last read ${fmtDayShort(String(a.last_read_at).slice(0, 10))}` : "", "."); }
+    if (l && l.last_active_at) return say(`${kind} `, B(name), " was last used ", B(fmtDayShort(String(l.last_active_at).slice(0, 10))), ".");
+    return say(`${kind} `, B(name), `: ${n1(c.named.length, "check")} ${c.named.length === 1 ? "names" : "name"} it.`);
   },
   facts: (c) => {
     const a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active"), reach = r0(c, "sf_acc_sensitive_reach"), owner = (a && a.table_owner) || (l && l.object_owner);

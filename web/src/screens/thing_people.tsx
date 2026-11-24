@@ -89,7 +89,7 @@ export const role: Thing = {
   reads: ["sf_gov_role_hygiene", "sf_acc_grant_links", "sf_gov_unused_object_grants", "sf_use_table_readers", "access_broad_grants"],
   headline: (c) => {
     const h = r0(c, "sf_gov_role_hygiene"), used = new Set((c.src.sf_use_table_readers.rows || []).map((r) => r.user_name)).size, br = r0(c, "access_broad_grants"), users = h ? num(h.effective_users) : br ? num(br.users_holding_broad) : null;
-    if (users != null) return say("Role ", B(c.id), ": ", B(n1(users, "user")), " hold it", ...(c.src.sf_use_table_readers.rows ? [", ", B(fmtInt(used)), " used it on the busiest tables"] : []), ".");
+    if (users != null) return say("Role ", B(c.id), ": ", B(n1(users, "user")), users === 1 ? " holds it" : " hold it", ...(c.src.sf_use_table_readers.rows ? [", ", B(fmtInt(used)), " used it on the busiest tables"] : []), ".");
     return say("Role ", B(c.id), used ? [{ t: ": used by " }, B(n1(used, "user"))] : `: ${n1(c.named.length, "check")} name it`, ".");
   },
   facts: (c) => {

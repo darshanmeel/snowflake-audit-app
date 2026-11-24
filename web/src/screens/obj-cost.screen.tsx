@@ -64,6 +64,6 @@ function Chain(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Chains", View: Chain }, tab("tables", "By table", TABLES), tab("full", "By database", FULL), tab("share", "Share per schema", SHARE), tab("sto", "Storage of tables", STO), tab("how", "Run time", HOW), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Chains", View: Chain }, tab("tables", "By table", TABLES), tab("full", "By database, tables only", FULL), tab("share", "Share per schema", SHARE), tab("sto", "Storage of tables", STO), tab("how", "Run time", HOW), checksPart(TOPIC, IDS)],
   replaces: { "cost.objects": "main" },
 };

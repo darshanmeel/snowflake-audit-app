@@ -114,14 +114,17 @@ export interface BrokenItem {
 }
 const ago = (t: unknown) => (t ? String(t).slice(0, 16).replace("T", " ") : null);
 
+/** A failing task that has not run for a week, beside the newest run of any: it is stopped. */
+export function isStopped(r: Row, newest: number): boolean { const t = Date.parse(String(r.last_run_time || "")); return Number.isFinite(t) && newest - t > 7 * 864e5; }
 export function taskItems(rows: Row[] | null): BrokenItem[] {
+  const newest = Math.max(0, ...(rows || []).map((r) => Date.parse(String(r.last_run_time || ""))).filter(Number.isFinite));
   return (rows || []).filter(isFlagged).map((r) => {
     const failed = num(r.failed_runs), runs = num(r.runs), row = num(r.consecutive_failures), worked = r.last_state === "SUCCEEDED" && !row, code = r.last_error_code ? String(r.last_error_code) : null;
     return {
       key: `task|${r.task_full_name}`, // A task whose last run worked fails in part; it is not broken now.
       sort: (r.status === "CRITICAL" && !worked ? 1e6 : 0) + (row ?? 0) * 1000 + (num(r.failure_rate_pct) ?? 0), crit: r.status === "CRITICAL" && !worked, kind: "task" as const,
       name: String(r.task_name || r.task_full_name), id: r.task_full_name ? String(r.task_full_name) : null, failed, runs, partial: 0,
-      detail: [failed != null && runs != null ? `${failed} of ${runs} runs failed` : null, row ? `${row} in a row` : worked ? "the last run worked" : null, code ? `error ${code}` : null, r.last_success_time ? `last good ${ago(r.last_success_time)}` : "no good run in the window"].filter(Boolean).join(", "),
+      detail: [failed != null && runs != null ? `${failed} of ${runs} runs failed` : null, isStopped(r, newest) ? `stopped, last ran ${ago(r.last_run_time)}` : null, row ? `${row} in a row` : worked ? "the last run worked" : null, code ? `error ${code}` : null, r.last_success_time ? `last good ${ago(r.last_success_time)}` : "no good run in the window"].filter(Boolean).join(", "),
       row: r, check: "sf_task_failures", col: "task_full_name", val: String(r.task_full_name),
     };
   }).sort((a, b) => b.sort - a.sort || a.name.localeCompare(b.name));

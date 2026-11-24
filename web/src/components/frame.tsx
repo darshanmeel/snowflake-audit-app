@@ -30,6 +30,16 @@ function BusyBar() {
   return <div className="busy" role="status" aria-live="polite"><span className="busy-bar" /><span className="busy-text">Loading…</span></div>;
 }
 
+// ─────────── Colours: cream, or coffee and gold; cream until the reader picks.
+const storedColours = () => { try { return localStorage.getItem("colours") === "coffee" ? "coffee" : "cream"; } catch (e) { return "cream"; } };
+const paint = (c: string) => { if (c === "coffee") document.documentElement.setAttribute("data-theme", "coffee"); else document.documentElement.removeAttribute("data-theme"); };
+if (typeof document !== "undefined") paint(storedColours());
+export function ColourPicker() {
+  const [c, setC] = React.useState(storedColours);
+  const pick = (v: string) => { try { localStorage.setItem("colours", v); } catch (e) { /* this session's state still drives it */ } paint(v); setC(v); };
+  return <span className="k-seg" role="group" aria-label="Colours">{[["cream", "Cream"], ["coffee", "Coffee"]].map(([k, l]) => <button key={k} type="button" aria-pressed={c === k} onClick={() => pick(k)}>{l}</button>)}</span>;
+}
+
 // ─────────── Period: one button per GET /api/meta `windows` entry. A window this database never exported is
 // disabled with the reason; a partly exported one says "partial", so "30 d" never reads as a full 30 days.
 export function PeriodControl({ windows, value, onChange }: { windows: WindowOpt[]; value: number; onChange: (days: number) => void }) {
@@ -220,6 +230,7 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
           <PeriodControl windows={windows} value={windowDays} onChange={onSetWindow} />
           {filters}
           <RolePicker role={role} onChange={onRoleChange} />
+          <ColourPicker />
         </div>
       </div>
       <div className={menu ? "k-shell k-withside" : "k-shell"}>

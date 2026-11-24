@@ -55,6 +55,6 @@ function Main(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "explorer", label: "Look at one object", View: LineageLook }, tab("breaks", "What breaks", BREAKS), tab("sens", "Sensitive copies", SENS), tab("links", "All links", LINKS), tab("how", "Views", VIEWS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "explorer", label: "Look at one object", View: LineageLook }, tab("breaks", "What breaks", BREAKS), tab("sens", "Who can read sensitive tables", SENS), tab("links", "All links", LINKS), tab("how", "Views", VIEWS), checksPart(TOPIC, IDS)],
   replaces: { "lineage.summary": "main", "lineage.explorer": "explorer", "lineage.dependencies": "breaks" },
 };
