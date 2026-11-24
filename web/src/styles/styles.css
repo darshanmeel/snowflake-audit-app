@@ -268,7 +268,7 @@ table.findings tbody tr:last-child td { border-bottom: none; }
   color: var(--text-dim); font-size: var(--fs-xs); padding: 4px 10px; cursor: pointer; white-space: nowrap;
   flex: none; align-self: flex-start;
 }
-.copy-link-btn:hover { color: var(--text); border-color: var(--amber, #d99c5b); }
+.copy-link-btn:hover { color: var(--text); border-color: var(--sel); }
 
 .d-grid {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 28px; margin: 12px 0 16px;
@@ -753,7 +753,7 @@ table.data td.status-NOT_ASSESSED { color: var(--st-na-ink); font-weight: 600; }
   .ps-title { font-family: var(--f-serif); font-size: 19px; margin-bottom: 4px; }
   .ps-scope { font-size: 10.5px; color: #444; margin-bottom: 12px; }
   .ps-verdict.tone-critical { color: #a3242a; }
-  .ps-verdict.tone-warn { color: #8a5a00; }
+  .ps-verdict.tone-warn { color: #9a4400; }
   .ps-verdict.tone-ok { color: #1f6f4a; }
   .ps-list { margin: 4px 0 0; padding-left: 18px; }
   .ps-list li { margin-bottom: 3px; }
