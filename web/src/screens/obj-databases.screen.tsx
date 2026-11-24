@@ -40,6 +40,12 @@ function useDbs(p: ScreenProps) {
   const total = totalOf(c, (r) => usd(r, "est_total_usd_list"), (r) => r.row_kind === "database" && r.database_name != null);
   return { list, total, c, u, g, o, loading: [c, u, g, o, l].some((s) => s.loading) };
 }
+/** The four parts together, so they add up; the daily average of the bill when a database has no live table. */
+function sizeOf(parts: Row | undefined, avgTb: number | null): string {
+  const v = parts ? SIZE_PARTS.map((x) => partGb(parts, x)).filter((x): x is number => x != null) : [];
+  const g = v.length ? v.reduce((a, x) => a + x, 0) : avgTb == null ? null : avgTb * 1024;
+  return g == null ? "–" : g >= 1024 ? tb(g / 1024) : gb(g);
+}
 function Table({ p, list, n }: { p: ScreenProps; list: Db[]; n: number }) {
   const sizes = useGroupSizes(true, p.filters, p.findingsById), max = Math.max(1, ...list.map((d) => d.all ?? 0)), i = (v: number | null) => (v == null ? "–" : fmtInt(v));
   return (
@@ -47,7 +53,7 @@ function Table({ p, list, n }: { p: ScreenProps; list: Db[]; n: number }) {
       <CxTable ariaLabel="Databases" noun="databases" n={n} minWidth={1500} cols={[{ label: "Database", width: "minmax(180px, 1.2fr)" }, { label: "Cost in this period", width: "minmax(260px, 2.2fr)" }, { label: "Size", num: true }, ...SIZE_PARTS.map((x) => ({ label: <span title={x.help}>{x.label}</span>, num: true })), { label: "Growth", num: true }, { label: "Reads", num: true }, { label: "Writes", num: true }, { label: "Readers", num: true }, { label: "Sensitive, no mask", num: true }, { label: "Failed files", num: true }]}
         rows={list.map((d) => ({ key: d.name, onOpen: () => DrawerBus.open({ id: COST, col: "database_name", val: d.name } as any), cells: [<ObjectLink key="n" kind="database" id={d.name} name={d.name} goTo={p.goTo} />,
           <span key="b" className="k-tk-segbar"><Split title={d.name} max={max} parts={[{ v: d.q ?? 0, color: "var(--d1)", name: `queries ${cash(d.q ?? 0)}` }, { v: d.s ?? 0, color: "var(--accent)", name: `serverless ${cash(d.s ?? 0)}` }, { v: d.st ?? 0, color: "var(--d2)", name: `storage ${cash(d.st ?? 0)}` }]} /><b className="k-num">{d.all == null ? "–" : cash(d.all)}</b></span>,
-          d.size == null ? "–" : d.size >= 1 ? tb(d.size) : gb(d.size * 1024), ...SIZE_PARTS.map((x) => { const v = partGb(sizes.get(sizeKey(d.name)), x); return v == null ? "–" : v ? gb(v) : "0"; }), d.grow == null ? "–" : `${d.grow >= 0 ? "+" : "−"}${pct(Math.abs(d.grow))}`, i(d.reads), i(d.writes), i(d.readers), i(d.open), i(d.failed)] }))} foot="– is not recorded for that database. Queries are counted where they ran. The four parts are the live tables of today, so they can add up to less than the size." /></>
+          sizeOf(sizes.get(sizeKey(d.name)), d.size), ...SIZE_PARTS.map((x) => { const v = partGb(sizes.get(sizeKey(d.name)), x); return v == null ? "–" : v ? gb(v) : "0"; }), d.grow == null ? "–" : `${d.grow >= 0 ? "+" : "−"}${pct(Math.abs(d.grow))}`, i(d.reads), i(d.writes), i(d.readers), i(d.open), i(d.failed)] }))} foot="Cost: queries that ran in the database. Cost of tables is another measure, under Objects, Cost." /></>
   );
 }
 function Main(p: ScreenProps) {

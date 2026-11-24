@@ -192,7 +192,7 @@ export function shapeName(hash: string | null | undefined, info: ShapeInfo | nul
   const runs = Number((info && info.runs) ?? r.runs ?? 0);
   const d = Math.max(1, Number(days || (info && info.window_days) || 30));
   const often = runs >= d * 1.5 ? `${fmtInt(Math.round(runs / d))} runs a day` : runs > 0 ? `${fmtInt(runs)} run${runs === 1 ? "" : "s"} in ${fmtInt(d)} days` : "";
-  const name = [type, user ? `by ${user}` : "by unknown user", wh ? `on ${wh}` : "on no warehouse"].join(" ") + (often ? `, ${often}` : "");
+  const name = [type, user ? `by ${user}` : "", wh ? `on ${wh}` : "", user || wh ? "" : `#${String(h).slice(0, 8)}`].filter(Boolean).join(" ") + (often ? `, ${often}` : "");
   return { name, sub: `${h8} · no tag, task or table in this export`, source: "description", kind: "shape", id: h };
 }
 

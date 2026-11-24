@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fixesOf } from "../components/profile";
 import { reach } from "../screens/lin_look";
 import { appsOf, withOthers } from "../screens/obj-find.screen";
+import { idleWhy } from "../screens/compute-warehouses.screen";
 import { growthTitle, monthChange } from "../screens/obj-storage.screen";
 import { partGb, SIZE_PARTS, sumGroups } from "../screens/table_size";
 import { fmtBytes } from "../format";
@@ -76,4 +77,15 @@ it("no raw time, list or minus zero reaches the reader", () => {
   expect(readable("2026-09-20T23:54:07.543541")).toMatch(/Sep 20.* 23:54/);
   expect(readable('["DB.S.T", "DB.S.U"]')).toBe("DB.S.T, DB.S.U");
   expect([cash(-0.001), cash(0)]).toEqual(["$0", "$0"]);
+});
+
+it("an idle warehouse's fix fits its own settings", () => {
+  const w = (o: any) => idleWhy({ suspend: 60, known: true, stops: 5, pollEvery: null, pollHours: null, idlePct: 50, ...o })[1];
+  expect(w({ suspend: null, stops: 90 })).toBe("Find what stops it, then set 1 min");
+  expect(w({ suspend: null, stops: 0 })).toBe("Set auto-suspend to 1 min");
+  expect(w({ suspend: 600 })).toBe("Let it stop after 1 min");
+  expect(w({ pollEvery: 240, pollHours: 300 })).toBe("Run that query less often");
+  expect(w({ idlePct: 100 })).toBe("Ask its owner, then switch it off");
+  expect(w({})).toBe("Group the work into fewer runs");
+  expect(w({ known: false, suspend: null })).toBe("Group the work into fewer runs");
 });

@@ -9,7 +9,7 @@ import { numOrZero } from "../components/hooks";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, useAgg, useChange, useLimits, useSrc, windowDayList } from "./totals";
-import { B, GoPart, MainTab, Section, SubTab, cash, changeParts, checksPart, gb, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd } from "./topic_kit";
+import { B, GoPart, MainTab, Section, SubTab, cash, changeParts, checksPart, gb, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd, secs } from "./topic_kit";
 import type { Block } from "./topic_kit";
 import { VERDICTS, warehousesOf } from "./wh_data";
 import type { Wh } from "./wh_data";
@@ -60,7 +60,7 @@ const STARTS: Block[] = [
   { id: "sf_wh_last_activity", noun: ["warehouse", "warehouses"], sort: "days_since_activity", cols: [W, { k: "size", label: "Size" }, { k: "state", label: "State" }, { k: "last_query_time", label: "Last query", kind: "day" }, { k: "days_since_activity", label: "Days since" }, { k: "activity_band", label: "Use" }, { k: "credits_last_30d", label: "Credits, 30 days" }, { k: "finding", label: "To know" }] },
 ];
 const SIZE: Block[] = [
-  { id: "sf_wh_multicluster_scaling", noun: ["warehouse", "warehouses"], sort: "queued_hours", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "scaling_policy", label: "Policy" }, { k: "min_clusters", label: "Clusters, least" }, { k: "max_clusters", label: "Most" }, { k: "max_cluster_seen", label: "Seen" }, { k: "extra_cluster_query_pct", label: "On extra clusters" }, { k: "queued_hours", label: "Queued" }, { k: "est_compute_usd_list", label: "Spend" }, { k: "scaling_hint", label: "Hint" }] },
+  { id: "sf_wh_multicluster_scaling", noun: ["warehouse", "warehouses"], sort: "queued_hours", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "scaling_policy", label: "Policy" }, { k: "min_clusters", label: "Clusters, least" }, { k: "max_clusters", label: "Most" }, { k: "max_cluster_seen", label: "Seen" }, { k: "extra_cluster_query_pct", label: "On extra clusters" }, { k: "queued_hours", label: "Query-hours queued", help: "Queued queries times the hours they queued. Not the time one query waited." }, { k: "est_compute_usd_list", label: "Spend" }, { k: "scaling_hint", label: "Hint" }] },
   { id: "sf_wh_load_utilization", noun: ["warehouse", "warehouses"], sort: "est_low_load_usd_list", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "billed_hours", label: "Billed hours", kind: "int" }, { k: "avg_load_per_billed_hour", label: "Queries at once" }, { k: "peak_hour_load", label: "Busiest hour" }, { k: "low_load_hours", label: "Hours with low load", kind: "int" }, { k: "est_low_load_usd_list", label: "Spend in them" }, { k: "queued_pct", label: "Queued" }] },
   { id: "sf_wh_gen2_fit", noun: ["warehouse", "warehouses"], cols: [W, { k: "warehouse_size", label: "Size" }, { k: "generation", label: "Generation" }, { k: "dml_exec_pct", label: "Writing time" }, { k: "credits_per_query_change_pct", label: "Credits per query, change" }, { k: "same_shape_exec_change_pct", label: "Same queries, change" }, { k: "verdict", label: "Verdict" }] },
   { id: "sf_wh_query_acceleration_eligible", noun: ["warehouse", "warehouses"], sort: "eligible_hours", cols: [W, { k: "warehouse_size", label: "Size" }, { k: "qas_enabled", label: "Acceleration on" }, { k: "eligible_queries", label: "Could use it" }, { k: "eligible_hours", label: "Their time" }, { k: "eligible_pct", label: "Of its time" }, { k: "suggested_scale_factor", label: "Scale" }] },
@@ -113,6 +113,37 @@ function Verdicts({ p, list, priced }: { p: ScreenProps; list: Wh[]; priced: boo
   );
 }
 
+/** Why a warehouse is paid while idle and what to do, from its own settings; null where the checks do not say. */
+export function idleWhy(i: { suspend: number | null | undefined; known: boolean; stops: number | null; pollEvery: number | null; pollHours: number | null; idlePct: number | null }): [string, string] {
+  if (i.idlePct != null && i.idlePct >= 99.5) return ["it ran, but no query did", "Ask its owner, then switch it off"];
+  if (i.pollHours != null && i.pollHours >= 1 && i.pollEvery != null) return [`a small query every ${secs(i.pollEvery)} keeps it on`, "Run that query less often"];
+  if (i.known && i.suspend == null) return i.stops ? [`auto-suspend is off, yet it stopped ${n1(i.stops, "time")}`, "Find what stops it, then set 1 min"] : ["auto-suspend is off", "Set auto-suspend to 1 min"];
+  if (i.suspend != null && i.suspend > 60) return [`stops only after ${hrs(i.suspend / 3600)} without a query`, "Let it stop after 1 min"];
+  return ["many short gaps between queries", "Group the work into fewer runs"];
+}
+/** The warehouses that cost the most while no query ran: who, how much, why, fix. */
+function PaidForNothing({ p }: { p: ScreenProps }) {
+  const f = p.filters, by = p.findingsById, idle = useSrc("sf_wh_idle_minutes", f, by), tune = useSrc("sf_wh_auto_suspend_tuning", f, by), poll = useSrc("sf_wh_keepalive_pollers", f, by), w = useWh(p);
+  if (idle.loading || tune.loading || poll.loading || w.loading) return <LoadingRows rows={4} />;
+  if (!idle.rows) return <Gone title="Idle cost is not shown" why={idle.why} />;
+  const m = (s: { rows: Row[] | null }) => new Map((s.rows || []).map((r) => [String(r.warehouse_id), r])), tm = m(tune), pm = new Map((poll.rows || []).map((r) => [String(r.warehouse_id), r]));
+  const bad = idle.rows.filter((r) => r.status === "CRITICAL" || r.status === "WARN").sort((a, b) => (usd(b, "est_wasted_usd_list") ?? 0) - (usd(a, "est_wasted_usd_list") ?? 0)), top = bad.slice(0, 5), max = Math.max(1, ...top.map((r) => usd(r, "est_usd_list") ?? 0));
+  if (!top.length) return <p className="k-sm k-mut k-none">No warehouse is idle often enough to flag.</p>;
+  const name = (r: Row) => { const x = w.list.find((y) => y.id === String(r.warehouse_id)); return x ? x.name : String(r.warehouse_id); };
+  return (
+    <>
+      <div className="k-key k-mb"><span><i style={{ background: "var(--crit)" }} />no query ran</span><span><i style={{ background: "var(--d2)" }} />did work</span></div>
+      <CxTable ariaLabel="Paid while no query ran" noun="warehouses" n={5} minWidth={900} cols={[{ label: "Warehouse", width: "minmax(170px, 1.3fr)" }, { label: "Its spend", width: "minmax(170px, 1.8fr)" }, { label: "Paid for nothing", num: true }, { label: "Why", width: "minmax(190px, 1.8fr)" }, { label: "Fix", width: "minmax(170px, 1.6fr)" }]}
+        rows={top.map((r) => {
+          const id = String(r.warehouse_id), t = tm.get(id), q = pm.get(id), all = usd(r, "est_usd_list") ?? 0, no = usd(r, "est_wasted_usd_list") ?? 0;
+          const [why, fix] = idleWhy({ known: !!t, suspend: t ? numOrNull(t.auto_suspend_s) : null, stops: t ? numOrNull(t.observed_suspends) : null, pollEvery: q ? numOrNull(q.top_poll_every_s) : null, pollHours: q ? numOrNull(q.keepalive_hours) : null, idlePct: numOrNull(r.idle_share_pct) });
+          return { key: id, onOpen: () => DrawerBus.open({ id: "sf_wh_idle_minutes", col: "warehouse_id", val: id, label: name(r) } as any), cells: [<ObjectLink key="n" kind="warehouse" name={name(r)} id={name(r)} goTo={p.goTo} />,
+            <span key="b" className="k-tk-segbar"><i style={{ width: `${(80 * no) / max}%`, background: "var(--crit)" }} /><i style={{ width: `${(80 * Math.max(0, all - no)) / max}%`, background: "var(--d2)" }} /></span>, <span key="a"><b className="k-num">{cash(no)}</b> <span className="k-xs k-mut">{`of ${cash(all)}`}</span></span>, why, fix] };
+        })} foot={bad.length > 5 ? `${n1(bad.length - 5, "more warehouse")}: ${cash(bad.slice(5).reduce((a, r) => a + (usd(r, "est_wasted_usd_list") ?? 0), 0))}` : undefined} />
+    </>
+  );
+}
+const numOrNull = (v: unknown): number | null => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 function Main(p: ScreenProps) {
   const w = useWh(p), change = useChange(p.filters, p.findingsById, p.meta), lim = useLimits(p.filters, p.findingsById), cb = useSrc("cost_chargeback_by_warehouse", p.filters, p.findingsById);
   const loading = w.loading || change.loading;
@@ -134,7 +165,7 @@ function Main(p: ScreenProps) {
       </>}
       title={!w.list.length ? "No warehouse to judge" : bad ? `${fmtInt(bad)} of ${n1(w.list.length, "warehouse")} ${bad === 1 ? "has" : "have"} a problem` : "No warehouse has a problem the checks see"} of="Metered compute, cloud services apart."
       go={<GoPart p={p} topic={TOPIC} part="all">{`All ${fmtInt(w.list.length)}, with settings`}</GoPart>}
-      picture={w.list.length ? <Verdicts p={p} list={w.list} priced={w.priced} /> : <Gone title="Warehouses are not shown" why={w.idle.why} />} />
+      picture={w.list.length ? <><h3 className="k-tk-h3">Paid for nothing</h3><PaidForNothing p={p} /><h3 className="k-tk-h3">Every problem</h3><Verdicts p={p} list={w.list} priced={w.priced} /></> : <Gone title="Warehouses are not shown" why={w.idle.why} />} />
   );
 }
 
