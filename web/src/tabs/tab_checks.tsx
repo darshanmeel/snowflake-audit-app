@@ -4,7 +4,7 @@ import React from "react";
 import { fmtInt, fmtMoneyOf, isNumericValue } from "../format";
 import { CsvButton } from "../components/csv";
 import { DrawerBus } from "../components/drawer";
-import { actionsOf, checkOrder, worstText } from "../components/finding_page";
+import { actionsOf, checkOrder, worstText, worstWord } from "../components/finding_page";
 import type { FindingData } from "../components/finding_detail";
 import { Api } from "../api";
 import { factOf, worstOf } from "../components/frame_menu";
@@ -134,7 +134,7 @@ function All({ findings, role }: { findings: Finding[]; role: string }) {
                 <div className="k-rw" key={f.query_id}>
                   <span /><Status band={bandOf(f).startsWith("EMPTY") ? "NOT_ASSESSED" : bandOf(f)} word={bandOf(f).startsWith("EMPTY") ? "No data" : undefined} />
                   <button type="button" className="k-textlink k-ell" title={f.query_id} onClick={() => DrawerBus.open({ id: f.query_id })}>{titleOf(f)}</button>
-                  <span className="k-ell k-mut">{notRun(f) ? (f.not_assessed && f.not_assessed.label) || "did not run" : flagged(f) ? [factOf(f).replace(`${titleOf(f)}: `, ""), worstText(f) && `worst ${worstText(f)}`].filter(Boolean).join("; ") : f.row_count != null ? `${fmtInt(f.row_count)} rows` : "–"}</span>
+                  <span className="k-ell k-mut">{notRun(f) ? (f.not_assessed && f.not_assessed.label) || "did not run" : flagged(f) ? [factOf(f).replace(`${titleOf(f)}: `, ""), worstText(f) && `${worstWord(f)} ${worstText(f)}`].filter(Boolean).join("; ") : f.row_count != null ? `${fmtInt(f.row_count)} rows` : "–"}</span>
                   <span className="k-ell k-mut">{p.topic.label}</span><span className="k-r">{flagged(f) ? amountOf(f) : <span className="k-mut">–</span>}</span>
                 </div>
               ))}

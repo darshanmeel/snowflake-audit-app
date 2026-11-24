@@ -295,6 +295,8 @@ function OpenRow({ id, plan, row, data, why, rest, day, days, unit, filters, met
 }
 
 /** The worst flagged object a check names, by name and with its amount; null when the check names it by number only. */
+/** "worst" needs an amount to rank by; without one it is an example. */
+export const worstWord = (f: Finding | null): string => (f && f.affected && f.affected.worst && f.affected.worst.usd ? "worst" : "for example");
 export function worstText(f: Finding | null, amount = true): string | null {
   const a = f && f.affected, w = a && a.worst;
   if (!w || (a.columns || []).length > 2) return null;
@@ -324,7 +326,7 @@ export function actionsOf(f: Finding | null, data: FindingData, worst: string | 
   if (object && !(data.rows || []).some((r) => r.status === "CRITICAL" || r.status === "WARN")) return [];
   const m = f!.money, a = f!.affected, kind = kindOfMoney(m && m.kind);
   const sql = data.header.fix_sql ? fillFixSql(data.header.fix_sql, data.rows || []) : [];
-  const why = object ? `the rows of ${object}` : [a && a.flagged ? (a.listed_only || !a.total ? `${fmtInt(a.flagged)} ${a.noun} flagged` : `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun} flagged`) : null, worst ? `worst ${worst}` : null].filter(Boolean).join("; ");
+  const why = object ? `the rows of ${object}` : [a && a.flagged ? (a.listed_only || !a.total ? `${fmtInt(a.flagged)} ${a.noun} flagged` : `${fmtInt(a.flagged)} of ${fmtInt(a.total)} ${a.noun} flagged`) : null, worst ? `${worstWord(f)} ${worst}` : null].filter(Boolean).join("; ");
   const usd = m ? (m.basis === "all" && m.usd_flagged != null ? m.usd_flagged : m.usd) : null;
   const priced = !object && kind && isNumericValue(usd) && !m!.mixed_currency;
   // The page holds the first rows only, so a longer list of statements says so.
