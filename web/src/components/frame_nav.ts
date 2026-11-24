@@ -2,6 +2,7 @@
 // A part shows one page, addressed by the (tab, subtab) pair links have always used, so every saved link
 // and every goTo() in the app resolves to its place here. The role decides which areas the menu lists.
 import { AREA_REGISTRY, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS, visibleSubtabs } from "./tab_registry";
+import { SCREENS } from "../screens/registry";
 import type { Finding } from "../types";
 
 /** The page a part shows. `roles`: the menu lists it for these roles only; a link opens it for anyone. */
@@ -103,7 +104,28 @@ export const TOPICS: Topic[] = AREAS.flatMap((a) => a.topics);
 const AREA_OF_TOPIC: Record<string, Area> = Object.fromEntries(AREAS.flatMap((a) => a.topics.map((t) => [t.id, a])));
 export const areaOfTopic = (topicId: string): Area => AREA_OF_TOPIC[topicId] || AREAS[0];
 
-export const partKey = (p: Page): string => (p.subtab ? `${p.tab}.${p.subtab}` : p.tab);
+// A redesigned screen's part: the page is the topic, the sub-tab the part's key (screens/registry.ts).
+const NEW = "screen:";
+export const screenOf = (p: Page) => (p.tab.startsWith(NEW) ? SCREENS[p.tab.slice(NEW.length)] || null : null);
+const cache = new Map<string, Part[]>();
+function allParts(topic: Topic): Part[] {
+  const s = SCREENS[topic.id];
+  if (!s) return topic.parts;
+  if (!cache.has(topic.id)) {
+    cache.set(topic.id, [...s.parts.map((p) => ({ tab: NEW + topic.id, subtab: p.key, label: p.label, roles: p.roles })),
+      ...topic.parts.filter((p) => (s.keeps || []).includes(partKey(p)))]);
+  }
+  return cache.get(topic.id)!;
+}
+/** Where an old page of a redesigned topic went. */
+function movedTo(topic: Topic, old: Part): Part {
+  const s = SCREENS[topic.id], parts = allParts(topic);
+  if (!s || parts.includes(old)) return old;
+  const key = (s.replaces || {})[partKey(old)];
+  return parts.find((p) => p.subtab === key && p.tab.startsWith(NEW)) || parts[0];
+}
+
+export const partKey = (p: Page): string => (p.tab.startsWith(NEW) ? p.subtab || "" : p.subtab ? `${p.tab}.${p.subtab}` : p.tab);
 export function partLabel(p: Part): string {
   if (p.label) return p.label;
   const s = AREA_REGISTRY[p.tab] && AREA_REGISTRY[p.tab].subtabs.find((x) => x.key === p.subtab);
@@ -112,8 +134,8 @@ export function partLabel(p: Part): string {
 
 // The parts a topic lists: the role's own, without sub-tabs the registry hides (no organization access).
 export function partsOf(topic: Topic, role: string | null, findings?: Finding[] | null): Part[] {
-  return topic.parts.filter((p) => (!p.roles || !role || p.roles.includes(role))
-    && (!p.subtab || visibleSubtabs(p.tab, findings).some((s) => s.key === p.subtab)));
+  return allParts(topic).filter((p) => (!p.roles || !role || p.roles.includes(role))
+    && (!p.subtab || p.tab.startsWith(NEW) || visibleSubtabs(p.tab, findings).some((s) => s.key === p.subtab)));
 }
 
 // ─────────── Links. `#tab=` carries a topic id and `#subtab=` a part key; links from before the menu
@@ -123,6 +145,7 @@ export const isOldTab = (tab: string) => PLAIN.includes(tab) || tab in AREA_REGI
 export const isKnownTab = (tab: string | null | undefined) => !!tab && (tab in AREA_OF_TOPIC || isOldTab(tab));
 
 function oldPage(tab0: string, subtab0: string | null): Page {
+  if (tab0.startsWith(NEW)) return { tab: tab0, subtab: subtab0 };
   let tab = tab0 in AREA_REGISTRY || PLAIN.includes(tab0) ? tab0 : OLD_TAB_REDIRECTS[tab0] || tab0;
   let subtab = subtab0;
   // Admin and change checks moved from Access to Audit; usage from Lineage to Activity; the access log out of Activity.
@@ -141,14 +164,14 @@ function oldPage(tab0: string, subtab0: string | null): Page {
 export function pageForLink(tab: string | null | undefined, subtab: string | null, role: string, findings?: Finding[] | null, view?: string | null): Page | null {
   if (!tab || !isKnownTab(tab)) return null;
   const topic = TOPICS.find((t) => t.id === tab);
-  const part = topic && subtab ? topic.parts.find((p) => partKey(p) === subtab) : undefined;
+  const part = topic && subtab ? allParts(topic).find((p) => partKey(p) === subtab) || topic.parts.find((p) => partKey(p) === subtab) : undefined;
   if (part) return { tab: part.tab, subtab: part.subtab };
   // A part key no topic lists yet (placeOf) names its page itself.
   const [t, sub] = (subtab || "").split(".");
   if (topic && sub && AREA_REGISTRY[t] && AREA_REGISTRY[t].subtabs.some((x) => x.key === sub)) return { tab: t, subtab: sub };
   // "findings" and "guide" are a topic and an old tab at once: the same page either way.
   if (topic && !isOldTab(tab)) {
-    const first = partsOf(topic, role, findings)[0] || topic.parts[0];
+    const first = partsOf(topic, role, findings)[0] || allParts(topic)[0];
     return { tab: first.tab, subtab: first.subtab };
   }
   // An old link to a filtered list of findings opens the list.
@@ -160,6 +183,11 @@ export function pageForLink(tab: string | null | undefined, subtab: string | nul
  * account cannot show opens its topic's first visible part (`hidden` when there is none). */
 export function placeOf(page: Page, role: string, findings?: Finding[] | null): { area: Area; topic: Topic; part: Part; hidden: boolean } {
   const p = oldPage(page.tab, page.subtab);
+  if (p.tab.startsWith(NEW)) {
+    const topic = TOPICS.find((t) => t.id === p.tab.slice(NEW.length)) || TOPICS[0], parts = allParts(topic);
+    const part = parts.find((x) => x.tab === p.tab && x.subtab === p.subtab) || partsOf(topic, role, findings)[0] || parts[0];
+    return { area: areaOfTopic(topic.id), topic, part, hidden: false };
+  }
   const subs = AREA_REGISTRY[p.tab] ? visibleSubtabs(p.tab, findings) : [];
   const subtab = p.subtab || (subs[0] ? subs[0].key : null);
   const listed = TOPICS.find((t) => t.parts.some((x) => x.tab === p.tab && x.subtab === subtab));
@@ -167,6 +195,7 @@ export function placeOf(page: Page, role: string, findings?: Finding[] | null): 
   // A sub-tab no topic lists yet (a new check's) still opens, beside its area's other pages.
   if (!listed && p.tab in AREA_REGISTRY) return { area: areaOfTopic(topic.id), topic, part: { tab: p.tab, subtab }, hidden: false };
   const own = topic.parts.find((x) => x.tab === p.tab && x.subtab === subtab) || topic.parts[0];
+  if (SCREENS[topic.id]) return { area: areaOfTopic(topic.id), topic, part: movedTo(topic, own), hidden: false };
   const shown = partsOf(topic, null, findings);
   const part = shown.includes(own) ? own : partsOf(topic, role, findings)[0] || own;
   return { area: areaOfTopic(topic.id), topic, part, hidden: !shown.includes(part) };

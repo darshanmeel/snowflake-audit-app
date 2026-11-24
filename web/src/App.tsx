@@ -19,7 +19,7 @@ import { AREA_ORDER, QUERY_HOME, homeForQuery } from "./components/tab_registry"
 import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, priceLabelOf, ranCountsOf, ranCountsText } from "./components/primitives";
 import { Frame } from "./components/frame";
 import type { WindowOpt } from "./components/frame";
-import { ROLES, homeForRole, isKnownTab, pageForLink, partKey, placeOf, roleAreasFor } from "./components/frame_nav";
+import { ROLES, homeForRole, isKnownTab, pageForLink, partKey, placeOf, roleAreasFor, screenOf } from "./components/frame_nav";
 import { State } from "./components/kit";
 import { getCheckLabel, registerCheckTitles } from "./components/labels";
 import { setCostCutoff, windowRangeLabel } from "./components/overview_tile";
@@ -36,6 +36,7 @@ import { StatesPage } from "./tabs/tab_states";
 // Each tab module registers its sub-tab content into AreaContent when it loads; some export nothing else.
 import { CtoOverview } from "./tabs/tab_overview";
 import { DeOverview } from "./tabs/tab_overview_de";
+import "./screens";
 import "./tabs/tab_cost";
 import "./tabs/tab_area";
 import "./tabs/tab_waste";
@@ -741,6 +742,8 @@ export function App() {
 
   const page = { tab: place.part.tab, subtab: place.part.subtab };
   const ownPages = ["guide", "money", "tags", "profile", "states", "findings", "findings-all", "findings-object", "findings-kinds"];
+  const screen = screenOf(page);
+  const Screen = screen ? (screen.parts.find((x) => x.key === page.subtab) || screen.parts[0]).View : null;
   // What the organization pages would need, when none of a topic's parts can show.
   const requires = place.hidden ? [...new Set((findings || []).filter((f) => place.topic.parts.some((x) => {
     const h = homeForQuery(f);
@@ -815,7 +818,7 @@ export function App() {
         <div className={`app-main${["overview", "money", "actions"].includes(page.tab) ? " exec" : ""}`}>
           {findings === null && !loadError && <div className="loading-note">…</div>}
 
-          {findings !== null && !place.hidden && !ownPages.includes(page.tab)
+          {findings !== null && !place.hidden && !Screen && !ownPages.includes(page.tab)
             && !((role === "cto" || role === "data_engineer") && page.tab === "overview") && (
             <ErrorBoundary>
               <AreaPage
@@ -871,6 +874,12 @@ export function App() {
                 {`Not a clean result, and not $0. It needs ${requires.length ? requires.join("; ") : "the organization views (ORGANIZATION_USAGE)"}.`}
               </State>
             </div>
+          )}
+
+          {findings !== null && Screen && (
+            <ErrorBoundary key={`${page.tab}|${page.subtab}`}>
+              <div className="k k-page"><Screen filters={filters} meta={meta} role={role} goTo={goTo} findings={findings} findingsById={allFindingsIndex} /></div>
+            </ErrorBoundary>
           )}
 
           {findings !== null && page.tab.startsWith("findings") && (

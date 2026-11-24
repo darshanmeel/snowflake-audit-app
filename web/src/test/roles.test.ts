@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 // tab_area first: it loads the registry cycle in the same order the app does
 import "../tabs/tab_area";
 import { AREA_REGISTRY, OLD_SUBTAB_REDIRECTS, OLD_TAB_REDIRECTS } from "../components/tab_registry";
-import { AREAS, ROLES, TOPICS, areasForRole, homeForRole, isKnownTab, pageForLink, partKey, placeOf, roleAreasFor } from "../components/frame_nav";
+import { SCREENS } from "../screens/registry";
+import { AREAS, ROLES, TOPICS, areasForRole, homeForRole, isKnownTab, pageForLink, partKey, partsOf, placeOf, roleAreasFor } from "../components/frame_nav";
 import { areaFacts, factOf, worstOf } from "../components/frame_menu";
 
 const place = (tab: string, subtab: string | null = null, role = "data_engineer") => {
@@ -85,6 +86,20 @@ describe("saved links", () => {
 
   it("opens a page outside the role's menu instead of sending the reader home", () => {
     expect(place("tasks", "cost", "cfo")!.area.id).toBe("pipelines");
+  });
+});
+
+describe("a redesigned screen", () => {
+  it("takes its topic's place, and every old link lands on the part that has it now", () => {
+    const View = () => null;
+    SCREENS["compute-slow"] = { topic: "compute-slow", parts: [{ key: "main", label: "Overview", View }, { key: "rows", label: "All rows", View, roles: ["cto"] }], replaces: { "queries.efficiency": "rows" } };
+    try {
+      expect(partKey(place("queries", "efficiency", "cto")!.part)).toBe("rows");
+      expect(partKey(place("compute-slow", null, "finops")!.part)).toBe("main");
+      expect(partKey(place("compute-slow", "queries.efficiency", "cto")!.part)).toBe("rows");
+      expect(partKey(place("compute-slow", "rows", "cto")!.part)).toBe("rows");
+      expect(partsOf(TOPICS.find((t) => t.id === "compute-slow")!, "finops").map(partKey)).toEqual(["main"]);
+    } finally { delete SCREENS["compute-slow"]; }
   });
 });
 

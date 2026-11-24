@@ -229,7 +229,7 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
   useFrameKeys(areas, (a) => open(firstOf(a)));
   // The open part stays listed even when the role's menu leaves it out, so the bar always shows where one is.
   const listed = partsOf(topic, role, findings);
-  const parts = listed.includes(part) || !listed.length ? listed : [...topic.parts.filter((p) => p === part || listed.includes(p)), ...(topic.parts.includes(part) ? [] : [part])];
+  const parts = listed.includes(part) || !listed.length ? listed : [...listed, part];
   const tabs = React.useRef<HTMLDivElement>(null);
   const onTabKey = (e: React.KeyboardEvent) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
