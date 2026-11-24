@@ -56,15 +56,16 @@ describe("saved links", () => {
 
   it("opens an old tab without a sub-tab on the area's first one", () => {
     expect(place("cost")!.topic.id).toBe("cost-change");
-    expect(partKey(place("access")!.part)).toBe("access.summary");
+    expect(place("access")!.topic.id).toBe("acc-roles");
   });
 
   it("keeps the older redirects", () => {
-    Object.keys(OLD_TAB_REDIRECTS).forEach((t) => expect(place(t)!.part.tab).toBe(OLD_TAB_REDIRECTS[t]));
-    expect(partKey(place("access", "admins")!.part)).toBe("audit.admins");
-    expect(partKey(place("lineage", "usage")!.part)).toBe("activity.databases");
-    expect(partKey(place("activity", "accesslog")!.part)).toBe("accesslog.log");
-    expect(partKey(place("compute", "config")!.part)).toBe("warehouses.idle");
+    Object.keys(OLD_TAB_REDIRECTS).forEach((t) => { const p = place(t)!; if (!SCREENS[p.topic.id]) expect(p.part.tab).toBe(OLD_TAB_REDIRECTS[t]); });
+    expect(place("access", "admins")!.topic.id).toBe("audit-admins");
+    expect(place("lineage", "usage")!.topic.id).toBe("obj-databases");
+    expect(place("activity", "accesslog")!.topic.id).toBe("audit-who");
+    expect(place("compute", "config")!.topic.id).toBe("compute-warehouses");
+    expect(partKey(place("warehouses", "idle")!.part)).toBe("idle");
     expect(Object.keys(OLD_SUBTAB_REDIRECTS).length).toBeGreaterThan(0);
   });
 
@@ -93,7 +94,7 @@ describe("saved links", () => {
 
 describe("a redesigned screen", () => {
   it("takes its topic's place, and every old link lands on the part that has it now", () => {
-    const View = () => null;
+    const View = () => null, was = SCREENS["compute-slow"];
     SCREENS["compute-slow"] = { topic: "compute-slow", parts: [{ key: "main", label: "Overview", View }, { key: "rows", label: "All rows", View, roles: ["cto"] }], replaces: { "queries.efficiency": "rows" } };
     try {
       expect(partKey(place("queries", "efficiency", "cto")!.part)).toBe("rows");
@@ -101,7 +102,7 @@ describe("a redesigned screen", () => {
       expect(partKey(place("compute-slow", "queries.efficiency", "cto")!.part)).toBe("rows");
       expect(partKey(place("compute-slow", "rows", "cto")!.part)).toBe("rows");
       expect(partsOf(TOPICS.find((t) => t.id === "compute-slow")!, "finops").map(partKey)).toEqual(["main"]);
-    } finally { delete SCREENS["compute-slow"]; }
+    } finally { SCREENS["compute-slow"] = was; }
   });
 });
 

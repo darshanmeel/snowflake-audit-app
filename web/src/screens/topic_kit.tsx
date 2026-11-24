@@ -79,7 +79,7 @@ export interface Col {
 export function kindOfCol(k: string): CellKind | null {
   if (/usd/.test(k)) return "usd";
   if (/(_pct$|_pct_|^pct_|percent)/.test(k)) return "pct";
-  if (/(_time|_at|_on|_date|_seen|^day|^created|_altered|_day|^last_run|^last_call|^last_used|^last_read|^last_load)$/.test(k) && !/(per_day|active_day)/.test(k)) return "day";
+  if (/(_time|_at|_on|_date|_seen|^day|^created|_altered|_day|^last_run|^last_call|^last_used|^last_read|^last_load)$/.test(k) && !/(per_day|active_day|^days_)/.test(k)) return "day";
   if (/(^|_)hours(_|$)|total_elapsed_h$/.test(k)) return "hours";
   if (/_ms(_|$)/.test(k)) return "ms";
   if (/(_s|_secs|_seconds)$|_s_sum$/.test(k)) return "secs";

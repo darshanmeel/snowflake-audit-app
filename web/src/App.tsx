@@ -16,7 +16,7 @@ import { AttributeFilters, DimFilters, OwnerFilter, useDimFilterKey } from "./co
 import { SettingsGearButton } from "./components/settings_panel";
 import { TagPicker, TagScopeBanner, narrowingTag } from "./components/tag_picker";
 import { AREA_ORDER, QUERY_HOME, homeForQuery } from "./components/tab_registry";
-import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, priceLabelOf, ranCountsOf, ranCountsText } from "./components/primitives";
+import { AreaPage, ErrorBoundary, PageFooter, PageIntro, WindowCoverageNote, pageEyebrow, priceLabelOf, ranCountsOf, ranCountsText, printWholePage } from "./components/primitives";
 import { Frame } from "./components/frame";
 import type { WindowOpt } from "./components/frame";
 import { ROLES, homeForRole, isKnownTab, pageForLink, partKey, placeOf, roleAreasFor, screenOf } from "./components/frame_nav";
@@ -25,7 +25,10 @@ import { getCheckLabel, registerCheckTitles } from "./components/labels";
 import { setCostCutoff, windowRangeLabel } from "./components/overview_tile";
 import { TagsPage } from "./tabs/tab_tags";
 import { MoneyTab } from "./tabs/tab_money";
-import { ProfilePage, clearProfile } from "./components/profile";
+import { PageCopyLink } from "./components/fixcopy_button";
+import { ThingPage, thingTabs } from "./screens/thing_page";
+import { THINGS } from "./screens/things";
+import { ProfilePage, clearProfile, useTarget } from "./components/profile";
 import { TaskPanelOverlay } from "./components/task_panel";
 import { readNavHash } from "./components/nav_hash";
 import { DrawerBus, useDrawer } from "./components/drawer";
@@ -668,6 +671,12 @@ export function App() {
   const opened = useDrawer();
   const partFromHash = () => { const t = HashState.get().get("part"); return FINDING_TABS.some(([k]) => k === t) ? t! : "main"; };
   const [checkTab, setCheckTab] = React.useState(partFromHash);
+  // The story page's own tab, in the hash so a link opens it; another thing starts at its overview.
+  const target = useTarget(), targetKey = target ? `${target.kind}|${target.id}` : "";
+  const [thingAt, setThingAt] = React.useState<{ key: string; tab: string }>(() => ({ key: targetKey, tab: HashState.get().get("pt") || "main" }));
+  const thingTab = thingAt.key === targetKey ? thingAt.tab : "main";
+  const setThingTab = (t: string) => { setThingAt({ key: targetKey, tab: t }); HashState.set({ pt: t === "main" ? null : t }); };
+  React.useEffect(() => { if (thingAt.key !== targetKey) { HashState.set({ pt: null }); window.scrollTo?.(0, 0); } }, [targetKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const openedKey = opened ? `${opened.id}|${opened.val || ""}` : "";
   const wasOpen = React.useRef(openedKey);
   const scrollAt = React.useRef(0);
@@ -741,6 +750,8 @@ export function App() {
   setAuditRange(windowRangeLabel(meta && meta.as_of_date, filters.window, meta && meta.snapshot_days));
 
   const page = { tab: place.part.tab, subtab: place.part.subtab };
+  const thing = page.tab === "profile" && target ? THINGS[target.kind] || null : null;
+  const thingPlace = thing ? placeOf({ tab: thing.back.tab, subtab: null }, role, findings || []) : null;
   const ownPages = ["guide", "money", "tags", "profile", "states", "findings", "findings-all", "findings-object", "findings-kinds"];
   const screen = screenOf(page);
   const Screen = screen ? (screen.parts.find((x) => x.key === page.subtab) || screen.parts[0]).View : null;
@@ -766,9 +777,16 @@ export function App() {
       </ErrorBoundary>
     ),
   } : null;
+  // A thing's story page: drawn over, under the area it belongs to, with its own tabs.
+  const thingOver = !over && thing && findings ? {
+    left: <button type="button" className="k-back" onClick={() => goTo({ tab: thing.back.tab })}>{`← Back to ${thing.back.label}`}</button>,
+    acts: <><PageCopyLink className="k-btn" /><button type="button" className="k-btn" onClick={printWholePage}>Save as PDF</button></>,
+    tabs: thingTabs(thing), tab: thingTab, onTab: setThingTab,
+    children: <ErrorBoundary key={`${target!.kind}|${target!.id}`}><ThingPage thing={thing} id={target!.id} tab={thingTab} p={{ filters, meta, role: role || "", goTo, findings, findingsById: allFindingsIndex }} /></ErrorBoundary>,
+  } : null;
   return (
     <Frame
-      over={over}
+      over={over || thingOver}
       notes={<>
       <TagScopeBanner tag={activeTag} />
 
@@ -783,7 +801,7 @@ export function App() {
       meta={meta} role={role} onRoleChange={applyRole}
       windows={windows} windowDays={window_} onSetWindow={setWindow_}
       findings={findings} goTo={goTo}
-      area={place.area} topic={place.topic} part={place.part}
+      area={(thingPlace || place).area} topic={(thingPlace || place).topic} part={(thingPlace || place).part}
       headline={page.tab === "states" ? <>Examples only: every state says <b>what happened</b> and <b>what to do next</b>.</>
         : page.tab === "guide" ? "What every page shows, and where its numbers come from" : undefined}
       sub={page.tab === "states" ? "The words are examples and no finding of your account; the figures are read from their checks." : undefined}

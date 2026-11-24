@@ -3,6 +3,7 @@
 // from any name in the app. One request (/api/profile/checks) brings every check's rows for the object;
 // the page reads the inventory checks into a header, cards and blocks, and lists the rest as checks it trips.
 import React from "react";
+import { THINGS } from "../screens/things";
 import { Api, getJson } from "../api";
 import { DrawerBus } from "./drawer";
 import { fmtDayShort, fmtInt, fmtMoney, fmtMoneyOf } from "../format";
@@ -21,7 +22,7 @@ import { StorageSplit, gbText, splitOf } from "./storage_mix";
 import type { Part } from "./storage_mix";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
 
-export type ProfileKind = "table" | "object" | "shape" | "tag";
+export type ProfileKind = "table" | "object" | "shape" | "tag" | "warehouse" | "user" | "role" | "database" | "task";
 interface Target { kind: ProfileKind; id: string }
 // Each check's summary for the object, as GET /api/findings computes it; rows only for the checks the page draws.
 interface CheckRows { query_id: string; title: string; actions?: string[] | null; rows_total: number; window_days: number; rows: Row[]; match_col?: string | null;
@@ -72,7 +73,7 @@ export function ProfileLink({ col, value, children }: { col: string; value: unkn
   return <button type="button" className="pf-link" title="Open its profile" onClick={(e) => { e.stopPropagation(); openProfile(null, kind, v); }}>{children ?? v}</button>;
 }
 
-function useTarget(): Target | null {
+export function useTarget(): Target | null {
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { subs.add(tick); return () => { subs.delete(tick); }; }, []);
   return cur;
@@ -253,7 +254,18 @@ function Search({ windowDays, onPick }: { windowDays: number; onPick: (t: Target
 // ── the page ────────────────────────────────────────────────────────────────────────────────────
 export interface ProfilePageProps { filters: Filters; meta: Meta | null; findingsById: Record<string, Finding>; goTo: GoToFn; role?: string }
 
-export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePageProps) {
+/** A thing with a story page (screens/things.tsx) opens there; a table, an object or a query tag opens its profile. */
+export function ProfilePage(props: ProfilePageProps) {
+  const t = useTarget();
+  useShapeNames(props.filters.window, props.filters.accountIds);
+  React.useEffect(() => () => { HashState.set({ pk: null, pid: null, pt: null }); }, []);
+  const thing = t ? THINGS[t.kind] : undefined;
+  // The shell draws a thing over the page, with its own tabs (App.tsx).
+  if (t && thing) return null;
+  return <ObjectProfile {...props} />;
+}
+
+function ObjectProfile({ filters, meta, findingsById, goTo }: ProfilePageProps) {
   const t = useTarget();
   const shapes = useShapeNames(filters.window, filters.accountIds);
   const tagShapes = useTagShapes(t && t.kind === "tag" ? t.id : null, filters.window, filters.accountIds);
@@ -262,7 +274,6 @@ export function ProfilePage({ filters, meta, findingsById, goTo }: ProfilePagePr
   const days = coveredDays(filters.window);
   const pick = (x: Target) => setTarget(x);
   const open = (kind: ProfileKind, id: string | null | undefined) => { if (id) setTarget({ kind, id: String(id) }); };
-  React.useEffect(() => () => { HashState.set({ pk: null, pid: null }); }, []);
   const head = (title: React.ReactNode, overline: string, lede?: React.ReactNode) => (
     <PageIntro overline={overline} title={title} verdict={lede} scope="Everything this export knows about one object, query shape or query tag, from every check that names it." />
   );

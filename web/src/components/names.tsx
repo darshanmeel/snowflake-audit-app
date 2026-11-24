@@ -62,6 +62,11 @@ export const Names = (function () {
   }
 
   function isReady() { return ready; }
+  // The id of a live warehouse by its name; null when no row has it.
+  function warehouseId(name: string): string | null {
+    for (const [id, w] of dims.warehouses) if (w && w.warehouse_name === name) return id;
+    return null;
+  }
   function subscribe(fn: () => void): () => void { listeners.add(fn); return () => listeners.delete(fn); }
 
   function accountRecord(id: any) {
@@ -97,7 +102,7 @@ export const Names = (function () {
   function getSnowsightBase() { return snowsightBase; }
 
   load(); // one fetch, at script-load time
-  return { load, isReady, subscribe, resolveName, accountRecord, getSnowsightBase, taskNumericId };
+  return { load, isReady, warehouseId, subscribe, resolveName, accountRecord, getSnowsightBase, taskNumericId };
 })();
 
 // Subscribes a component to Names' cache so it re-renders once the dims have loaded (before that,

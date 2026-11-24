@@ -107,15 +107,15 @@ export const areaOfTopic = (topicId: string): Area => AREA_OF_TOPIC[topicId] || 
 // A redesigned screen's part: the page is the topic, the sub-tab the part's key (screens/registry.ts).
 const NEW = "screen:";
 export const screenOf = (p: Page) => (p.tab.startsWith(NEW) ? SCREENS[p.tab.slice(NEW.length)] || null : null);
-const cache = new Map<string, Part[]>();
+const cache = new WeakMap<object, Part[]>();
 function allParts(topic: Topic): Part[] {
   const s = SCREENS[topic.id];
   if (!s) return topic.parts;
-  if (!cache.has(topic.id)) {
-    cache.set(topic.id, [...s.parts.map((p) => ({ tab: NEW + topic.id, subtab: p.key, label: p.label, roles: p.roles })),
+  if (!cache.has(s)) {
+    cache.set(s, [...s.parts.map((p) => ({ tab: NEW + topic.id, subtab: p.key, label: p.label, roles: p.roles })),
       ...topic.parts.filter((p) => (s.keeps || []).includes(partKey(p)))]);
   }
-  return cache.get(topic.id)!;
+  return cache.get(s)!;
 }
 /** Where an old page of a redesigned topic went. */
 function movedTo(topic: Topic, old: Part): Part {

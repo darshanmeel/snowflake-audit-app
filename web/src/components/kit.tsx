@@ -76,7 +76,7 @@ export function UserName({ name, type }: { name: string; type?: string | null })
 const PROFILE_OF: Record<string, ProfileKind> = {
   table: "table", view: "table", "dynamic table": "table", "external table": "table", "iceberg table": "table", "materialized view": "table",
   stage: "object", pipe: "object", stream: "object", procedure: "object", function: "object", "streamlit app": "object", notebook: "object",
-  object: "object", query: "shape", tag: "tag",
+  object: "object", query: "shape", tag: "tag", warehouse: "warehouse",
 };
 /** `id` is the full name (database.schema.name) or the key; the short name alone never opens a page. */
 export function ObjectLink({ kind, id, name, gone, goTo }: { kind: string; id?: string | null; name: string; gone?: boolean; goTo?: GoToFn | null }) {
