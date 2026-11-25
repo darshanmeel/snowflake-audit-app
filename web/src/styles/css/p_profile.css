@@ -161,9 +161,10 @@ button.lm-node:hover, button.lm-node:focus-visible { border-color: var(--link); 
 .pf-split-bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--border); }
 .pf-split-bar span { min-width: 2px; }
 .pf-split-key { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; font-size: 12.5px; }
-.pf-split-key li { display: flex; align-items: center; gap: 6px; }
+.pf-split-key li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pf-split-key b { margin-left: auto; font-weight: 600; }
 .pf-split-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.pf-split-key small { flex: 0 0 100%; padding-left: 15px; color: var(--text-3); font-size: 11.5px; margin-bottom: 4px; }
 .s-act { background: var(--c1); }
 .s-tt { background: var(--st-warn); }
 .s-fs { background: var(--c3); }
@@ -195,6 +196,8 @@ button.pf-flag { cursor: pointer; text-decoration: underline; text-underline-off
 .sm-dbs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .sm-dbs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; font-size: 13px; }
 .sm-dbs .sm-bar { grid-column: 1 / -1; grid-row: 2; }
+.sm-parts { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 1px 12px; font-size: 11.5px; color: var(--text-2); }
+.sm-parts i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; }
 .sm-db { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sm-bar .pf-split { margin: 0; }
 .sm-tot { font-weight: 600; white-space: nowrap; font-size: 12.5px; }

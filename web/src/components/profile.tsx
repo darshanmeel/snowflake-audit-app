@@ -797,7 +797,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
           <SummaryTile label="Built on it" value={la && la.dependents != null ? fmtInt(num(la.dependents)) : "–"} base="live views and tables that depend on it" />
         )}
         <SummaryTile label="Storage" value={gb ? `${gb >= 1024 ? (gb / 1024).toFixed(1) : gb.toFixed(gb < 1 ? 2 : 1)}` : "–"} unit={gb >= 1024 ? " TB" : " GB"}
-          base={<><div>{stor != null ? `${money(stor)} a month` : "not priced"}</div>{split && <StorageSplit parts={split} />}</>} kind="Storage / month" />
+          base={<><div>{stor != null ? `${money(stor)} a month` : "not priced"}</div>{split && <StorageSplit parts={split} usd={stor} />}</>} kind="Storage / month" />
         <SummaryTile label="Writing it" value={writeUsd != null ? money(writeUsd) : "–"}
           base={readUsd != null ? `${money(readUsd)} reading it · attributed compute, last ${days} days` : uw ? `${uw.written_by_task ? "a task" : String(uw.main_writer || "–")} writes it` : "attributed compute is not in this export"}
           kind="Spend" />

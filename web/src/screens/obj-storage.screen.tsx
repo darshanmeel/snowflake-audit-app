@@ -14,7 +14,7 @@ import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
 import { tb } from "./obj_parts";
 import { isOn, num } from "./today_data";
-import { StorageMix } from "../components/storage_mix";
+import { MixTable, StorageMix, mixOf } from "../components/storage_mix";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -58,7 +58,7 @@ const EXP: Block[] = [
   { id: "sf_storage_dropped_not_purged", noun: ["dropped table", "dropped tables"], sort: "est_saving_usd_month", cols: [T, { k: "last_dropped_at", label: "Dropped" }, GONE_BY, { k: "billed_bytes", label: "Still paid" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const BAK: Block[] = [{ id: "sf_storage_backup_snapshot", noun: ["backup set", "backup sets"], sort: "est_upper_usd_month", cols: [{ k: "set_name", label: "Backup set" }, { k: "object_name", label: "Of" }, { k: "policy_name", label: "Rule" }, { k: "backups", label: "Backups" }, { k: "own_bytes", label: "Its own" }, { k: "retained_bytes_upper", label: "Kept, at most" }, { k: "est_storage_usd_month", label: "A month" }, { k: "est_upper_usd_month", label: "At most a month" }, { k: "reasons", label: "To know" }] }];
-const OLD: Block[] = [{ id: "sf_storage_schema_sprawl", noun: ["schema", "schemas"], sort: "total_bytes", cols: [{ k: "schema_fqn", label: "Schema", width: "minmax(180px, 2fr)" }, { k: "schema_owner", label: "Owner", link: "role" }, { k: "base_tables", label: "Tables" }, { k: "empty_tables", label: "Empty" }, { k: "unread_tables", label: "Not read" }, { k: "total_bytes", label: "Size" }, { k: "unread_bytes", label: "Not read" }, { k: "idle_days", label: "Idle days" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] }];
+const OLD: Block[] = [{ id: "sf_storage_schema_sprawl", pic: (_r, _s, p) => <EverySplit p={p} />, noun: ["schema", "schemas"], sort: "total_bytes", cols: [{ k: "schema_fqn", label: "Schema", width: "minmax(180px, 2fr)" }, { k: "schema_owner", label: "Owner", link: "role" }, { k: "base_tables", label: "Tables" }, { k: "empty_tables", label: "Empty" }, { k: "unread_tables", label: "Not read" }, { k: "total_bytes", label: "Size" }, { k: "unread_bytes", label: "Not read" }, { k: "idle_days", label: "Idle days" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] }];
 const IDS = idsOf(WHY, HIST, FS, REW, CLN, STAGES, EXP, BAK, OLD).concat("sf_storage_monthly_by_type");
 
 /** A net growth has databases that shrank in it, so one database is never "of" it. */
@@ -95,6 +95,19 @@ export function monthChange(rows: Row[]): { name: string; table: number; failsaf
   });
   const all = (x: { table: number; failsafe: number; other: number }) => Math.abs(x.table + x.failsafe + x.other);
   return [...m].map(([name, x]) => ({ name, ...x, from: months[0], to: months[1] })).filter((x) => x.table || x.failsafe || x.other).sort((a, b) => all(b) - all(a));
+}
+/** Every database and every schema, each part with its size and its cost a month. */
+function EverySplit({ p }: { p: ScreenProps }) {
+  const id = "sf_storage_monthly_by_type", st = useFindingData(p.findingsById[id] ? id : null, p.filters.window, p.filters.accountIds, 5000, null, true, ["row_kind:schema"]), s = srcOf(id, st, !!p.findingsById[id]);
+  if (s.loading) return <LoadingRows rows={3} />;
+  if (!s.rows) return <Gone title="Storage by part is not shown" why={s.why} />;
+  const m = mixOf(s.rows, s.disc);
+  return (
+    <div className="k-mb">
+      <h3 className="k-tk-h3">Databases: what each part costs a month</h3><div className="k-mb"><MixTable p={p} rows={m.dbs} noun="databases" /></div>
+      <h3 className="k-tk-h3">Schemas: what each part costs a month</h3><MixTable p={p} rows={m.schemas} noun="schemas" />
+    </div>
+  );
 }
 /** What the storage is made of: the account, the largest databases and schemas, each in its four parts. */
 const StorageMixBox = (p: ScreenProps) => <StorageMix {...({ filters: p.filters, findings: p.findings, findingsById: p.findingsById, meta: p.meta || {}, goTo: p.goTo, area: "storage", subtab: "summary", allFindingsIndex: p.findingsById, dims: {} } as any)} />;
@@ -141,6 +154,6 @@ function Months(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, tab("why", "Why it grew", WHY), { key: "months", label: "13 months", View: Months }, tab("made", "Schemas", OLD), tab("hist", "Old versions", HIST), tab("fs", "Fail-safe", FS), tab("rew", "Rewritten", REW), tab("cln", "Clones", CLN), tab("stages", "Stages", STAGES), tab("exp", "Expiry", EXP), tab("bak", "Backups", BAK), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, tab("why", "Why it grew", WHY), { key: "months", label: "13 months", View: Months }, tab("made", "By database & schema", OLD), tab("hist", "Old versions", HIST), tab("fs", "Fail-safe", FS), tab("rew", "Rewritten", REW), tab("cln", "Clones", CLN), tab("stages", "Stages", STAGES), tab("exp", "Expiry", EXP), tab("bak", "Backups", BAK), checksPart(TOPIC, IDS)],
   replaces: { "storage.summary": "main", "storage.growth": "why", "storage.retention": "hist", "storage.backups": "bak" },
 };
