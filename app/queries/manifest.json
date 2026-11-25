@@ -13143,7 +13143,7 @@
         },
         {
           "name": "top_n",
-          "default": 5000,
+          "default": 40000,
           "meaning": "row cap - keep only the top groups by cost"
         }
       ],

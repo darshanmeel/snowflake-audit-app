@@ -683,7 +683,7 @@
     "crit_cost_usd": 200,
     "warn_share_frac": 0.2,
     "crit_share_frac": 0.4,
-    "top_n": 5000
+    "top_n": 40000
    },
    "needs_enterprise": false
   },
