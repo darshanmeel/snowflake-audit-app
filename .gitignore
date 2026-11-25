@@ -4,6 +4,11 @@ reviews/
 data/
 .env
 config/settings.local.yml
+config/*.png
+config/*.jpg
+config/*.jpeg
+config/*.svg
+config/*.webp
 config/fixes.local.json
 
 # standard Python / OS ignores

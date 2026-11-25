@@ -34,6 +34,13 @@ FRAME_HTML = """<!doctype html>
 """
 
 
+def logo_path() -> Path | None:
+    """The settings logo, when there is one."""
+    sys.path.insert(0, str(ROOT))
+    from app.core import config
+    return config.logo_path()
+
+
 def brand_name() -> str:
     """The settings brand name, shown as the app's title in Snowsight and the browser tab."""
     sys.path.insert(0, str(ROOT))
@@ -100,6 +107,8 @@ def build(db: Path, runtime: str) -> Path:
     # With settings.local.yml, so a setting such as masking user names holds there too.
     for settings in (ROOT / "config").glob("*.yml"):
         shutil.copy2(settings, bundle / "config" / settings.name)
+    if logo_path():
+        shutil.copy2(logo_path(), bundle / "config" / logo_path().name)
     (bundle / ".streamlit").mkdir()
     (bundle / ".streamlit" / "config.toml").write_text(STREAMLIT_CONFIG, encoding="utf-8")
     shutil.copy2(db, bundle / "audit.duckdb")

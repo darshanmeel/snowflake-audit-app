@@ -13,7 +13,7 @@ directory, then os.replace().
     include_snowflake_tasks: bool          # task health checks keep Snowflake's own tasks
     ui: {max_rows, max_chart_categories}   # row cap per read; charts group the rest into "Other"
     tag_share_floor / tag_coverage_floor   # floors for the tag-attribute inference, in [0, 1]
-    brand: {name, url, contact_name, contact_email}
+    brand: {name, url, contact_name, contact_email, logo, color}
     privacy: {mask_user_identities,        # masks user names and emails on screen
               mask_fields}                # kinds of names the export (and Refresh) masks; [] = none
     cost_center_tag_keys: list[str]        # 1-5 raw tag keys that mean "cost center"
@@ -38,6 +38,7 @@ Stdlib + pyyaml, plus a local import of app.core.registry inside materiality val
 """
 from __future__ import annotations
 
+import base64
 import copy
 
 import os
@@ -137,7 +138,8 @@ SETTINGS_KEYS = {
 }
 ENV_BUCKETS = ("prod", "uat", "dev")
 UI_KEYS = {"max_rows", "max_chart_categories"}
-BRAND_KEYS = {"name", "url", "contact_name", "contact_email"}
+BRAND_KEYS = {"name", "url", "contact_name", "contact_email", "logo", "color"}
+LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}
 PRIVACY_KEYS = {"mask_user_identities", "mask_fields"}
 LOAD_KEYS = {"memory_limit", "threads", "response_cache_mb"}
 WINDOW_CHOICES = (7, 30, 90)
@@ -155,6 +157,8 @@ DEFAULT_SETTINGS: dict = {
         "url": "https://crosshire.ch",
         "contact_name": "Darshan Singh",
         "contact_email": "",
+        "logo": "",  # none = the Crosshire mark
+        "color": "",  # none = Snowflake blue
     },
     "privacy": {"mask_user_identities": False, "mask_fields": []},
     "cost_center_tag_keys": ["cost_center"],
@@ -298,6 +302,12 @@ def _validate_settings(settings: dict) -> dict:
             merged_brand[key] = ""
         elif not isinstance(merged_brand[key], str):
             raise SettingsError(f"brand.{key} must be a string", key=f"brand.{key}")
+    color, logo = merged_brand["color"].strip(), merged_brand["logo"].strip()
+    if color and not re.fullmatch(r"#?[0-9a-fA-F]{6}", color):
+        raise SettingsError('brand.color must be a hex colour in quotes, such as "#0B6391"', key="brand.color")
+    if logo and Path(logo).suffix.lower() not in LOGO_TYPES:
+        raise SettingsError(f"brand.logo must be a {', '.join(sorted(LOGO_TYPES))} file", key="brand.logo")
+    merged_brand["color"], merged_brand["logo"] = f"#{color.lstrip('#')}" if color else "", logo
     out["brand"] = merged_brand
     privacy = out["privacy"]
     if privacy is None:  # a bare `privacy:` means the defaults
@@ -547,6 +557,28 @@ def brand() -> dict:
         settings = DEFAULT_SETTINGS
     given = settings.get("brand") or {}
     return {k: str(given.get(k) or v) for k, v in DEFAULT_SETTINGS["brand"].items()}
+
+
+def logo_path() -> Path | None:
+    """The settings logo: a full path, or one from the config folder; None when there is no such file."""
+    given = brand()["logo"]
+    if not given:
+        return None
+    path = Path(given)
+    # The deployed app has the logo in its config folder, whatever path the settings name.
+    for found in (path if path.is_absolute() else _config_dir() / path, _config_dir() / path.name):
+        if found.is_file():
+            return found
+    return None
+
+
+def brand_look() -> dict:
+    """The logo as a data: address (so it also shows hosted) and the main colour; None where the app's own is used."""
+    path = logo_path()
+    logo = None
+    if path is not None:
+        logo = f"data:{LOGO_TYPES[path.suffix.lower()]};base64,{base64.b64encode(path.read_bytes()).decode()}"
+    return {"logo": logo, "color": brand()["color"] or None}
 
 
 def query_source() -> str:

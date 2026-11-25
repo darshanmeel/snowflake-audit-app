@@ -222,6 +222,13 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
     (tabs.current?.children[i] as HTMLElement | undefined)?.focus();
   };
   const brand = (meta && meta.brand && meta.brand.name) || BRAND_NAME;
+  const look: { logo?: string | null; color?: string | null } = (meta && meta.brand_look) || {};
+  React.useEffect(() => {
+    if (!meta) return;
+    const html = document.documentElement;
+    html.toggleAttribute("data-brand", !!look.color);
+    if (look.color) html.style.setProperty("--brand", look.color);
+  }, [meta, look.color]);
   const span = windowSpan(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days);
   return (
     <div className="k-app">
@@ -229,7 +236,7 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
         <BusyBar />
         <div className="k-top">
           <button type="button" className="k-btn k-menub" aria-expanded={menu} aria-controls="k-side" title={menu ? "Hide the menu" : "Show the menu"} onClick={() => setMenu(!menu)}><span aria-hidden="true">☰</span><span className="k-sr">Menu</span></button>
-          <MenuLink className="k-logo" href={hrefOf(firstOf(mine[0]))} current={false} go={() => open(firstOf(mine[0]))}><CrossMark />{brand}</MenuLink>
+          <MenuLink className="k-logo" href={hrefOf(firstOf(mine[0]))} current={false} go={() => open(firstOf(mine[0]))}>{look.logo ? <img src={look.logo} alt="" /> : <CrossMark />}{brand}</MenuLink>
           <Find windowDays={windowDays} role={role} findings={findings} goTo={goTo} inputId="k-find" />
           <RangeText meta={meta} windowDays={windowDays} />
           <PeriodControl windows={windows} value={windowDays} onChange={onSetWindow} />

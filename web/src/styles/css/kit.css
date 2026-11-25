@@ -14,6 +14,12 @@
  --crit:#9E1B1B;--crit-soft:#F9E2DF;--warn:#A63C00;--warn-soft:#FBDCC6;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#435B6A;
  --sel:#29B5E8;--gone:#5E7178;--warn-mark:#D65A00;
 }
+/* The settings colour on the menu and the headline band: its hue, at the lightness the text colours need. */
+:root[data-brand]{
+ --side:oklch(from var(--brand) .955 calc(c*.16) h);--side-2:oklch(from var(--brand) .91 calc(c*.32) h);--side-word:oklch(from var(--brand) .37 calc(c*.4) h);
+ --band:oklch(from var(--brand) .92 calc(c*.3) h);--band-2:oklch(from var(--brand) .885 calc(c*.4) h);--band-ink:oklch(from var(--brand) .26 calc(c*.4) h);
+ --band-word:oklch(from var(--brand) .42 calc(c*.4) h);--band-line:oklch(from var(--brand) .79 calc(c*.5) h);--band-mark:oklch(from var(--brand) .46 c h);
+}
 @media screen{
 :root[data-theme="night"]{
  color-scheme:dark;
@@ -28,6 +34,11 @@
  --h1:#163F55;--h2:#1C6285;--h3:#2489B8;--h4:#4DB8E6;--h5:#B5E8FC;--h-ink:#06222F;
  --crit:#FF9A92;--crit-soft:#5A2620;--warn:#FFB070;--warn-soft:#573010;--ok:#86D1A0;--ok-soft:#1F3D28;--na:#A9CBDD;
  --sel:#29B5E8;--gone:#8FA8B5;--warn-mark:#F08A2C;
+}
+:root[data-theme="night"][data-brand]{
+ --side:oklch(from var(--brand) .3 calc(c*.4) h);--side-2:oklch(from var(--brand) .41 calc(c*.5) h);--side-word:oklch(from var(--brand) .91 calc(c*.15) h);
+ --band:oklch(from var(--brand) .18 calc(c*.2) h);--band-2:oklch(from var(--brand) .31 calc(c*.35) h);--band-ink:#FFF;
+ --band-word:oklch(from var(--brand) .87 calc(c*.2) h);--band-line:oklch(from var(--brand) .43 calc(c*.5) h);--band-mark:oklch(from var(--brand) .8 c h);
 }
 }
 :root{
@@ -52,6 +63,7 @@
 /* shell: top bar, area menu, footer -------------------------------- */
 .k-top{display:flex;align-items:center;gap:16px;height:54px;padding:0 var(--gut)}
 .k-logo{display:flex;align-items:center;gap:10px;font:600 18px/24px var(--fd);color:var(--ink)!important;text-decoration:none;margin-right:24px}
+.k-logo img{display:block;height:28px;max-width:140px;object-fit:contain}
 .k-logo svg *{stroke:var(--ink)}
 .k-top .k-find{display:flex;align-items:center;gap:8px;color:var(--ink-2);font-size:13px;flex:1}
 .k-top .k-find input{width:262px}

@@ -546,6 +546,7 @@ def get_meta() -> dict:
         "price_basis": app_core_data.price_basis(),
         "edition": (direct or {}).get("edition"),
         "brand": settings["brand"],
+        "brand_look": app_config.brand_look(),
         "privacy": {"mask_user_identities": bool(settings["privacy"]["mask_user_identities"])},
         # The canonical tag-attribute keys at least one account actually carries: the filter bar
         # renders one picker per entry, never one for a key with zero real data.
@@ -1496,6 +1497,8 @@ def _branded_index() -> Response:
                   f'<meta name="author" content="{html.escape(author)}">', text, count=1)
     text = re.sub(r'<meta name="copyright" content="[^"]*">',
                   f'<meta name="copyright" content="{html.escape(name)}">', text, count=1)
+    if brand["color"]:
+        text = text.replace("<html ", f'<html data-brand style="--brand:{brand["color"]}" ', 1)
     # Every < is escaped so a brand name can never close the script tag or open a comment in it.
     value = json.dumps(name).replace("<", "\\u003c")
     text = text.replace("</head>", f"  <script>window.APP_BRAND = {value};</script>\n</head>", 1)

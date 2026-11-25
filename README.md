@@ -884,6 +884,8 @@ These live in `config/settings.yml`:
 | `query_source` | The `QUERY_TAG` on the app's own queries (`crosshire-audit`). |
 | `env_patterns` | Word lists that classify an account name as prod, uat or dev. |
 | `export_tag_keys` | Keep only these tag names in the export. The cost center, required and `tag_aliases.yml` tags are always kept. |
+| `brand.logo` | Your logo in the top bar: a png, jpg, svg or webp file, in `config/` or as a full path. Empty, or no such file: the Crosshire mark. |
+| `brand.color` | One main colour for the left menu and the headline band, as a hex value **in quotes** (`"#7A1FA2"`; without quotes YAML reads it as a comment). Empty: Snowflake blue. Charts and the Critical and Warning colours stay. |
 | `brand` | Name shown in the page title, header and footer, the app's title in Streamlit in Snowflake, and the client name Snowflake logs for the export's sessions. |
 | `ui.max_rows`, `ui.max_chart_categories` | Rows a table shows before "Load more" (500), and bars a chart shows before folding the rest into Other (8). |
 | `tag_share_floor`, `tag_coverage_floor` | Below these, an account's tag value reads `mixed` (0.6) or `untagged` (0.5). |
