@@ -87,7 +87,8 @@ What is in this folder:
 days run faster.
 
 `--mask user,warehouse,database` replaces those kinds of names with tokens before any file is
-written (also `schema`, `object`, `role`, `task`, `account`, or `all`). The same name gets the same
+written (also `schema`, `object`, `role`, `task`, `account`, `domain`, `ip`,
+`tag`, `other`, or `all`). The same name gets the same
 token in every file, so the results still add up. The tokens are salted at random on each run;
 `--mask-salt TEXT` keeps them the same across runs.
 

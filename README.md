@@ -932,7 +932,9 @@ Off by default. Two independent switches:
   is unchanged.
 - **In the export:** `--mask` on `tools/export_results.py` and the export kit, or
   `privacy.mask_fields` (Settings, "Mask in the next Refresh") for Refresh, replaces chosen kinds of
-  names with tokens before any file is written, so the results folder never holds the real names:
+  names with tokens before any file is written, so neither the results folder nor the database ever
+  holds the real names. A masked export keeps its results in memory until the end, so one that is
+  stopped starts over (`--resume` has nothing to carry on from):
 
   ```
   python tools/export_results.py --out <folder> --mask warehouse,database,role
@@ -940,7 +942,10 @@ Off by default. Two independent switches:
   ```
 
   Kinds: `user`, `warehouse`, `database`, `schema`, `object` (tables, views, stages, pipes, streams,
-  dynamic tables, functions, alerts, notebooks), `role`, `task`, `account`, or `all`.
+  dynamic tables, functions, alerts, notebooks, procedures), `role`, `task`, `account`, `domain` (the company name from the email addresses,
+  URLs, host names, storage paths), `ip`, `tag` (tag and query-tag values; keys stay), `other` (policies,
+  integrations, shares, pools, services, agents, budgets, comments), or `all`. `user` also masks every
+  email address, and the last names in them, inside any text. Column names stay.
 
 How export masking works:
 

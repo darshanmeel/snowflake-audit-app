@@ -1102,7 +1102,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                now: dt.datetime | None = None, sql_dir: Path = SQL_DIR) -> dict:
     """Run every check into out_dir; a failed check is recorded, never fatal. `progress(i, n, qid, entry)`
     is called after each check. `workers` sessions run checks at once. `mask` lists the kinds of names to mask (app/core/masking.py); the files
-    are masked before the manifest and report are written, so no real name is left in out_dir."""
+    are kept in memory and written masked, so no real name is written; a masked run that stops starts over."""
     try:
         mask = app_masking.parse_kinds(mask)
     except ValueError as exc:
@@ -1127,14 +1127,16 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
     aliases = window_aliases_map(plan)
 
     work = out_dir.with_name(out_dir.name + ".tmp")
+    held: dict | None = {} if mask else None  # a masked export keeps its results in memory until they are masked
     kept = resumed_entries(work) if resume else {}
     if not resume:
         if work.exists():
             shutil.rmtree(work)
         (work / "findings").mkdir(parents=True)
         (work / "dims").mkdir()
-        write_run_info(work, now=now, windows=int(windows), deep=deep, all_windows=all_windows,
-                       total=len([q for q in checks if deep or only or app_registry.by_id(q).tier != "deep"]))
+        if not mask:  # a masked run keeps nothing on disk, so there is nothing to resume
+            write_run_info(work, now=now, windows=int(windows), deep=deep, all_windows=all_windows,
+                           total=len([q for q in checks if deep or only or app_registry.by_id(q).tier != "deep"]))
     elif kept:
         step(f"resuming: {len(kept)} checks already done are kept, the rest run now")
 
@@ -1271,7 +1273,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                         worker_cursor(), qid, fb, labels_days=labels_days, params=params,
                         ctx=ctx, max_rows=cap, sql_dir=sql_dir,
                         pre=[x.strip() for x in head.get("pre", "").split(";") if x.strip()])
-                    pq.write_table(table, work / "findings" / f"{qid}.parquet")
+                    app_masking.save_table(table, work / "findings" / f"{qid}.parquet", held)
                     entry = {"status": "ok" if table.num_rows else "empty",
                              "exported_rows": table.num_rows, "truncated": bool(truncated),
                              "truncated_windows": truncated, "max_rows": cap, "columns": table.column_names,
@@ -1309,7 +1311,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     table, truncated = _run_check(
                         worker_cursor(), qid, text, labels_days=labels_days, params=params,
                         ctx=ctx, max_rows=cap, sql_dir=sql_dir)
-                    pq.write_table(table, work / "findings" / f"{qid}.parquet")
+                    app_masking.save_table(table, work / "findings" / f"{qid}.parquet", held)
                     entry = {"status": "ok" if table.num_rows else "empty",
                              "exported_rows": table.num_rows, "truncated": bool(truncated),
                              "truncated_windows": truncated, "max_rows": cap, "columns": table.column_names,
@@ -1323,7 +1325,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 entry["domain"] = _domain(qid, text)
             with lock:
                 findings[qid] = entry
-                if qid not in kept:
+                if qid not in kept and not mask:
                     with open(work / PROGRESS_FILE, "a", encoding="utf-8") as fh:
                         fh.write(json.dumps({"qid": qid, "entry": entry}, default=str) + "\n")
                 done[0] += 1
@@ -1354,7 +1356,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             try:
                 table, cut = _run_source(cur, name, text, windows=int(windows), ctx=ctx, max_rows=max_rows or DEFAULT_MAX_ROWS, sql_dir=sql_dir,
                                             all_windows=all_windows)
-                pq.write_table(table, work / "tags_src" / f"{name}.parquet")
+                app_masking.save_table(table, work / "tags_src" / f"{name}.parquet", held)
                 tag_sources_ok.append(name)
                 if cut:
                     tag_sources_cut.append(name)
@@ -1367,7 +1369,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         for name, text in load_dims(sql_dir).items():
             try:
                 table = run_sql(cur, render(text, days=int(windows), params={}, ctx=ctx, sql_dir=sql_dir))
-                pq.write_table(table, work / "dims" / f"{name}.parquet")
+                app_masking.save_table(table, work / "dims" / f"{name}.parquet", held)
                 dims_ok.append(name)
             except Exception as exc:  # noqa: BLE001 -- a missing dim falls back to the loader's stub
                 print(f"warning: dim {name} failed: {str(exc)[:200]}", file=sys.stderr)
@@ -1412,7 +1414,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "timings": {"workers": workers, "wall_s": round(time.monotonic() - run_started, 1), "phases": phases,
                     "worker_sign_ins_s": round(sum(sign_ins), 1), "resumed_checks": len(kept)},
     }
-    manifest = app_masking.mask_folder(work, mask, mask_salt, manifest)
+    manifest = app_masking.mask_folder(work, mask, mask_salt, manifest, held)
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     finished = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     (work / "report.md").write_text(

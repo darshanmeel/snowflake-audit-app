@@ -100,7 +100,8 @@ def _strings(folder: Path) -> list[str]:
     for f in folder.rglob("*.parquet"):
         t = pq.read_table(f)
         for field in t.schema:
-            if pa.types.is_string(field.type):
+            # A column of fixed words (object_type TABLE) holds no name, even when a name equals one of them.
+            if pa.types.is_string(field.type) and masking.Masker("all").column_rule(field.name, [])[0] != "keep":
                 out.extend(v for v in t.column(field.name).to_pylist() if isinstance(v, str))
     for name in ("manifest.json", "report.md"):
         out.append((folder / name).read_text(encoding="utf-8"))
@@ -123,7 +124,7 @@ def test_no_real_name_is_left_anywhere_in_a_masked_export(exports):
     learn = masking.Masker(list(masking.MASK_KINDS), "x")
     for f in (base / "plain").rglob("*.parquet"):
         learn.collect(pq.read_table(f))
-    names = {k for kind in masking.MASK_KINDS for k in learn.names[kind] if len(k) >= 3}
+    names = {k for kind in masking.MASK_KINDS if kind != "tag" for k in learn.names[kind] if len(k) >= 3}
     assert len(names) > 20, "the fake account has names to hide"
     pattern = re.compile(r"(?<![A-Za-z0-9_$])(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
                          + r")(?![A-Za-z0-9_$])", re.IGNORECASE)
@@ -206,3 +207,47 @@ def test_new_check_columns_are_masked(tmp_path, check, row, names):
         assert out["via"].startswith("procedure db_") and out["via"].count(".") == 2
     if "app_name" in out:
         assert out["app_name"].split(".")[0] == out["database_name"]
+
+
+def test_emails_names_addresses_and_the_other_kinds_are_masked_in_any_text(tmp_path):
+    pq.write_table(pa.table({
+        "user_name": ["jane.doefield@acmecorp.com", "bob"], "role_name": ["DOEFIELD_READ", "ACMECORPPROD_ADMIN"],
+        "last_state_message": ["sent to x.other@acmecorp.co.uk from 203.0.113.9 and 2001:db8::1", "open to 0.0.0.0/0 since 12:30:45"],
+        "client_ip": ["198.51.100.7", "198.51.100.0/24"], "client_version": ["3.12.0.1", "4.1.0.2"],
+        "url": ["s3://acme-bucket/in/", "https://acme.example.com/x"], "pipe_reason": ["reads s3://acme-bucket/in/", "ok"],
+        "policy_name": ["GOV.POL.NP_VPN", "NP_VPN (12)"], "stage_comment": ["call Jane", ""], "compute_pool_name": ["POOL_ONE (92)", None],
+        "query_tag": ['{"app": "dbt", "cost_center": "CC-77"}', "team=Blue Team;env=prod"], "tag_value": ["CC-77", "prod"],
+        "tag_name": ["GOV.TAGS.COST_CENTER", "TEAM"], "column_name": ["EMAIL", "IBAN"], "object_type": ["TABLE", "VIEW"],
+        "model_name": ["claude-4-sonnet", "CHURN_X"], "share_name": ["ORGX.ACCX.SHARE_X", "SHARE_Y"],
+    }), tmp_path / "a.parquet")
+    masking.mask_folder(tmp_path, "all", "x")
+    a, b = pq.read_table(tmp_path / "a.parquet").to_pylist()
+    text = json.dumps([a, b]).lower()
+    for gone in ("doefield", "acmecorp", "@", "203.0.113", "2001:db8", "198.51.100", "acme-bucket", "acme.example", "np_vpn",
+                 "call jane", "pool_one", "cc-77", "blue team", "churn_x", "orgx", "accx", "share_x", "share_y"):
+        assert gone not in text, gone
+    assert b["last_state_message"] == "open to 0.0.0.0/0 since 12:30:45" and b["client_ip"].endswith("/24")
+    assert (a["client_version"], b["column_name"], a["object_type"], a["model_name"]) == ("3.12.0.1", "IBAN", "TABLE", "claude-4-sonnet")
+    assert a["url"].startswith("s3://dom_") and a["pipe_reason"] == "reads " + a["url"], "one path, one token, also in text"
+    assert json.loads(a["query_tag"]) == {"app": "dbt", "cost_center": a["tag_value"]}, "the key stays; one value, one token"
+    assert b["query_tag"].startswith("team=tag_") and b["query_tag"].endswith(";env=prod")
+    assert a["tag_name"].endswith(".COST_CENTER") and b["tag_name"] == "TEAM"
+    assert b["policy_name"].endswith(" (12)") and b["policy_name"].split(" ")[0] == a["policy_name"].split(".")[-1]
+    assert a["compute_pool_name"].startswith("name_") and a["compute_pool_name"].endswith(" (92)") and b["stage_comment"] == ""
+
+
+def test_kinds_not_asked_for_stay_and_domain_alone_keeps_the_person(tmp_path):
+    pq.write_table(pa.table({"user_name": ["jane.doefield@acmecorp.com"], "reasons": ["ACMECORP from 203.0.113.9"]}), tmp_path / "a.parquet")
+    masking.mask_folder(tmp_path, "domain", "x")
+    a = pq.read_table(tmp_path / "a.parquet").to_pylist()[0]
+    assert a["user_name"].startswith("jane.doefield@dom_") and "203.0.113.9" in a["reasons"] and "ACMECORP" not in a["reasons"]
+
+
+def test_a_masked_export_writes_no_real_name_while_it_runs(tmp_path):
+    seen = []
+    con = sql_smoke.build_fake_db(fake_data.NOW.date())
+    ex.run_export(tmp_path / "out", windows=30, only=["query_top_by_cost", "sf_wh_config_current"], mask=["all"],
+                  connect_fn=lambda: sql_smoke.FakeConnection(con), include_today=False, now=fake_data.NOW,
+                  progress=lambda *_: seen.append([p.name for p in (tmp_path / "out.tmp").rglob("*") if p.is_file()]))
+    assert len(seen) == 2 and not any(seen), seen
+    assert (tmp_path / "out" / "findings" / "sf_wh_config_current.parquet").exists()

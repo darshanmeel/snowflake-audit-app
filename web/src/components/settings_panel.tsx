@@ -17,8 +17,10 @@ interface PrivacyState { phase: string; mask?: boolean; fields?: string[]; kinds
 
 // The words for each kind of name the export can mask (app/core/masking.py MASK_KINDS).
 const MASK_KIND_LABEL: Record<string, string> = {
-  user: "user names and emails", warehouse: "warehouses", database: "databases", schema: "schemas",
+  user: "user names, last names and emails", warehouse: "warehouses", database: "databases", schema: "schemas",
   object: "tables, views, stages and pipes", role: "roles", task: "tasks", account: "account names",
+  domain: "company names, URLs and storage paths", ip: "IP addresses", tag: "tag values",
+  other: "policies, integrations, shares, services and comments",
 };
 
 interface CostCenterState {
