@@ -35,15 +35,15 @@ tag_share_floor: 0.6
 tag_coverage_floor: 0.5
 # The name in the page title, the top bar and the footer, and who to contact. Page refresh.
 # logo: a png, jpg, svg or webp file, in this folder or as a full path; empty = the Crosshire mark.
-# color: the main colour of the left menu and the headline band, in quotes ("#0B6391"); empty =
-# Snowflake blue.
+# color: the main colour of the left menu and the headline band: crosshire (black and gold, the
+# default), snowflake (blue), or your own in quotes ("#0B6391").
 brand:
   name: Crosshire
   url: https://crosshire.ch
   contact_name: Darshan Singh
   contact_email: ""
   logo: ""
-  color: ""
+  color: crosshire
 # Masking, off by default. mask_user_identities masks user names and emails on screen (page refresh).
 privacy:
   mask_user_identities: false

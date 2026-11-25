@@ -1497,8 +1497,9 @@ def _branded_index() -> Response:
                   f'<meta name="author" content="{html.escape(author)}">', text, count=1)
     text = re.sub(r'<meta name="copyright" content="[^"]*">',
                   f'<meta name="copyright" content="{html.escape(name)}">', text, count=1)
-    if brand["color"]:
-        text = text.replace("<html ", f'<html data-brand style="--brand:{brand["color"]}" ', 1)
+    color = brand["color"]
+    own = f'own" style="--brand:{color}' if color.startswith("#") else color
+    text = text.replace("<html ", f'<html data-brand="{own}" ', 1)
     # Every < is escaped so a brand name can never close the script tag or open a comment in it.
     value = json.dumps(name).replace("<", "\\u003c")
     text = text.replace("</head>", f"  <script>window.APP_BRAND = {value};</script>\n</head>", 1)

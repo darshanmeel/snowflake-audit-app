@@ -15,7 +15,8 @@
  --sel:#29B5E8;--gone:#5E7178;--warn-mark:#D65A00;
 }
 /* The settings colour on the menu and the headline band: its hue, at the lightness the text colours need. */
-:root[data-brand]{
+:root[data-brand="crosshire"]{--brand:#C9A227}
+:root:is([data-brand="own"],[data-brand="crosshire"]){
  --side:oklch(from var(--brand) .955 calc(c*.16) h);--side-2:oklch(from var(--brand) .91 calc(c*.32) h);--side-word:oklch(from var(--brand) .37 calc(c*.4) h);
  --band:oklch(from var(--brand) .92 calc(c*.3) h);--band-2:oklch(from var(--brand) .885 calc(c*.4) h);--band-ink:oklch(from var(--brand) .26 calc(c*.4) h);
  --band-word:oklch(from var(--brand) .42 calc(c*.4) h);--band-line:oklch(from var(--brand) .79 calc(c*.5) h);--band-mark:oklch(from var(--brand) .46 c h);
@@ -35,11 +36,17 @@
  --crit:#FF9A92;--crit-soft:#5A2620;--warn:#FFB070;--warn-soft:#573010;--ok:#86D1A0;--ok-soft:#1F3D28;--na:#A9CBDD;
  --sel:#29B5E8;--gone:#8FA8B5;--warn-mark:#F08A2C;
 }
-:root[data-theme="night"][data-brand]{
+:root[data-theme="night"][data-brand="own"]{
  --side:oklch(from var(--brand) .3 calc(c*.4) h);--side-2:oklch(from var(--brand) .41 calc(c*.5) h);--side-word:oklch(from var(--brand) .91 calc(c*.15) h);
  --band:oklch(from var(--brand) .18 calc(c*.2) h);--band-2:oklch(from var(--brand) .31 calc(c*.35) h);--band-ink:#FFF;
  --band-word:oklch(from var(--brand) .87 calc(c*.2) h);--band-line:oklch(from var(--brand) .43 calc(c*.5) h);--band-mark:oklch(from var(--brand) .8 c h);
 }
+/* Crosshire's own: black and gold, in light and night; print keeps the pale gold. */
+@media screen{html:root[data-brand="crosshire"]{
+ --side:#161412;--side-2:#383017;--side-word:#DDD5C0;
+ --band:#0E0D0B;--band-2:#2C2614;--band-ink:#FFF;--band-word:#D8D0BD;--band-line:#5C4F26;--band-mark:#E2B93B;--band-crit:#FFB0A6;--band-warn:#FFC27A;
+}}
+html:root[data-brand="crosshire"] .k-logo svg *{stroke:#B8901F}
 }
 :root{
  --fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;

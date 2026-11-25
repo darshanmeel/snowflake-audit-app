@@ -224,11 +224,11 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
   const brand = (meta && meta.brand && meta.brand.name) || BRAND_NAME;
   const look: { logo?: string | null; color?: string | null } = (meta && meta.brand_look) || {};
   React.useEffect(() => {
-    if (!meta) return;
-    const html = document.documentElement;
-    html.toggleAttribute("data-brand", !!look.color);
-    if (look.color) html.style.setProperty("--brand", look.color);
-  }, [meta, look.color]);
+    if (!look.color) return;
+    const html = document.documentElement, own = look.color.startsWith("#");
+    html.setAttribute("data-brand", own ? "own" : look.color);
+    if (own) html.style.setProperty("--brand", look.color);
+  }, [look.color]);
   const span = windowSpan(meta && meta.as_of_date, windowDays, meta && meta.snapshot_days);
   return (
     <div className="k-app">

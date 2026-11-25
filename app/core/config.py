@@ -139,6 +139,7 @@ SETTINGS_KEYS = {
 ENV_BUCKETS = ("prod", "uat", "dev")
 UI_KEYS = {"max_rows", "max_chart_categories"}
 BRAND_KEYS = {"name", "url", "contact_name", "contact_email", "logo", "color"}
+BRAND_COLORS = ("crosshire", "snowflake")
 LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}
 PRIVACY_KEYS = {"mask_user_identities", "mask_fields"}
 LOAD_KEYS = {"memory_limit", "threads", "response_cache_mb"}
@@ -158,7 +159,7 @@ DEFAULT_SETTINGS: dict = {
         "contact_name": "Darshan Singh",
         "contact_email": "",
         "logo": "",  # none = the Crosshire mark
-        "color": "",  # none = Snowflake blue
+        "color": "crosshire",  # black and gold
     },
     "privacy": {"mask_user_identities": False, "mask_fields": []},
     "cost_center_tag_keys": ["cost_center"],
@@ -303,11 +304,12 @@ def _validate_settings(settings: dict) -> dict:
         elif not isinstance(merged_brand[key], str):
             raise SettingsError(f"brand.{key} must be a string", key=f"brand.{key}")
     color, logo = merged_brand["color"].strip(), merged_brand["logo"].strip()
-    if color and not re.fullmatch(r"#?[0-9a-fA-F]{6}", color):
-        raise SettingsError('brand.color must be a hex colour in quotes, such as "#0B6391"', key="brand.color")
+    if color.lower() not in ("", *BRAND_COLORS) and not re.fullmatch(r"#?[0-9a-fA-F]{6}", color):
+        raise SettingsError('brand.color must be crosshire, snowflake, or a hex colour in quotes, such as "#0B6391"', key="brand.color")
     if logo and Path(logo).suffix.lower() not in LOGO_TYPES:
         raise SettingsError(f"brand.logo must be a {', '.join(sorted(LOGO_TYPES))} file", key="brand.logo")
-    merged_brand["color"], merged_brand["logo"] = f"#{color.lstrip('#')}" if color else "", logo
+    merged_brand["logo"] = logo
+    merged_brand["color"] = color.lower() if color.lower() in ("", *BRAND_COLORS) else f"#{color.lstrip('#')}"
     out["brand"] = merged_brand
     privacy = out["privacy"]
     if privacy is None:  # a bare `privacy:` means the defaults
@@ -573,12 +575,12 @@ def logo_path() -> Path | None:
 
 
 def brand_look() -> dict:
-    """The logo as a data: address (so it also shows hosted) and the main colour; None where the app's own is used."""
+    """The logo as a data: address (so it also shows hosted) (None = the Crosshire mark) and the main colour."""
     path = logo_path()
     logo = None
     if path is not None:
         logo = f"data:{LOGO_TYPES[path.suffix.lower()]};base64,{base64.b64encode(path.read_bytes()).decode()}"
-    return {"logo": logo, "color": brand()["color"] or None}
+    return {"logo": logo, "color": brand()["color"]}
 
 
 def query_source() -> str:
