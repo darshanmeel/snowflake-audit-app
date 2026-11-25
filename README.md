@@ -3,7 +3,7 @@
 A read-only audit of a Snowflake account. It shows where the credits and dollars go, what looks
 wasted, and how warehouses, queries, tasks, loading, storage, AI and access are set up.
 
-For a one-page tour of why to use it and what every tab shows, open [README.html](README.html).
+For the short tour (five pages, demo data), open [README.html](README.html); for every major screen, [README-detailed.html](README-detailed.html).
 
 It runs SQL checks on `SNOWFLAKE.ACCOUNT_USAGE` (and `ORGANIZATION_USAGE`, where you can read
 it) through one small warehouse. The results are saved in a local DuckDB file, and a web app on
