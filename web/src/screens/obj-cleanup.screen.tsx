@@ -1,12 +1,16 @@
 // web/src/screens/obj-cleanup.screen.tsx -- Objects > Clean up: what nobody reads and what it costs a month; a table that is still loaded is
 // "stop the load, then delete", never just "delete". The monthly total is the waste page's own (totals.ts).
+import React from "react";
 import { fmtDayShort, fmtInt } from "../format";
+import { useFindingData } from "../components/hooks";
+import { gbText, mixOf } from "../components/storage_mix";
+import { Seg } from "./look_parts";
 import { CxBars, CxTable } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
 import { ObjectLink, Status } from "../components/kit";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
-import { useSrc, useWaste } from "./totals";
+import { datesOf, srcOf, useSrc, useWaste } from "./totals";
 import { B, GoPart, MainTab, SubTab, cash, checksPart, idsOf, n1, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
 import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
@@ -78,8 +82,38 @@ function What(p: ScreenProps) {
   );
 }
 
+type Use = "idle" | "written" | "read" | "unknown";
+const USE_WORD: Record<Use, string> = { idle: "not read, not written", written: "written, never read", read: "read", unknown: "use not recorded" };
+/** Reads and writes decide; a count that was not recorded is unknown, never unused. */
+export const useOf = (reads: number | null, writes: number | null, rows: number | null): Use => (reads == null ? "unknown" : reads > 0 ? "read" : (writes || 0) > 0 || (rows || 0) > 0 ? "written" : "idle");
+/** Databases and schemas by what they hold against how they are used: the large and unused first. */
+function Unused(p: ScreenProps) {
+  const [lvl, setLvl] = React.useState<"database" | "schema">("schema"), [only, setOnly] = React.useState<"no" | "all">("no");
+  const act = useSrc("sf_use_database_activity", p.filters, p.findingsById, 5000), id = "sf_storage_monthly_by_type", present = !!p.findingsById[id];
+  const st = useFindingData(present ? id : null, p.filters.window, p.filters.accountIds, 5000, null, true, ["row_kind:schema"]), mix = srcOf(id, st, present), days = datesOf(p.meta, p.filters.window).days;
+  if (act.loading || mix.loading) return <SubTab p={p} title="…"><span /></SubTab>;
+  if (!act.rows || !mix.rows) return <SubTab p={p} title="Unused databases and schemas are not shown"><Gone title="Not shown" why={act.why || mix.why} /></SubTab>;
+  const m = mixOf(mix.rows, mix.disc), use = new Map(act.rows.map((r) => [`${r.row_level}|${r.row_level === "schema" ? `${r.database_name}.${r.schema_name}` : r.database_name}`, r]));
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  const all = (lvl === "schema" ? m.schemas : m.dbs).map((x) => { const u = use.get(`${lvl}|${x.name}`); return { x, u, gb: x.a + x.t + x.f + x.c, use: useOf(n(u && u.read_queries), n(u && u.write_queries), n(u && u.dml_rows)) }; }).filter((y) => y.gb > 0);
+  const not = all.filter((y) => y.use === "idle" || y.use === "written"), list = only === "no" ? not : all, $ = (l: typeof all) => { const v = l.map((y) => y.x.usd).filter((v): v is number => v != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+  const no$ = $(not), gbs = not.reduce((a, y) => a + y.gb, 0), word = lvl === "schema" ? ["schema", "schemas"] : ["database", "databases"], cells = (x: (typeof all)[0]["x"]) => [x.a, x.t, x.f, x.c].map((v) => (v > 0 ? gbText(v) : "0"));
+  return (
+    <SubTab p={p} title={not.length ? `${fmtInt(not.length)} of ${n1(all.length, word[0], word[1])} nobody read in ${fmtInt(days)} days: ${gbText(gbs)}${no$ != null ? `, ${cash(no$)} a month` : ""}` : `Every ${word[0]} that holds data was read in ${fmtInt(days)} days`}>
+      <section className="k-sec">
+        <div className="k-mb" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}><Seg label="Level" value={lvl} options={[["schema", "Schemas"], ["database", "Databases"]]} onPick={setLvl} /><Seg label="Which" value={only} options={[["no", "Nobody reads"], ["all", "All"]]} onPick={setOnly} /></div>
+        <p className="k-sm k-mut k-mb">{`Reads include reads through views. "Written, never read" is work for nobody. A period of ${fmtInt(days)} days can miss monthly or yearly use: ask the owner before deleting.`}</p>
+        <CxBars ariaLabel="Storage nobody reads" layout="grid" labelWidth={320} n={8} noun={word[1]} emptyText="None." items={[...list].sort((a, b) => b.gb - a.gb).slice(0, 8).map((y) => ({ key: y.x.name, label: y.x.name, value: y.gb, valueText: gbText(y.gb), share: `${y.x.usd != null ? `${cash(y.x.usd)} a month, ` : ""}${USE_WORD[y.use]}`, tone: y.use === "idle" ? "hatch" as const : "c1" as const }))} foot="Striped: neither read nor written." />
+        <CxTable ariaLabel={`Storage and use of ${word[1]}`} noun={word[1]} n={20} minWidth={1120} empty="None."
+          cols={[{ label: lvl === "schema" ? "Schema" : "Database", width: "minmax(200px, 2fr)" }, { label: "Use", width: "150px" }, { label: "A month", num: true }, { label: "In all", num: true }, { label: "Reads", num: true }, { label: "Writes", num: true }, { label: "Rows changed", num: true }, { label: "Tables", num: true }, { label: "Live", num: true }, { label: "Time Travel", num: true }, { label: "Fail-safe", num: true }, { label: "For clones", num: true }]}
+          rows={[...list].sort((a, b) => b.gb - a.gb).map((y) => ({ key: y.x.name, cells: [<ObjectLink key="o" kind={lvl} id={y.x.name} name={y.x.name} goTo={p.goTo} />, USE_WORD[y.use], y.x.usd == null ? "–" : cash(y.x.usd), gbText(y.gb), ...["read_queries", "write_queries", "dml_rows", "live_tables"].map((k) => (y.u && y.u[k] != null ? fmtInt(Number(y.u[k])) : "–")), ...cells(y.x)] }))} />
+      </section>
+    </SubTab>
+  );
+}
+
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "what", label: "What it is", View: What }, tab("unread", "Unread tables", UNREAD), tab("fill", "Still filled", FILL), tab("more", "Other tables", MORE), tab("vs", "Schemas and views", VS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "what", label: "What it is", View: What }, { key: "dbs", label: "Unused databases & schemas", View: Unused, ids: ["sf_use_database_activity", "sf_storage_monthly_by_type"] }, tab("unread", "Unread tables", UNREAD), tab("fill", "Still filled", FILL), tab("more", "Other tables", MORE), tab("vs", "Schemas and views", VS), checksPart(TOPIC, IDS)],
   replaces: { "storage.unused": "main" },
 };

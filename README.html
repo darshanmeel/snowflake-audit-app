@@ -51,6 +51,12 @@ code,pre{font:12.5px/18px 'Cascadia Mono',Consolas,Menlo,monospace}
 pre{margin:7px 0;background:var(--ink);color:#E6F4FB;border-radius:4px;padding:9px 12px;white-space:pre-wrap}
 .foot{display:flex;justify-content:space-between;padding:4mm 15mm 6mm;font-size:12px;color:var(--ink2)}
 a{color:var(--mark)}
+.big{aspect-ratio:1180/640}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm 7mm}.g6b .shot{aspect-ratio:1180/735}.why{list-style:none;padding:0}
+.one{display:grid;grid-template-columns:2.75fr 1fr;gap:8mm;align-items:start}.one .shot{aspect-ratio:1180/790}
+.one h3{font-size:16px;margin-top:11px}.one h3:first-child{margin-top:0}.one p,.one li{font-size:13.6px;line-height:20px;color:var(--ink2)}.one ul{padding-left:17px;margin-top:3px}
+.toc{columns:2;column-gap:14mm;font-size:15px;line-height:27px;list-style:none;padding:0;margin:0}.toc a{text-decoration:none}
+@media screen and (max-width:1140px){.g3,.one{grid-template-columns:minmax(0,1fr)}.toc{columns:1}}
+@media print{.one .shot{max-height:140mm}}
 @media print{body{background:none}.page{margin:0;width:297mm;height:210mm;min-height:0;break-after:page;break-inside:avoid}.page:last-child{break-after:auto}}
 @media screen and (max-width:1140px){
  .page{width:auto;min-height:0;margin:0 0 16px}.band{padding:24px 16px}.in{padding:20px 16px 0}.foot{padding:16px}
@@ -115,27 +121,27 @@ a{color:var(--mark)}
 </section>
 
 <section class="page">
-  <div class="band"><h2>One set of numbers, <b>a view for each person</b> who has to act on it.</h2></div>
+  <div class="band"><h2>For the CTO: <b>where it stands</b>, in one minute.</h2></div>
   <div class="in"><div class="g4">
-    <div><span class="shot"><img src="docs/img/sell-cfo.jpg" alt="CFO view"></span><p class="cap"><b>CFO: will the contract last?</b>The balance, the date it runs dry, the bill against the invoice, and what can be saved. The CTO gets an overview of every area.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-change.jpg" alt="FinOps view"></span><p class="cap"><b>FinOps: why did the bill move?</b>What raised it, by service, warehouse and day; who pays, by team, user, role and tag; the month-end forecast.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-broken.jpg" alt="Data engineer view"></span><p class="cap"><b>Data engineer: what is broken now?</b>Tasks, pipes and streams that fail, the table each one fills, and how many people read it. Every page is open.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-sens.jpg" alt="Governance view"></span><p class="cap"><b>Governance: who can see what?</b>Unmasked columns and who reads them, rights open to everyone, admins without MFA, and who changed what.</p></div>
+    <div><span class="shot "><img src="docs/img/d-cto.jpg" alt="What fails and what runs out next"></span><p class="cap"><b>What fails and what runs out next</b>Failing tasks, failover, limits and dates, on one line of time.</p></div>
+    <div><span class="shot "><img src="docs/img/d-waste.jpg" alt="What can be saved"></span><p class="cap"><b>What can be saved</b>Waste, savings and storage, each counted once, with the objects behind it.</p></div>
+    <div><span class="shot "><img src="docs/img/d-perf.jpg" alt="Performance in three numbers"></span><p class="cap"><b>Performance in three numbers</b>What queries cost, how long they stood still, what they spilled, and the fixes worth doing.</p></div>
+    <div><span class="shot "><img src="docs/img/d-users.jpg" alt="Who can get in"></span><p class="cap"><b>Who can get in</b>People with only a password, admins among them, and what to switch on.</p></div>
   </div></div>
-  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 3</span></div>
+  <div class="foot"><span>Demo account. Every area has an overview; each figure opens what is behind it.</span><span>crosshire.ch · 3</span></div>
 </section>
 
 <section class="page">
-  <div class="band"><h2>The <b>whole account</b>, down to one table, one user, one query pattern.</h2></div>
-  <div class="in"><div class="g6">
-    <div><span class="shot"><img src="docs/img/sell-queries.jpg" alt="Queries"></span><p class="cap"><b>Queries</b>The patterns that cost most, repeats, spill, waits and failures.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-storage.jpg" alt="Storage"></span><p class="cap"><b>Storage</b>Active, Time Travel, Fail-safe and clones, each with its cost, per database and schema.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-clean.jpg" alt="Clean up"></span><p class="cap"><b>Clean up</b>What nobody reads, what still fills it, and whether it can go.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-one.jpg" alt="One object"></span><p class="cap"><b>Any object</b>Use, size, cost, owner and history of one table, view, task or app.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-night.jpg" alt="Lineage"></span><p class="cap"><b>Lineage</b>What breaks if a table changes. Light or night.</p></div>
-    <div><span class="shot"><img src="docs/img/sell-ai.jpg" alt="AI"></span><p class="cap"><b>AI and apps</b>Cortex spend by model, user and day, agents, containers.</p></div>
+  <div class="band"><h2>For data engineers: <b>which query, which user, which table</b>.</h2></div>
+  <div class="in"><div class="g3 g6b">
+    <div><span class="shot "><img src="docs/img/d-dur.jpg" alt="How long queries ran"></span><p class="cap"><b>How long queries ran</b>Over 5, 15, 30 minutes and an hour: by day, warehouse, user, role and kind. A count opens its queries.</p></div>
+    <div><span class="shot "><img src="docs/img/d-starts.jpg" alt="Who starts a warehouse"></span><p class="cap"><b>Who starts a warehouse</b>The user and the query pattern behind every start, and the runs under a minute.</p></div>
+    <div><span class="shot "><img src="docs/img/d-broken.jpg" alt="What is broken now"></span><p class="cap"><b>What is broken now</b>Tasks, pipes and streams that fail, and the tables they fill.</p></div>
+    <div><span class="shot "><img src="docs/img/d-table.jpg" alt="One table, day by day"></span><p class="cap"><b>One table, day by day</b>What it costs, how fast it is, who reads and writes it.</p></div>
+    <div><span class="shot "><img src="docs/img/d-queries.jpg" alt="The costliest patterns"></span><p class="cap"><b>The costliest patterns</b>Named by task, dbt model, dashboard or table; never the query text.</p></div>
+    <div><span class="shot "><img src="docs/img/d-unused.jpg" alt="What nobody reads"></span><p class="cap"><b>What nobody reads</b>Databases, schemas and tables with size, Time Travel and Fail-safe against reads and writes.</p></div>
   </div></div>
-  <div class="foot"><span>Demo account. Also: loading, dynamic tables, serverless, sharing, replication, tags, data quality, the audit trail and how far each number can be trusted.</span><span>crosshire.ch · 4</span></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 4</span></div>
 </section>
 
 <section class="page">
@@ -164,6 +170,7 @@ a{color:var(--mark)}
   color: "#0F7B5F"</pre>
         <span class="shot" style="aspect-ratio:1440/680;margin-top:8px"><img src="docs/img/sell-brand.jpg" alt="The app with another company's name, logo and colour"></span></div>
     </div>
+    <div class="step" style="margin-top:6mm"><h3>For the Snowflake team</h3>It runs on <code>ACCOUNT_USAGE</code> and <code>ORGANIZATION_USAGE</code> with a read-only role, and can be served as Streamlit in Snowflake. It shows a customer where right-sizing, auto-suspend, multi-cluster, query acceleration, Gen2, clustering, dynamic tables, masking policies and MFA would pay off in their own account, with the evidence for each, and Snowflake documentation links in its Guide. Details, screen by screen: <a href="README-detailed.html">README-detailed.html</a>.</div>
   </div>
   <div class="foot"><span>Darshan Singh · <a href="https://crosshire.ch">crosshire.ch</a> · Demo account throughout; Acme Retail is made up.</span><span>crosshire.ch · 5</span></div>
 </section>

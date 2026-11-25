@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crosshire: screen by screen</title>
+<style>
+@page{size:A4 landscape;margin:0}
+:root{--bg:#F3F8FC;--sheet:#fff;--line:#C9DCE8;--ink:#10242F;--ink2:#435B6A;--band:#CDEBFA;--line2:#8CC3DF;--mark:#0B6391;--side:#E4F3FB;--crit:#9E1B1B;--warn:#A63C00;--fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,Arial,sans-serif;--fb:'Segoe UI',system-ui,-apple-system,Arial,sans-serif}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:#DDE7EE;color:var(--ink);font:14.5px/1.5 var(--fb);font-variant-numeric:tabular-nums}
+.page{width:297mm;min-height:210mm;margin:24px auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.band{background:var(--band);padding:11mm 15mm 8mm}
+.in{padding:7mm 15mm 0;flex:1}
+h1,h2,h3,p,ul{margin:0}
+h1{font:300 44px/50px var(--fd);letter-spacing:-.01em;color:#33566A}
+h2{font:300 33px/39px var(--fd);letter-spacing:-.01em;color:#33566A}
+h1 b,h2 b{font-weight:600;color:var(--mark)}
+h3{font:600 17px/22px var(--fd)}
+.lede{font-size:16.5px;line-height:25px;color:#23485C;max-width:205mm;margin-top:10px}
+.logo svg *{stroke:var(--ink)}
+.logo{display:flex;align-items:center;gap:9px;font:600 19px/24px var(--fd)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.fake{font-size:12px;color:#33566A;border:1px solid var(--line2);border-radius:4px;padding:2px 9px}
+.shot{display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 5px 18px rgba(16,36,47,.13)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.muted{color:var(--ink2)}
+.facts{display:grid;grid-template-columns:repeat(4,1fr)}
+.fact{padding:0 14px;border-left:1px solid var(--line2)}
+.fact:first-child{padding-left:0;border:0}
+.fact b{display:block;font:600 21px/27px var(--fd);color:var(--mark)}
+.fact span{font-size:13px;line-height:18px;display:block;color:var(--ink2)}
+.two{display:grid;grid-template-columns:1.22fr 1fr;gap:9mm;align-items:start}
+.find{list-style:none;padding:0}
+.find li{display:grid;grid-template-columns:37mm 1fr;gap:10px;padding:7.5px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:19px;align-items:baseline}
+.find li:last-child{border:0}
+.find b{font:600 20px/24px var(--fd);color:var(--mark)}
+.find b.c{color:var(--crit)}
+.g4{display:grid;grid-template-columns:1fr 1fr;gap:5mm 8mm}
+.g6{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm 6mm}
+.cap{margin-top:7px;font-size:13px;line-height:18px;color:var(--ink2)}
+.cap b{font:600 15.5px/20px var(--fd);color:var(--ink);display:block}
+.g4 .shot{aspect-ratio:960/446}.g6 .shot{aspect-ratio:960/620}
+.flow{display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr 26px 1fr;align-items:stretch}
+.step{background:var(--sheet);border:1px solid var(--line);border-top:3px solid var(--mark);border-radius:4px;padding:10px 13px;font-size:13px;line-height:18px;color:var(--ink2)}
+.arr{display:grid;place-items:center;color:var(--mark);font-size:20px}
+.cols3{display:grid;grid-template-columns:1fr 1.15fr 1.5fr;gap:8mm;margin-top:8mm;align-items:start}
+.cols3 ul{padding-left:16px;margin-top:5px;font-size:14.5px;line-height:21px;color:var(--ink2)}
+.cols3 li{margin:3px 0}
+code,pre{font:12.5px/18px 'Cascadia Mono',Consolas,Menlo,monospace}
+pre{margin:7px 0;background:var(--ink);color:#E6F4FB;border-radius:4px;padding:9px 12px;white-space:pre-wrap}
+.foot{display:flex;justify-content:space-between;padding:4mm 15mm 6mm;font-size:12px;color:var(--ink2)}
+a{color:var(--mark)}
+.big{aspect-ratio:1180/640}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm 7mm}.g6b .shot{aspect-ratio:1180/735}.why{list-style:none;padding:0}
+.one{display:grid;grid-template-columns:2.75fr 1fr;gap:8mm;align-items:start}.one .shot{aspect-ratio:1180/790}
+.one h3{font-size:16px;margin-top:11px}.one h3:first-child{margin-top:0}.one p,.one li{font-size:13.6px;line-height:20px;color:var(--ink2)}.one ul{padding-left:17px;margin-top:3px}
+.toc{columns:2;column-gap:14mm;font-size:15px;line-height:27px;list-style:none;padding:0;margin:0}.toc a{text-decoration:none}
+@media screen and (max-width:1140px){.g3,.one{grid-template-columns:minmax(0,1fr)}.toc{columns:1}}
+@media print{.one .shot{max-height:140mm}}
+@media print{body{background:none}.page{margin:0;width:297mm;height:210mm;min-height:0;break-after:page;break-inside:avoid}.page:last-child{break-after:auto}}
+@media screen and (max-width:1140px){
+ .page{width:auto;min-height:0;margin:0 0 16px}.band{padding:24px 16px}.in{padding:20px 16px 0}.foot{padding:16px}
+ h1{font-size:33px;line-height:40px}h2{font-size:27px;line-height:33px}
+ .two,.g4,.g6,.cols3,.flow{grid-template-columns:minmax(0,1fr);gap:16px}.arr{display:none}.facts{grid-template-columns:1fr 1fr;gap:14px 0}
+ .fact:nth-child(odd){padding-left:0;border:0}.top{flex-wrap:wrap;gap:8px}
+}
+</style>
+</head>
+<body>
+
+<section class="page">
+  <div class="band"><h1>Crosshire, <b>screen by screen</b>.</h1><p class="lede">One major screen per topic, with what it answers and for whom. Every screen and figure is a made-up demo account.</p></div>
+  <div class="in"><ul class="toc"><li><b>Overviews</b></li><li><a href="#s-cto">CTO: the account in one page</a></li><li><a href="#s-cfo">CFO: will the contract last?</a></li><li><a href="#s-de">Data engineer: what needs me today</a></li><li><a href="#s-fix">The fixes, by effort</a></li><li><b>Cost</b></li><li><a href="#s-change">Why the bill moved</a></li><li><a href="#s-who">Who pays</a></li><li><a href="#s-contract">Contract and limits</a></li><li><b>Saving</b></li><li><a href="#s-waste">What is paid for nothing</a></li><li><a href="#s-wh">Warehouses with a problem</a></li><li><a href="#s-starts">Who starts a warehouse</a></li><li><b>Query performance</b></li><li><a href="#s-perf">Performance in three numbers</a></li><li><a href="#s-queries">The costliest query patterns</a></li><li><a href="#s-dur">How long queries ran</a></li><li><a href="#s-wait">What queries waited for</a></li><li><a href="#s-slow">Slow queries and why</a></li><li><b>Storage</b></li><li><a href="#s-storage">What storage is made of</a></li><li><a href="#s-stdb">Each part, per database and schema</a></li><li><a href="#s-unused">Unused databases and schemas</a></li><li><a href="#s-clean">What can be cleared</a></li><li><a href="#s-table">One table</a></li><li><b>Pipelines</b></li><li><a href="#s-broken">What is broken now</a></li><li><a href="#s-dt">Dynamic tables</a></li><li><a href="#s-lineage">What breaks if this changes</a></li><li><b>User access</b></li><li><a href="#s-users">Users and sign-ins</a></li><li><a href="#s-roles">Roles and grants</a></li><li><a href="#s-audit">Admins and what they do</a></li><li><a href="#s-sens">Sensitive data</a></li><li><b>Also</b></li><li><a href="#s-ai">AI spend</a></li><li><a href="#s-org">The organization</a></li><li><a href="#s-trust">Can I trust it?</a></li></ul></div>
+  <div class="foot"><span>The short version: <a href="README.html">README.html</a> · setup and every option: <a href="README.md">README.md</a></span><span>crosshire.ch · 1</span></div>
+</section>
+
+<section class="page" id="s-cto">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Overviews</p><h2>CTO: the account in <b>one page</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-cto.jpg" alt="CTO: the account in one page"></span>
+    <div><h3>What it shows</h3><p>What fails, what runs out next, what it costs.</p><h3>What it answers</h3><ul><li>Failing tasks and pipes, the state of the failover copy, spend and its change</li><li>Every dated risk on one line: streams about to lose data, limits about to be passed, MFA bypasses</li><li>What can be saved, kept in three kinds that are never added</li></ul><h3>For</h3><p>CTO, head of data.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 2</span></div>
+</section>
+
+<section class="page" id="s-cfo">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Overviews</p><h2>CFO: will the <b>contract last</b>?</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-cfo.jpg" alt="CFO: will the contract last?"></span>
+    <div><h3>What it shows</h3><p>The balance at the recent pace.</p><h3>What it answers</h3><ul><li>The day the balance runs dry against the contract end</li><li>Use that is not covered, in money</li><li>Idle compute, storage and other savings to approve</li></ul><h3>For</h3><p>CFO, procurement.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 3</span></div>
+</section>
+
+<section class="page" id="s-de">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Overviews</p><h2>Data engineer: what needs me <b>today</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-de.jpg" alt="Data engineer: what needs me today"></span>
+    <div><h3>What it shows</h3><p>Broken, time, money, risk.</p><h3>What it answers</h3><ul><li>The stream that loses data next and the hours left</li><li>Tasks that fail, and failed runs nobody was told about</li><li>Pipes with failed files</li></ul><h3>For</h3><p>Data engineers, platform team.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 4</span></div>
+</section>
+
+<section class="page" id="s-fix">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Overviews</p><h2>The <b>fixes</b>, by effort</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-fix.jpg" alt="The fixes, by effort"></span>
+    <div><h3>What it shows</h3><p>What to do this week.</p><h3>What it answers</h3><ul><li>Every fix with its object, steps, worth and time</li><li>Sorted: keep alive, risk, time, save, stop waste</li><li>Half-hour fixes first</li></ul><h3>For</h3><p>Everyone.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 5</span></div>
+</section>
+
+<section class="page" id="s-change">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Cost</p><h2>Why the <b>bill moved</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-change.jpg" alt="Why the bill moved"></span>
+    <div><h3>What it shows</h3><p>Spend against the period before.</p><h3>What it answers</h3><ul><li>What raised it: by service, warehouse and day</li><li>Month-end forecast and spikes</li><li>Warehouses with no limit that stops them</li></ul><h3>For</h3><p>FinOps.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 6</span></div>
+</section>
+
+<section class="page" id="s-who">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Cost</p><h2><b>Who pays</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-who.jpg" alt="Who pays"></span>
+    <div><h3>What it shows</h3><p>Spend per team.</p><h3>What it answers</h3><ul><li>By cost center, user, role, warehouse and query tag</li><li>How much has no tag, and the first warehouse to tag</li><li>A reconciliation back to the bill</li></ul><h3>For</h3><p>FinOps, finance.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 7</span></div>
+</section>
+
+<section class="page" id="s-contract">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Cost</p><h2><b>Contract</b> and limits</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-contract.jpg" alt="Contract and limits"></span>
+    <div><h3>What it shows</h3><p>Balance, monitors, budgets.</p><h3>What it answers</h3><ul><li>Runway at the current pace</li><li>Monitors over quota or on pace to be</li><li>Invoice and rate sheet against what was metered</li></ul><h3>For</h3><p>CFO, FinOps.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 8</span></div>
+</section>
+
+<section class="page" id="s-waste">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Saving</p><h2>What is <b>paid for nothing</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-waste.jpg" alt="What is paid for nothing"></span>
+    <div><h3>What it shows</h3><p>Waste, saving and storage.</p><h3>What it answers</h3><ul><li>Idle compute, resizing, tasks, queries, storage</li><li>Each dollar counted once, in one kind</li><li>How every figure is counted, one click away</li></ul><h3>For</h3><p>FinOps, platform team.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 9</span></div>
+</section>
+
+<section class="page" id="s-wh">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Saving</p><h2><b>Warehouses</b> with a problem</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-wh.jpg" alt="Warehouses with a problem"></span>
+    <div><h3>What it shows</h3><p>Idle, spill, waits, limits.</p><h3>What it answers</h3><ul><li>What each spent and how much of it ran no query</li><li>Why: auto-suspend, a small query that keeps it up, one step too large</li><li>The setting that stops it</li></ul><h3>For</h3><p>Platform team.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 10</span></div>
+</section>
+
+<section class="page" id="s-starts">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Saving</p><h2>Who <b>starts</b> a warehouse</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-starts.jpg" alt="Who starts a warehouse"></span>
+    <div><h3>What it shows</h3><p>The user and the query pattern.</p><h3>What it answers</h3><ul><li>Share of the starts, starts a day, last start</li><li>Starts after which it ran under a minute, billed as one</li><li>The same on each warehouse's own page</li></ul><h3>For</h3><p>Platform team.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 11</span></div>
+</section>
+
+<section class="page" id="s-perf">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Query performance</p><h2>Performance in <b>three numbers</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-perf.jpg" alt="Performance in three numbers"></span>
+    <div><h3>What it shows</h3><p>Cost, waiting, spill.</p><h3>What it answers</h3><ul><li>The costliest pattern, the longest wait, the largest spill</li><li>What to do, with the cost at stake</li><li>Opens the page behind each number</li></ul><h3>For</h3><p>CTO, data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 12</span></div>
+</section>
+
+<section class="page" id="s-queries">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Query performance</p><h2>The <b>costliest</b> query patterns</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-queries.jpg" alt="The costliest query patterns"></span>
+    <div><h3>What it shows</h3><p>The same SQL with other values is one pattern.</p><h3>What it answers</h3><ul><li>Named by task, dbt model, dashboard or table</li><li>Runs, spend, and whether it comes back</li><li>Never the query text</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 13</span></div>
+</section>
+
+<section class="page" id="s-dur">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Query performance</p><h2>How <b>long</b> queries ran</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-dur.jpg" alt="How long queries ran"></span>
+    <div><h3>What it shows</h3><p>5, 15, 30 minutes, an hour.</p><h3>What it answers</h3><ul><li>Per day, warehouse, user, role and kind of work</li><li>A grid of every warehouse by day</li><li>A count opens its queries with their time, waits, spill and query id</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 14</span></div>
+</section>
+
+<section class="page" id="s-wait">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Query performance</p><h2>What queries <b>waited</b> for</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-wait.jpg" alt="What queries waited for"></span>
+    <div><h3>What it shows</h3><p>Locks, a free slot, a start.</p><h3>What it answers</h3><ul><li>Hours of each, per warehouse, hour and day</li><li>The table behind most locks</li><li>Compile time apart: work, not waiting</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 15</span></div>
+</section>
+
+<section class="page" id="s-slow">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Query performance</p><h2><b>Slow</b> queries and why</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-slow.jpg" alt="Slow queries and why"></span>
+    <div><h3>What it shows</h3><p>Spill, scans, cache, regressions.</p><h3>What it answers</h3><ul><li>The pattern behind most of the spill, and its warehouse</li><li>Scans that read far more than they keep</li><li>Patterns that got slower</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 16</span></div>
+</section>
+
+<section class="page" id="s-storage">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Storage</p><h2>What <b>storage</b> is made of</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-storage.jpg" alt="What storage is made of"></span>
+    <div><h3>What it shows</h3><p>Live, Time Travel, Fail-safe, clones.</p><h3>What it answers</h3><ul><li>Size and cost a month of each part</li><li>The largest databases and schemas</li><li>What grew, over 13 months</li></ul><h3>For</h3><p>Platform team, FinOps.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 17</span></div>
+</section>
+
+<section class="page" id="s-stdb">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Storage</p><h2>Each part, per <b>database and schema</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-stdb.jpg" alt="Each part, per database and schema"></span>
+    <div><h3>What it shows</h3><p>Size and cost a month.</p><h3>What it answers</h3><ul><li>Old versions and Fail-safe beside the live data</li><li>Where fewer retention days free space</li><li>Where a transient table needs no Fail-safe</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 18</span></div>
+</section>
+
+<section class="page" id="s-unused">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Storage</p><h2><b>Unused</b> databases and schemas</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-unused.jpg" alt="Unused databases and schemas"></span>
+    <div><h3>What it shows</h3><p>Size against reads and writes.</p><h3>What it answers</h3><ul><li>Not read and not written; written but never read</li><li>Live, Time Travel, Fail-safe and clones of each</li><li>A short period can miss yearly use: ask the owner</li></ul><h3>For</h3><p>Data owners.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 19</span></div>
+</section>
+
+<section class="page" id="s-clean">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Storage</p><h2>What can be <b>cleared</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-clean.jpg" alt="What can be cleared"></span>
+    <div><h3>What it shows</h3><p>Unread tables and clones.</p><h3>What it answers</h3><ul><li>Cost a month, owner and last write</li><li>Stop the load first, find the owner, or ask and delete</li><li>The compute that fills unread tables</li></ul><h3>For</h3><p>Data owners.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 20</span></div>
+</section>
+
+<section class="page" id="s-table">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Storage</p><h2>One <b>table</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-table.jpg" alt="One table"></span>
+    <div><h3>What it shows</h3><p>Cost, speed and use a day.</p><h3>What it answers</h3><ul><li>Reading, writing and refreshing in money</li><li>A usual read, a slow read, a usual write</li><li>Who reads and writes it, its lineage and access</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 21</span></div>
+</section>
+
+<section class="page" id="s-broken">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Pipelines</p><h2>What is <b>broken now</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-broken.jpg" alt="What is broken now"></span>
+    <div><h3>What it shows</h3><p>Tasks, pipes, streams.</p><h3>What it answers</h3><ul><li>Runs that fail, how many in a row, the last good one</li><li>The table each fills, and how many people read it</li><li>Failures with no alert</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 22</span></div>
+</section>
+
+<section class="page" id="s-dt">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Pipelines</p><h2><b>Dynamic tables</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-dt.jpg" alt="Dynamic tables"></span>
+    <div><h3>What it shows</h3><p>How often, how long, how much.</p><h3>What it answers</h3><ul><li>Allowed lag against how often it really refreshes</li><li>Run time, rows in and out, rows rewritten</li><li>Cost a table and a day</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 23</span></div>
+</section>
+
+<section class="page" id="s-lineage">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Pipelines</p><h2>What <b>breaks</b> if this changes</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-lineage.jpg" alt="What breaks if this changes"></span>
+    <div><h3>What it shows</h3><p>Lineage.</p><h3>What it answers</h3><ul><li>Objects built on a table, all steps down</li><li>Copies made by queries</li><li>Views that point at nothing</li></ul><h3>For</h3><p>Data engineers.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 24</span></div>
+</section>
+
+<section class="page" id="s-users">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">User access</p><h2><b>Users</b> and sign-ins</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-users.jpg" alt="Users and sign-ins"></span>
+    <div><h3>What it shows</h3><p>Who can get in.</p><h3>What it answers</h3><ul><li>People with only a password, admins among them</li><li>Services that use a password; old keys and tokens</li><li>Sign-in tries from new places, with addresses hashed</li></ul><h3>For</h3><p>Security.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 25</span></div>
+</section>
+
+<section class="page" id="s-roles">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">User access</p><h2><b>Roles</b> and grants</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-roles.jpg" alt="Roles and grants"></span>
+    <div><h3>What it shows</h3><p>Who can do what.</p><h3>What it answers</h3><ul><li>Rights open to everyone through PUBLIC</li><li>Objects owned by many, roles held and never used</li><li>Who hands out access</li></ul><h3>For</h3><p>Security, governance.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 26</span></div>
+</section>
+
+<section class="page" id="s-audit">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">User access</p><h2><b>Admins</b> and what they do</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-audit.jpg" alt="Admins and what they do"></span>
+    <div><h3>What it shows</h3><p>Sign-ins and work with admin roles.</p><h3>What it answers</h3><ul><li>Who holds full admin rights and how they sign in</li><li>Data work done with an admin role</li><li>Every grant and DDL change</li></ul><h3>For</h3><p>Security, audit.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 27</span></div>
+</section>
+
+<section class="page" id="s-sens">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">User access</p><h2><b>Sensitive data</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-sens.jpg" alt="Sensitive data"></span>
+    <div><h3>What it shows</h3><p>Unmasked columns and who reads them.</p><h3>What it answers</h3><ul><li>Columns without a mask and the reads of real values</li><li>Masks that hide nothing</li><li>What leaves the account in shares</li></ul><h3>For</h3><p>Governance.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 28</span></div>
+</section>
+
+<section class="page" id="s-ai">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Also</p><h2><b>AI</b> spend</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-ai.jpg" alt="AI spend"></span>
+    <div><h3>What it shows</h3><p>Cortex, agents, search.</p><h3>What it answers</h3><ul><li>By feature, model, user and day</li><li>Provisioned throughput sat idle</li><li>Access open to every user</li></ul><h3>For</h3><p>FinOps, platform team.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 29</span></div>
+</section>
+
+<section class="page" id="s-org">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Also</p><h2>The <b>organization</b></h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-org.jpg" alt="The organization"></span>
+    <div><h3>What it shows</h3><p>Spend across accounts.</p><h3>What it answers</h3><ul><li>Which account raised it</li><li>Unusual days and overage</li><li>Serverless and warehouses per account</li></ul><h3>For</h3><p>CTO, FinOps.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 30</span></div>
+</section>
+
+<section class="page" id="s-trust">
+  <div class="band"><p class="lede" style="margin:0 0 2px;font-size:13.5px;line-height:18px">Also</p><h2>Can I <b>trust</b> it?</h2></div>
+  <div class="in"><div class="one"><span class="shot "><img src="docs/img/d-trust.jpg" alt="Can I trust it?"></span>
+    <div><h3>What it shows</h3><p>Coverage and gaps.</p><h3>What it answers</h3><ul><li>Checks that ran, and why others did not</li><li>Warehouses the role cannot see, and their spend</li><li>What the audit itself cost</li></ul><h3>For</h3><p>Everyone.</p></div></div></div>
+  <div class="foot"><span>Demo account.</span><span>crosshire.ch · 31</span></div>
+</section>
+</body>
+</html>
