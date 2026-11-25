@@ -10,7 +10,7 @@ import type { Finding, Meta } from "../types";
 export interface AreaFact { mark: "act" | "look" | null; fact: string | null; /** Flagged checks: critical, warning. */ crit?: number; warn?: number }
 export const MARK_WORD = { act: "act: broken, lost, open or dated", look: "look: money or time to check" };
 // Their checks are about money and time: worth a look, whatever the status.
-const MONEY_AREAS = ["cost", "compute", "objects"];
+const MONEY_AREAS = ["cost", "compute", "performance", "objects"];
 
 const flaggedOf = (f: Finding) => Number((f.affected && f.affected.flagged) || 0);
 const titleOf = (f: Finding) => getCheckLabel(f.query_id, f.title).title;

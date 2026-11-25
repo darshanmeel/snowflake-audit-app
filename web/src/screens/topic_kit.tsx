@@ -147,7 +147,7 @@ export function NameLink({ r, c, p }: { r: Row; c: Col; p: ScreenProps }) {
   }
   if (v == null || v === "") return <span>–</span>;
   const name = nameOfCell(c.k, "id", v), id = c.link === "warehouse" ? name : String(r[c.id || c.k] ?? v);
-  return <ObjectLink kind={c.link!} name={short(c) ? shortName(name) : name} id={id.startsWith("(") ? null : id} goTo={p.goTo} />;
+  return <ObjectLink kind={c.link!} name={short(c) ? shortName(name) : localPart(name)} id={id.startsWith("(") ? null : id} goTo={p.goTo} />;
 }
 /** The parts of a list of names ("A, B, C"); null for plain text. A comma inside quotes is part of the name. */
 export function namesIn(col: string, v: unknown): string[] | null {
@@ -165,7 +165,11 @@ function NameList({ list }: { list: string[] }) {
     </span>
   );
 }
-const textCell = (r: Row, c: Col): React.ReactNode => { const l = namesIn(c.k, r[c.k]); return l ? <NameList list={l} /> : cellText(r, c); };
+const MAIL = /^([^@\s]+)@[^@\s]+\.[^@\s]+$/;
+const localPart = (v: string) => { const m = MAIL.exec(v); return m ? m[1] : v; };
+const textCell = (r: Row, c: Col): React.ReactNode => {
+  const mail = typeof r[c.k] === "string" && MAIL.exec(r[c.k]);
+  if (mail) return <span title={r[c.k]}>{mail[1]}</span>; const l = namesIn(c.k, r[c.k]); return l ? <NameList list={l} /> : cellText(r, c); };
 const cell = (r: Row, c: Col, p: ScreenProps, twice?: Set<string>): React.ReactNode => (c.render ? c.render(r) : c.link ? <><NameLink r={r} c={c} p={p} />{twice && short(c) && twice.has(shortName(r[c.k])) && String(r[c.k]).includes(".") && <><br /><span className="k-xs k-mut">{String(r[c.k]).split(".").slice(0, -1).join(".")}</span></>}</> : textCell(r, c));
 const sortValue = (r: Row, c: Col): number | string | null => {
   if (c.value) return c.value(r);
@@ -416,13 +420,36 @@ export function BlockBody({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
   const rows = s.rows ? (b.keep ? s.rows.filter(b.keep) : s.rows) : undefined;
   return <>{b.pic && rows && rows.length ? b.pic(rows, s, p) : null}<Rows p={p} s={s} cols={b.cols} rows={rows} sort={b.sort} n={b.n} noun={b.noun ? b.noun[1] : undefined} empty={b.empty} keyCol={b.keyCol} about={b.about} /></>;
 }
+/** The picture of a table: its largest rows by the figure it is sorted by, else the rows by status and by their first kind. */
+export function AutoPic({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
+  if (s.loading || !s.rows) return null;
+  const rows = b.keep ? s.rows.filter(b.keep) : s.rows, cols = b.cols.map((c): Col => (typeof c === "string" ? { k: c } : c));
+  if (rows.length < 2) return null;
+  const numeric = (c?: Col) => !!c && !c.link && rows.filter((r) => (sortValue(r, c) as number) > 0 && typeof sortValue(r, c) === "number").length >= 2;
+  const name = cols.find((c) => c.link && !c.render && rows.some((r) => r[c.k])) || cols.find((c) => !c.render && typeof rows[0][c.k] === "string" && !numeric(c));
+  const by = [cols.find((c) => c.k === b.sort), ...cols].find((c) => numeric(c) && !/(_id|age|days_since|rank|^days)/.test(c!.k));
+  const crit = rows.filter((r) => r.status === "CRITICAL").length, warn = rows.filter((r) => r.status === "WARN").length, judged = rows.some((r) => r.status != null), na = rows.filter((r) => r.status === "NOT_ASSESSED").length, fine = rows.length - crit - warn - na;
+  const kind = cols.find((c) => { if (c === name || c.link || c.render) return false; const n = new Set(rows.map((r) => r[c.k]).filter((x) => x != null && x !== "")).size; return n >= 2 && n <= 8 && rows.every((r) => r[c.k] == null || typeof r[c.k] === "string" || typeof r[c.k] === "boolean"); });
+  const count = new Map<string, number>();
+  if (kind) rows.forEach((r) => { const k = cellText(r, kind); if (k !== "–") count.set(k, (count.get(k) || 0) + 1); });
+  const groups = [...count].sort((x, y) => y[1] - x[1]);
+  return (
+    <div className="k-autopic">
+      {name && by ? (
+        <div><h3 className="k-tk-h3">{`The largest by ${labelOf(by).toLowerCase()}`}</h3><BarsOf p={p} s={s} rows={rows} name={name} n={6} value={(r) => Number(sortValue(r, by)) || null} fmt={(v) => cellText({ [by.k]: v }, { ...by, kind: by.kind || kindOfCol(by.k) || "int" })} label={`The largest by ${labelOf(by)}`} /></div>
+      ) : groups.length > 1 ? <div><h3 className="k-tk-h3">{`Rows by ${labelOf(kind!).toLowerCase()}`}</h3><CxBars ariaLabel={`Rows by ${labelOf(kind!)}`} layout="grid" n={6} noun="kinds" items={groups.map(([k, v]) => ({ key: k, label: k, value: v, valueText: fmtInt(v) }))} /></div> : null}
+      {judged && <div className="k-autosplit"><h3 className="k-tk-h3">{`${fmtInt(crit + warn)} of ${fmtInt(rows.length)} flagged`}</h3><span className="k-wsplit" role="img" aria-label={`${crit} critical, ${warn} warning, ${fine} OK, ${na} not judged`}>{crit > 0 && <i style={{ flex: crit, background: "var(--crit)" }} />}{warn > 0 && <i style={{ flex: warn, background: "var(--warn-mark)" }} />}{fine > 0 && <i style={{ flex: fine, background: "var(--ok)" }} />}{na > 0 && <i style={{ flex: na, background: "var(--line-2)" }} />}</span>
+        <ul>{([["Critical", crit, "var(--crit)"], ["Warning", warn, "var(--warn-mark)"], ["OK", fine, "var(--ok)"], ["Not judged", na, "var(--line-2)"]] as [string, number, string][]).filter(([, v]) => v > 0).map(([k, v, c]) => <li key={k}><i style={{ background: c }} />{k}<b>{fmtInt(v)}</b></li>)}</ul></div>}
+    </div>
+  );
+}
 export function tab(key: string, label: string, blocks: Block[], roles?: string[]): ScreenPart {
   function View(p: ScreenProps) {
     // The number of blocks never changes for a sub-tab, so the order of the hooks is fixed.
     const src = blocks.map((b) => useSrc(b.id, p.filters, p.findingsById)); // eslint-disable-line react-hooks/rules-of-hooks
     return (
       <SubTab p={p} title={blockTitle(blocks[0], src[0])}>
-        <section className="k-sec"><BlockBody p={p} b={blocks[0]} s={src[0]} /></section>
+        <section className="k-sec">{!blocks[0].pic && <AutoPic p={p} b={blocks[0]} s={src[0]} />}<BlockBody p={p} b={blocks[0]} s={src[0]} /></section>
         {blocks.slice(1).map((b, i) => <Section key={b.id + i} title={blockTitle(b, src[i + 1])}><BlockBody p={p} b={b} s={src[i + 1]} /></Section>)}
       </SubTab>
     );

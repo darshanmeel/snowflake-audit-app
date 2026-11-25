@@ -157,7 +157,7 @@ function Sizes(p: ScreenProps) {
     <div>
       <Band text={`${fmtInt(c.list.length)} size changes were detected in this period`} />
       <Take title="Every size change, with the average day on each side" of="marked: fewer than 3 whole days on one side" />
-      <CxTable ariaLabel="Size changes" cols={[{ label: "Warehouse" }, { label: "Size" }, { label: "Changed", num: true }, { label: "Before, a day", num: true }, { label: "After, a day", num: true }, { label: "Move", num: true }, { label: "Queries" }]}
+      <CxTable ariaLabel="Size changes" chart="After, a day" cols={[{ label: "Warehouse" }, { label: "Size" }, { label: "Changed", num: true }, { label: "Before, a day", num: true }, { label: "After, a day", num: true }, { label: "Move", num: true }, { label: "Queries" }]}
         rows={c.list.map((x) => ({ key: `${x.id}|${x.since}`, onOpen: () => DrawerBus.open({ id: "sf_wh_resize_left_upsized", col: "warehouse", val: `${x.name} (${x.id})` } as any),
           cells: [<span key="n">{x.name}{x.id && <span className="k-xs k-mut">{` (${x.id})`}</span>}</span>, `${x.from} to ${x.to}`, fmtDayShort(x.since), x.before == null ? <Dash why={x.missing || "no day before"} /> : `${fmtMoney(x.before, 2)}${x.nb < FEW_DAYS ? ` (${x.nb} d)` : ""}`,
             x.after == null ? <Dash why={x.missing || "no day after"} /> : `${fmtMoney(x.after, 2)}${x.na < FEW_DAYS ? ` (${x.na} d)` : ""}`, x.before != null && x.after != null ? signed(x.after - x.before) : <Dash />, x.faster == null ? "speed not compared" : x.faster ? "faster" : "no faster"] }))} n={30} noun="changes" />

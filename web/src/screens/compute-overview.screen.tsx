@@ -1,4 +1,4 @@
-// web/src/screens/compute-overview.screen.tsx -- Compute > Summary: one card per page of Compute, each figure from the check that page reads, with
+// web/src/screens/compute-overview.screen.tsx -- Compute > Summary and Performance > Summary: one card per page of Compute, each figure from the check that page reads, with
 // the two things that take the most, what the four billed kinds cost before and now, and the fixes of every Compute check.
 import React from "react";
 import { fmtInt } from "../format";
@@ -20,15 +20,17 @@ import { B, MainTab, Section, cash, changeParts, gb, hrs, n1, say, topicChecks, 
 import type { Screen, ScreenProps } from "./registry";
 import "./waste.css";
 
-const TOPIC = "compute-overview";
-const PAGES = AREAS.find((a) => a.id === "compute")!.topics.filter((t) => t.id !== TOPIC);
-/** Every Compute check that is here, the ones a page lists in its own Checks. */
-const idsOfArea = (p: ScreenProps) => [...new Set(PAGES.flatMap((t) => topicChecks(t.id, [], p.findings)))];
+type Which = "compute" | "performance";
+const TOPIC_OF: Record<Which, string> = { compute: "compute-overview", performance: "perf-overview" };
+const pagesOf = (a: Which) => AREAS.find((x) => x.id === a)!.topics.filter((t) => t.id !== TOPIC_OF[a]);
+/** Every check of the area, the ones a page lists in its own Checks. */
+const idsOfArea = (p: ScreenProps, area: Which) => [...new Set(pagesOf(area).flatMap((t) => topicChecks(t.id, [], p.findings)))];
 
 interface Item { key: string; name: React.ReactNode; value: number; text: string }
-interface Card { topic: string; value: string; note: string; why: string | null; items: Item[] }
+interface Card { topic: string; part?: string; label?: string; value: string; note: string; why: string | null; items: Item[] }
 
-function Main(p: ScreenProps) {
+function Summary({ p, area }: { p: ScreenProps; area: Which }) {
+  const TOPIC = TOPIC_OF[area], PAGES = pagesOf(area), perf = area === "performance";
   useNames();
   const f = p.filters, by = p.findingsById, days = datesOf(p.meta, f.window).days;
   useShapeNames(f.window, f.accountIds);
@@ -52,6 +54,7 @@ function Main(p: ScreenProps) {
   // Objects are named once: a feature check lists one row per object and feature.
   const cards: Card[] = [
     { topic: "compute-warehouses", value: w ? cash(w.cur) : "–", note: `spend${up(w && w.cur, w && w.prev)}`, why: w ? null : change.why || "not in this export", items: two((wh.rows || []).filter((r) => r.is_other !== true && r.warehouse_id != null), (r) => usd(r, "usd_list"), (r) => warehouse(whName(r)), cash) },
+    { topic: "compute-warehouses", part: "load", label: "Warehouse performance", value: hours != null ? hrs(hours) : "–", note: "queries stood still, by warehouse; with spill and cache", why: hours != null ? null : wait.why, items: waits.filter((x) => x.h > 0).slice(0, 2).map((x) => ({ key: x.name, name: warehouse(x.name), value: x.h, text: hrs(x.h) })) },
     { topic: "compute-queries", value: qNow != null ? cash(qNow) : "–", note: "spend of all queries, idle time not in it", why: qNow != null ? null : kind.why || "the list is cut", items: two(pat.rows, (r) => usd(r, "est_usd_list"), pattern, cash) },
     { topic: "compute-waiting", value: hours != null ? hrs(hours) : "–", note: "queries stood still: locks, no free slot, start", why: hours != null ? null : wait.why, items: waits.filter((x) => x.h > 0).slice(0, 2).map((x) => ({ key: x.name, name: warehouse(x.name), value: x.h, text: hrs(x.h) })) },
     { topic: "compute-slow", value: gbNow != null ? gb(gbNow) : "–", note: "written to slow disk", why: gbNow != null ? null : spill.why || "the list is cut", items: two(spill.rows, (r) => num(r.remote_spill_gb), pattern, gb) },
@@ -63,32 +66,37 @@ function Main(p: ScreenProps) {
   const bars = [{ key: "w", name: "Warehouses", before: w ? w.prev : null, now: w ? w.cur : null }, { key: "s", name: "Serverless", before: sWas, now: sNow }, { key: "b", name: "Containers", before: bWas, now: bNow }, { key: "a", name: "AI", before: a ? a.prev : null, now: a ? a.cur : null }].filter((x) => x.now != null);
   const rest = [["serverless", sNow], ["containers", bNow], ["AI", a ? a.cur : null]].filter(([, v]) => v != null) as [string, number][];
   const loading = [change, wh, pat, kind, wait, spill, srv, ai, box].some((x) => x.loading);
-  const h = w ? say("Warehouses cost ", B(cash(w.cur)), changeParts(w.cur, w.prev), ...rest.flatMap(([n, v], i) => [i ? ", " : "; ", `${n} `, B(cash(v))]), ".") : missing("The cost of compute", change.why || "not in this export");
+  const top0 = [...(pat.rows || [])].sort((x, y) => (usd(y, "est_usd_list") ?? 0) - (usd(x, "est_usd_list") ?? 0))[0];
+  const h = perf ? (qNow != null || hours != null ? say("Queries cost ", B(qNow != null ? cash(qNow) : "–"), ", stood still ", B(hours != null ? hrs(hours) : "–"), " and wrote ", B(gbNow != null ? gb(gbNow) : "–"), " to slow disk.") : missing("How queries run", kind.why || "not in this export")) : w ? say("Warehouses cost ", B(cash(w.cur)), changeParts(w.cur, w.prev), ...rest.flatMap(([n, v], i) => [i ? ", " : "; ", `${n} `, B(cash(v))]), ".") : missing("The cost of compute", change.why || "not in this export");
+  const idleF = p.findingsById.sf_wh_idle_minutes;
   const total = [...flags.values()].reduce((s, x) => s + x.crit, 0);
   return (
-    <MainTab p={p} topic={TOPIC} ids={idsOfArea(p)} loading={loading} h={h}
+    <MainTab p={p} topic={TOPIC} ids={idsOfArea(p, area)} loading={loading} h={h}
       facts={<>
+        {perf && <Fact k="The costliest pattern" v={top0 ? cash(usd(top0, "est_usd_list") ?? 0) : money(null, pat.why)} n={top0 ? shapeNameOf(String(top0.query_parameterized_hash || ""), top0, f.window).name : undefined} onClick={() => p.goTo({ tab: "compute-queries" })} />}
         <Fact k={`Queries stood still, ${days} days`} v={hours != null ? hrs(hours) : money(null, wait.why)} n={waits[0] && waits[0].h > 0 ? `most on ${waits[0].name}` : undefined} onClick={() => p.goTo({ tab: "compute-waiting" })} />
-        <Fact k="Written to slow disk" v={gbNow != null ? gb(gbNow) : money(null, spill.why)} n={spill.rows ? n1(spill.rows.length, "query pattern") : undefined} onClick={() => p.goTo({ tab: "compute-slow" })} />
-        <Fact k="Checks with something critical" v={fmtInt(total)} n="on the seven pages of Compute" onClick={() => p.goTo({ tab: TOPIC, subtab: "checks" })} />
+        {!perf && <Fact k="Idle compute" v={idleF && idleF.money && idleF.money.usd != null ? cash(Number(idleF.money.usd)) : money(null, "not priced or not in this export")} n="paid while no query ran" onClick={() => p.goTo({ tab: "compute-warehouses" })} />}
+        {perf && <Fact k="Written to slow disk" v={gbNow != null ? gb(gbNow) : money(null, spill.why)} n={spill.rows ? n1(spill.rows.length, "query pattern") : undefined} onClick={() => p.goTo({ tab: "compute-slow" })} />}
+        {!perf && <Fact k="Checks with something critical" v={fmtInt(total)} n={`on the ${fmtInt(PAGES.length)} pages`} onClick={() => p.goTo({ tab: TOPIC, subtab: "checks" })} />}
       </>}
-      title="Each page of Compute, and what takes the most on it"
+      title={perf ? "Each page of Performance, and what takes the most on it" : "Each page of Compute, and what takes the most on it"}
       picture={<>
-        <div className="k-wcards">{cards.map((c, at) => {
+        <div className="k-wcards">{cards.filter((c) => PAGES.some((x) => x.id === c.topic) && !(perf && c.part)).map((c, at) => {
           const t = PAGES.find((x) => x.id === c.topic)!, fl = flags.get(c.topic)!, max = Math.max(...c.items.map((x) => x.value), 0);
           return (
-            <article className="k-wcard" key={c.topic} style={{ borderTopColor: kindColour(at) }}>
-              <button type="button" className="k-wt" onClick={() => p.goTo({ tab: c.topic })}>{t.label} →</button>
+            <article className="k-wcard" key={c.topic + (c.part || "")} style={{ borderTopColor: kindColour(at) }}>
+              <button type="button" className="k-wt" onClick={() => p.goTo({ tab: c.topic, subtab: c.part })}>{c.label || t.label} →</button>
               <div className="k-wv"><b>{c.value}</b><small>{c.why || c.note}</small></div>
               <ul>{c.items.map((x, k) => <li key={x.key}><span className="k-wn">{x.name}</span><b>{x.text}</b><i style={{ width: `${Math.max(2, (100 * x.value) / max)}%`, background: kindColour(at + k * 3) }} /></li>)}
                 <li className="k-xs k-mut">{fl.crit || fl.warn ? `${fmtInt(fl.crit)} critical, ${n1(fl.warn, "warning")}` : "nothing flagged"}</li></ul>
             </article>
           );
         })}</div>
-        {bars.length > 0 && <Section title="What each kind cost, before and now">{<ChangeBars rows={bars} fmt={cash} words={["before", "now"]} label="Spend of each kind of compute, before and now" />}</Section>}
+        {!perf && bars.length > 0 && <Section title="What each kind cost, before and now">{<ChangeBars rows={bars} fmt={cash} words={["before", "now"]} label="Spend of each kind of compute, before and now" />}</Section>}
       </>} />
   );
 }
 
-const Checks = (p: ScreenProps) => (p.findings.length ? <ChecksPart ids={idsOfArea(p)} p={p} /> : <LoadingRows rows={4} />);
-export const screen: Screen = { topic: TOPIC, parts: [{ key: "main", label: "Overview", View: Main }, { key: "checks", label: "Checks", View: Checks }] };
+const checks = (area: Which) => (p: ScreenProps) => (p.findings.length ? <ChecksPart ids={idsOfArea(p, area)} p={p} /> : <LoadingRows rows={4} />);
+const summary = (area: Which): Screen => ({ topic: TOPIC_OF[area], parts: [{ key: "main", label: "Overview", View: (p) => <Summary p={p} area={area} /> }, { key: "checks", label: "Checks", View: checks(area) }] });
+export const screens: Screen[] = [summary("compute"), summary("performance")];

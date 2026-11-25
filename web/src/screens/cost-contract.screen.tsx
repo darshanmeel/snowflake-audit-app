@@ -134,7 +134,7 @@ function Limits(p: ScreenProps) {
     <div>
       <Band text={m ? `${fmtInt(m.items.length)} of ${fmtInt(m.of)} monitors are passed or on pace to pass their quota${m.notJudged ? `; ${fmtInt(m.notJudged)} not judged` : ""}` : "The export cut the monitors, so no count is taken from the list"} />
       <Take title="Every monitor, the nearest quota first" of="projected: at the pace of this cycle; one that only notifies stops nothing" />
-      <CxTable ariaLabel="Resource monitors" cols={[{ label: "Monitor" }, { label: "Level" }, { label: "Used", num: true }, { label: "Projected", num: true }, { label: "Days to quota", num: true }, { label: "At its limit" }]}
+      <CxTable ariaLabel="Resource monitors" chart="Used" cols={[{ label: "Monitor" }, { label: "Level" }, { label: "Used", num: true }, { label: "Projected", num: true }, { label: "Days to quota", num: true }, { label: "At its limit" }]}
         rows={rows.map((r) => ({ key: String(r.monitor_name), status: passed.has(String(r.monitor_name)) && !idle.has(String(r.monitor_name)) ? "CRITICAL" : r.status === "NOT_ASSESSED" ? r.status : idle.has(String(r.monitor_name)) ? "WARN" : r.status === "OK" ? "OK" : r.status, onOpen: open("sf_cost_resource_monitor_projection", "monitor_name", String(r.monitor_name)),
           cells: [String(r.monitor_name), String(r.monitor_level || ""), r.used_pct == null ? <Dash /> : `${Math.round(numOrZero(r.used_pct))}%`, r.projected_pct == null ? <Dash /> : `${Math.round(numOrZero(r.projected_pct))}%`,
             isPassedMonitor(r) ? "passed" : r.days_to_quota == null ? <Gap>not reached this cycle</Gap> : days(numOrZero(r.days_to_quota)), r.has_suspend ? (idle.has(String(r.monitor_name)) ? "suspends, no warehouse attached" : "suspends") : "only notifies"] }))} n={25} noun="monitors" />
@@ -159,7 +159,7 @@ function Invoice(p: ScreenProps) {
     <div>
       <Band text={`${tot ? `Credits: ${amt(tot, tot.invoice_amount)} invoiced, ${fmtMoney(numOrZero(tot.est_metered_usd_list) * (1 - s.disc), 0)} metered${tot.credit_gap_pct != null ? `; ${pc(tot.credit_gap_pct)} in credits` : ""}` : `${fmtInt(rows.length)} invoice lines`}${foreign.length ? `; in ${foreign.join(", ")}, so not compared with $` : ""}`} />
       <Take title={`${fmtInt(rows.length)} invoice lines`} of={`${perLine ? "" : tot ? "metered usage is compared in total, not by line; " : "metered usage is not compared by line; "}the invoice lags up to 72 hours`} />
-      <CxTable ariaLabel="Invoice against metered" cols={[{ label: "Usage line" }, { label: "Billing type" }, { label: "Invoiced", num: true }, ...(perLine ? [{ label: "Metered", num: true }] : []), ...(gaps ? [{ label: "Credit gap", num: true }] : [])]}
+      <CxTable ariaLabel="Invoice against metered" chart="Invoiced" cols={[{ label: "Usage line" }, { label: "Billing type" }, { label: "Invoiced", num: true }, ...(perLine ? [{ label: "Metered", num: true }] : []), ...(gaps ? [{ label: "Credit gap", num: true }] : [])]}
         rows={rows.map((r, i) => ({ key: `${r.usage_type}|${r.billing_type}|${i}`, status: r.status, cells: [String(r.usage_type || "").replace(/_/g, " ").toLowerCase(), String(r.billing_type || "consumption").toLowerCase(), amt(r, r.invoice_amount),
           ...(perLine ? [r.est_metered_usd_list == null ? <Dash why="compared in total only" /> : fmtMoney(numOrZero(r.est_metered_usd_list) * (1 - s.disc), 0)] : []), ...(gaps ? [r.credit_gap_pct == null ? <Dash /> : pc(r.credit_gap_pct)] : [])] }))} n={25} noun="lines" />
       <CutNote s={s} />
@@ -177,7 +177,7 @@ function Rates(p: ScreenProps) {
     <div>
       <Band text={`${fmtInt(rows.length)} rates on the sheet; ${fmtInt(moved)} changed inside the period`} />
       <Take title="The rate of every usage line" of="in the currency of the rate sheet" />
-      <CxTable ariaLabel="Rate sheet" cols={[{ label: "Usage line" }, { label: "Service" }, { label: "First rate", num: true }, { label: "Latest rate", num: true }, { label: "Change", num: true }]}
+      <CxTable ariaLabel="Rate sheet" chart="Latest rate" cols={[{ label: "Usage line" }, { label: "Service" }, { label: "First rate", num: true }, { label: "Latest rate", num: true }, { label: "Change", num: true }]}
         rows={rows.map((r, i) => ({ key: `${r.usage_type}|${r.service_type}|${i}`, status: r.status, cells: [String(r.usage_type || "").replace(/_/g, " ").toLowerCase(), String(r.service_type || "") || <Gap>not recorded</Gap>,
           r.first_rate == null ? <Dash /> : `${numOrZero(r.first_rate).toFixed(2)} ${r.currency || ""}`, r.latest_rate == null ? <Dash /> : `${numOrZero(r.latest_rate).toFixed(2)} ${r.currency || ""}`,
           r.change_pct == null ? <Dash /> : `${numOrZero(r.change_pct) >= 0 ? "+" : "−"}${Math.abs(numOrZero(r.change_pct)).toFixed(1)}%`] }))} n={25} noun="rates" />
@@ -195,7 +195,7 @@ function Budgets(p: ScreenProps) {
       <Band text={b.rows ? `${fmtInt(b.rows.length)} budget rows in this account` : "Budgets are not shown"} />
       <Take title="Budgets" of="a budget notifies; it does not stop spend" />
       {!b.rows ? <Gone title="No budgets to list" why={b.why} /> : (
-        <CxTable ariaLabel="Budgets" cols={[{ label: "Budget" }, { label: "Kind" }, { label: "Owner" }, { label: "Serverless spend", num: true }]}
+        <CxTable ariaLabel="Budgets" chart="Serverless spend" cols={[{ label: "Budget" }, { label: "Kind" }, { label: "Owner" }, { label: "Serverless spend", num: true }]}
           rows={b.rows.map((r, i) => ({ key: `${r.budget_name}|${i}`, status: r.status, cells: [String(r.budget_name || "account budget"), String(r.row_type || ""), r.budget_owner ? String(r.budget_owner) : <Gap>not recorded</Gap>, money(r.est_serverless_usd_list == null ? null : numOrZero(r.est_serverless_usd_list) * (1 - b.disc), "not priced")] }))} n={20} noun="budgets" />
       )}
       <Take level={3} title="Account settings that bear on cost" />

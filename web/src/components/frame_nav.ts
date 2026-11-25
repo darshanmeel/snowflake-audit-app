@@ -40,12 +40,15 @@ export const AREAS: Area[] = [
   { id: "compute", label: "Compute", topics: [
     T("compute-overview", "Summary"),
     T("compute-warehouses", "Warehouses", ...of("warehouses", "summary", "idle", "sizing", "load")),
-    T("compute-queries", "Queries", ...of("queries", "summary", "heavy", "team")),
-    T("compute-waiting", "Waiting & load", ...of("queries", "waiting", "trend")),
-    T("compute-slow", "Slow queries", ...of("queries", "efficiency")),
     T("compute-serverless", "Serverless", ...of("serverless", "summary", "feature", "clustering", "mvso")),
     T("compute-ai", "AI", ...of("ai", "summary", "cortex")),
     T("compute-containers", "Containers", ...of("ai", "apps", "serving")),
+  ] },
+  { id: "performance", label: "Performance", topics: [
+    T("perf-overview", "Summary"),
+    T("compute-queries", "Queries", ...of("queries", "summary", "heavy", "team")),
+    T("compute-waiting", "Waiting & load", ...of("queries", "waiting", "trend")),
+    T("compute-slow", "Slow queries", ...of("queries", "efficiency")),
   ] },
   { id: "pipelines", label: "Pipelines", topics: [
     T("pipe-broken", "Broken now", P("failures", null, "All failures"), P("tasks", "failures", "Tasks"), P("queries", "failures", "Queries")),
@@ -96,7 +99,7 @@ export const AREAS: Area[] = [
 const ALL = AREAS.map((a) => a.id);
 export const ROLE_AREA_IDS: Record<string, string[]> = {
   data_engineer: ALL, cto: ALL,
-  finops: ["today", "cost", "compute", "objects", "organization", "trust"],
+  finops: ["today", "cost", "compute", "performance", "objects", "organization", "trust"],
   governance: ["today", "pipelines", "objects", "access", "governance", "audit", "organization", "trust"],
   cfo: ["today", "cost", "trust"],
 };

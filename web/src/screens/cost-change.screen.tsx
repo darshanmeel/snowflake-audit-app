@@ -128,7 +128,7 @@ function Why(p: ScreenProps) {
       {!mv ? <Gone title="No change to show" why={change.delta.why} /> : (
         <>
           <Take title={`Every service, against the ${dates.days} days before`} />
-          <CxTable ariaLabel="Spend per service, before and now" cols={[{ label: "Service" }, { label: "Before", num: true }, { label: "Now", num: true }, { label: "Change", num: true }]}
+          <CxTable ariaLabel="Spend per service, before and now" chart="Now" cols={[{ label: "Service" }, { label: "Before", num: true }, { label: "Now", num: true }, { label: "Change", num: true }]}
             rows={all.map((g) => ({ key: g.svc, onOpen: open("cost_period_over_period", "billing_origin_product", g.svc), cells: [serviceWords(g.svc), fmtMoney(g.prev, 0), fmtMoney(g.cur, 0), signed(g.delta)] }))}
             foot={<span>{`${fmtInt(all.length)} services · before ${fmtMoney(mv.prev, 0)} · now ${fmtMoney(mv.cur, 0)} · change ${signed(mv.delta)}`}</span>} />
           {(split.rows || []).some((r) => r.change_from_use_usd_list != null) && <Section title="More use, or a dearer unit" of="use: more or less of it, at the price before; price: the rest">
@@ -201,7 +201,7 @@ function ByWarehouse(p: ScreenProps) {
     <div>
       <Band text={top ? `${top.name} moved most: ${signed(top.change!)} of ${signed(totalChange)}` : "No warehouse rose"} />
       <Take title={`Billed spend per warehouse, against the ${dates.days} days before`} of="billed spend includes idle time; a warehouse's own compute is on its page" />
-      <CxTable ariaLabel="Spend per warehouse" cols={[{ label: "Warehouse" }, { label: "Before", num: true }, { label: "Now", num: true }, { label: "Change", num: true }]}
+      <CxTable ariaLabel="Spend per warehouse" chart="Now" cols={[{ label: "Warehouse" }, { label: "Before", num: true }, { label: "Now", num: true }, { label: "Change", num: true }]}
         rows={rows.map((x) => ({ key: `${x.r.account_id}|${x.r.warehouse_id}|${x.name}`, onOpen: x.r.is_other ? null : open("cost_chargeback_by_warehouse", "warehouse_id", String(x.r.warehouse_id)),
           cells: [x.name, x.before == null ? <Dash why="no earlier period" /> : fmtMoney(x.before, 0), x.now == null ? <Dash why="not priced" /> : fmtMoney(x.now, 0), x.change == null ? <Dash /> : signed(x.change)] }))}
         n={20} noun="warehouses" foot={<span>{`${fmtInt(rows.length)} rows · change ${signed(totalChange)}`}</span>} />

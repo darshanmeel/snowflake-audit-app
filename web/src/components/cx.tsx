@@ -42,9 +42,24 @@ export interface CxGroup { key: string; head: React.ReactNode; total?: React.Rea
 
 /** Columns line up over every row (one grid); numbers right; a status mark before the first cell; wide tables
  * scroll in their own box. `n` shows the first rows and counts the rest. */
-export function CxTable({ cols, rows = [], groups, n, aria, ariaLabel, noun = "rows", minWidth, foot, empty }: {
+/** The text of a cell, and the number in it: "$1,234", "12%", "−3.4 h"; null when it holds none. */
+export function cellWords(x: React.ReactNode): string {
+  if (x == null || typeof x === "boolean") return "";
+  if (Array.isArray(x)) return x.map(cellWords).join("");
+  if (React.isValidElement(x)) { const p = x.props as any; return p.children != null ? cellWords(p.children) : typeof p.name === "string" ? p.name : ""; }
+  return String(x);
+}
+export function cellNumber(x: React.ReactNode): number | null {
+  const m = /([+\-−]?)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(TB|GB|MB|K|M)?/.exec(cellWords(x));
+  if (!m) return null;
+  const v = Number(m[2].replace(/,/g, "")) * ({ TB: 1024, GB: 1, MB: 1 / 1024, K: 1e3, M: 1e6 } as Record<string, number>)[m[3] || "GB"];
+  return Number.isFinite(v) ? v : null;
+}
+export function CxTable({ cols, rows = [], groups, n, aria, ariaLabel, noun = "rows", minWidth, foot, empty, chart }: {
   cols: CxCol[]; rows?: CxRow[]; groups?: CxGroup[]; n?: number; aria?: string; ariaLabel?: string; noun?: string; minWidth?: number;
   foot?: React.ReactNode; empty?: React.ReactNode;
+  /** The label of the column drawn as bars over the table. */
+  chart?: string;
 }) {
   const [all, setAll] = React.useState(false);
   const data = rows.filter((r) => !r.group);
@@ -70,8 +85,11 @@ export function CxTable({ cols, rows = [], groups, n, aria, ariaLabel, noun = "r
   const more = !!n && data.length > n;
   // The shapes are named under the table, so a status is never a shape alone.
   const marks = (groups ? groups.flatMap((g) => g.rows) : data).map((r) => r.status).filter((x) => x !== undefined && x !== null && x !== "");
+  const at = chart ? cols.findIndex((c) => c.label === chart) : -1;
+  const drawn = at < 0 ? [] : data.map((r) => ({ r, v: cellNumber((r.cells || [])[at]) })).filter((x) => x.v).sort((a, b) => b.v! - a.v!).slice(0, 8);
   return (
     <div className="k-cxt">
+      {drawn.length > 1 && <div className="k-cxpic"><b className="k-sm">{`The largest by ${String(chart).toLowerCase()}`}</b><CxBars ariaLabel={`The largest by ${chart}`} layout="grid" items={drawn.map(({ r, v }) => ({ key: r.key, label: cellWords((r.cells || [])[0]) || r.key, value: v!, valueText: cellWords((r.cells || [])[at]), onClick: r.onOpen || r.onClick }))} /></div>}
       <div className="k-cxs">
         <div role="table" aria-label={ariaLabel || aria} className="k-cxgrid" style={style}>
           <div role="row" className="k-cxh">{cols.map((c, i) => <span key={i} role="columnheader" className={cls(i)}>{c.label}</span>)}</div>

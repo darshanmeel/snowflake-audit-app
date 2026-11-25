@@ -13,8 +13,8 @@ const place = (tab: string, subtab: string | null = null, role = "data_engineer"
 
 describe("the menu", () => {
   it("has 10 areas and shows each role its own", () => {
-    expect(AREAS.map((a) => a.id)).toEqual(["today", "cost", "compute", "pipelines", "objects", "access", "governance", "audit", "organization", "trust"]);
-    expect(areasForRole("data_engineer")).toHaveLength(10);
+    expect(AREAS.map((a) => a.id)).toEqual(["today", "cost", "compute", "performance", "pipelines", "objects", "access", "governance", "audit", "organization", "trust"]);
+    expect(areasForRole("data_engineer")).toHaveLength(11);
     expect(areasForRole("cfo").map((a) => a.id)).toEqual(["today", "cost", "trust"]);
     ROLES.forEach((r) => {
       expect(areasForRole(r)[0].id).toBe("today");

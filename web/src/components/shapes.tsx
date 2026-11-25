@@ -31,10 +31,13 @@ let queued = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 const subs = new Set<() => void>();
 
+/** How many patterns seen so far carry each query tag. */
+const tagUse = new Map<string, number>();
 function merge(n: Row[], o: Row[]) {
   for (const r of n) {
     if (!r.query_parameterized_hash) continue;
     const h = String(r.query_parameterized_hash);
+    if (!cache.has(h) && r.main_query_tag) tagUse.set(String(r.main_query_tag), (tagUse.get(String(r.main_query_tag)) || 0) + 1);
     cache.set(h, { ...(cache.get(h) || {}), ...(r as ShapeInfo), hash: h });
   }
   for (const r of o) {
@@ -71,7 +74,7 @@ function setScope(windowDays: number, accountIds: string[] | null) {
   const key = `${windowDays}|${JSON.stringify(accountIds)}|${Api.dimFilterKey()}`;
   if (key === cacheKey) return;
   cacheKey = key; args = [windowDays, accountIds];
-  cache.clear(); asked.clear(); queued = new Set();
+  cache.clear(); tagUse.clear(); asked.clear(); queued = new Set();
 }
 
 function useTick() {
@@ -89,7 +92,10 @@ export function useShapeCache(): Map<string, ShapeInfo> {
 export function shapeNameOf(hash: string | null | undefined, row?: Row | null, days?: number): ShapeName {
   const h = String(hash || "");
   if (h) ask(h);
-  return shapeName(hash, h ? cache.get(h) : null, row, days);
+  const x = shapeName(hash, h ? cache.get(h) : null, row, days), info = h ? cache.get(h) : null;
+  if (x.source !== "tag" || !info || (tagUse.get(String(info.main_query_tag)) || 0) < 2) return x;
+  const short = (v: unknown) => String(v || "").split(".").pop(), to = short(info.main_written_object), from = short(info.main_read_object);
+  return { ...x, name: `${x.name} · ${info.query_type ? String(info.query_type).replace(/_/g, " ") : "query"}${to ? ` into ${to}` : from ? ` from ${from}` : ` #${h.slice(0, 4)}`}` };
 }
 
 /** Sets the window and filters names are fetched for, and re-renders as names arrive. */
