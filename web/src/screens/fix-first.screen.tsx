@@ -4,7 +4,7 @@
 import React from "react";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { ActionList, Gap, LoadingBars, Take } from "../components/kit";
-import { CxTable } from "../components/cx";
+import { CxBars, CxTable, cellWords } from "../components/cx";
 import { roleAreasFor } from "../components/frame_nav";
 import { useFixes } from "../components/fixes";
 import { useActions } from "../tabs/tab_actions";
@@ -107,6 +107,7 @@ function Kind({ k, p }: { k: Bucket; p: ScreenProps }) {
     <div>
       <Band text={rows.length ? `${fmtInt(rows.length)} ${BUCKET_NOUN[k]} ${rows.length === 1 ? "fix" : "fixes"}${priced ? `; ${fmtInt(priced)} with a price` : ""}` : `No ${BUCKET_NOUN[k]} fix`} />
       <Take title={`The fixes of this kind, ${rows.some((f) => f.dated != null) ? "dated ones first" : "the largest first"}`} of={all && all.value != null ? `Waste & saving counts ${fmtMoney(all.value, 0)}${k === "storage" ? " a month" : ""} of this kind over its own checks: not the sum of this list` : undefined} go={all && all.value != null ? <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-waste", subtab: "all" })}>Waste & saving</button> : undefined} />
+      {priced > 1 && <CxBars ariaLabel="The fixes by amount" layout="grid" n={8} items={rows.filter((r) => r.usd).sort((x, y) => y.usd! - x.usd!).map((r) => ({ key: r.key, label: cellWords(r.do), value: r.usd!, valueText: fmtMoney(r.usd!, 0) }))} />}
       <ActionList actions={rows} top={500} rule={rows.some((f) => f.dated != null) ? "dated first, nearest first; then critical, then the largest amount." : "critical first, then the largest amount."} worth="At stake" dataTo={t.dates.asOf} />
     </div>
   );

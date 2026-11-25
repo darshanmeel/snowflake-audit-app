@@ -94,8 +94,8 @@ function Main(p: ScreenProps) {
         <Fact k="Late, failing or lost" v={n1(broken, "object")} n={parts.filter(([x]) => x).map(([x, w]) => n1(x, w)).join(", ") || undefined} onClick={() => p.goTo({ tab: "pipe-broken" })} />
         <Fact k="Not used for 180 days or more" v={k0.ok ? n1(quiet, "object") : money(null, k0.why)} n={n ? `of ${fmtInt(n)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "quiet" })} />
       </>}
-      title={n ? `${fmtInt(n)} objects of ${n1(list.length, "kind")}; ${pct((100 * list.reduce((a, k) => a + k.used, 0)) / n)} were used in the last 30 days` : "Objects by kind"} go={<><GoPart p={p} topic={TOPIC} part="profile">Search any name</GoPart> <GoPart p={p} topic={TOPIC} part="kinds">All kinds</GoPart></>}
-      picture={k0.ok ? <Kinds list={list.slice(0, 8)} n={8} /> : <Gone title="Objects are not shown" why={k0.why} />} />
+      title={n ? `${fmtInt(k0.all.reduce((a, k) => a + k.n, 0))} objects of ${n1(k0.all.length, "kind")}; of the ${n1(list.length, "kind")} whose use is recorded ${pct((100 * list.reduce((a, k) => a + k.used, 0)) / n)} were used in the last 30 days` : "Objects by kind"} go={<><GoPart p={p} topic={TOPIC} part="profile">Search any name</GoPart> <GoPart p={p} topic={TOPIC} part="kinds">All kinds</GoPart></>}
+      picture={k0.ok ? <Kinds list={k0.all} n={20} /> : <Gone title="Objects are not shown" why={k0.why} />} />
   );
 }
 function All(p: ScreenProps) {
@@ -109,7 +109,7 @@ function Owner(p: ScreenProps) {
   const l = [...m].sort((a, b) => b[1].n - a[1].n);
   return (
     <SubTab p={p} title={c.loading ? "…" : l.length ? `Role ${l[0][0]} owns ${fmtInt(l[0][1].n)} of the objects, the most` : "Owners are not shown"}>
-      <Section title="Objects by owner role"><CxTable ariaLabel="Objects by owner" noun="owners" n={40} empty="Nothing to list." cols={[{ label: "Owner role" }, { label: "Objects", num: true }, { label: "Not used for 180 days", num: true }]} rows={l.map(([k, g]) => ({ key: k, cells: [k, fmtInt(g.n), fmtInt(g.quiet)] }))} /></Section>
+      <Section title="Objects by owner role"><CxTable ariaLabel="Objects by owner" chart="Objects" noun="owners" n={40} empty="Nothing to list." cols={[{ label: "Owner role" }, { label: "Objects", num: true }, { label: "Not used for 180 days", num: true }]} rows={l.map(([k, g]) => ({ key: k, cells: [k, fmtInt(g.n), fmtInt(g.quiet)] }))} /></Section>
     </SubTab>
   );
 }

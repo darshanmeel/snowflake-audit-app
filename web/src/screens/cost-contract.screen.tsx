@@ -111,7 +111,7 @@ function Stop(p: ScreenProps) {
     <div>
       <Band text={`${fmtInt(lim.noStop.n)} of ${fmtInt(lim.noStop.of ?? 0)} warehouses have no limit that stops them${lim.noStop.hidden ? `; ${fmtInt(lim.noStop.hidden)} more are not visible to this role` : ""}`} />
       <Take title="Warehouses nothing stops, largest spend first" of="no resource monitor that suspends covers them" />
-      <CxTable ariaLabel="Warehouses with no limit that stops them" cols={cols} rows={flagged.map(row)} n={25} noun="warehouses" empty="No warehouse is flagged without a limit that stops it."
+      <CxTable ariaLabel="Warehouses with no limit that stops them" chart={`Spend, ${dates.days} days`} cols={cols} rows={flagged.map(row)} n={25} noun="warehouses" empty="No warehouse is flagged without a limit that stops it."
         foot={<span>{`${fmtInt(flagged.length)} warehouses, the ${fmtInt(lim.noStop.n)} counted above`}</span>} />
       {rest.length > 0 && <>
         <Take level={3} title={`${fmtInt(rest.length)} more have no limit that stops them, with spend under the check's floor`} />

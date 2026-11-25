@@ -114,7 +114,7 @@ function ByUser(p: ScreenProps) {
     <div>
       <Band text={top ? `${top.user_name} carries the most: ${fmtMoney(numOrZero(top.est_loaded_usd_list) * (1 - s.disc), 0)} with its share of idle time` : "No user has a cost"} sub={kindCounts(rows.map((r) => String(r.user_name)), ut.types) || "User kinds are not in this export: people and services are not told apart"} />
       <Take title="Cost per user, on its queries and with its share of idle time" of="direct: its own queries; with idle share: plus idle time and cloud services" />
-      <CxTable ariaLabel="Cost per user" cols={[{ label: "User" }, { label: "Direct", num: true }, { label: "With idle share", num: true }, { label: "Main warehouse" }]}
+      <CxTable ariaLabel="Cost per user" chart="With idle share" cols={[{ label: "User" }, { label: "Direct", num: true }, { label: "With idle share", num: true }, { label: "Main warehouse" }]}
         rows={rows.map((r) => ({ key: String(r.user_name), onOpen: open("sf_chg_idle_allocation", "user_name", String(r.user_name)),
           cells: [<UserName key="u" name={String(r.user_name)} type={ut.types ? ut.types.get(String(r.user_name)) : null} />, money(usdOf(r, s, "est_direct_usd_list")), money(usdOf(r, s, "est_loaded_usd_list")), r.main_warehouse_name ? <ObjectLink key="w" kind="warehouse" name={String(r.main_warehouse_name)} goTo={p.goTo} /> : <Gap>not recorded</Gap>] }))}
         n={20} noun="users" foot={<span>{s.cut ? `${fmtInt(rows.length)} users listed` : `${fmtInt(rows.length)} users · ${fmtMoney(loaded!, 0)} with idle share`}</span>} />
@@ -135,7 +135,7 @@ function ByRole(p: ScreenProps) {
     <div>
       <Band text={s.cut ? "The export cut the roles, so no count or total is taken from the list" : `${fmtInt(none.length)} of ${fmtInt(rows.length)} roles have no cost owner: ${fmtMoney(noneUsd, 0)} of query cost`} />
       <Take title="Query cost per role"  />
-      <CxTable ariaLabel="Cost per role" cols={[{ label: "Role" }, { label: "Cost owner" }, { label: "Queries", num: true }, { label: "Query cost", num: true }]}
+      <CxTable ariaLabel="Cost per role" chart="Query cost" cols={[{ label: "Role" }, { label: "Cost owner" }, { label: "Queries", num: true }, { label: "Query cost", num: true }]}
         rows={rows.map((r) => ({ key: String(r.role_name), onOpen: open("sf_chg_by_role", "role_name", String(r.role_name)),
           cells: [<ObjectLink key="r" kind="role" name={String(r.role_name)} id={null} />, r.cost_tag_value ? String(r.cost_tag_value) : <Gap>none</Gap>, fmtInt(r.queries), money(usdOf(r, s, "est_attributed_usd_list"))] }))}
         n={20} noun="roles" />
@@ -158,7 +158,7 @@ function ByWarehouse(p: ScreenProps) {
     <div>
       <Band text={total == null ? "The export cut the warehouses, so no total is taken from the list" : `${fmtMoney(total, 0)} billed over ${fmtInt(rows.length)} warehouse rows`} />
       <Take title="Billed spend per warehouse and the cost center it carries" of="billed spend includes idle time; a warehouse with no tag is shown as none" />
-      <CxTable ariaLabel="Spend per warehouse" cols={[{ label: "Warehouse" }, { label: "Cost center" }, { label: "Billed", num: true }, { label: "Share", num: true }]}
+      <CxTable ariaLabel="Spend per warehouse" chart="Billed" cols={[{ label: "Warehouse" }, { label: "Cost center" }, { label: "Billed", num: true }, { label: "Share", num: true }]}
         rows={named.map(({ r, name }) => ({ key: `${r.warehouse_id}|${name}`, onOpen: r.is_other ? null : open("cost_chargeback_by_warehouse", "warehouse_id", String(r.warehouse_id)),
           cells: [<span key="n">{name}{String(r.warehouse_id) !== "0" && !r.is_other && <span className="k-xs k-mut">{` (${r.warehouse_id})`}</span>}</span>,
             r.is_other || String(r.warehouse_id) === "0" ? "" : tag.get(name) ? tag.get(name) : tag.has(name) ? <Gap>none</Gap> : <Gap>not recorded</Gap>, money(usdOf(r, s, "usd_list")), r.share_of_total_pct != null ? share(numOrZero(r.share_of_total_pct)) : <Dash />] }))}
@@ -201,7 +201,7 @@ function QueryTags(p: ScreenProps) {
     <div>
       <Band text={untagged ? `${fmtInt(untagged.queries)} queries send no query tag: ${fmtMoney(numOrZero(untagged.est_attributed_usd_list) * (1 - s.disc), 0)} of query cost` : "Every query sends a query tag"} />
       <Take title="Query cost per query tag" of="query cost leaves out idle time" />
-      <CxTable ariaLabel="Query cost per query tag" cols={[{ label: "Query tag" }, { label: "Queries", num: true }, { label: "Users", num: true }, { label: "Query cost", num: true }]}
+      <CxTable ariaLabel="Query cost per query tag" chart="Query cost" cols={[{ label: "Query tag" }, { label: "Queries", num: true }, { label: "Users", num: true }, { label: "Query cost", num: true }]}
         rows={rows.map((r) => ({ key: String(r.query_tag), cells: [<span key="t" className="k-mono">{plainText(r.query_tag)}</span>, fmtInt(r.queries), fmtInt(r.users), money(usdOf(r, s, "est_attributed_usd_list"))] }))} n={20} noun="query tags" />
       <CutNote s={s} />
     </div>

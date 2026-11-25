@@ -32,6 +32,25 @@ const KINDS: { key: string; label: string; opens: ProfileKind; from: Src[] }[] =
 // Rows of the levels above the objects come first in the check, so more are read than listed.
 const READ = 3000, SHOW = 300;
 
+const MIN_ALL = 2;
+/** The other kinds' objects with the text in their name, for a search over every kind. */
+function useOthers(kind: string, q: string, p: ScreenProps) {
+  const on = q.length >= MIN_ALL, key = on ? `${kind}|${q}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}` : "";
+  const [st, setSt] = React.useState<{ key: string; groups: { kind: (typeof KINDS)[number]; rows: { fqn: string; row: Row; note: string }[] }[] }>({ key: "", groups: [] });
+  React.useEffect(() => {
+    if (!on) return undefined;
+    let gone = false;
+    const t = setTimeout(() => {
+      Promise.all(KINDS.filter((k) => k.key !== kind).map((k) => Promise.all(k.from.filter((s) => !!p.findingsById[s.id]).map((s) => Api.finding(s.id, p.filters.window, p.filters.accountIds, 200, 0, undefined, null, s.match || null, { q, ...(s.sort ? { sort: s.sort, desc: true } : {}) }).then((d: any) => ({ s, rows: (d.rows || []) as Row[] })).catch(() => ({ s, rows: [] as Row[] })))).then((all) => {
+        const m = new Map<string, { fqn: string; row: Row; note: string }>();
+        all.forEach(({ s, rows }) => rows.filter((r) => r[s.name] && (!s.keep || s.keep(r)) && String(r[s.name]).toLowerCase().includes(q.toLowerCase())).forEach((r) => { const f = String(r[s.name]); if (!m.has(f)) m.set(f, { fqn: f, row: r, note: s.note ? s.note(r) : "" }); }));
+        return { kind: k, rows: [...m.values()] };
+      }))).then((groups) => { if (!gone) setSt({ key, groups: groups.filter((g) => g.rows.length) }); });
+    }, 300);
+    return () => { gone = true; clearTimeout(t); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { groups: on && st.key === key ? st.groups : [], loading: on && st.key !== key };
+}
 /** The objects of one kind whose name holds the text, each once. */
 function useObjects(kind: (typeof KINDS)[number], q: string, p: ScreenProps) {
   const key = `${kind.key}|${q}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}`, present = kind.from.filter((s) => !!p.findingsById[s.id]);
@@ -54,8 +73,12 @@ const dayOf = (v: unknown) => (v ? fmtDayShort(String(v).slice(0, 10)) : null);
 
 export function ObjectLook(p: ScreenProps) {
   const [key, setKey] = React.useState("table"), [q, setQ] = React.useState(""), [picked, setPicked] = React.useState("");
-  const kind = KINDS.find((k) => k.key === key)!, o = useObjects(kind, q.trim(), p);
-  const cur = o.rows.find((x) => x.fqn === picked) || o.rows[0], r: Row = (cur && cur.row) || {};
+  const chosen = KINDS.find((k) => k.key === key)!, o = useObjects(chosen, q.trim(), p), others = useOthers(key, q.trim(), p);
+  // A name in two kinds is picked with its kind.
+  const [pk, pf] = picked.includes("|") ? [picked.slice(0, picked.indexOf("|")), picked.slice(picked.indexOf("|") + 1)] : [key, picked];
+  const hit = others.groups.find((g) => g.kind.key === pk), kind = hit && hit.rows.some((x) => x.fqn === pf) ? hit.kind : o.rows.length || !others.groups.length ? chosen : others.groups[0].kind;
+  const pool = kind === chosen ? o.rows : others.groups.find((g) => g.kind === kind)!.rows;
+  const cur = pool.find((x) => x.fqn === pf) || pool[0], r: Row = (cur && cur.row) || {};
   const sizes = useTableSizes(cur && kind.key === "table" ? [cur.fqn] : [], p.filters, p.findingsById), sz = cur ? sizes.map.get(sizeKey(cur.fqn)) : undefined;
   const total = sz ? num(sz.storage_gb) : num(r.storage_gb), owner = r.object_owner || r.table_owner || r.app_owner || r.stream_owner || null;
   const go = (n: string) => openProfile(p.goTo, "table", n);
@@ -63,11 +86,11 @@ export function ObjectLook(p: ScreenProps) {
     <SubTab p={p} title={o.loading ? "…" : cur ? `${kind.label}: ${shortName(cur.fqn)}` : `${kind.label}: none to show`}>
       <div className="k-lookbar">
         <Seg label="Kind" value={key} onPick={(k) => { setKey(k); setPicked(""); }} options={KINDS.map((k) => [k.key, k.label] as [string, string])} />
-        <input className="k-inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Part of the name`} aria-label={`Find in ${kind.label.toLowerCase()}`} />
+        <input className="k-inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Part of the name, any kind" aria-label="Find in every kind of object" />
       </div>
-      {!o.present ? <Gone title={`${kind.label} are not shown`} why="the check that lists them is not in this export" /> : o.loading ? <LoadingRows rows={8} /> : !cur ? <p className="k-sm k-mut k-none">{o.why || (q ? "No name like that." : `This export lists none. The role that made it may not see them.`)}</p> : (
+      {!o.present && !others.groups.length ? <Gone title={`${kind.label} are not shown`} why="the check that lists them is not in this export" /> : o.loading || (!o.rows.length && others.loading) ? <LoadingRows rows={8} /> : !cur ? <p className="k-sm k-mut k-none">{o.why || (q ? "No name like that." : `This export lists none. The role that made it may not see them.`)}</p> : (
         <div className="k-look">
-          <LookList label={kind.label} value={cur.fqn} onPick={setPicked} groups={[{ title: q ? "Found" : kind.label, unit: o.total > o.rows.length ? `first ${fmtInt(o.rows.length)}, type to find more` : fmtInt(o.rows.length), n: 20, rows: o.rows.map((x) => ({ key: x.fqn, name: shortName(x.fqn), note: [x.fqn.split(".").slice(0, -1).join("."), x.note].filter(Boolean).join(", ") })) }]} />
+          <LookList label={kind.label} value={`${kind.key}|${cur.fqn}`} onPick={setPicked} groups={[{ k: chosen, rows: o.rows, total: o.total }, ...others.groups.map((g) => ({ k: g.kind, rows: g.rows, total: g.rows.length }))].filter((g) => g.rows.length || g.k === chosen).map((g) => ({ title: g.k.label, unit: g.total > g.rows.length ? `first ${fmtInt(g.rows.length)}, type to find more` : fmtInt(g.rows.length), n: g.k === chosen ? 20 : 8, rows: g.rows.map((x) => ({ key: `${g.k.key}|${x.fqn}`, name: shortName(x.fqn), note: [x.fqn.split(".").slice(0, -1).join("."), x.note].filter(Boolean).join(", ") })) }))} />
           <LookStory title={shortName(cur.fqn)} sub={[cur.fqn.split(".").slice(0, -1).join("."), owner ? `owner role ${owner}` : null].filter(Boolean).join(", ")} acts={<button type="button" className="k-btn k-p" onClick={() => openProfile(p.goTo, kind.opens, cur.fqn)}>Full story</button>}>
             <div className="k-facts">
               {(r.last_active_at !== undefined || r.last_read_at !== undefined) && <Fact k="Last used" v={dayOf(r.last_active_at || [r.last_read_at, r.last_write_at].filter(Boolean).map(String).sort().pop()) || "not recorded"} n={[dayOf(r.last_read_at) ? `read ${dayOf(r.last_read_at)}` : null, dayOf(r.last_write_at) ? `written ${dayOf(r.last_write_at)}` : null, dayOf(r.last_run_at) ? `run ${dayOf(r.last_run_at)}` : null].filter(Boolean).join(", ") || undefined} />}
@@ -77,10 +100,10 @@ export function ObjectLook(p: ScreenProps) {
               {r.source_fqn && <Fact k="Of table" v={shortName(r.source_fqn)} n={r.is_stale ? "lost: it cannot be read any more" : undefined} />}
               {r.query_warehouse && <Fact k="Runs on" v={String(r.query_warehouse)} n={r.granted_roles ? `open to ${r.granted_roles}` : undefined} />}
             </div>
+            <h3 className="k-tk-h3">Its use, its queries and what they cost <button type="button" className="k-textlink k-sm" onClick={() => p.goTo({ tab: "obj-activity", subtab: "one" })}>More by day, user and tool: Activity</button></h3>
+            <UsedBy key={cur.fqn} name={cur.fqn} p={p} />
             <h3 className="k-tk-h3">What feeds it and what it feeds</h3>
             <LineageOf p={p} name={cur.fqn} onPick={go} />
-            <h3 className="k-tk-h3">Who uses it, with what, and what it costs</h3>
-            <UsedBy key={cur.fqn} name={cur.fqn} p={p} />
           </LookStory>
         </div>
       )}

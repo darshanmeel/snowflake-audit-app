@@ -92,7 +92,7 @@ function All(p: ScreenProps) {
     <div>
       <Band text={`${fmtInt(rows.filter((e) => e.usd != null && e.usd > 0).length)} of ${fmtInt(rows.length)} priced checks flag an amount`} />
       <Take title="Every check that prices waste, saving or storage" of="a table two checks both name is counted once" />
-      <CxTable ariaLabel="Every waste check" cols={[{ label: "Check" }, { label: "Kind", width: "130px" }, { label: "Amount", num: true, width: "150px" }, { label: "Why no amount", width: "260px" }]}
+      <CxTable ariaLabel="Every waste check" chart="Amount" cols={[{ label: "Check" }, { label: "Kind", width: "130px" }, { label: "Amount", num: true, width: "150px" }, { label: "Why no amount", width: "260px" }]}
         rows={rows.map((e) => ({ key: e.id, status: e.band, onOpen: open(e.id), cells: [e.title, <Kind key="k" kind={KIND[e.unit as Unit]} />, e.usd != null ? `${fmtMoney(e.usd, 0)}${e.unit === "month" ? " a month" : ""}` : <Dash />, e.usd != null ? "" : why(e)] }))} n={30} noun="checks"
         foot={<span><KindLegend kinds={["cut", "save"]} /></span>} />
     </div>

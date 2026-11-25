@@ -59,6 +59,25 @@ export function DayBars({ days, fmt = fmtInt, unit, height = 130, partial, label
   );
 }
 
+/** Several values of a day in one bar, with the last series beside it: `beside` is never added to the others. */
+export interface DaySeries { key: string; label: string; color: string; values: (number | null)[]; beside?: boolean }
+export function StackDays({ days, series, fmt, height = 170, label, partial }: { days: string[]; series: DaySeries[]; fmt: Fmt; height?: number; label: string; partial?: string | null }) {
+  const stack = series.filter((x) => !x.beside), side = series.filter((x) => x.beside), sum = (i: number) => stack.reduce((a, x) => a + (x.values[i] || 0), 0);
+  const max = top(days.flatMap((_, i) => [sum(i), ...side.map((x) => x.values[i])]));
+  if (!days.length) return null;
+  const bar = (i: number, list: DaySeries[]) => <span>{list.map((x) => (x.values[i] ? <i key={x.key} title={`${fmtDayShort(days[i])}, ${x.label}: ${fmt(x.values[i]!)}${days[i] === partial ? ", partial day" : ""}`} style={{ height: `${(100 * x.values[i]!) / max}%`, background: x.color, opacity: days[i] === partial ? 0.6 : 1 }} /> : null))}</span>;
+  return (
+    <figure className="k-days" role="img" aria-label={label}>
+      <div className="k-key k-mb">{series.map((x) => <span key={x.key}><i style={{ background: x.color }} />{`${x.label}: ${fmt(x.values.reduce((a: number, v) => a + (v || 0), 0))}`}</span>)}{partial && days.includes(partial) && <span className="k-mut">{`paler: ${fmtDayShort(partial)} is partial`}</span>}</div>
+      <div className="k-days-plot">
+        <div className="k-days-y" style={{ height }} aria-hidden="true"><span>{fmt(max)}</span><span>{fmt(max / 2)}</span><span>{fmt(0)}</span></div>
+        <div><div className="k-days-bars" style={{ height, gap: 6 }}>{days.map((d, i) => <div key={d} className="k-stackday">{bar(i, stack)}{side.map((x) => <React.Fragment key={x.key}>{bar(i, [x])}</React.Fragment>)}</div>)}</div>
+          <SparkDates days={days} /></div>
+      </div>
+    </figure>
+  );
+}
+
 /** Waiting time per row: lock, full, start on one scale; compile is work and sits beside, never added. */
 export interface WaitRow { key: string; name: React.ReactNode; lock?: number | null; full?: number | null; start?: number | null; compile?: number | null }
 const WAITS: ["lock" | "full" | "start", string, string][] = [
@@ -115,7 +134,7 @@ export function HeatGrid({ rows, cols, value, fmt, unit, label, colLabel, showVa
           ))}
         </tbody>
       </table>
-      <div className="k-key k-xs"><span>0</span>{[1, 2, 3, 4, 5].filter((i) => max >= 5 || i % Math.ceil(5 / max) === 0).map((i) => <span key={i}><i style={{ background: `var(--h${i})` }} />{`to ${fmt((max * i) / 5)}`}</span>)}<span>{unit}</span></div>
+      <div className="k-key k-xs"><span>0</span>{[1, 2, 3, 4, 5].filter((i) => max >= 5 || !Number.isInteger(max) || i % Math.ceil(5 / max) === 0).map((i) => <span key={i}><i style={{ background: `var(--h${i})` }} />{`to ${fmt((max * i) / 5)}`}</span>)}<span>{unit}</span></div>
     </div>
   );
 }

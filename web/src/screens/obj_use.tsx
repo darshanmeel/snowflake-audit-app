@@ -8,7 +8,8 @@ import { LoadingRows } from "../components/kit";
 import { Fact } from "./cost_kit";
 import { Rows, cash, n1, pct, secs, usd } from "./topic_kit";
 import type { Col } from "./topic_kit";
-import { srcOf } from "./totals";
+import { DayBars, StackDays } from "../components/pics";
+import { datesOf, srcOf, windowDayList } from "./totals";
 import type { Src } from "./totals";
 import { num } from "./today_data";
 import type { ScreenProps } from "./registry";
@@ -54,7 +55,15 @@ const U: Col = { k: "user_name", label: "Who", link: "user" };
 export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
   const act = useOf("sf_use_table_activity", "table_fqn", name, p), read = useOf("sf_use_table_readers", "table_fqn", name, p), q = useOf("sf_use_top_query_shapes", "table_fqn", name, p), pr = useOf("sf_use_table_procedures", "table_fqn", name, p),
     tk = useOf("sf_task_tables", "table_fqn", name, p), rel = useOf("sf_use_related_tables", "table_fqn", name, p), cost = useOf("sf_storage_table_compute_cost", "table_fqn", name, p), col = useOf("sf_use_table_columns", "table_fqn", name, p), calls = useOf("sf_use_procedure_calls", "procedure_name", name, p);
-  const price = usePrices((q.rows || []).map((r) => String(r.shape_hash)), p);
+  const daily = useOf("sf_use_table_daily", "table_fqn", name, p), shR = useOf("sf_query_shape_objects", "main_read_object", name, p), shW = useOf("sf_query_shape_objects", "main_written_object", name, p);
+  // Fewer tables have their top queries listed than are read: the patterns whose main table this is stand in.
+  const seen = new Set<string>(), more = [...(shR.rows || []), ...(shW.rows || [])].filter((r) => { const h = String(r.query_parameterized_hash || ""); return h && !seen.has(h) && seen.add(h); });
+  const price = usePrices([...(q.rows || []).map((r) => String(r.shape_hash)), ...more.map((r) => String(r.query_parameterized_hash))], p);
+  const days = windowDayList(p.meta, p.filters.window, (daily.rows || []).map((r) => String(r.usage_date).slice(0, 10))), byDay = new Map((daily.rows || []).map((r) => [String(r.usage_date).slice(0, 10), r]));
+  const per = (k: string) => days.map((d) => (byDay.has(d) ? num(byDay.get(d)![k]) ?? 0 : null)), all = (k: string) => (daily.rows || []).reduce((x, r) => x + numOrZero(r[k]), 0), partial = datesOf(p.meta, p.filters.window).partialDay;
+  const MORE: Col[] = [{ k: "query_parameterized_hash", id: "query_parameterized_hash", label: "Query", link: "query", width: "minmax(280px, 3fr)" }, { k: "it", label: "It", value: (r) => (r.main_written_object === name ? "writes it" : "reads it"), render: (r) => (r.main_written_object === name ? "writes it" : "reads it") },
+    { k: "nr", label: "Runs", num: true, value: (r) => price.get(String(r.query_parameterized_hash))?.runs ?? null, render: (r) => { const v = price.get(String(r.query_parameterized_hash))?.runs; return v ? fmtInt(v) : "–"; } },
+    { k: "cost", label: "Spend of all its runs", num: true, value: (r) => price.get(String(r.query_parameterized_hash))?.usd ?? null, render: (r) => { const v = price.get(String(r.query_parameterized_hash))?.usd; return v == null ? "–" : cash(v); } }];
   if (act.loading || read.loading || q.loading) return <LoadingRows rows={4} />;
   const a = (act.rows || []).find((r) => r.row_level === "table" || r.table_fqn), c = (cost.rows || [])[0], compute = c ? usd(c, "est_compute_usd_list") : null, month = c ? usd(c, "est_storage_usd_month") : null;
   const byTask = [...new Set([...price.values()].map((x) => x.task).filter(Boolean))] as string[];
@@ -80,12 +89,18 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
           {c && month != null && <Fact k="Storage" v={`${cash(month)} a month`} />}
         </div>
       )}
+      {daily.rows && daily.rows.length > 0 && <>
+        <h3 className="k-tk-h3">What happened to it each day</h3>
+        <StackDays days={days} fmt={fmtInt} height={120} partial={partial} label="Reads, writes and DDL a day" series={[{ key: "r", label: "reads", color: "var(--p4)", values: per("read_queries") }, { key: "w", label: "writes (DML)", color: "var(--p6)", values: per("write_queries") }, { key: "d", label: "DDL", color: "var(--p3)", values: per("ddl_queries") }]} />
+        {all("dml_rows") > 0 && <><h3 className="k-tk-h3">Rows changed a day</h3><DayBars days={days.map((d, i) => ({ day: d, value: per("dml_rows")[i] }))} unit="rows" height={80} partial={partial} color="var(--p5)" label="Rows changed a day" /></>}
+      </>}
+      {q.rows && !q.rows.length && more.length > 0 ? <details className="k-fold" open><summary>Queries on it<small>{` ${fmtInt(more.length)}`}</small></summary><div><Rows p={p} s={{ ...shR, rows: more, why: null, empty: false }} rows={more} sort="cost" n={10} noun="queries" keyCol="query_parameterized_hash" cols={MORE} /></div></details>
+        : <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" minWidth={1300} cols={Q} keyCol="shape_hash" /></Part>}
+      <Part title="Tables queried with it" s={rel} open><Rows p={p} s={rel} sort="shared_queries" n={10} noun="tables" keyCol="related_fqn" cols={[{ k: "related_fqn", label: "Table", link: "table" }, { k: "shared_queries", label: "Queries with both" }, { k: "share_of_reads", label: "Of its reads", kind: "pct" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
       <Part title="Who reads and writes it" s={read} open><Rows p={p} s={read} sort="read_queries" n={10} noun="users" cols={[U, { k: "user_type", label: "Kind" }, { k: "role_name", label: "With role", link: "role" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "ddl_queries", label: "DDL" }, { k: "active_days", label: "Days" }, { k: "last_at", label: "Last" }]} foot={users ? `${n1(users, "user")} ${users === 1 ? "reads" : "read"} it.` : undefined} /></Part>
-      <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" minWidth={1300} cols={Q} keyCol="shape_hash" /></Part>
       <Part title="Procedures that use it" s={pr}><Rows p={p} s={pr} sort="calls" n={10} noun="procedures" cols={[{ k: "procedure_name", label: "Procedure", link: "object" }, { k: "calls", label: "Calls" }, { k: "reads", label: "Reads" }, { k: "writes", label: "Writes" }, { k: "ddl_statements", label: "DDL" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
       <Part title="Tasks that use it" s={tk}><Rows p={p} s={tk} sort="runs" n={10} noun="tasks" cols={[{ k: "task_full_name", label: "Task", link: "task" }, { k: "link_kind", label: "It" }, { k: "runs", label: "Runs" }, { k: "last_at", label: "Last" }]} /></Part>
       {!tk.rows && byTask.length > 0 && <p className="k-sm">{`Tasks seen in its queries: ${byTask.slice(0, 5).map((t) => t.split(".").pop()).join(", ")}${byTask.length > 5 ? ` and ${fmtInt(byTask.length - 5)} more` : ""}.`}</p>}
-      <Part title="Tables queried with it" s={rel}><Rows p={p} s={rel} sort="shared_queries" n={10} noun="tables" keyCol="related_fqn" cols={[{ k: "related_fqn", label: "Table", link: "table" }, { k: "shared_queries", label: "Queries with both" }, { k: "share_of_reads", label: "Of its reads", kind: "pct" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
       <Part title="Its columns, as queries use them" s={col}><Rows p={p} s={col} sort="queries" n={10} noun="columns" cols={[{ k: "column_name", label: "Column" }, { k: "access_type", label: "Used in" }, { k: "queries", label: "Queries" }, { k: "prune_pct", label: "Partitions skipped" }]} /></Part>
       {calls.rows && calls.rows.length > 0 && <Part title="Its calls" s={calls} open><Rows p={p} s={calls} sort="started_at" n={10} noun="calls" cols={[{ k: "started_at", label: "When", kind: "text" }, U, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "elapsed_s", label: "Took" }, { k: "est_usd_list", label: "Spend" }]} /></Part>}
     </div>

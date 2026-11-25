@@ -1,7 +1,9 @@
 // web/src/screens/compute-waiting.screen.tsx -- Compute > Waiting & load: how long queries stood still and on what (a locked table, a full
 // warehouse, a warehouse that was starting). Compile is work: it stands beside and is never added.
-import { fmtInt } from "../format";
-import { HeatGrid, WaitBars, DayBars } from "../components/pics";
+import { fmtDayShort, fmtInt } from "../format";
+import { useNames } from "../components/names";
+import { HeatGrid, WaitBars, DayBars, StackDays } from "../components/pics";
+import { nameOfCell } from "../components/check_picture";
 import { LoadingRows, ObjectLink } from "../components/kit";
 import { numOrZero } from "../components/hooks";
 import { Fact, Gone, money } from "./cost_kit";
@@ -37,6 +39,15 @@ export function waitsBy(groups: Row[]): WT[] {
 }
 const total = (l: WT[], k: "lock" | "full" | "start" | "compile") => l.reduce((a, x) => a + x[k], 0);
 
+/** The four times of each day in one picture: the three waits stacked, compiling beside them. */
+function AllDays({ p }: { p: ScreenProps }) {
+  const a = useAgg("sf_qry_daily_by_warehouse", p.filters, p.findingsById, ["usage_date"], "blocked_s", ALSO), dates = datesOf(p.meta, p.filters.window);
+  if (a.loading) return <LoadingRows rows={4} />;
+  if (!a.groups) return <Gone title="Waiting by day is not shown" why={a.why} />;
+  const m = new Map(a.groups.map((g) => [String(g.key[0]).slice(0, 10), g])), days = windowDayList(p.meta, p.filters.window, m.keys());
+  const of = (k: string) => days.map((d) => (m.has(d) ? hoursOf(m.get(d)!, k) : null));
+  return <StackDays days={days} fmt={hrs} partial={dates.partialDay} label="Waiting and compiling, a day" series={[{ key: "l", label: "waited for a lock", color: "var(--lock)", values: of("blocked_s") }, { key: "f", label: "for a free slot", color: "var(--full)", values: of("queued_overload_s") }, { key: "s", label: "for a warehouse start", color: "var(--start)", values: of("queued_provisioning_s") }, { key: "c", label: "compiling, not a wait", color: "var(--compile)", values: of("compilation_s"), beside: true }]} />;
+}
 function Main(p: ScreenProps) {
   const a = useAgg("sf_qry_daily_by_warehouse", p.filters, p.findingsById, ["warehouse_name"], "blocked_s", ALSO), locks = useSrc("sf_query_blocked_lock_waits", p.filters, p.findingsById);
   const hour = useAgg("query_queuing_waits", p.filters, p.findingsById, ["hour_of_day"], "waiting_at_capacity_ms_sum"), comp = useSrc("sf_query_compilation_heavy", p.filters, p.findingsById);
@@ -59,22 +70,44 @@ function Main(p: ScreenProps) {
       </>}
       title={first && all > 0 ? `${first.name} holds ${pct((100 * wait(first)) / all)} of the waiting` : "No warehouse made queries wait"} of={`Lock ${hrs(lock)}, no free slot ${hrs(full)}, start ${hrs(start)}`}
       go={<GoPart p={p} topic="compute-warehouses" part="load">By warehouse</GoPart>}
-      picture={a.groups ? <WaitBars label="Waiting by warehouse" fmt={hrs} rows={l.filter((x) => wait(x) > 0).slice(0, 8).map((x) => ({ key: x.name, name: <ObjectLink kind="warehouse" name={x.name} id={x.name} goTo={p.goTo} />, lock: x.lock, full: x.full, start: x.start, compile: x.compile }))} /> : <Gone title="Waiting is not shown" why={a.why} />} />
+      picture={a.groups ? <><WaitBars label="Waiting by warehouse" fmt={hrs} rows={l.filter((x) => wait(x) > 0).slice(0, 8).map((x) => ({ key: x.name, name: <ObjectLink kind="warehouse" name={x.name} id={x.name} goTo={p.goTo} />, lock: x.lock, full: x.full, start: x.start, compile: x.compile }))} /><Section title={`Every day of the last ${fmtInt(days)} days`}><AllDays p={p} /></Section><Section title="By hour of the day" go={<GoPart p={p} topic={TOPIC} part="hour">By hour</GoPart>}><HourGrids p={p} few /></Section></> : <Gone title="Waiting is not shown" why={a.why} />} />
   );
 }
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOURS = Array.from({ length: 24 }, (_, i) => ({ key: String(i), label: String(i) }));
 const cells = (groups: Row[] | null, div = 1) => new Map((groups || []).map((g) => [`${g.key[0]}|${g.key[1]}`, numOrZero(g.value) / div]));
+const KINDS4: [string, string, string, string][] = [["waiting_at_capacity_ms_sum", "Waited for a free slot", "", "every slot of the warehouse was taken"], ["waiting_for_compute_ms_sum", "Waited for the warehouse to start", "", "the warehouse was starting"], ["waiting_for_lock_ms_sum", "Waited for a lock", "blocked_s", "another query had the table locked"], ["compiling_ms_sum", "Compiled", "compilation_s", "planning the query: work, not a wait"]];
+/** One grid per kind of time, warehouse by hour; a kind this export has per day only is drawn by day. */
+function HourGrids({ p, few }: { p: ScreenProps; few?: boolean }) {
+  useNames();
+  const f = p.filters, by = p.findingsById, n = few ? 5 : 12, probe = useSrc("query_queuing_waits", f, by, 1);
+  const has = (k: string) => !!probe.data && ((probe.data.columns || []) as { name: string }[]).some((c) => c.name === k);
+  const g = KINDS4.map(([k]) => useAgg(has(k) ? "query_queuing_waits" : "", f, by, ["warehouse_id", "hour_of_day"], k)); // eslint-disable-line react-hooks/rules-of-hooks
+  const day = useAgg("sf_qry_daily_by_warehouse", f, by, ["warehouse_name", "usage_date"], "blocked_s", ALSO), days = windowDayList(p.meta, f.window, (day.groups || []).map((x) => String(x.key[1]).slice(0, 10)));
+  if (probe.loading || day.loading || g.some((x) => x.loading)) return <LoadingRows rows={6} />;
+  const label = (id: string) => { const x = nameOfCell("warehouse_id", "id", id); return /^\d+$/.test(x) ? `not visible (${id})` : x.replace(/ \(\d+\)$/, ""); };
+  return <>{KINDS4.map(([k, title, dk, says], i) => {
+    const hourly = !!g[i].groups, rows = hourly ? g[i].groups! : dk ? day.groups || [] : [], v = (x: Row) => (hourly ? numOrZero(x.value) / 3.6e6 : hoursOf(x, dk));
+    const at = new Map(rows.map((x) => [`${x.key[0]}|${hourly ? x.key[1] : String(x.key[1]).slice(0, 10)}`, v(x)])), tot = new Map<string, number>();
+    rows.forEach((x) => tot.set(String(x.key[0]), (tot.get(String(x.key[0])) || 0) + v(x)));
+    const list = [...tot].filter(([, x]) => x > 0.005).sort((x, y) => y[1] - x[1]).slice(0, n), all = [...tot.values()].reduce((x, y) => x + y, 0);
+    return (
+      <Section key={k} title={`${title}: ${hrs(all)}${hourly ? ", by hour" : ", by day"}`} of={`${says}; UTC`}>
+        {!hourly && dk && <p className="k-xs k-mut">This export holds it per day; by hour it comes with the next one.</p>}
+        {list.length ? <HeatGrid rows={list.map(([x]) => ({ key: x, label: hourly ? label(x) : x }))} cols={hourly ? HOURS : days.map((d) => ({ key: d, label: days.length > 10 ? String(Number(d.slice(8))) : fmtDayShort(d) }))} value={(r, c) => at.get(`${r}|${c}`) ?? null} fmt={hrs} unit="" label={title} /> : <p className="k-sm k-mut k-none">Nothing recorded.</p>}
+      </Section>
+    );
+  })}</>;
+}
 function Hour(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
   const wh = useAgg("query_queuing_waits", f, by, ["warehouse_id", "hour_of_day"], "waiting_at_capacity_ms_sum"), dow = useAgg("query_queuing_waits", f, by, ["day_of_week", "hour_of_day"], "waiting_at_capacity_ms_sum"), mix = useAgg("query_workload_mix_hours", f, by, ["statement_kind", "hour_of_day"], "query_count"), kw = useAgg("sf_qry_kind_by_warehouse_hour", f, by, ["warehouse_name", "hour_of_day"], "queries");
-  const names = useSrc("sf_wh_config_current", f, by), nm = new Map((names.rows || []).map((r) => [String(r.warehouse_id), String(r.warehouse_name)]));
   if (wh.loading || dow.loading) return <SubTab p={p} title="…"><LoadingRows rows={6} /></SubTab>;
   const at = cells(wh.groups, 3.6e6), ad = cells(dow.groups, 3.6e6), am = cells(mix.groups);
   const tot = new Map<string, number>();
   (wh.groups || []).forEach((g) => tot.set(String(g.key[0]), (tot.get(String(g.key[0])) || 0) + numOrZero(g.value) / 3.6e6));
-  const top = [...tot].filter(([, v]) => v > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 12), all = [...tot.values()].reduce((a, b) => a + b, 0);
+  const all = [...tot.values()].reduce((a, b) => a + b, 0);
   const hours = HOURS.map((x) => ({ h: x.key, v: [...at].filter(([k]) => k.endsWith(`|${x.key}`)).reduce((a, [, v]) => a + v, 0) })).sort((a, b) => b.v - a.v), three = hours.slice(0, 3).reduce((a, x) => a + x.v, 0);
   const kt = new Map<string, number>(), ak = cells(kw.groups);
   (kw.groups || []).forEach((g) => kt.set(String(g.key[0]), (kt.get(String(g.key[0])) || 0) + numOrZero(g.value)));
@@ -84,7 +117,7 @@ function Hour(p: ScreenProps) {
   return (
     <SubTab p={p} title={!wh.groups ? "Waiting by hour is not shown" : all > 0 ? `Three hours of the day (${hours.slice(0, 3).map((x) => `${x.h.padStart(2, "0")}:00`).join(", ")} UTC) hold ${pct((100 * three) / all)} of the wait for a free slot` : "No query waited for a free slot"}>
       {!wh.groups ? <Gone title="Not shown" why={wh.why} /> : all > 0 && <>
-        <Section title="Waited for a free slot, by warehouse and hour" of="UTC; locks and compile exist per day only"><HeatGrid rows={top.map(([k]) => ({ key: k, label: nm.get(k) || k }))} cols={HOURS} value={(r, c) => at.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by warehouse and hour" /></Section>
+        <HourGrids p={p} />
         <Section title="By weekday"><HeatGrid rows={dows.map((d) => ({ key: d, label: DOW[Number(d) % 7] || d }))} cols={HOURS} value={(r, c) => ad.get(`${r}|${c}`) ?? null} fmt={hrs} unit="waited" label="Hours waited by weekday and hour" /></Section>
       </>}
       {busy.length > 0 && <Section title="Queries by warehouse and hour" of="the busiest warehouses, UTC"><HeatGrid rows={busy.map(([k]) => ({ key: k, label: k }))} cols={HOURS} value={(r, c) => ak.get(`${r}|${c}`) ?? null} fmt={fmtInt} unit="queries" label="Queries by warehouse and hour" /></Section>}
@@ -103,6 +136,7 @@ function History(p: ScreenProps) {
   const half = Math.floor(w.length / 2), s = (l: typeof w) => l.reduce((x, y) => x + y.value!, 0);
   return (
     <SubTab p={p} title={half ? `${hrs(s(w.slice(0, half)))} waited in the first ${n1(half, "day")}, ${hrs(s(w.slice(w.length - half)))} in the last ${fmtInt(half)}` : "Too few days to compare"}>
+      <Section title="All together, a day"><AllDays p={p} /></Section>
       {([["Waited on locked tables", "blocked_s"], ["Waited for a free slot", "queued_overload_s"], ["Waited for a start", "queued_provisioning_s"], ["Compile: work, not a wait", "compilation_s"]] as const).map(([t, k]) => (
         <Section key={k} title={t}><DayBars color={k === "blocked_s" ? "var(--lock)" : /overload/.test(k) ? "var(--full)" : /provision/.test(k) ? "var(--start)" : "var(--compile)"} days={one((g) => hoursOf(g, k))} fmt={hrs} unit="a day" partial={dates.partialDay} label={t} height={90} /></Section>))}
     </SubTab>

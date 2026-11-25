@@ -118,7 +118,7 @@ export function Risk(p: ScreenProps) {
     <div>
       <Band text={`${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""} people get in with a password alone`} />
       <Take title="People who sign in with a password and no second factor" of="people only, administrators first" />
-      <CxTable ariaLabel="People with a password only" cols={[{ label: "Person" }, { label: "Administrator roles" }, { label: "Password sign-ins", num: true }, { label: "Last sign-in" }]}
+      <CxTable ariaLabel="People with a password only" chart="Password sign-ins" cols={[{ label: "Person" }, { label: "Administrator roles" }, { label: "Password sign-ins", num: true }, { label: "Last sign-in" }]}
         rows={pp.names.map((n) => { const r = rowOf.get(n)!; return { key: n, status: String(r.admin_roles || "") ? "CRITICAL" : "WARN", onOpen: open("sf_sec_users_without_mfa", "user_name", n),
           cells: [<UserName key="u" name={n} type={r.user_type} />, String(r.admin_roles || "") || "none", fmtInt(numOrZero(r.password_only_logins)), r.last_success_login ? fmtTimeShort(r.last_success_login) : <Gap>not recorded</Gap>] }; })}
         n={25} noun="people" empty="Nobody signs in with a password only." />
@@ -142,7 +142,7 @@ export function Sensitive(p: ScreenProps) {
     <div>
       <Band text={`${fmtInt(fig.reads)} reads of real values on ${fmtInt(fig.tables)} tables: ${fmtInt(fig.people)} by people, ${fmtInt(fig.services)} by services, ${fmtInt(fig.system)} by SYSTEM${fig.unknown ? `, ${fmtInt(fig.unknown)} kind not recorded` : ""}`} />
       <Take title="Tables whose sensitive columns were read unmasked, the most reads first" of="a read: at least one sensitive column came back with its real value" />
-      <CxTable ariaLabel="Unmasked reads by table" cols={[{ label: "Table" }, { label: "Reads", num: true }]} rows={tables.map(([n, q]) => ({ key: n, onOpen: open("sf_gov_sensitive_data_access", "table_fqn", n), cells: [n, fmtInt(q)] }))} n={20} noun="tables" empty="No sensitive column was read unmasked." />
+      <CxTable ariaLabel="Unmasked reads by table" chart="Reads" cols={[{ label: "Table" }, { label: "Reads", num: true }]} rows={tables.map(([n, q]) => ({ key: n, onOpen: open("sf_gov_sensitive_data_access", "table_fqn", n), cells: [n, fmtInt(q)] }))} n={20} noun="tables" empty="No sensitive column was read unmasked." />
     </div>
   );
 }
@@ -196,7 +196,7 @@ export function Who(p: ScreenProps) {
     <div>
       <Band text={sp.pct != null ? `${Math.round(sp.pct)}% of the spend, ${usd(sp.none)}, has no cost center` : "The split by cost center"} />
       <Take title="Spend by cost center, the largest first" of="this account; spend with no cost center tag is the last row" go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-who" })}>Who pays</button>} />
-      <CxTable ariaLabel="Spend by cost center" cols={[{ label: "Cost center" }, { label: "Spend", num: true }, { label: "Share", num: true }]}
+      <CxTable ariaLabel="Spend by cost center" chart="Spend" cols={[{ label: "Cost center" }, { label: "Spend", num: true }, { label: "Share", num: true }]}
         rows={[...sp.centers.map((c) => ({ key: c.name, cells: [c.name, usd(c.usd), tot ? `${Math.round((100 * c.usd) / tot)}%` : "–"] })), { key: "none", cells: [<span key="n">No cost center</span>, usd(sp.none), tot ? `${Math.round((100 * sp.none) / tot)}%` : "–"] }]} n={15} noun="cost centers" />
     </div>
   );

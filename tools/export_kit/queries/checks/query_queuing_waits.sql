@@ -42,6 +42,8 @@ WITH h AS (
          COUNT_IF(queued_provisioning_time > 0) AS waited_for_compute_count,
          SUM(queued_overload_time) AS waiting_at_capacity_ms_sum,
          SUM(queued_provisioning_time) AS waiting_for_compute_ms_sum,
+         SUM(transaction_blocked_time) AS waiting_for_lock_ms_sum,
+         SUM(compilation_time) AS compiling_ms_sum,
          SUM(total_elapsed_time) AS total_duration_ms_sum
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
@@ -59,7 +61,7 @@ d AS (
 SELECT :period_days AS window_days, day, hour_of_day, day_of_week, __ACCOUNT_ID__ AS account_id,
        'WAREHOUSE' AS compute_type, warehouse_id,
        query_count, queued_at_capacity_count, waited_for_compute_count,
-       waiting_at_capacity_ms_sum, waiting_for_compute_ms_sum, total_duration_ms_sum,
+       waiting_at_capacity_ms_sum, waiting_for_compute_ms_sum, waiting_for_lock_ms_sum, compiling_ms_sum, total_duration_ms_sum,
        IFF(day_capacity_ms IS NULL, 'no_queue_time_recorded', NULL) AS not_assessed_reason,
        -- a share of the day's statement time, with a seconds floor, so neither a busy account's trivial
        -- queue nor a quiet warehouse's one long wait reads as "warehouse full"
