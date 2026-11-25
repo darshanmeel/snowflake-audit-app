@@ -186,7 +186,7 @@ export function ChangeBars({ rows, fmt, words, label }: { rows: ChangeRow[]; fmt
                 <i style={{ width: `${(70 * (r.before || 0)) / max}%`, background: "var(--d2)" }} title={r.before == null ? `${words[0]}: not recorded` : `${words[0]} ${fmt(r.before)}`} />
                 <i style={{ width: `${(70 * (r.now || 0)) / max}%`, background: "var(--d1)" }} title={r.now == null ? `${words[1]}: not recorded` : `${words[1]} ${fmt(r.now)}`} />
               </span>
-              <span className="k-r"><b className="k-num">{d == null ? "–" : `${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt(Math.abs(d))}`}</b> <span className="k-xs k-mut">{`${r.before == null ? "–" : fmt(r.before)} to ${r.now == null ? "–" : fmt(r.now)}`}</span></span>
+              <span className="k-r"><b className="k-num">{r.now == null ? "–" : fmt(r.now)}</b> <span className="k-num">{d == null ? "" : `${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt(Math.abs(d))}${r.before && r.before > 0 && Math.abs(d / r.before) < 10 ? ` (${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.round(Math.abs(100 * d / r.before))}%)` : ""}`}</span> <span className="k-xs k-mut">{`from ${r.before == null ? "–" : fmt(r.before)}`}</span></span>
             </React.Fragment>
           );
         })}

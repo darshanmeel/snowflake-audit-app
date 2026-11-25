@@ -66,12 +66,12 @@ function useActions(p: ScreenProps, change: ChangeT, spikes: ReturnType<typeof u
 function RisePicture({ change, goTo }: { change: ChangeT; goTo: ScreenProps["goTo"] }) {
   const mv = change.movers;
   if (!mv) return null;
-  const sorted = [...mv.all].filter((g) => Math.abs(g.delta) >= 0.5).sort((a, b) => b.delta - a.delta || a.svc.localeCompare(b.svc));
-  const shown = sorted.slice(0, 7), rest = sorted.slice(7);
-  const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === shown[0] }));
-  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other services`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
+  const sorted = [...mv.all].filter((g) => Math.max(g.cur, g.prev) >= 0.5).sort((a, b) => Math.max(b.cur, b.prev) - Math.max(a.cur, a.prev) || a.svc.localeCompare(b.svc));
+  const n = sorted.length <= 10 ? 10 : 9, shown = sorted.slice(0, n), rest = sorted.slice(n), most = [...sorted].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0], riser = [...sorted].sort((a, b) => b.delta - a.delta)[0];
+  const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === most }));
+  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} smaller ${rest.length === 1 ? "service" : "services"}`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
   const top = shown[0];
-  const title = top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest part of the rises: ${signed(top.delta)} of ${signed(change.rise)}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${fmtMoney(Math.abs(mv.delta), 0)} with no single service behind it`;
+  const title = top ? `${serviceWords(top.svc)} is ${mv.cur > 0 ? Math.round(100 * top.cur / mv.cur) : 0}% of the spend: ${fmtMoney(top.cur, 0)}, ${signed(top.delta)}${riser && riser !== top && riser.delta >= 0.5 ? `; the largest rise is ${serviceWords(riser.svc)}, ${signed(riser.delta)}` : ""}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${fmtMoney(Math.abs(mv.delta), 0)}`;
   return (
     <section className="k-sec">
       <PicTake title={title} of={`${fmtMoney(mv.prev, 0)} to ${fmtMoney(mv.cur, 0)}, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => goTo({ tab: "cost-change", subtab: "why" })}>All services</button>} />

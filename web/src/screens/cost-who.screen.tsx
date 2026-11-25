@@ -158,10 +158,10 @@ function ByWarehouse(p: ScreenProps) {
     <div>
       <Band text={total == null ? "The export cut the warehouses, so no total is taken from the list" : `${fmtMoney(total, 0)} billed over ${fmtInt(rows.length)} warehouse rows`} />
       <Take title="Billed spend per warehouse and the cost center it carries" of="billed spend includes idle time; a warehouse with no tag is shown as none" />
-      <CxTable ariaLabel="Spend per warehouse" chart="Billed" cols={[{ label: "Warehouse" }, { label: "Cost center" }, { label: "Billed", num: true }, { label: "Share", num: true }]}
+      <CxTable ariaLabel="Spend per warehouse" chart="Billed" cols={[{ label: "Warehouse" }, { label: "Cost center" }, { label: "Billed", num: true }, { label: "Change", num: true }, { label: "Before", num: true }, { label: "Share", num: true }]}
         rows={named.map(({ r, name }) => ({ key: `${r.warehouse_id}|${name}`, onOpen: r.is_other ? null : open("cost_chargeback_by_warehouse", "warehouse_id", String(r.warehouse_id)),
           cells: [<span key="n">{name}{String(r.warehouse_id) !== "0" && !r.is_other && <span className="k-xs k-mut">{` (${r.warehouse_id})`}</span>}</span>,
-            r.is_other || String(r.warehouse_id) === "0" ? "" : tag.get(name) ? tag.get(name) : tag.has(name) ? <Gap>none</Gap> : <Gap>not recorded</Gap>, money(usdOf(r, s, "usd_list")), r.share_of_total_pct != null ? share(numOrZero(r.share_of_total_pct)) : <Dash />] }))}
+            r.is_other || String(r.warehouse_id) === "0" ? "" : tag.get(name) ? tag.get(name) : tag.has(name) ? <Gap>none</Gap> : <Gap>not recorded</Gap>, money(usdOf(r, s, "usd_list")), r.change_usd_list == null ? <Dash why="no period before" /> : `${numOrZero(r.change_usd_list) >= 0 ? "+" : "−"}${fmtMoney(Math.abs(usdOf(r, s, "change_usd_list") ?? 0), 0)}${r.change_pct != null && Math.abs(numOrZero(r.change_pct)) < 1000 ? ` (${numOrZero(r.change_pct) >= 0 ? "+" : "−"}${Math.round(Math.abs(numOrZero(r.change_pct)))}%)` : ""}`, r.prev_usd_list == null ? <Dash why="no period before" /> : money(usdOf(r, s, "prev_usd_list")), r.share_of_total_pct != null ? share(numOrZero(r.share_of_total_pct)) : <Dash />] }))}
         n={20} noun="warehouses" foot={<span>{total == null ? `${fmtInt(rows.length)} rows listed` : `${fmtInt(rows.length)} rows · ${fmtMoney(total, 0)}`}</span>} />
       <CutNote s={s} />
     </div>

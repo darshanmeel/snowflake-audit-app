@@ -62,7 +62,7 @@ def _resume_queries(w) -> None:
 
 
 def _cold_after_suspend(w) -> None:
-    """A suspend empties the warehouse cache: the first queries after it read little from it."""
+    """A suspend empties the warehouse cache: on a busy warehouse the first queries after it read little from it."""
     import bisect
     by = collections.defaultdict(list)
     for r in _rows(w, AU, "WAREHOUSE_EVENTS_HISTORY"):
@@ -71,7 +71,10 @@ def _cold_after_suspend(w) -> None:
     for ts in by.values():
         ts.sort()
     seen = collections.Counter()
-    for q in sorted((q for q in _rows(w, AU, "QUERY_HISTORY") if q.get("warehouse_id") in by and q.get("bytes_scanned")), key=lambda q: q["start_time"]):
+    if len(_rows(w, AU, "WAREHOUSE_EVENTS_HISTORY")) < 12000:  # the small test account keeps its warm warehouses
+        return
+    busy = collections.Counter(q.get("warehouse_id") for q in _rows(w, AU, "QUERY_HISTORY"))
+    for q in sorted((q for q in _rows(w, AU, "QUERY_HISTORY") if q.get("warehouse_id") in by and q.get("bytes_scanned") and busy[q["warehouse_id"]] >= 500), key=lambda q: q["start_time"]):
         i = bisect.bisect_right(by[q["warehouse_id"]], q["start_time"])
         seen[(q["warehouse_id"], i)] += 1
         if i and seen[(q["warehouse_id"], i)] <= 3:

@@ -165,7 +165,7 @@ export const WAREHOUSE_SUBTABS: SubtabDef[] = [
     // `lead`: the check whose figure is this sub-tab's impact tile (the auto-suspend saving), shown
     // first; the idle waste it overlaps keeps its own tile and is never added to it.
     key: "idle", label: "Idle & settings", lead: "sf_wh_auto_suspend_tuning",
-    ids: ["sf_wh_last_activity", "sf_wh_idle_minutes", "sf_cost_warehouse_idle_credits_daily", "sf_wh_auto_suspend_tuning", "sf_wh_cache_tables", "sf_wh_keepalive_pollers", "sf_wh_resume_churn", "sf_wh_config_posture"],
+    ids: ["sf_wh_last_activity", "sf_wh_idle_minutes", "sf_cost_warehouse_idle_credits_daily", "sf_wh_auto_suspend_tuning", "sf_wh_cache_tables", "sf_wh_keepalive_pollers", "sf_wh_resume_churn", "sf_wh_short_cycles", "sf_wh_config_posture"],
     refIds: ["sf_wh_config_current"],
   },
   {

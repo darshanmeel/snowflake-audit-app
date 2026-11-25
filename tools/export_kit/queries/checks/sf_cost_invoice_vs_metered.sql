@@ -35,7 +35,7 @@ WITH inv AS (
   -- Rating type says what the quantity is (compute = credits, storage / data_transfer = TB); billing type
   -- separates consumption from rebates and support. The legacy usage_type text is only a fallback.
   SELECT usage_type, rating_type, billing_type,
-         COALESCE(LOWER(rating_type) IN ('storage', 'data_transfer'),
+         COALESCE(LOWER(rating_type) LIKE ANY ('%storage%', '%transfer%', '%endpoint%'),
                   usage_type ILIKE '%storage%' OR usage_type ILIKE '%transfer%') AS non_credit,
          MAX(currency) AS currency, COUNT(DISTINCT currency) AS currencies,
          SUM(usage) AS usage_qty, SUM(usage_in_currency) AS amount,

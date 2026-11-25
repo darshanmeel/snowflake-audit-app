@@ -152,13 +152,17 @@ function Invoice(p: ScreenProps) {
   // Only the total row has both sides; a line has one, and an empty column says nothing.
   const tots = s.rows.filter((r) => r.is_total_row && r.est_metered_usd_list != null && r.invoice_amount != null);
   const tot = tots.length === 1 && String(tots[0].currency || "USD").toUpperCase() === "USD" ? tots[0] : null;
+  // The check leaves the last SETTLE days out on both sides: Snowflake finalizes them late.
+  const SETTLE = 3, dates = datesOf(p.meta, p.filters.window), last = dates.dataThrough ? new Date(`${dates.dataThrough}T00:00:00Z`) : null;
+  if (last) last.setUTCDate(last.getUTCDate() - SETTLE);
+  const period = last && dates.first && dates.days > SETTLE ? `${fmtDayShort(dates.first)} to ${fmtDayShort(last.toISOString().slice(0, 10))}: ${dates.days - SETTLE} of ${dates.days} days, the last ${SETTLE} are not final yet` : null;
   const perLine = rows.some((r) => r.est_metered_usd_list != null), gaps = rows.some((r) => r.credit_gap_pct != null);
   const pc = (v: any) => `${numOrZero(v) >= 0 ? "+" : "−"}${Math.abs(numOrZero(v)).toFixed(1)}%`;
   const amt = (r: Record<string, any>, v: any) => (v == null ? <Dash why="no amount" /> : String(r.currency || "USD").toUpperCase() === "USD" ? fmtMoney(numOrZero(v), 0) : `${fmtInt(Math.round(numOrZero(v)))} ${String(r.currency).toUpperCase()}`);
   return (
     <div>
       <Band text={`${tot ? `Credits: ${amt(tot, tot.invoice_amount)} invoiced, ${fmtMoney(numOrZero(tot.est_metered_usd_list) * (1 - s.disc), 0)} metered${tot.credit_gap_pct != null ? `; ${pc(tot.credit_gap_pct)} in credits` : ""}` : `${fmtInt(rows.length)} invoice lines`}${foreign.length ? `; in ${foreign.join(", ")}, so not compared with $` : ""}`} />
-      <Take title={`${fmtInt(rows.length)} invoice lines`} of={`${perLine ? "" : tot ? "metered usage is compared in total, not by line; " : "metered usage is not compared by line; "}the invoice lags up to 72 hours`} />
+      <Take title={`${fmtInt(rows.length)} invoice lines${period ? `, ${period}` : ""}`} of={`${perLine ? "" : tot ? "metered usage is compared in total, not by line; " : "metered usage is not compared by line; "}the invoice lags up to 72 hours`} />
       <CxTable ariaLabel="Invoice against metered" chart="Invoiced" cols={[{ label: "Usage line" }, { label: "Billing type" }, { label: "Invoiced", num: true }, ...(perLine ? [{ label: "Metered", num: true }] : []), ...(gaps ? [{ label: "Credit gap", num: true }] : [])]}
         rows={rows.map((r, i) => ({ key: `${r.usage_type}|${r.billing_type}|${i}`, status: r.status, cells: [String(r.usage_type || "").replace(/_/g, " ").toLowerCase(), String(r.billing_type || "consumption").toLowerCase(), amt(r, r.invoice_amount),
           ...(perLine ? [r.est_metered_usd_list == null ? <Dash why="compared in total only" /> : fmtMoney(numOrZero(r.est_metered_usd_list) * (1 - s.disc), 0)] : []), ...(gaps ? [r.credit_gap_pct == null ? <Dash /> : pc(r.credit_gap_pct)] : [])] }))} n={25} noun="lines" />

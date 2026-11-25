@@ -399,6 +399,11 @@
           "meaning": "such reads for the hint to group runs"
         },
         {
+          "name": "reread_pct",
+          "default": 10,
+          "meaning": "percent of the reads they must be, too"
+        },
+        {
           "name": "used_pct",
           "default": 50,
           "meaning": "percent read from cache at or above which the cache is used"
@@ -1456,6 +1461,108 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_wh_run_intervals.sql"
+    },
+    {
+      "query_id": "sf_wh_short_cycles",
+      "title": "Warehouses that work in short bursts and pay for the time between",
+      "domain": "compute",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [
+        "SHOW WAREHOUSES"
+      ],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "warehouses",
+        "columns": [
+          "warehouse_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
+        "SHOW WAREHOUSES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "min_pause_s",
+          "default": 10,
+          "meaning": "seconds without a query that end a burst"
+        },
+        {
+          "name": "min_bursts_day",
+          "default": 10,
+          "meaning": "bursts a day a warehouse needs to be judged"
+        },
+        {
+          "name": "idle_pct",
+          "default": 30,
+          "meaning": "percent of its billed time between bursts at or above which it is worth a change"
+        },
+        {
+          "name": "min_idle_credits",
+          "default": 1,
+          "meaning": "idle credits in the window it needs, too"
+        },
+        {
+          "name": "host_pct",
+          "default": 60,
+          "meaning": "percent of its bursts during which one other warehouse ran queries with room, to name it"
+        },
+        {
+          "name": "max_host_load",
+          "default": 1,
+          "meaning": "queries that warehouse runs at once, on average, to have room"
+        },
+        {
+          "name": "regular_pct",
+          "default": 60,
+          "meaning": "percent of cycles within a fifth of the typical one, to be regular"
+        },
+        {
+          "name": "opener_pct",
+          "default": 50,
+          "meaning": "percent of the bursts one query pattern opens, to name it"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one warehouse. A burst is work without a pause of min_pause_s; the pause after it is billed up to the auto-suspend. median_cycle_s = typical time from one burst to the next, median_busy_s = its length, median_pause_s = the pause after it. stops = pauses longer than the auto-suspend (it stopped and started again); the rest were billed in full. billed_pause_min and busy_min add up to the time it was up; pause_pct = the share that was pauses. regular_pct = share of cycles close to the typical one. opener_* = the query pattern that opens most bursts. host_name = the warehouse that most often ran queries, with room, in the same five minutes. verdict: use_other (host_pct of bursts or more could run there), combine_runs (one regular pattern opens them: run it less often or several jobs together), test_adaptive (billed per query, so a pause costs nothing), fits (too few bursts, or little paid between them), or not_judged. ways lists every way that applies.",
+      "healthy": "n/a - inventory: candidates, never a saving by itself.",
+      "investigate_if": "n/a - inventory. Start with the highest est_idle_context_usd_list.",
+      "actions": [
+        "run the pattern that opens the bursts less often, or chain the jobs into one run (free)",
+        "point it at the named warehouse, when its owner agrees (config)",
+        "test ADAPTIVE, or a serverless task for small jobs (config)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_wh_started_by",
+          "if": ""
+        },
+        {
+          "query_id": "sf_wh_consolidation_candidates",
+          "if": ""
+        },
+        {
+          "query_id": "sf_wh_adaptive_fit",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_wh_short_cycles.sql"
     },
     {
       "query_id": "sf_wh_snowpark_optimized_fit",

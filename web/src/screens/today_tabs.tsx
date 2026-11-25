@@ -89,14 +89,14 @@ export function Money(p: ScreenProps) {
   if (t.loading) return <><Band text="…" /><LoadingBars /></>;
   const mv = t.change.movers;
   if (!mv) return <><Band text="What moved the spend is not shown" /><Gone title="No change to draw" why={t.change.delta.why} /></>;
-  const sorted = [...mv.all].filter((g) => Math.abs(g.delta) >= 0.5).sort((a, b) => b.delta - a.delta || a.svc.localeCompare(b.svc));
-  const shown = sorted.slice(0, 6), rest = sorted.slice(6);
-  const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === shown[0] }));
-  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other services`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
-  const top = shown[0];
+  const sorted = [...mv.all].filter((g) => Math.max(g.cur, g.prev) >= 0.5).sort((a, b) => Math.max(b.cur, b.prev) - Math.max(a.cur, a.prev) || a.svc.localeCompare(b.svc));
+  const n = sorted.length <= 8 ? 8 : 7, shown = sorted.slice(0, n), rest = sorted.slice(n), most = [...sorted].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+  const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === most }));
+  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} smaller ${rest.length === 1 ? "service" : "services"}`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
+  const top = [...sorted].sort((a, b) => b.delta - a.delta)[0], lead = shown[0];
   return (
     <div>
-      <Band text={top && top.delta > 0 ? `${serviceWords(top.svc)} is the biggest rise: ${sgn(top.delta)} of ${sgn(t.change.rise)} in rises, ${sgn(mv.delta)} net of falls` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
+      <Band text={lead ? `${serviceWords(lead.svc)} is ${mv.cur > 0 ? Math.round(100 * lead.cur / mv.cur) : 0}% of the spend, ${usd(lead.cur)}, ${sgn(lead.delta)}${top && top !== lead && top.delta >= 0.5 ? `; the largest rise is ${serviceWords(top.svc)}, ${sgn(top.delta)}` : ""}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${usd(Math.abs(mv.delta))}`} />
       <Take title="Spend per billing line, before and now" of={`this account, ${t.dates.days} days against the ${t.dates.days} before, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-change" })}>Spend &amp; change</button>} />
       <ChangeBars rows={rows} fmt={usd} words={["before", "now"]} label="Spend per billing line, before and now" />
       <Take level={3} title="Three figures, each on its own" of="not added up: the same money can be in two of them" />

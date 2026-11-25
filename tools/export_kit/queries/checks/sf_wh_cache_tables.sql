@@ -13,7 +13,7 @@
 --   (default 50) tables: at most this many per warehouse, most read first; :near_min (default 10) minutes
 --   since the last read of the same table under which a read is near; :reread_min (default 30) minutes since the
 --   last read under which a read after a suspend counts as read again; :min_rereads (default 10) such reads for
---   the hint to group runs; :used_pct (default 50) percent read from cache at or above which the cache is used
+--   the hint to group runs; :reread_pct (default 10) percent of the reads they must be, too; :used_pct (default 50) percent read from cache at or above which the cache is used
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one warehouse and one table that many of its queries read, whatever the query. reads = queries
@@ -174,7 +174,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, w.warehouse_id
        COALESCE(l.table_fqn, w.object_name) AS table_fqn, w.object_id AS table_id, w.reads, w.query_patterns, w.users,
        ROUND(w.median_gap_min, 1) AS median_gap_min, ROUND(w.near_pct, 1) AS near_pct, ROUND(w.cache_pct, 1) AS cache_pct,
        ROUND(w.storage_gb, 2) AS storage_gb, w.reads_again_after_suspend, w.other_warehouses,
-       CASE WHEN w.reads_again_after_suspend >= :min_rereads THEN 'group_runs'
+       CASE WHEN w.reads_again_after_suspend >= GREATEST(:min_rereads, w.reads * :reread_pct / 100) THEN 'group_runs'
             WHEN w.cache_pct >= :used_pct THEN 'cache_used'
             WHEN w.other_warehouses > 0 THEN 'share_warehouse'
             ELSE 'little_reuse' END AS hint,

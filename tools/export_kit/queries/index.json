@@ -6062,6 +6062,7 @@
     "near_min": 10,
     "reread_min": 30,
     "min_rereads": 10,
+    "reread_pct": 10,
     "used_pct": 50
    },
    "needs_enterprise": true
@@ -6471,6 +6472,31 @@
    },
    "needs_enterprise": false
   },
+  "sf_wh_short_cycles": {
+   "domain": "compute",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [
+    "SHOW WAREHOUSES"
+   ],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
+    "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
+    "SHOW.WAREHOUSES"
+   ],
+   "params": {
+    "min_pause_s": 10,
+    "min_bursts_day": 10,
+    "idle_pct": 30,
+    "min_idle_credits": 1,
+    "host_pct": 60,
+    "max_host_load": 1,
+    "regular_pct": 60,
+    "opener_pct": 50
+   },
+   "needs_enterprise": false
+  },
   "sf_wh_snowpark_optimized_fit": {
    "domain": "compute",
    "tier": "standard",
@@ -6630,5 +6656,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "328062c905a764309c3e5a20aab9f63286580659e60326f36e06f966cfbaa53f"
+ "queries_sha256": "f338a10093b2a6408d1c6503b82aa68a0ac944399fa48ca41ece5c8947c4a24a"
 }

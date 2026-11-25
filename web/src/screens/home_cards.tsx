@@ -204,7 +204,7 @@ export function Moved({ p, t }: { p: ScreenProps; t: TodayT }) {
   return (
     <section className="k-sec">
       <PicTake title={`${serviceWords(l[0].svc)} moved the spend most: ${l[0].delta >= 0 ? "+" : "−"}${cash(Math.abs(l[0].delta))}`} of={`${t.dates.days} days against the ${t.dates.days} before`} />
-      <ChangeBars rows={l.map((g, i) => ({ key: g.svc, name: serviceWords(g.svc), before: g.prev, now: g.cur, hot: i === 0 }))} fmt={cash} words={["before", "now"]} label="Spend per service, before and now" />
+      <ChangeBars rows={[...l].sort((a, b) => Math.max(b.cur, b.prev) - Math.max(a.cur, a.prev)).map((g) => ({ key: g.svc, name: serviceWords(g.svc), before: g.prev, now: g.cur, hot: g === l[0] }))} fmt={cash} words={["before", "now"]} label="Spend per service, before and now" />
       <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-change" })}>Spend &amp; change</button>
     </section>
   );
