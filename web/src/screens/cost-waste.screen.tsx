@@ -12,8 +12,13 @@ import { BasisFoot, Band, Dash, Fact, Gone } from "./cost_kit";
 import { toKitActions } from "./fix_kit";
 import { useActions } from "../tabs/tab_actions";
 import { wasteHeadline } from "./headline";
-import { datesOf, useWaste } from "./totals";
+import { datesOf, useSrc, useWaste } from "./totals";
+import { IDLE, SAVE } from "./compute-warehouses.screen";
+import { BlockBody, Section, blockTitle } from "./topic_kit";
+import type { Block } from "./topic_kit";
 import { WasteCards } from "./waste_cards";
+import type { Group } from "./waste_cards";
+import { IDLE_ID, groupsOf } from "./waste_groups";
 import type { Screen, ScreenProps } from "./registry";
 
 type Unit = "waste" | "saving" | "month";
@@ -23,8 +28,6 @@ const ORDER: Unit[] = ["waste", "saving", "month"];
 const QUOTA: Record<Unit, number> = { waste: 3, saving: 1, month: 1 };
 const open = (id: string) => () => DrawerBus.open({ id } as any);
 
-/** The priced entries, in the order of the kinds and the larger amount first; ties by title. */
-const pricedOf = (entries: WasteEntry[], u: Unit) => entries.filter((e) => e.unit === u && e.usd != null && e.usd > 0).sort((a, b) => b.usd! - a.usd! || a.title.localeCompare(b.title));
 /** A quota per kind (3 waste, 1 saving, 1 storage), the rest filled from what is left in the same order. */
 export function pickPerKind<T>(list: T[], unitOf: (t: T) => Unit | null, usdOf: (t: T) => number | null, titleOf: (t: T) => string, top = 5): T[] {
   const lists = ORDER.map((u) => list.filter((e) => unitOf(e) === u && usdOf(e) != null && usdOf(e)! > 0).sort((a, b) => usdOf(b)! - usdOf(a)! || titleOf(a).localeCompare(titleOf(b))));
@@ -47,13 +50,12 @@ function Main(p: ScreenProps) {
   const loading = !cat.ready;
   const none = w.ran === 0;
   const h = wasteHeadline({ waste: w.waste.value, saving: w.saving.value, storage: w.storage.value, ran: w.ran, total: w.total, flagged: w.flaggedNoAmount, unpriced: w.unpricedFlagged, why: w.waste.why });
-  const figs = { waste: w.waste, saving: w.saving, month: w.storage };
   const fact = (u: Unit, f: typeof w.waste) => <Fact k={<>{UNIT_WORD[u]} <Kind kind={KIND[u]} /></>} v={f.value != null ? fmtMoney(f.value, 0) : <Dash why={f.why} />} n={`${f.basis}; ${f.source} ran`} />;
   return (
     <div className="k-mainp">
       <Band h={h} sub={`${fmtInt(w.ran)} of ${fmtInt(w.total)} waste checks ran${w.notRun ? `; ${fmtInt(w.notRun)} did not` : ""}. Kinds are not added: the same money can be in two of them.`}
         facts={<>{fact("waste", w.waste)}{fact("saving", w.saving)}{fact("month", w.storage)}</>} />
-      {none ? <Gone title="Waste is not shown" why={w.waste.why} /> : <WasteCards p={p} groups={ORDER.map((u) => ({ label: UNIT_WORD[u].replace(", per month", ""), kind: KIND[u], total: figs[u].value, why: figs[u].why, per: u === "month" ? " a month" : "", entries: pricedOf(w.entries, u) }))} />}
+      {none ? <Gone title="Waste is not shown" why={w.waste.why} /> : <WasteCards p={p} groups={groupsOf(w, p)} />}
       <section className="k-sec">
         {loading ? <LoadingRows rows={3} /> : <ActionList actions={acts} rule="stop waste, then save, then storage; the largest first inside each." worth="Worth"
           groups={{ Waste: `paid for nothing, ${dates.days} days`, Saving: `a change would cut it, ${dates.days} days`, "Storage, per month": "freed each month" }} dataTo={dates.asOf}
@@ -63,6 +65,24 @@ function Main(p: ScreenProps) {
     </div>
   );
 }
+
+const IDLE_BLOCKS = [...IDLE].sort((a, b) => Number(b.id === IDLE_ID) - Number(a.id === IDLE_ID));
+function GroupTab({ p, at, title, tables = [] }: { p: ScreenProps; at: number; title: (g: Group) => string; tables?: Block[] }) {
+  const w = useWaste(p.findingsById, datesOf(p.meta, p.filters.window).days);
+  const src = tables.map((b) => useSrc(b.id, p.filters, p.findingsById)); // eslint-disable-line react-hooks/rules-of-hooks
+  const g = groupsOf(w, p)[at];
+  return (
+    <div>
+      <Band text={w.entries.length ? title(g) : "…"} />
+      {w.entries.length ? <WasteCards p={p} top={8} groups={[{ ...g, go: undefined }]} /> : <LoadingRows rows={5} />}
+      {tables.map((b, i) => <Section key={b.id} title={blockTitle(b, src[i])}><BlockBody p={p} b={b} s={src[i]} /></Section>)}
+    </div>
+  );
+}
+const n2 = (n: number) => `${fmtInt(n)} ${n === 1 ? "type" : "types"}`;
+const Idle = (p: ScreenProps) => <GroupTab p={p} at={0} title={(g) => (g.total == null ? "Idle compute is not priced" : g.total ? `${fmtMoney(g.total, 0)} paid while no query ran` : "No warehouse is flagged for idle time")} tables={IDLE_BLOCKS} />;
+const Storage = (p: ScreenProps) => <GroupTab p={p} at={1} title={(g) => (g.total == null ? "Storage saving is not priced" : g.total ? `${fmtMoney(g.total, 0)} a month can be freed, in ${n2(g.entries.length)}` : "No storage to free is flagged")} />;
+const Other = (p: ScreenProps) => <GroupTab p={p} at={2} title={(g) => (g.entries.length ? `${n2(g.entries.length)} flagged: resizing, tasks, queries and the rest; not added up` : "Nothing else is flagged")} tables={SAVE} />;
 
 function All(p: ScreenProps) {
   const w = useWaste(p.findingsById, p.filters.window);
@@ -126,6 +146,7 @@ export const screen: Screen = {
   topic: "cost-waste",
   parts: [
     { key: "main", label: "Overview", View: Main },
+    { key: "idle", label: "Compute idle", View: Idle }, { key: "storage", label: "Storage saving", View: Storage }, { key: "other", label: "Other checks", View: Other },
     { key: "all", label: "All checks", View: All },
     { key: "unpriced", label: "Flagged, not added", View: Unpriced },
     { key: "method", label: "How it is counted", View: Method },

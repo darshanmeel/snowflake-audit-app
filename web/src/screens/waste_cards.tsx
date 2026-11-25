@@ -40,10 +40,13 @@ export function offendersOf(rows: Row[], cols: string[], money: string, whole: b
   return [...by.values()].filter((o) => o.usd > 0).sort((a, b) => b.usd - a.usd || a.name.localeCompare(b.name));
 }
 
-interface Group { label: string; kind: KindKey; total: number | null; why: string | null; per: string; entries: WasteEntry[] }
-const cash = (v: number) => fmtMoney(v, v < 10 ? 2 : 0);
+export interface Group { label: string; kind: KindKey | null; total: number | null; why: string | null; per: string; entries: WasteEntry[];
+  /** Where the group has a tab of its own. */ go?: () => void;
+  /** Checks of the group that ran and flag nothing. */ clean?: WasteEntry[];
+  /** The kinds in it are not added, so it has no total. */ mixed?: boolean }
+const cash = (v: number) => fmtMoney(v, v > 0 && v < 10 ? 2 : 0);
 
-export function WasteCards({ p, groups }: { p: ScreenProps; groups: Group[] }) {
+export function WasteCards({ p, groups, top = TOP }: { p: ScreenProps; groups: Group[]; top?: number }) {
   useNames();
   const st = useMultiFindingData(groups.flatMap((g) => g.entries.map((e) => e.id)), p.filters.window, p.filters.accountIds, MOST_ROWS, ["CRITICAL", "WARN"]);
   const card = (g: Group, e: WasteEntry, at: number) => {
@@ -53,23 +56,24 @@ export function WasteCards({ p, groups }: { p: ScreenProps; groups: Group[] }) {
     return (
       <article className="k-wcard" key={e.id} style={{ borderTopColor: kindColour(at) }}>
         <button type="button" className="k-wt" onClick={() => DrawerBus.open({ id: e.id } as any)}>{e.title}</button>
-        <div className="k-wv"><b>{cash(e.usd!)}</b><small>{`${g.per ? "a month, " : ""}${fmtInt(e.flaggedCount)}${of ? ` of ${fmtInt(of)}` : ""} ${nounFor(of || e.flaggedCount, noun)}`}</small></div>
+        <div className="k-wv"><b>{cash(e.usd!)}</b>{g.mixed && <Kind kind={e.unit === "waste" ? "cut" : "save"} />}<small>{`${g.per ? "a month, " : ""}${fmtInt(e.flaggedCount)}${of ? ` of ${fmtInt(of)}` : ""} ${nounFor(of || e.flaggedCount, noun)}`}</small></div>
         <ul>
-          {list ? list.slice(0, TOP).map((o, k) => (
+          {list ? list.slice(0, top).map((o, k) => (
             <li key={o.key}>
               <span className="k-wn">{o.kind ? <ObjectLink kind={o.kind} name={o.name} id={o.id} goTo={p.goTo} /> : <button type="button" className="k-ob" onClick={() => DrawerBus.open({ id: e.id, col: o.col, val: o.val, label: o.name } as any)}>{o.name}</button>}</span>
               <b>{cash(o.usd)}</b><i style={{ width: `${Math.max(2, Math.min(100, (100 * o.usd) / e.usd!))}%`, background: kindColour(at + k * 3) }} />
             </li>
           )) : <li className="k-mut k-xs">{st.phase === "ready" ? "its objects are on the check's page" : "…"}</li>}
-          {list && list.length > TOP && <li className="k-mut k-xs">{`${fmtInt(list.length - TOP)} more`}</li>}
+          {list && list.length > top && <li className="k-mut k-xs">{`${fmtInt(list.length - top)} more`}</li>}
         </ul>
       </article>
     );
   };
   return <>{groups.map((g) => (
     <section className="k-sec" key={g.label}>
-      <div className="k-take"><div><h2>{`${g.label}: ${g.total != null ? `${cash(g.total)}${g.per}` : "–"} `}<Kind kind={g.kind} /></h2>{!g.entries.length && <p className="k-of">{g.total != null ? "nothing flagged" : g.why}</p>}</div></div>
+      <div className="k-take"><div><h2>{g.mixed ? `${g.label} ` : `${g.label}: ${g.total != null ? `${cash(g.total)}${g.per}` : "–"} `}{g.kind && <Kind kind={g.kind} />}</h2>{!g.entries.length && <p className="k-of">{g.total != null || g.mixed ? "nothing flagged" : g.why}</p>}</div>{g.go && <div className="k-go"><button type="button" className="k-textlink" onClick={g.go}>Open</button></div>}</div>
       {g.entries.length > 0 && <div className="k-wcards">{g.entries.map((e, i) => card(g, e, i))}</div>}
+      {g.clean && g.clean.length > 0 && <p className="k-sm k-mut k-none">Nothing flagged: {g.clean.map((e, i) => <span key={e.id}>{i ? ", " : ""}<button type="button" className="k-textlink" onClick={() => DrawerBus.open({ id: e.id } as any)}>{e.title}</button></span>)}</p>}
     </section>
   ))}</>;
 }

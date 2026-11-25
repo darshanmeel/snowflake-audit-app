@@ -13,6 +13,7 @@ import { Runway } from "./cost-contract.screen";
 import { useSplit } from "./cost-who.screen";
 import { todayHeadline } from "./today_headline";
 import { byWorth, toKitActions } from "./fix_kit";
+import { SavingCards } from "./waste_groups";
 import { todayList } from "./today_actions";
 import { useSrcIf, useToday } from "./today_hooks";
 import { kindOfUser, sensitiveOf, waitsOf } from "./today_data";
@@ -246,6 +247,7 @@ export function TodayMain(p: ScreenProps) {
     <div className="k-mainp">
       <Band h={h} text={t.loading ? "…" : undefined} sub={sub} facts={t.loading ? undefined : <>{factsOf(role, t, p)}</>} />
       <Picture role={role} t={t} p={p} />
+      {role !== "governance" && <SavingCards p={p} />}
       <section className="k-sec">
         <ActionList actions={acts} rule={list.rule} groups={{ ...list.groups, "More to fix": "from all fixes, the largest first" }} worth="At stake" dataTo={t.dates.asOf} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes, by kind</button>} />
       </section>

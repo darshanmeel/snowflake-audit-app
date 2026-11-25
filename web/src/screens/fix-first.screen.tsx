@@ -14,6 +14,7 @@ import { BUCKET_LABEL, BUCKET_NOUN, BUCKET_ORDER, byWorth, toKitActions } from "
 import type { Bucket, FixItem } from "./fix_kit";
 import { brokenActions, dateAction, failoverAction, peopleAction } from "./today_actions";
 import { useWaste } from "./totals";
+import { SavingCards } from "./waste_groups";
 import { useToday } from "./today_hooks";
 import type { TodayT } from "./today_hooks";
 import { fixFirstHeadline } from "./today_headline";
@@ -87,6 +88,7 @@ function Main(p: ScreenProps) {
       {loading ? <LoadingBars /> : !items.length ? null : (
         <section className="k-sec"><PicTake title={`${fmtInt(quick)} ${quick === 1 ? "fix needs" : "fixes need"} half an hour or less`} of="a dot is one fix, in the column of its effort; a diamond is a fix with a date" /><Matrix items={items} /></section>
       )}
+      {!loading && <SavingCards p={p} />}
       <section className="k-sec">
         <ActionList actions={items} rule="fixes with a date first, nearest first; then critical, then the largest amount." worth="At stake" dataTo={t.dates.asOf} />
       </section>
