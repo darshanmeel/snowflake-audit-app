@@ -14,6 +14,7 @@ body{margin:0;background:#DDE7EE;color:var(--ink);font:14.5px/1.5 var(--fb);font
 .in{padding:7mm 15mm 0;flex:1}
 h1,h2,h3,p,ul{margin:0}
 h1{font:300 44px/50px var(--fd);letter-spacing:-.01em;color:#33566A}
+@media print,screen and (min-width:1141px){h1.long{font-size:38px;line-height:43px}h1.long+.lede{max-width:none}}
 h2{font:300 33px/39px var(--fd);letter-spacing:-.01em;color:#33566A}
 h1 b,h2 b{font-weight:600;color:var(--mark)}
 h3{font:600 17px/22px var(--fd)}
@@ -73,8 +74,8 @@ a{color:var(--mark)}
     <div class="top"><div class="logo"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
     <circle cx="11" cy="11" r="7.5" fill="none" stroke-width="2" /><path d="M11 0V7M11 15V22M0 11H7M15 11H22" fill="none" stroke-width="2" />
   </svg>Crosshire</div><span class="fake">Snowflake audit</span></div>
-    <h1>See where <b>every Snowflake dollar</b> goes, <b>what is wasted</b>, and what to fix first.</h1>
-    <p class="lede">Crosshire reads your account's own usage records, read-only, and answers in plain sentences: what it cost, why it changed, who is affected, and what to do about it.</p>
+    <h1 class="long">See where <b>every Snowflake dollar</b> goes, <b>what is wasted</b>, what is <b>slow</b>, what is <b>broken</b>, who reads <b>sensitive data</b>, and what to fix first.</h1>
+    <p class="lede">Crosshire reads your account's own usage records, read-only, and answers in plain sentences: cost, query and warehouse performance, access and audit, sensitive data, and failures. Each answer says who is affected and what to do about it.</p>
   </div>
   <div class="in">
     <div class="two" style="grid-template-columns:1.72fr 1fr">
