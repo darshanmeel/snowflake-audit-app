@@ -13,7 +13,7 @@ import { datesOf, useAgg, useSrc, windowDayList } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, cash, checksPart, gb, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
 import { num } from "./today_data";
-import { DUR, Durations, LIST } from "./query_dur";
+import { DUR, Durations, LIST, WHO as DUR_WHO } from "./query_dur";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -61,7 +61,7 @@ const FLAGS: Block[] = [
   { id: "sf_perf_query_insights_by_warehouse", noun: ["warehouse", "warehouses"], sort: "est_within_usd_list", cols: [W, { k: "flagged_queries", label: "Queries" }, { k: "dominant_insight", label: "Mostly" }, { k: "flagged_share_pct", label: "Of its spend" }, { k: "est_within_usd_list", label: "Spend" }] },
   { id: "sf_use_query_profile", noun: ["table or user", "tables and users"], sort: "total_elapsed_h", keyCol: "table_fqn", cols: [{ k: "table_fqn", label: "Table", link: "table" }, { k: "user_name", label: "User", link: "user" }, { k: "queries", label: "Queries" }, { k: "avg_elapsed_s", label: "Each" }, { k: "p90_elapsed_s", label: "Slow (p90)" }, { k: "total_elapsed_h", label: "Run time" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }, { k: "gb_spilled", label: "Spilled" }] },
 ];
-const IDS = [...idsOf(ALL, IO, REP, LONG, FAIL, KIND, WHO, FLAGS), "sf_query_shape_daily", "sf_use_top_query_shapes", DUR, LIST];
+const IDS = [...idsOf(ALL, IO, REP, LONG, FAIL, KIND, WHO, FLAGS), "sf_query_shape_daily", "sf_use_top_query_shapes", DUR, DUR_WHO, LIST];
 
 /** A pattern that ran on one day only: its whole spend is spent once. */
 const oneDay = (r: Row) => !!r.first_seen && String(r.first_seen).slice(0, 10) === String(r.last_seen || "").slice(0, 10);
@@ -120,12 +120,12 @@ function Trend(p: ScreenProps) {
 }
 
 function Tags(p: ScreenProps) {
-  const a = useAgg("sf_query_shape_names", p.filters, p.findingsById, ["main_query_tag"], "est_usd_list", ["runs"]);
-  const list = (a.groups || []).map((g) => ({ tag: g.key[0] == null || g.key[0] === "" ? null : String(g.key[0]), usd: numOrZero(g.value) * (1 - a.disc), runs: numOrZero(g.also && g.also.runs) })).sort((x, y) => y.usd - x.usd);
+  const a = useAgg("sf_cost_query_attribution_by_query_tag", p.filters, p.findingsById, ["query_tag", "row_kind"], "est_attributed_usd_list", ["queries"]);
+  const list = (a.groups || []).filter((g) => g.key[1] !== "idle").map((g) => ({ tag: g.key[1] === "untagged" ? null : String(g.key[0]), usd: numOrZero(g.value) * (1 - a.disc), runs: numOrZero(g.also && g.also.queries) })).sort((x, y) => y.usd - x.usd);
   const total = list.reduce((s, x) => s + x.usd, 0), none = list.find((x) => !x.tag);
   return (
-    <SubTab p={p} title={a.loading ? "…" : !a.groups || a.unpriced ? "Spend by query tag is not shown" : total ? `${pct((100 * (none ? none.usd : 0)) / total)} of the spend of the listed patterns has no query tag` : "No spend to split by query tag"}>
-      <section className="k-sec">{!a.groups || a.unpriced ? <Gone title="Not shown" why={a.why} /> : <CxBars ariaLabel="Spend by query tag" layout="grid" labelWidth={380} n={25} noun="tags" items={list.map((x) => ({ key: x.tag || "-", label: x.tag ? plainText(x.tag) : "no query tag", value: x.usd, valueText: cash(x.usd), share: n1(x.runs, "run"), tone: x.tag ? "c1" as const : "hatch" as const, onClick: x.tag ? () => openProfile(p.goTo, "tag", x.tag!) : () => DrawerBus.open({ id: "sf_query_shape_names" } as any) }))} />}</section>
+    <SubTab p={p} title={a.loading ? "…" : !a.groups || a.unpriced ? "Spend by query tag is not shown" : total ? `${pct((100 * (none ? none.usd : 0)) / total)} of the query spend has no query tag` : "No spend to split by query tag"}>
+      <section className="k-sec">{!a.groups || a.unpriced ? <Gone title="Not shown" why={a.why} /> : <CxBars ariaLabel="Spend by query tag" layout="grid" labelWidth={380} n={25} noun="tags" items={list.map((x) => ({ key: x.tag || "-", label: x.tag ? plainText(x.tag) : "no query tag", value: x.usd, valueText: cash(x.usd), share: n1(x.runs, "query", "queries"), tone: x.tag ? "c1" as const : "hatch" as const, onClick: x.tag ? () => openProfile(p.goTo, "tag", x.tag!) : () => DrawerBus.open({ id: "sf_query_shape_names" } as any) }))} />}</section>
     </SubTab>
   );
 }
@@ -133,7 +133,7 @@ function Tags(p: ScreenProps) {
 export const screen: Screen = {
   topic: TOPIC,
   parts: [
-    { key: "main", label: "Overview", View: Main }, tab("all", "All patterns", ALL), { key: "dur", label: "How long", View: Durations, ids: [DUR, LIST] }, tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO), tab("fail", "Failures", FAIL),
+    { key: "main", label: "Overview", View: Main }, tab("all", "All patterns", ALL), { key: "dur", label: "How long", View: Durations, ids: [DUR, DUR_WHO, LIST] }, tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO), tab("fail", "Failures", FAIL),
     { key: "trend", label: "Change", View: Trend }, tab("kind", "What it does", KIND), tab("who", "Who & tool", WHO), { key: "tags", label: "Tags", View: Tags }, tab("flags", "Flagged", FLAGS), checksPart(TOPIC, IDS),
   ],
   replaces: { "queries.summary": "main", "queries.heavy": "all", "queries.team": "who" },

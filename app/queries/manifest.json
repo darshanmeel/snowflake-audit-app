@@ -7946,6 +7946,11 @@
           "name": "period_days",
           "default": 30,
           "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 200000,
+          "meaning": "rows: the export keeps at most this many per window"
         }
       ],
       "confidence": "needs_confirmation",
@@ -13910,6 +13915,11 @@
           "name": "crit_usd",
           "default": 50,
           "meaning": "attributed usd needed for CRITICAL"
+        },
+        {
+          "name": "row_cap",
+          "default": 200000,
+          "meaning": "rows: the export keeps at most this many per window"
         }
       ],
       "confidence": "needs_confirmation",
@@ -14237,6 +14247,67 @@
       "actions": [],
       "next": [],
       "sql_url": "app/queries/checks/sf_query_cost_by_statement_type.sql"
+    },
+    {
+      "query_id": "sf_query_duration_by_warehouse",
+      "title": "How long queries ran, by day, warehouse and kind",
+      "domain": "performance",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "query groups",
+        "columns": [
+          "usage_date",
+          "warehouse_id",
+          "work_kind"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 500000,
+          "meaning": "rows: the export keeps at most this many per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one UTC day, warehouse and kind of work, added up in Snowflake, so the totals and charts are whole whatever the detail check keeps (sf_query_duration_daily has users and roles). The counts split the queries by how long they took from submit to end (TOTAL_ELAPSED_TIME, waiting included), each query in one band: under_1m, m1_to_5, m5_to_15, m15_to_30, m30_to_60 and over_60m. queries is their sum. mostly_waited counts the queries of 5 minutes and more that spent over half of it queued, blocked by a lock or waiting for the warehouse to start. elapsed_h is the total time, max_elapsed_s the longest. work_kind is SELECT, MERGE, INSERT, UPDATE, DELETE, COPY, CTAS (a table made from a query), DDL, CALL, Dynamic table (a refresh), or Other.",
+      "healthy": "n/a - reference feed, every row reads OK.",
+      "investigate_if": "n/a - reference feed. Queries over 30 minutes on one warehouse or by one user are the ones to open in sf_query_long_running.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_query_duration_daily",
+          "if": ""
+        },
+        {
+          "query_id": "sf_query_long_list",
+          "if": ""
+        },
+        {
+          "query_id": "sf_query_long_running",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_query_duration_by_warehouse.sql"
     },
     {
       "query_id": "sf_query_duration_daily",

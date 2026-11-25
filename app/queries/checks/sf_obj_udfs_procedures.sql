@@ -7,7 +7,7 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date
+--   date; :row_cap (default 200000) rows: the export keeps at most this many per window
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one live user-defined function or stored procedure (each overload separately).

@@ -14,7 +14,8 @@ import { Section, SubTab, cash, gb, hrs, n1, secs, usd } from "./topic_kit";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
-export const DUR = "sf_query_duration_daily", LIST = "sf_query_long_list";
+/** The totals and charts; the split by user and role has its own, larger check. */
+export const DUR = "sf_query_duration_by_warehouse", WHO = "sf_query_duration_daily", LIST = "sf_query_long_list";
 const BANDS = ["m5_to_15", "m15_to_30", "m30_to_60", "over_60m"] as const;
 const ALSO = [...BANDS, "elapsed_h", "mostly_waited", "failed_queries"];
 type Min = "5" | "15" | "30" | "60";
@@ -78,7 +79,7 @@ const Plain = ({ title, children }: { p: ScreenProps; title: React.ReactNode; ch
 export function Durations({ only, ...p }: ScreenProps & { only?: string }) {
   const bys = only ? BYS.slice(1) : BYS;
   const [by, setBy] = React.useState<By>(bys[0][0]), [pick, setWh] = React.useState(""), wh = only || pick, [kind, setKind] = React.useState(""), [min, setMin] = React.useState<Min>("30"), [shown, setShown] = React.useState<Pick | null>(null);
-  const a = useAgg(DUR, p.filters, p.findingsById, [by === "warehouse_name" ? "account_id" : by, "warehouse_name", "work_kind"], "queries", ALSO);
+  const a = useAgg(by === "user_name" || by === "role_name" ? WHO : DUR, p.filters, p.findingsById, [by === "warehouse_name" ? "account_id" : by, "warehouse_name", "work_kind"], "queries", ALSO);
   const d = useAgg(DUR, p.filters, p.findingsById, ["usage_date", "warehouse_name", "work_kind"], "queries", ALSO), dates = datesOf(p.meta, p.filters.window);
   const Shell = only ? Plain : SubTab;
   if (d.loading) return <Shell p={p} title="…"><LoadingRows rows={5} /></Shell>;
@@ -97,12 +98,13 @@ export function Durations({ only, ...p }: ScreenProps & { only?: string }) {
       <div className="k-mb" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
         {!only && <select className="ax-input" aria-label="Warehouse" value={wh} onChange={(e) => setWh(e.target.value)}><option value="">All warehouses</option>{whs.map((x) => <option key={x}>{x}</option>)}</select>}
         <select className="ax-input" aria-label="Kind of work" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All kinds of work</option>{kinds.map((x) => <option key={x}>{x}</option>)}</select>
-        <span className="k-xs k-mut">{`Time from submit to end, waiting included. A query over an hour is in every "+" column before it.${d.truncatedAt != null ? " The list is cut: the counts are at least these." : ""}`}</span>
+        <span className="k-xs k-mut">{`Time from submit to end, waiting included. A query over an hour is in every "+" column before it.`}</span>
       </div>
       <Section title="Queries of 5 minutes and more, a day">
         <StackDays days={days} fmt={fmtInt} partial={dates.partialDay} label="Long queries a day" series={BANDS.map((b, i) => ({ key: b, label: ["5 to 15 min", "15 to 30 min", "30 to 60 min", "over 1 hour"][i], color: ["var(--d3)", "var(--d2)", "var(--start)", "var(--crit)"][i], values: days.map((x) => (perDay.has(x) ? perDay.get(x)!.bands[i] : 0)) }))} />
       </Section>
       <Section title={`By ${label[1].toLowerCase()}`}>
+        {a.truncatedAt != null && <p className="k-xs k-mut k-mb">This split is cut in the export: its counts are at least these. The totals above are whole.</p>}
         <div className="k-mb"><Seg label="Break down by" value={by} options={bys.map(([k, t]): [By, string] => [k, t])} onPick={setBy} /></div>
         {a.loading ? <LoadingRows rows={4} /> : !a.groups ? <Gone title="Not shown" why={a.why} /> : <CxTable ariaLabel={`Queries by how long they ran, by ${label[1].toLowerCase()}`} noun="rows" n={15} minWidth={860} cols={[{ label: label[1], width: "minmax(180px, 2fr)" }, ...COLS]}
           rows={list.map(([k, x]) => ({ key: k || "-", cells: [k && label[2] ? <ObjectLink key="n" kind={label[2]} id={k} name={k} goTo={p.goTo} /> : k || "not recorded", ...cellsOf(x, (m) => setShown({ min: m, by, key: k }))] }))} />}

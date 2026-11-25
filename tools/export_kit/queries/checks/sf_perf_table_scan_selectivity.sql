@@ -10,7 +10,7 @@
 --   :min_queries (default 10) queries: least a row needs before it is judged; :warn_matched_pct
 --   (default 1) matched pct: below this the row reads WARN; :crit_matched_pct (default 0.1) matched pct:
 --   below this and at or above crit_usd the row reads CRITICAL; :crit_usd (default 50) attributed usd
---   needed for CRITICAL
+--   needed for CRITICAL; :row_cap (default 200000) rows: the export keeps at most this many per window
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one table + one warehouse + one statement shape (parameterized hash).
