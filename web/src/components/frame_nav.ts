@@ -110,7 +110,7 @@ const EVERY = "*", MAIN = ["main"];
 const ROLE_PAGES: Record<string, Record<string, string[] | typeof EVERY>> = {
   cto: {
     "fix-first": MAIN, "cost-change": ["main", "why"], "cost-who": MAIN, "cost-contract": MAIN, "cost-waste": ["main", "idle", "storage"],
-    "compute-overview": MAIN, "compute-warehouses": MAIN, "perf-overview": MAIN, "compute-queries": ["main", "trend"], "compute-waiting": ["main", "hour"],
+    "compute-overview": MAIN, "compute-warehouses": MAIN, "perf-overview": MAIN, "compute-queries": ["main", "dur", "trend"], "compute-waiting": ["main", "hour"],
     "pipe-broken": MAIN, "obj-databases": MAIN, "obj-storage": ["main", "why"], "acc-roles": MAIN, "acc-users": MAIN, "gov-sensitive": MAIN,
     "audit-events": MAIN, "audit-admins": MAIN, "org-accounts": MAIN, "org-spend": MAIN, "org-replication": MAIN, trust: ["main", "bill"], guide: EVERY, today: EVERY,
   },
@@ -118,7 +118,7 @@ const ROLE_PAGES: Record<string, Record<string, string[] | typeof EVERY>> = {
     today: EVERY, "fix-first": MAIN, "cost-change": ["main", "month"], "cost-who": MAIN, "cost-contract": ["main", "inv", "rates"], "cost-waste": MAIN,
     "org-spend": MAIN, trust: ["main", "bill"], guide: EVERY,
   },
-  finops: { "compute-queries": ["main", "all", "trend", "who"], "obj-storage": EVERY, "obj-cost": EVERY, "obj-cleanup": EVERY },
+  finops: { "compute-queries": ["main", "dur", "all", "trend", "who"], "obj-storage": EVERY, "obj-cost": EVERY, "obj-cleanup": EVERY },
   governance: { "obj-lineage": EVERY, "obj-activity": EVERY, "org-shares": EVERY },
 };
 

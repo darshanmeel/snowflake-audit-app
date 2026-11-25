@@ -133,7 +133,7 @@ function Tags(p: ScreenProps) {
 export const screen: Screen = {
   topic: TOPIC,
   parts: [
-    { key: "main", label: "Overview", View: Main }, tab("all", "All patterns", ALL), { key: "dur", label: "How long", View: Durations, ids: [DUR, DUR_WHO, LIST] }, tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO), tab("fail", "Failures", FAIL),
+    { key: "main", label: "Overview", View: Main }, { key: "dur", label: "How long", View: Durations, ids: [DUR, DUR_WHO, LIST] }, tab("all", "All patterns", ALL), tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO), tab("fail", "Failures", FAIL),
     { key: "trend", label: "Change", View: Trend }, tab("kind", "What it does", KIND), tab("who", "Who & tool", WHO), { key: "tags", label: "Tags", View: Tags }, tab("flags", "Flagged", FLAGS), checksPart(TOPIC, IDS),
   ],
   replaces: { "queries.summary": "main", "queries.heavy": "all", "queries.team": "who" },

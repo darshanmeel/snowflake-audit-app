@@ -154,7 +154,7 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
     return { quiet: !ns.n, value: n1(ns.n, "warehouse"), note: `of ${fmtInt(ns.of || 0)} have no limit that stops them${ns.usd.value != null ? `; ${cash(ns.usd.value)} of spend` : ""}`, none: "a limit stops every one", more: l.length - TOP, items: l.slice(0, TOP).map((x) => ({ key: x.id, name: wh(x.name), value: x.usd ?? 0, text: x.usd != null ? cash(x.usd) : "" })) };
   };
   const role = p.role, cards: (Card & { loading: boolean })[] = [
-    { label: "How long queries ran", go: role === "cto" ? ["compute-queries"] : ["compute-queries", "dur"], loading: dur.loading, ...lengths() },
+    { label: "How long queries ran", go: ["compute-queries", "dur"], loading: dur.loading, ...lengths() },
     { label: "What queries waited for", go: ["compute-waiting"], loading: load.loading, ...waits() },
     { label: "Memory: spilled to disk", go: role === "cto" ? ["compute-warehouses"] : ["compute-slow"], loading: disk.loading, ...spill() },
     { label: "What starts warehouses", go: role === "cto" ? ["compute-warehouses"] : ["compute-warehouses", "starts"], loading: run.loading || runAll.loading, ...starts() },
