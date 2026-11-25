@@ -220,3 +220,21 @@ def test_first_run_module_defines_no_credential_handling():
         "connect", "_load_dotenv", "scrub_secrets",
     }
     assert forbidden_names.isdisjoint(vars(first_run).keys())
+
+
+def test_mask_reaches_the_export_and_is_left_out_by_default():
+    assert "--mask" not in first_run.export_argv(Path("x"), first_run.parse_args([]))
+    cmd = first_run.export_argv(Path("x"), first_run.parse_args(["--mask", "user,ip"]))
+    assert cmd[cmd.index("--mask") + 1] == "user,ip"
+
+
+def test_start_takes_mask_and_refuses_to_add_checks_to_a_masked_export(tmp_path, monkeypatch):
+    import start
+    from app.core import datasource
+    assert start.parse_args(["--mask", "all"]).mask == "all" and start.parse_args([]).mask is None
+    done = tmp_path / "results" / "20260928T103000Z"
+    done.mkdir(parents=True)
+    (done / "manifest.json").write_text('{"masked": ["user"], "findings": {}}', encoding="utf-8")
+    monkeypatch.setattr(datasource, "data_dir", lambda: tmp_path)
+    with pytest.raises(start.Stop, match="is masked"):
+        start.prepare_rerun([])

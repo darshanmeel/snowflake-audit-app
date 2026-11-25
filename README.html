@@ -82,7 +82,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 
 <h2 id="how">How it works</h2>
 <div class="steps">
-  <div class="step"><h3>Export</h3><p>A read-only role runs 315 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
+  <div class="step"><h3>Export</h3><p>A read-only role runs more than 300 SQL checks on <code>SNOWFLAKE.ACCOUNT_USAGE</code> (and <code>ORGANIZATION_USAGE</code> when it can). Shared work runs once; checks run in parallel sessions.</p></div>
   <div class="step"><h3>Load</h3><p>The results load into a local DuckDB file. Nothing is sent anywhere. A zip of the export can be moved to another machine and loaded there.</p></div>
   <div class="step"><h3>Explore</h3><p>Open the app in a browser. Start on Overview, then Fix these first, then drill into any area, warehouse, task, table or user.</p></div>
 </div>
@@ -165,13 +165,25 @@ footer{margin-top:56px;color:var(--mute);font-size:13px;border-top:1px solid var
 </ul>
 
 <h2 id="start">Get started</h2>
-<p class="sub">You need Python 3.11+, a Snowflake user with a read-only role (<code>IMPORTED PRIVILEGES</code> on the <code>SNOWFLAKE</code> database, or the four read-only database roles) and a warehouse that role can use.</p>
+<p class="sub">You need Python 3.11+, a Snowflake user with a read-only role (<code>IMPORTED PRIVILEGES</code> on the <code>SNOWFLAKE</code> database, or the four read-only database roles) and a warehouse that role can use. Three ways to run it: the same checks, the same results, the same app.</p>
 <div class="steps">
-  <div class="step"><h3>Write <code>.env</code></h3><p>Copy <code>.env.example</code> to <code>.env</code> in the app's folder and fill in <code>SNOWFLAKE_ACCOUNT</code>, <code>SNOWFLAKE_USER</code>, <code>SNOWFLAKE_ROLE</code>, <code>SNOWFLAKE_WAREHOUSE</code> and either <code>SNOWFLAKE_PRIVATE_KEY_FILE</code> (key pair) or nothing (browser sign-in). Behind PrivateLink, add <code>SNOWFLAKE_HOST</code>.</p></div>
-  <div class="step"><h3>Export and load</h3><p>Reads <code>.env</code> and never asks a question. Under an hour on a large account.</p><pre>python -m pip install -r requirements.txt
-python tools/first_run.py --windows 30 --workers 4</pre></div>
-  <div class="step"><h3>Open the app</h3><pre>python -m app.api</pre><p>Then open <code>http://127.0.0.1:8010</code> (<code>--port N</code> for another). Step 2 runs the deep checks too (role hierarchy, tags, lineage, who reads what); <code>--standard</code> leaves them out.</p></div>
+  <div class="step"><h3>One command: start.py</h3><p>The easiest. Makes the environment, asks for the sign-in details once, exports 30 days, loads them and opens the app.</p><pre>python start.py</pre><p>Later, for newer data or new checks:</p><pre>python start.py --refresh</pre></div>
+  <div class="step"><h3>Setup once: first_run.py</h3><p>You fill in <code>.env</code> yourself (copy <code>.env.example</code>); it never asks a question. It exports and loads, then you open the app.</p><pre>python -m pip install -r requirements.txt
+python tools/first_run.py
+python -m app.api</pre></div>
+  <div class="step"><h3>Export, then load</h3><p>For an export on one machine and the app on another: the folder, or its zip, can be moved.</p><pre>python tools/export_results.py --out &lt;folder&gt;
+python tools/load_results.py &lt;folder&gt;
+python -m app.api</pre></div>
 </div>
+<table>
+  <tr><th>To</th><th>Add or run</th></tr>
+  <tr><td>Pull more or fewer days</td><td><code>--windows 90</code> (default 30)</td></tr>
+  <tr><td>Hide names before anything is saved</td><td><code>--mask all</code>, or kinds such as <code>--mask user,account,domain,ip</code></td></tr>
+  <tr><td>Run faster</td><td><code>--workers 4</code>; <code>--standard</code> leaves out the deep checks (role hierarchy, tags, lineage, who reads what)</td></tr>
+  <tr><td>Carry on a stopped export</td><td><code>python start.py --resume</code> (not for a masked one)</td></tr>
+  <tr><td>Run only the failed checks and the ones new since the last export</td><td><code>python start.py --rerun</code> (same dates as that export; not for a masked one)</td></tr>
+</table>
+<p class="sub"><code>start.py</code> opens the app by itself, on port 8010 or the next free one. The other two open on <code>http://127.0.0.1:8010</code>. Stop the app (Ctrl+C) before a new export, or use Refresh in its top bar. After an update, run <code>python start.py --refresh</code>: new and changed checks show only after a new export.</p>
 <p class="sub">No Snowflake access to hand? <code>python tools/build_demo_db.py</code> builds the demo account these screens come from. The full setup, the grants and every option are in <a href="README.md">README.md</a>.</p>
 
 <footer>Read-only on Snowflake: SELECT, WITH and SHOW only. Results stay on your machine. Masking of names is available for sharing an export. · <a href="docs/overview.html">Overview</a> · <a href="docs/technical.html">Technical guide</a></footer>

@@ -106,6 +106,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="carry on a cut-short export: its results/<stamp>.tmp folder (or <stamp>); the checks it holds are kept",
     )
     ap.add_argument(
+        "--mask", default=None, metavar="KINDS",
+        help="replace these kinds of names with tokens before anything is saved, e.g. user,account,ip or all (default: privacy.mask_fields in the settings)",
+    )
+    ap.add_argument(
         "--storage-price", type=float, default=None, metavar="USD",
         help="USD per TB-month of storage (or set storage_price_usd_tb_month in config/settings.yml)",
     )
@@ -153,6 +157,8 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
     cmd.append("--deep" if args.deep else "--standard")
     if args.timeout_minutes:
         cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
+    if args.mask is not None:
+        cmd += ["--mask", args.mask]
     if getattr(args, "resume", None):
         cmd.append("--resume")
     return cmd

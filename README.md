@@ -21,7 +21,7 @@ its figures recomputed from the source views. Each still says "needs confirmatio
 confidence note until it has run on a busy account. The test queries ("Check the numbers
 yourself") let you check the figures on your own account.
 
-**Contents:** [Quick start](#quick-start) · [Where the data goes](#where-the-data-goes) · [What you need](#what-you-need) · [Make the key pair](#make-the-key-pair) ·
+**Contents:** [Quick start](#quick-start) · [Which way to run it](#which-way-to-run-it) · [Where the data goes](#where-the-data-goes) · [What you need](#what-you-need) · [Make the key pair](#make-the-key-pair) ·
 [Sign in through the browser (SSO)](#sign-in-through-the-browser-sso) · [Roles and privileges](#roles-and-privileges) · [Set up once](#set-up-once) · [Run](#run) ·
 [Run inside Snowflake](#run-inside-snowflake) ·
 [Update to a new version](#update-to-a-new-version) · [What the app shows](#what-the-app-shows) ·
@@ -61,6 +61,36 @@ checks that failed or timed out. The answers are saved in
 
 Start on Overview, then Fix these first; How it works (left rail) explains any number. The sections
 below are the same steps by hand, and what each grant opens.
+
+## Which way to run it
+
+All three run the same checks, write the same results and open the same app.
+
+| Way | Use it when | Commands |
+|---|---|---|
+| **`start.py`** (easiest) | You want one command. It makes `.venv`, installs the packages, asks for the sign-in details once, exports, loads and opens the app. | `python start.py` |
+| **`first_run.py`** | You set up `.venv` and `.env` yourself ("Set up once"), or run it from a script: it never asks a question. It exports and loads; you open the app. | `python tools/first_run.py`<br>`python -m app.api` |
+| **Export, then load** | The export runs on one machine and the app on another, or you want every export option. | `python tools/export_results.py --out <folder>`<br>`python tools/load_results.py <folder>`<br>`python -m app.api` |
+
+What each one needs for the usual jobs:
+
+| Job | `start.py` | `first_run.py` | Export, then load |
+|---|---|---|---|
+| First run, 30 days | `python start.py` | `python tools/first_run.py` | `python tools/export_results.py --out <folder>`, then `python tools/load_results.py <folder>` |
+| Open the data already loaded | `python start.py` | `python -m app.api` | `python -m app.api` |
+| **New export: newer data or new checks** | `python start.py --refresh` | `python tools/first_run.py` | export to a new folder, then load it |
+| Names masked | add `--mask all` | add `--mask all` | add `--mask all` to the export |
+| 90 days | add `--windows 90` | add `--windows 90` | add `--windows 90` to the export |
+| Only the failed checks and the checks new since the last export | `python start.py --rerun` | – | – |
+| Carry on a stopped export | `python start.py --resume` | `--resume <stamp>` | `--resume` on the export, with the same `--out` |
+
+- **Stop the app first** (Ctrl+C in its terminal): on Windows the load cannot replace the database while
+  the app has it open. Refresh in the app does not have this problem.
+- **After an update, use a full new export** (`--refresh`). `--rerun` adds new checks to the last export but
+  keeps that export's dates and days, and does not run a check again because its SQL changed.
+- **A masked export** cannot be resumed or added to with `--rerun`: its tokens belong to that one run.
+- `first_run.py` and the export-and-load steps run in the virtual environment (`.venv\Scripts\Activate.ps1`
+  on Windows, `source .venv/bin/activate` elsewhere); `start.py` finds it by itself.
 
 ## Where the data goes
 
@@ -409,7 +439,8 @@ The same flags work on `start.py` and `tools/first_run.py`:
 | `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
 | `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |
 | `--resume [STAMP]` | Carry on an export that was stopped (Ctrl+C, sleep, network): the checks it finished are kept and the rest run, with its own window, deep setting and cut-off. Alone it takes the latest stopped export; `--resume 20261117T162742Z` names another. A failed or timed-out check runs again. |
-| `--rerun [CHECK ...]` | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. On a standard export, `--rerun` adds the deep checks the same way, without running the rest again (`--rerun --standard` doesn't). |
+| `--mask KINDS` | Names become tokens before anything is saved: `all`, or kinds such as `user,account,domain,ip` (see "Masking names"). Without it, the kinds in `privacy.mask_fields` are masked (none by default). |
+| `--rerun [CHECK ...]` (`start.py`) | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. On a standard export, `--rerun` adds the deep checks the same way, without running the rest again (`--rerun --standard` doesn't). |
 
 `tools/first_run.py` also takes `--all-windows` (run the 7- and 30-day windows too, so every window
 button is filled; slower) and the price flags. `start.py` also takes `--refresh` (export again),
@@ -462,7 +493,7 @@ statement: report these), then the checks the role or account cannot read, with 
 each group and the checks it opens. Sources the role cannot read are normal and do not fail the
 run: the command exits 1 only when a statement itself has an error.
 
-**Export options.** `first_run.py` takes `--windows` and the three prices. For the rest, run the two
+**Export options.** `first_run.py` takes the flags above and the three prices. For the rest, run the two
 steps by hand: `python tools/export_results.py --out <folder> [options]`, then
 `python tools/load_results.py <folder>`.
 
@@ -667,7 +698,8 @@ schema and stage. Keys and `.env` are not uploaded. The steps, the role it needs
    if you changed them.
 3. Run `python -m pip install -r requirements.txt` again. In a new folder, create and activate the
    virtual environment first ("Set up once", step 2).
-4. Run `python tools/first_run.py`. New or changed checks show only after a new export.
+4. Stop the app and run `python start.py --refresh` (or `python tools/first_run.py`). New or changed
+   checks show only after a new export.
 
 The data folder is outside the repo, so an update never touches it. The UI comes built in the zip;
 Node is only needed to change it.
@@ -869,12 +901,13 @@ panel writes there too.
 ## Export only, or load only
 
 `tools/first_run.py` does both steps on one machine. They can also run apart: the export on a
-machine that can reach Snowflake, the load and the app on another that cannot.
+machine that can reach Snowflake, the load and the app on another that cannot. Activate the virtual
+environment first ("Set up once", step 2).
 
 **Export only** (needs Snowflake access; writes parquet files, nothing else):
 
 ```
-python tools/export_results.py --out <folder outside the repo>      # --windows 90 for 90 days
+python tools/export_results.py --out <folder outside the repo>      # --windows 90 for 90 days, --mask all to mask names
 ```
 
 Without the repo, use the export kit below. Either way, zip the folder to move it.
@@ -930,13 +963,14 @@ Off by default. Two independent switches:
 - **On screen:** `privacy.mask_user_identities` (Settings, "Mask user names and emails") shows user
   names and emails as `<8 hex> <first 2 characters>***` in the app, CSV and PDF. The data on disk
   is unchanged.
-- **In the export:** `--mask` on `tools/export_results.py` and the export kit, or
+- **In the export:** `--mask` on `start.py`, `tools/first_run.py`, `tools/export_results.py` and the export kit, or
   `privacy.mask_fields` (Settings, "Mask in the next Refresh") for Refresh, replaces chosen kinds of
   names with tokens before any file is written, so neither the results folder nor the database ever
   holds the real names. A masked export keeps its results in memory until the end, so one that is
   stopped starts over (`--resume` has nothing to carry on from):
 
   ```
+  python start.py --refresh --mask all
   python tools/export_results.py --out <folder> --mask warehouse,database,role
   python run_export.py --mask all            # in the export kit
   ```
@@ -985,7 +1019,7 @@ the fix.
 | Step 2 fails | The export is kept. Fix the problem, then run `python tools/load_results.py` (it loads the newest export; pass a folder to pick another). |
 | Step 2 fails on Windows with a permission error | The app has the database open. Stop it, then rerun the load. |
 | An export or load refuses a folder (exit 2) | The folder is inside the repo. Pick one outside it. |
-| The app shows "No database yet" | Run `python tools/first_run.py`. |
+| The app shows "No database yet" | Run `python start.py` (or `python tools/first_run.py`). |
 | The app shows "config/settings.yml needs a fix" | Fix the setting and line it names. |
 | The page says "The UI is not built" | The zip ships it built; in a git checkout without it, run `cd web && npm ci && npm run build`. |
 | Spend by tag says the export cut a tag source | The account has more tagged objects than `--max-rows` (50,000). Export again with a higher `--max-rows`. |

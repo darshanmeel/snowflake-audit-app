@@ -4,6 +4,7 @@
     python start.py                 set up, sign in, export 30 days, load, open the app
     python start.py --windows 90    the same with 90 days
     python start.py --refresh       export again even when data is already loaded
+    python start.py --mask all      names become tokens before anything is saved
     python start.py --workers 4     4 checks at once (browser sign-in: one tab per session, one after another)
 
 First run: makes .venv, installs requirements.txt, and asks for the account, user, role, warehouse
@@ -63,6 +64,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                     help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest; with deep (the default), also the deep checks a standard export left out")
     ap.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     ap.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    ap.add_argument("--mask", default=None, metavar="KINDS",
+                    help="replace these kinds of names with tokens before anything is saved, e.g. user,account,ip or all (default: privacy.mask_fields in the settings)")
     ap.add_argument("--port", type=int, default=None, help="app port (8010, or the next free one)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser")
     ap.add_argument(INNER, action="store_true", help=argparse.SUPPRESS)
@@ -308,6 +311,9 @@ def prepare_rerun(ids: list[str], deep: bool = False) -> str:
         raise Stop("No finished export to rerun checks from. Run python start.py --refresh first.")
     src = done[0]
     manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("masked"):
+        # Its tokens are salted per export, so new results would carry other tokens for the same names.
+        raise Stop(f"{src.name} is masked, so checks cannot be added to it. Run python start.py --refresh --mask ... for a new export.")
     findings = manifest.get("findings") or {}
     known = {s.query_id for s in registry.load_registry()}
     unknown = sorted(set(ids) - known)
@@ -367,6 +373,8 @@ def export(args: argparse.Namespace) -> int:
     if args.workers:
         cmd += ["--workers", str(args.workers)]
     cmd.append("--deep" if args.deep else "--standard")
+    if args.mask is not None:
+        cmd += ["--mask", args.mask]
     if args.timeout_minutes:
         cmd += ["--timeout-minutes", str(args.timeout_minutes)]
     rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "AUDIT_FROM_START": "1"}).returncode
