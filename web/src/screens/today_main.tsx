@@ -12,7 +12,7 @@ import { DayMarks, marksOf } from "./cost_days";
 import { Runway } from "./cost-contract.screen";
 import { useSplit } from "./cost-who.screen";
 import { todayHeadline } from "./today_headline";
-import { HomeCards, Moved } from "./home_cards";
+import { HomeCards, Moved, SpeedFacts } from "./home_cards";
 import { byWorth, toKitActions } from "./fix_kit";
 import { SavingCards } from "./waste_groups";
 import { todayList } from "./today_actions";
@@ -128,9 +128,9 @@ function linesOf(role: string, t: TodayT, p: ScreenProps): Line[] {
   const riskText = t.people ? `${fmtInt(t.people.passwordOnly)} people sign in with a password only; ${fmtInt(t.people.admins)} are administrators` : <Dash why={t.noMfa.why} />;
   if (role === "finops" || role === "cfo") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Who pays", text: <WhoText p={p} />, to: "who" }];
   if (role === "governance") return [{ label: "Risk", text: riskText, to: "risk" }, { label: "Sensitive data", text: <SensText p={p} t={t} />, to: "sens" }, { label: "Changes", text: <ChangesText p={p} />, to: "chg" }, { label: "Broken", text: brokenLine(t), to: "broken" }];
-  if (role === "cto") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Broken", text: brokenLine(t), to: "broken" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Failover", text: failLine(t), to: "failover" },
-    { label: "All areas", text: `${fmtInt(areasForRole(role).filter((a) => a.id !== "today").length)} areas, one line each`, to: "areas" }];
-  return [{ label: "Money", text: moneyText, to: "money" }, { label: "Time", text: <TimeText p={p} />, to: "time" }, { label: "Broken", text: brokenLine(t), to: "broken" }, { label: "Risk", text: riskText, to: "risk" }];
+  if (role === "cto") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Failover", text: failLine(t), to: "failover" },
+    { label: "All areas", text: `${fmtInt(areasForRole(role).filter((a) => a.id !== "today").length)} areas, one line each`, to: "areas" }, { label: "Broken", text: brokenLine(t), to: "broken" }];
+  return [{ label: "Money", text: moneyText, to: "money" }, { label: "Time", text: <TimeText p={p} />, to: "time" }, { label: "Risk", text: riskText, to: "risk" }, { label: "Broken", text: brokenLine(t), to: "broken" }];
 }
 
 // ─────────── Facts, at most three per role
@@ -150,9 +150,7 @@ function GovFacts({ p, t }: { p: ScreenProps; t: TodayT }) {
   );
 }
 
-const lostN = (t: TodayT) => t.stream.filter((x) => x.lost).length;
 function factsOf(role: string, t: TodayT, p: ScreenProps) {
-  const c = t.counts;
   const money = (f: { loading: boolean; value: number | null; why: string | null }) => (f.loading ? "…" : f.value != null ? usd(f.value) : <Dash why={f.why} />);
   const d = t.dates.days;
   const lim = t.lim;
@@ -173,12 +171,10 @@ function factsOf(role: string, t: TodayT, p: ScreenProps) {
   }
   if (role === "governance") return [<GovFacts key="g" p={p} t={t} />];
   if (MONEY_HOME(role)) {
-    const w = t.wasteT, now = c.tasks + c.pipes + c.loads;
-    const brokenF = <Fact key="x" k="Broken now" scope="acct" v={t.tasks.rows && !t.tasks.cut && !t.copy.cut ? fmtInt(now) : <Dash why={t.tasks.why || cutWhy(t.tasks)} />} n={t.tasks.rows ? `${fmtInt(c.tasks)} tasks, ${fmtInt(c.pipes)} pipes${lostN(t) ? `, ${fmtInt(lostN(t))} streams lost data` : ""}` : undefined} onClick={() => p.goTo({ tab: "today", subtab: "broken" })} />;
+    const w = t.wasteT;
     const spendF = <Fact key="m" k={`Spend, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.delta.value != null ? `${sgn(t.change.delta.value)} on the days before` : t.change.delta.why || undefined} onClick={() => p.goTo({ tab: "cost-change" })} />;
     const wasteF = <Fact key="w" k="Paid for nothing" scope="acct" v={money(w.waste)} n={w.saving.value != null ? `${usd(w.saving.value)} more could be saved by a change, counted apart` : undefined} onClick={() => p.goTo({ tab: "cost-waste" })} />;
-    const storF = <Fact key="s" k="Storage to clear" scope="acct" v={money(w.storage)} n="a month" onClick={() => p.goTo({ tab: role === "cto" ? "cost-waste" : "obj-cleanup" })} />;
-    return [spendF, wasteF, storF, brokenF];
+    return [spendF, wasteF, <SpeedFacts key="s" p={p} />];
   }
   return [];
 }

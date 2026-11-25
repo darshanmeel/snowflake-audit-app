@@ -1,5 +1,5 @@
-// web/src/screens/home_cards.tsx -- the cards of the home page (data engineer and CTO): storage, how long queries ran, what starts a
-// warehouse, the costliest queries, dynamic tables and what is broken. Each figure is its own page's, and the card opens that page.
+// web/src/screens/home_cards.tsx -- the cards of the home page (data engineer and CTO): how queries run, what warehouses do, storage, and
+// last what is broken. Each figure is its own page's, and the card opens that page.
 import React from "react";
 import { fmtInt } from "../format";
 import { numOrZero, useFindingData } from "../components/hooks";
@@ -9,11 +9,12 @@ import { openProfile } from "../components/profile";
 import { shapeNameOf, useShapeNames } from "../components/shapes";
 import { gbText, mixOf } from "../components/storage_mix";
 import { serviceWords } from "../tabs/tab_cost";
-import { PicTake } from "./cost_kit";
+import { Dash, Fact, PicTake } from "./cost_kit";
 import { DUR, durBy, from } from "./query_dur";
 import { ALSO as DUR_ALSO } from "./query_dur";
 import { srcOf, useAgg, useSrc } from "./totals";
 import { cash, hrs, n1, pct, shortName, totalOf, usd } from "./topic_kit";
+import type { MixRow } from "../components/storage_mix";
 import type { TodayT } from "./today_hooks";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
@@ -32,6 +33,7 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
   const scan = useAgg("sf_perf_table_scan_selectivity", f, by, ["table_name"], "exec_hours", ["partitions_scanned", "partitions_pruned", "queries"]);
   const over = useSrc("sf_wh_oversized", f, by), under = useSrc("sf_wh_undersized", f, by), fit = useSrc("sf_wh_adaptive_fit", f, by);
   const unread = useSrc("sf_storage_unused_tables", f, by), filled = useSrc("sf_storage_unread_table_writes", f, by);
+  const sens = useSrc("sf_gov_sensitive_data_access", f, by);
   const wh = (name: string) => <ObjectLink kind="warehouse" id={name} name={name} goTo={p.goTo} />;
   const none = (why: string | null) => ({ value: "–", note: why || "not in this export", items: [] as Item[] });
 
@@ -116,24 +118,63 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
     const total = totalOf(src, (r) => usd(r, k)), l = [...src.rows].filter((r) => (usd(r, k) ?? 0) > 0).sort((a, b) => usd(b, k)! - usd(a, k)!);
     return { value: src.rows.length && total == null ? "–" : `${cash(total ?? 0)}${unit}`, note: `${n1(src.total, "table")}, ${note}`, none: "none found", more: src.total - TOP, items: l.slice(0, TOP).map((r, i) => ({ key: String(i), name: <ObjectLink kind="table" id={table(r)} name={shortName(table(r))} goTo={p.goTo} />, value: usd(r, k)!, text: cash(usd(r, k)!) })) };
   };
+  /** The schemas that hold the most of one part of storage, with what it costs a month. */
+  const part = (k: "c" | "tf", note: string): Omit<Card, "label" | "go"> => {
+    if (!mix.rows) return none(mix.why);
+    const m = mixOf(mix.rows, mix.disc), of = (x: MixRow) => (k === "c" ? x.c : x.t + x.f), size = (x: MixRow) => x.a + x.t + x.f + x.c, money = (x: MixRow) => (x.usd != null && size(x) ? (x.usd * of(x)) / size(x) : null);
+    const l = m.schemas.filter((x) => of(x) > 0).sort((a, b) => of(b) - of(a)), total = money(m.all);
+    return { value: total != null ? `${cash(total)} a month` : gbText(of(m.all)), note: `${gbText(of(m.all))}; ${note}`, none: "none", more: l.length - TOP, items: l.slice(0, TOP).map((x) => ({ key: x.name, name: <ObjectLink kind="schema" id={x.name} name={x.name} goTo={p.goTo} />, value: of(x), text: money(x) != null ? cash(money(x)!) : gbText(of(x)) })) };
+  };
+  const sensitive = (): Omit<Card, "label" | "go"> => {
+    if (!sens.rows) return none(sens.why);
+    if (sens.cut) return none("the export cut the list");
+    const open = sens.rows.filter((r) => String(r.unmasked_columns || "").trim() !== "" && String(r.user_name).toUpperCase() !== "SYSTEM"), by = new Map<string, number>();
+    open.forEach((r) => by.set(String(r.table_fqn), (by.get(String(r.table_fqn)) || 0) + numOrZero(r.queries)));
+    const l = [...by].sort((a, b) => b[1] - a[1]), reads = l.reduce((a, x) => a + x[1], 0);
+    return { value: n1(reads, "read"), note: `of real sensitive values, in ${n1(l.length, "table")}, by ${n1(new Set(open.map((r) => r.user_name)).size, "user")}`, none: "no read of an unmasked sensitive column", more: l.length - TOP, items: l.slice(0, TOP).map(([k, v]) => ({ key: k, name: <ObjectLink kind="table" id={k} name={shortName(k)} goTo={p.goTo} />, value: v, text: fmtInt(v) })) };
+  };
+  const signIns = (): Omit<Card, "label" | "go"> => {
+    if (!t.people) return none(t.noMfa.why);
+    const l = [...(t.noMfa.rows || [])].filter((r) => r.status === "CRITICAL" || r.status === "WARN").sort((a, b) => Number(b.status === "CRITICAL") - Number(a.status === "CRITICAL"));
+    return { value: n1(t.people.passwordOnly, "person", "people"), note: `sign in with only a password; ${fmtInt(t.people.admins)} are admins`, none: "nobody", more: l.length - TOP, items: l.slice(0, TOP).map((r) => ({ key: String(r.user_name), name: <ObjectLink kind="user" id={String(r.user_name)} name={String(r.user_name)} goTo={p.goTo} />, value: 0, text: "" })) };
+  };
+  const aiSpend = (): Omit<Card, "label" | "go"> => {
+    const svc = t.change.movers ? t.change.movers.all.filter((x) => x.svc === "AI_SERVICES").concat(t.change.movers.all.filter((x) => x.svc === "AI_INFERENCE")).slice(0, 1) : null, more = t.change.movers ? t.change.movers.all.filter((x) => /CORTEX/.test(x.svc) && x.cur > 0) : [];
+    if (!svc) return none(t.change.why);
+    const now = svc.reduce((a, x) => a + x.cur, 0), was = svc.reduce((a, x) => a + x.prev, 0);
+    return { value: cash(now), note: `AI services, ${now >= was ? "+" : "−"}${cash(Math.abs(now - was))} on the period before`, none: "no AI service was billed", items: [...svc, ...more].sort((a, b) => b.cur - a.cur).slice(0, TOP).filter((x) => x.cur > 0).map((x) => ({ key: x.svc, name: serviceWords(x.svc), value: x.cur, text: cash(x.cur) })) };
+  };
+  const limits = (): Omit<Card, "label" | "go"> => {
+    const ns = t.lim.noStop;
+    if (ns.n == null) return none(ns.usd.why);
+    const l = ns.names.filter((x) => x.flagged).sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
+    return { value: n1(ns.n, "warehouse"), note: `of ${fmtInt(ns.of || 0)} have no limit that stops them${ns.usd.value != null ? `; ${cash(ns.usd.value)} of spend` : ""}`, none: "a limit stops every one", more: l.length - TOP, items: l.slice(0, TOP).map((x) => ({ key: x.id, name: wh(x.name), value: x.usd ?? 0, text: x.usd != null ? cash(x.usd) : "" })) };
+  };
   const role = p.role, cards: (Card & { loading: boolean })[] = [
-    { label: "Storage", go: ["obj-storage"], loading: mix.loading, ...storage() },
-    { label: "Stored, nobody reads", go: role === "cto" ? ["cost-waste"] : ["obj-cleanup", "unread"], loading: unread.loading, ...top3(unread, "est_storage_usd_month", "storage of every unread table", " a month") },
-    { label: "Loaded, nobody reads", go: role === "cto" ? ["cost-waste"] : ["obj-cleanup", "fill"], loading: filled.loading, ...top3(filled, "est_write_usd_list", "compute that writes them", "") },
-    { label: "What starts warehouses", go: role === "cto" ? ["compute-warehouses"] : ["compute-warehouses", "starts"], loading: run.loading || runAll.loading, ...starts() },
     { label: "How long queries ran", go: role === "cto" ? ["compute-queries"] : ["compute-queries", "dur"], loading: dur.loading, ...lengths() },
-    { label: "Warehouse size", go: role === "cto" ? ["compute-warehouses"] : ["compute-warehouses", "size"], loading: over.loading || under.loading || fit.loading, ...sizes() },
     { label: "What queries waited for", go: ["compute-waiting"], loading: load.loading, ...waits() },
     { label: "Memory: spilled to disk", go: role === "cto" ? ["compute-warehouses"] : ["compute-slow"], loading: disk.loading, ...spill() },
-    { label: "Tables scanned", go: role === "cto" ? ["compute-queries"] : ["compute-slow"], loading: scan.loading, ...scans() },
+    { label: "What starts warehouses", go: role === "cto" ? ["compute-warehouses"] : ["compute-warehouses", "starts"], loading: run.loading || runAll.loading, ...starts() },
+    { label: "Warehouse size", go: role === "cto" ? ["compute-warehouses"] : ["compute-warehouses", "size"], loading: over.loading || under.loading || fit.loading, ...sizes() },
     { label: "Costliest queries", go: ["compute-queries"], loading: pat.loading || kind.loading, ...queries() },
+    { label: "Storage", go: ["obj-storage"], loading: mix.loading, ...storage() },
+    { label: "Time Travel & Fail-safe", go: ["obj-storage", role === "cto" ? undefined : "hist"], loading: mix.loading, ...part("tf", "old versions and the 7 fixed days after them") },
+    { label: "Kept for clones", go: ["obj-storage", role === "cto" ? undefined : "rew"], loading: mix.loading, ...part("c", "deleted, but a clone still holds it") },
+    { label: "Stored, nobody reads", go: role === "cto" ? ["cost-waste"] : ["obj-cleanup", "unread"], loading: unread.loading, ...top3(unread, "est_storage_usd_month", "storage of every unread table", " a month") },
+    { label: "Loaded, nobody reads", go: role === "cto" ? ["cost-waste"] : ["obj-cleanup", "fill"], loading: filled.loading, ...top3(filled, "est_write_usd_list", "compute that writes them", "") },
+    { label: "Tables scanned", go: role === "cto" ? ["compute-queries"] : ["compute-slow"], loading: scan.loading, ...scans() },
+    { label: "Sensitive data read", go: ["gov-sensitive"], loading: sens.loading, ...sensitive() },
+    { label: "Who can get in", go: ["acc-users"], loading: false, ...signIns() },
+    { label: "Nothing stops the spend", go: ["cost-contract"], loading: t.lim.noStop.usd.loading, ...limits() },
+    { label: "AI", go: role === "cto" ? ["compute-overview"] : ["compute-ai"], loading: false, ...aiSpend() },
     { label: "Dynamic tables", go: ["pipe-dynamic", "spend"], loading: dt.loading || prof.loading, ...dynamic() },
     { label: "Broken now", go: ["today", "broken"], loading: false, ...broken() },
   ];
-  return (
-    <section className="k-sec">
-      <div className="k-take"><div><h2>Storage, queries, warehouses and pipelines</h2></div></div>
-      <div className="k-wcards">{cards.map((c, at) => {
+  const groups: [string, number][] = [["Queries and warehouses", 0], ["Storage", 6], ["Sensitive data, access, AI, limits and pipelines", 12]];
+  return <>{groups.map(([title, from0]) => (
+    <section className="k-sec" key={title}>
+      <div className="k-take"><div><h2>{title}</h2></div></div>
+      <div className="k-wcards">{cards.slice(from0, from0 + 6).map((c, at) => {
         const max = Math.max(1, ...c.items.map((x) => x.value));
         return (
           <article className="k-wcard" key={c.label} style={{ borderTopColor: kindColour(at) }}>
@@ -146,7 +187,7 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
         );
       })}</div>
     </section>
-  );
+  ))}</>;
 }
 
 /** What moved the spend: the largest changes per service, before and now. */
@@ -161,5 +202,18 @@ export function Moved({ p, t }: { p: ScreenProps; t: TodayT }) {
       <ChangeBars rows={l.map((g, i) => ({ key: g.svc, name: serviceWords(g.svc), before: g.prev, now: g.cur, hot: i === 0 }))} fmt={cash} words={["before", "now"]} label="Spend per service, before and now" />
       <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-change" })}>Spend &amp; change</button>
     </section>
+  );
+}
+
+/** The two performance figures at the top of the home page. */
+export function SpeedFacts({ p }: { p: ScreenProps }) {
+  const load = useAgg("sf_qry_daily_by_warehouse", p.filters, p.findingsById, ["warehouse_name"], "blocked_s", ["queued_overload_s", "queued_provisioning_s"]), dur = useAgg(DUR, p.filters, p.findingsById, ["warehouse_name"], "queries", DUR_ALSO);
+  const h = (k: string) => (load.groups || []).reduce((a, g) => a + (k === "blocked_s" ? numOrZero(g.value) : numOrZero(g.also && g.also[k])), 0) / 3600, lock = h("blocked_s"), slot = h("queued_overload_s"), start = h("queued_provisioning_s");
+  const all = [...durBy(dur.groups || [], () => "x").values()][0];
+  return (
+    <>
+      <Fact k="Queries waited" scope="acct" v={load.loading ? "…" : load.groups ? hrs(lock + slot + start) : <Dash why={load.why} />} n={load.groups ? `a free slot ${hrs(slot)}, locks ${hrs(lock)}, the start ${hrs(start)}` : undefined} onClick={() => p.goTo({ tab: "compute-waiting" })} />
+      <Fact k="Ran 30 minutes or more" scope="acct" v={dur.loading ? "…" : dur.groups ? n1(all ? from(all, "30") : 0, "query", "queries") : <Dash why={dur.why} />} n={all ? `${fmtInt(from(all, "60"))} over an hour` : undefined} onClick={() => p.goTo({ tab: "compute-queries", subtab: p.role === "cto" ? undefined : "dur" })} />
+    </>
   );
 }
