@@ -1,4 +1,5 @@
 // web/src/screens/query_dur.tsx -- Performance > Queries > How long: queries by how long they took, per day, warehouse, user, role and kind.
+import { Names, useNames } from "../components/names";
 import React from "react";
 import { fmtDayShort, fmtInt, plainText } from "../format";
 import { CxTable } from "../components/cx";
@@ -44,7 +45,12 @@ const cellsOf = (d: Dur, open?: (m: Min) => void) => [fmtInt(d.queries), fmtInt(
 const COLS = ["Queries", "Under 5 min", "5 min +", "15 min +", "30 min +", "1 hour +", "Time in all", "Mostly waited", "Failed"].map((label) => ({ label, num: true }));
 
 const SHOW = 5000;
-const Q_COLS = [{ label: "Started (UTC)", width: "minmax(120px, 1fr)" }, { label: "Query id", width: "minmax(130px, 1.2fr)" }, { label: "Query pattern", width: "minmax(170px, 1.6fr)" }, { label: "User", width: "minmax(130px, 1fr)" }, { label: "Warehouse", width: "minmax(130px, 1fr)" }, { label: "Kind" }, { label: "Took", num: true }, { label: "Ran", num: true }, { label: "Waited", num: true }, { label: "Compiled", num: true }, { label: "Read", num: true }, { label: "Spilled", num: true }, { label: "Spend", num: true }, { label: "Result" }];
+const Q_COLS = [{ label: "Started (UTC)", width: "minmax(84px, .8fr)" }, { label: "Query id", width: "minmax(130px, 1.1fr)" }, { label: "Query pattern", width: "minmax(120px, 1.4fr)" }, { label: "User", width: "minmax(110px, 1fr)" }, { label: "Warehouse", width: "minmax(110px, 1fr)" }, { label: "Kind" }, { label: "Took", num: true }, { label: "Ran", num: true }, { label: "Waited", num: true }, { label: "Compiled", num: true }, { label: "Read", num: true }, { label: "Spilled", num: true }, { label: "Spend", num: true }, { label: "Result" }];
+/** The query id, a link to the query in Snowsight where the export knows the organization and the account. */
+function QueryId({ id }: { id: string }) {
+  const base = Names.getSnowsightBase();
+  return base ? <a href={`${base}/#/compute/history/queries/${encodeURIComponent(id)}/detail`} target="_blank" rel="noreferrer" title={`Open ${id} in Snowsight`}><code>{`${id.slice(0, 8)}…${id.slice(-4)}`}</code> ↗</a> : <code>{id}</code>;
+}
 /** The queries behind a count, the longest first. Their text is in Snowsight, by the query id. */
 function LongList({ p, pick, wh, kind, onAll, jump }: { p: ScreenProps; pick: Pick; wh: string; kind: string; onAll?: () => void; jump: boolean }) {
   const box = React.useRef<HTMLDivElement>(null), at = JSON.stringify(pick);
@@ -54,15 +60,16 @@ function LongList({ p, pick, wh, kind, onAll, jump }: { p: ScreenProps; pick: Pi
   const match = pick.by && pick.by !== "warehouse_name" && pick.key ? [`${pick.by}:${pick.key}`] : w ? [`warehouse_name:${w}`] : pick.day ? [`usage_date:${pick.day}`] : null;
   const st = useFindingData(present ? LIST : null, p.filters.window, p.filters.accountIds, SHOW, null, false, match), s = srcOf(LIST, st, present);
   useShapeNames(p.filters.window, p.filters.accountIds);
+  useNames();
   const word = MINS.find(([k]) => k === pick.min)![1].replace(" and more", "");
   const rows = (s.rows || []).filter((r) => numOrZero(r.elapsed_s) >= Number(pick.min) * 60 && (!w || r.warehouse_name === w) && (!kind || r.work_kind === kind) && (!pick.day || String(r.usage_date).slice(0, 10) === pick.day) && (!pick.by || !pick.key || String(r[pick.by] ?? "") === pick.key)).sort((x, y) => numOrZero(y.elapsed_s) - numOrZero(x.elapsed_s));
   const of = [pick.by && pick.key, pick.wh && `on ${pick.wh}`, pick.day && fmtDayShort(pick.day), kind && plainText(kind)].filter(Boolean).join(", ");
   return (
     <div ref={box}>
       <Section title={s.loading ? "…" : !s.rows ? "The queries one by one are not shown" : `${n1(rows.length, "query", "queries")} of ${word} and more${of ? `: ${of}` : ""}`} go={onAll ? <button type="button" className="k-textlink" onClick={onAll}>All of them</button> : undefined}>
-        <p className="k-sm k-mut k-mb">The longest first. Paste the query id into Snowsight, Query History, to see its text and profile.</p>
-        {s.loading ? <LoadingRows rows={4} /> : !s.rows ? <Gone title="Not shown" why={s.why} /> : <CxTable ariaLabel="Long queries" noun="queries" n={15} minWidth={1380} cols={Q_COLS}
-          rows={rows.slice(0, 500).map((r) => ({ key: String(r.query_id), cells: [String(r.start_time).slice(0, 16).replace("T", " "), <code key="i">{String(r.query_id)}</code>,
+        <p className="k-sm k-mut k-mb">{`The longest first. ${Names.getSnowsightBase() ? "The query id opens the query in Snowsight, with its text and profile" : "Paste the query id into Snowsight, Query History, to see its text and profile"}. Snowsight keeps them 14 days, and your role must be allowed to see the query.`}</p>
+        {s.loading ? <LoadingRows rows={4} /> : !s.rows ? <Gone title="Not shown" why={s.why} /> : <CxTable ariaLabel="Long queries" noun="queries" n={15} minWidth={1120} cols={Q_COLS}
+          rows={rows.slice(0, 500).map((r) => ({ key: String(r.query_id), cells: [String(r.start_time).slice(0, 16).replace("T", " "), <QueryId key="i" id={String(r.query_id)} />,
             r.query_parameterized_hash ? <button key="q" type="button" className="k-textlink" onClick={() => openProfile(p.goTo, "shape", String(r.query_parameterized_hash))}>{shapeNameOf(String(r.query_parameterized_hash), r, p.filters.window).name}</button> : "–",
             r.user_name ? <ObjectLink key="u" kind="user" id={String(r.user_name)} name={String(r.user_name)} goTo={p.goTo} /> : "not recorded", <ObjectLink key="w" kind="warehouse" id={String(r.warehouse_name)} name={String(r.warehouse_name)} goTo={p.goTo} />,
             String(r.work_kind), <b key="t">{secs(numOrZero(r.elapsed_s))}</b>, secs(numOrZero(r.execution_s)), secs(numOrZero(r.queued_s) + numOrZero(r.start_s) + numOrZero(r.blocked_s)), secs(numOrZero(r.compile_s)),
