@@ -12,7 +12,7 @@ import { DayMarks, marksOf } from "./cost_days";
 import { Runway } from "./cost-contract.screen";
 import { useSplit } from "./cost-who.screen";
 import { todayHeadline } from "./today_headline";
-import { toKitActions } from "./fix_kit";
+import { byWorth, toKitActions } from "./fix_kit";
 import { todayList } from "./today_actions";
 import { useSrcIf, useToday } from "./today_hooks";
 import { kindOfUser, sensitiveOf, waitsOf } from "./today_data";
@@ -200,6 +200,7 @@ function Funnel({ t }: { t: TodayT }) {
   );
 }
 
+const NEAR_DAYS = 45;
 function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
   if (role === "cfo") {
     const c = t.ct, run = c.runwayDays.value, end = c.daysToEnd.value;
@@ -212,7 +213,9 @@ function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
     const pp = t.people;
     return <section className="k-sec"><PicTake title={pp ? `${fmtInt(pp.passwordOnly)}${pp.people != null ? ` of ${fmtInt(pp.people)}` : ""} people get in with a password alone` : "Sign-ins are not shown"} of="people only; services and SYSTEM not counted; sign-ins in the period" /><Funnel t={t} /></section>;
   }
-  if (role === "finops") {
+  // Dates far away say nothing today: the spend of each day is drawn instead.
+  const near = t.items.some((x) => x.lost || x.passed || (x.days != null && x.days <= NEAR_DAYS));
+  if (role === "finops" || (!near && t.spend.days && !t.streams.loading)) {
     const s = t.spend;
     if (!s.days) return <Gone title="Spend per day is not shown" why={s.total.why} />;
     const marks = marksOf(s.service, s.days.map((d) => d.day), s.partialDay), n = new Set(marks.map((m) => m.day)).size;
@@ -233,6 +236,9 @@ export function TodayMain(p: ScreenProps) {
   const fixList = useActions(p.findingsById, roleAreasFor(role), p.filters);
   const fixes = React.useMemo(() => toKitActions(fixList.actions, t.dates.days), [fixList.actions, t.dates.days]);
   const list = todayList(role, t, fixes, p.goTo, t.dates.days);
+  // A quiet day still shows five things to do: the largest of all fixes fill the list.
+  const have = new Set(list.actions.flatMap((a) => [a.key, ...((a as any).checks || [])]));
+  const acts = [...list.actions, ...(list.actions.length < 5 ? fixes.filter((f) => !have.has(f.key) && !(f.checks || []).some((c) => have.has(c))).sort(byWorth).slice(0, 5 - list.actions.length).map((f) => ({ ...f, group: "More to fix" })) : [])];
   const h = t.loading ? null : todayHeadline(t.input(role));
   const lost = t.stream.filter((x) => x.lost).length;
   const sub = `${ROLE_WORD[role] || role}: ${t.dates.days} days to ${fmtDayShort(t.dates.partialDay || t.dates.dataThrough)}${lost && role !== "cfo" ? `; ${fmtInt(lost)} ${lost === 1 ? "stream lost" : "streams lost"} data already` : ""}`;
@@ -241,7 +247,7 @@ export function TodayMain(p: ScreenProps) {
       <Band h={h} text={t.loading ? "…" : undefined} sub={sub} facts={t.loading ? undefined : <>{factsOf(role, t, p)}</>} />
       <Picture role={role} t={t} p={p} />
       <section className="k-sec">
-        <ActionList actions={list.actions} rule={list.rule} groups={list.groups} worth="At stake" dataTo={t.dates.asOf} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes, by kind</button>} />
+        <ActionList actions={acts} rule={list.rule} groups={{ ...list.groups, "More to fix": "from all fixes, the largest first" }} worth="At stake" dataTo={t.dates.asOf} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes, by kind</button>} />
       </section>
       <Lines lines={linesOf(role, t, p)} go={(k) => p.goTo({ tab: "today", subtab: k })} />
       <BasisFoot basis={`${t.dates.basis}; days left count from the end of ${fmtDayShort(t.dates.dataThrough)}`} partial={t.dates.partialDay ? fmtDayShort(t.dates.partialDay) : null} cut={t.spend.cutAt != null ? `spend is cut at ${fmtInt(t.spend.cutAt)} rows by the export, a lower bound` : null} />

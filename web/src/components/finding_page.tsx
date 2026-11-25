@@ -345,13 +345,14 @@ export function actionsOf(f: Finding | null, data: FindingData, worst: string | 
   return list.map((x, i) => ({
     key: String(i), do: firstSentence(x.text, data.columns || undefined), why: why || <Gap>not recorded</Gap>,
     // One check's money belongs to all its fixes together: it is printed once, on the first.
-    amount: i === 0 && priced ? fmtMoneyOf(m, usd, 0) : object ? "–" : i === 0 ? (a && a.flagged ? `${fmtInt(a.flagged)} ${noun(a.flagged)}` : "–") : "same rows",
-    basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : kind === "ask" ? ASK_WORD[String(m!.kind)] || "spend of the flagged rows, not a saving" : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
+    // Spend is how large the flagged things are, not what the fix is worth: it stands under the count.
+    amount: i === 0 && priced && m!.kind === "spend" && a && a.flagged ? `${fmtInt(a.flagged)} ${noun(a.flagged)}` : i === 0 && priced ? fmtMoneyOf(m, usd, 0) : object ? "–" : i === 0 ? (a && a.flagged ? `${fmtInt(a.flagged)} ${noun(a.flagged)}` : "–") : "same rows",
+    basis: i === 0 && priced ? (m!.kind === "saving_month" || m!.kind === "spend_month" ? "per month, all flagged" : m!.kind === "spend" && a && a.flagged ? `${a.flagged === 1 ? "it costs" : "they cost"} ${fmtMoneyOf(m, usd, 0)}` : kind === "ask" ? ASK_WORD[String(m!.kind)] || "spend of the flagged rows, not a saving" : "this period, all flagged") : object ? "counted on the whole check" : i === 0 ? undefined : "counted on row 1",
     kind: priced ? kind! : "risk", effort: null, change: CHANGE_WORD[x.tag] || null,
     steps: [withTitles(x.text, data.columns || undefined), ...(x.tag === "Spend" ? ["This fix costs credits: check the amount first."] : [])],
     sql: i === 0 && sql.length ? sql.slice(0, 12).map((s) => `-- ${s}`).join("\n") + (sql.length > 12 ? `\n-- ${sql.length - 12} more: see What to do` : "") + (part ? `\n-- From the first ${data.rows.length} of ${data.rows_total} rows.` : "") : null,
     never: i === 0 && sql.some((s) => /^DROP\s/i.test(s)) ? "DROP removes the object; UNDROP works only within its Time Travel retention." : undefined,
-    proof: data.header.healthy ? <p className="k-sm"><b>Verify</b> {String(data.header.healthy)}</p> : null,
+    proof: data.header.healthy ? <p className="k-sm"><b>Fine when</b> {plainText(String(data.header.healthy).replace(/^status\s*=\s*OK\s*(for|when|if|:)?\s*/i, ""))}</p> : null,
     acts: i === 0 ? <MarkDone finding={f!} /> : undefined,
   }));
 }

@@ -211,7 +211,7 @@ export function plainText(v: any): string {
     .replace(/(?<![\w/.-])(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|\+00:?00)?(?![\w+/:-]|\.\w)/g, (_m, d, h) => fmtTimeShort(`${d} ${h}`))
     .replace(/(?<![\w.,])(\d[\d,]*(?:\.\d+)?) USD\b/g, (_m, n) => { const x = Number(n.replace(/,/g, "")); return fmtMoney(x, x < 10 ? 2 : 0); })
     .replace(/(?<![\w.,])(\d{1,15})\.0(?=%| (?:files|rows|queries|runs|bytes|h\b|days|GB|TB))/g, (_m, n) => fmtInt(Number(n)))
-    .replace(/(?<![\w.,])(\d+) app\(s\)/g, (_m, n) => `${n} ${n === "1" ? "app" : "apps"}`)
+    .replace(/(?<![\w.,])(\d[\d,]*) ([a-z]+)\(s\)/g, (_m, n, w) => `${n} ${w}${n === '1' ? '' : 's'}`)
     .replace(/(?<![\w.,])1 (runs|tasks|rows|users|tables|columns|warehouses|checks|files|queries|objects|statements|days)\b/g, (_m, w) => `1 ${ONE[w]}`)
     .replace(/(?<![\w.])([A-Za-z_]\w*\.[A-Za-z_]\w*\.)\1(?=[A-Za-z_])/g, "$1");
 }

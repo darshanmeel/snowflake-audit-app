@@ -104,7 +104,7 @@ function History(p: ScreenProps) {
   return (
     <SubTab p={p} title={half ? `${hrs(s(w.slice(0, half)))} waited in the first ${n1(half, "day")}, ${hrs(s(w.slice(w.length - half)))} in the last ${fmtInt(half)}` : "Too few days to compare"}>
       {([["Waited on locked tables", "blocked_s"], ["Waited for a free slot", "queued_overload_s"], ["Waited for a start", "queued_provisioning_s"], ["Compile: work, not a wait", "compilation_s"]] as const).map(([t, k]) => (
-        <Section key={k} title={t}><DayBars days={one((g) => hoursOf(g, k))} fmt={hrs} unit="a day" partial={dates.partialDay} label={t} height={90} /></Section>))}
+        <Section key={k} title={t}><DayBars color={k === "blocked_s" ? "var(--lock)" : /overload/.test(k) ? "var(--full)" : /provision/.test(k) ? "var(--start)" : "var(--compile)"} days={one((g) => hoursOf(g, k))} fmt={hrs} unit="a day" partial={dates.partialDay} label={t} height={90} /></Section>))}
     </SubTab>
   );
 }

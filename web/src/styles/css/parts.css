@@ -115,6 +115,11 @@ table.k-pl.k-narrow td:first-child { width: 220px; color: var(--ink-2); }
   .k-tbscroll .k-th, .k-tbscroll .k-tr > summary { min-width: 860px; }
 }
 .k-sparkdates { position: relative; margin-top: 3px; display: block; height: 16px; }
-.k-sparkdates small { position: absolute; top: 0; font: 400 12px/16px var(--fb); color: var(--ink-2); white-space: nowrap; }
+.k-sparkdates small { position: absolute; top: 0; transform: translateX(-50%); font: 400 12px/16px var(--fb); color: var(--ink-2); white-space: nowrap; }
 .k-tbscroll .k-th > span { min-width: 0; }
 .k-tbscroll .k-th button { white-space: normal; overflow-wrap: anywhere; }
+.k-days-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; }
+.k-days-y { display: flex; flex-direction: column; justify-content: space-between; text-align: right; font: 400 12px/12px var(--fb); color: var(--ink-2); white-space: nowrap; }
+.k-days-plot .k-days-bars { background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.k-t12.k-mid { text-anchor: middle; }
+@media (max-width: 700px) { .k-sparkdates small:nth-child(even):not(:last-child) { display: none; } }

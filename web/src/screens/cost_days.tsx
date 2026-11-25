@@ -2,6 +2,7 @@
 // that is far above its own typical day; the label then says what is inside only where a column proves it: a query
 // tag, a task, a dbt model (named by the tag) or a table. Otherwise it says "one query pattern, 1 day only" or nothing.
 import { fmtDayShort, fmtMoney } from "../format";
+import { dateTicks } from "../components/pics";
 import { serviceWords } from "../tabs/tab_cost";
 import type { Row } from "../types";
 import type { DayPoint } from "./totals";
@@ -86,7 +87,7 @@ export function DayMarks({ days, marks, partialDay }: { days: DayPoint[]; marks:
       <line x1={X0} x2={W - XR} y1={BASE - typical * sc} y2={BASE - typical * sc} className="k-s-ink2 k-dash" />
       <text x={W} y={BASE - typical * sc - 4} className="k-t12 k-tw k-end">typical day</text><text x={W} y={BASE - typical * sc + 13} className="k-t12 k-tw k-end">{fmtMoney(typical, 0)}</text>
       <line x1={X0} x2={W - XR} y1={BASE + 0.5} y2={BASE + 0.5} className="k-s-ink" />
-      <text x={X0} y={BASE + 17} className="k-t2 k-t12">{fmtDayShort(days[0].day)}</text><text x={W - XR} y={BASE + 17} className="k-t2 k-t12 k-end">{fmtDayShort(days[days.length - 1].day)}{partialDay === days[days.length - 1].day ? " (partial)" : ""}</text>
+      {dateTicks(days.length).slice(0, -1).map((n) => <text key={n} x={X0 + n * st + bw / 2} y={BASE + 17} className="k-t2 k-t12 k-mid">{fmtDayShort(days[n].day)}</text>)}<text x={W - XR} y={BASE + 17} className="k-t2 k-t12 k-end">{fmtDayShort(days[days.length - 1].day)}{partialDay === days[days.length - 1].day ? " (partial)" : ""}</text>
       {label.map((m, k) => {
         const i = days.findIndex((d) => d.day === m.day), x = X0 + i * st + bw / 2, y = BASE - days[i].value * sc - 8 - (k % 2) * 0;
         const end = x > W - XR - 150;

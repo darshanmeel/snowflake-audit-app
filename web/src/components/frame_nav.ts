@@ -38,6 +38,7 @@ export const AREAS: Area[] = [
     T("cost-before-after", "Before & after", ...of("cost", "before")),
   ] },
   { id: "compute", label: "Compute", topics: [
+    T("compute-overview", "Summary"),
     T("compute-warehouses", "Warehouses", ...of("warehouses", "summary", "idle", "sizing", "load")),
     T("compute-queries", "Queries", ...of("queries", "summary", "heavy", "team")),
     T("compute-waiting", "Waiting & load", ...of("queries", "waiting", "trend")),

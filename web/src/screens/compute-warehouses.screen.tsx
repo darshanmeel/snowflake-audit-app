@@ -209,8 +209,8 @@ function Load(p: ScreenProps) {
     <SubTab p={p} title={tot > 0 && first ? `Queries waited ${hrs(tot)}: ${hrs(wait(first) / 3600)} of it on ${first.key[0]}` : "No query waited"}>
       <Section title="The whole account, day by day" of="Each row has its own scale: compare days, not rows. Compile is work, never added to waiting.">
         <div className="k-tk-strip">
-          {money_.groups && !money_.unpriced && strip("Spend", (d) => usdDay.get(d) ?? null, cash, "var(--h3)")}
-          {strip("Queries", (d) => (byDay.has(d) ? at(byDay.get(d)!, "queries") : null), fmtInt, "var(--d1)")}
+          {money_.groups && !money_.unpriced && strip("Spend", (d) => usdDay.get(d) ?? null, cash, "var(--p3)")}
+          {strip("Queries", (d) => (byDay.has(d) ? at(byDay.get(d)!, "queries") : null), fmtInt, "var(--p4)")}
           {ROWS.map(([k, label, fmt]) => strip(label, (d) => (byDay.has(d) ? at(byDay.get(d)!, k) : null), fmt, COLOR[k]))}
           <span /><SparkDates days={days} /><span />
         </div>

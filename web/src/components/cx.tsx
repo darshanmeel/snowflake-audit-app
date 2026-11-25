@@ -141,10 +141,12 @@ export function CxBars({ items, rows, layout, n = Infinity, max, onClick, noun =
   }
   const shown = all ? list : list.slice(0, n);
   const scale = max && max > 0 ? max : Math.max(0, ...list.map((it) => Math.abs(it.value)));
+  // A list whose bars all mean the same gets a colour per row, so a bar is found again by its colour.
+  const plain = list.length > 1 && list.every((it) => !it.color && (!it.tone || it.tone === "c1" || it.tone === "hatch"));
   const how = layout || (list[0].label !== undefined ? "grid" : "above");
   return (
     <div className={`k-cxbars k-${how}`} role="list" aria-label={ariaLabel || aria} style={labelWidth ? ({ "--lw": `${labelWidth}px` } as React.CSSProperties) : undefined}>
-      {shown.map((it) => {
+      {shown.map((it, at) => {
         const open = openOf(it);
         const w = scale > 0 ? Math.max(it.value ? 1 : 0, Math.min(100, (100 * Math.abs(it.value)) / scale)) : 0;
         const hatch = it.hatched || it.tone === "hatch";
@@ -155,7 +157,7 @@ export function CxBars({ items, rows, layout, n = Infinity, max, onClick, noun =
               {dots && it.status !== undefined && <StatusMark status={it.status} />}{it.label ?? it.name}
             </span>
             <span className="k-cxv">{figs.map((c, i) => (i === 0 ? <b key={i}>{c}</b> : <span key={i}>{" · "}{c}</span>))}</span>
-            <span className="k-cxk" aria-hidden="true"><i className={hatch ? "k-hatch" : undefined} style={{ width: `${w}%`, background: hatch ? undefined : it.color || TONE[it.tone || "c1"] }} /></span>
+            <span className="k-cxk" aria-hidden="true"><i className={hatch ? "k-hatch" : undefined} style={{ width: `${w}%`, background: hatch ? undefined : it.color || (plain ? `var(--p${(at % 8) + 1})` : TONE[it.tone || "c1"]) }} /></span>
             {it.sub != null && <span className="k-cxsub">{it.sub}</span>}
           </>
         );

@@ -63,7 +63,7 @@ export function Time(p: ScreenProps) {
     .sort((a, b) => b.lock + b.full + b.start - (a.lock + a.full + a.start) || a.id.localeCompare(b.id));
   const shown = per.slice(0, 6), rest = per.slice(6);
   const rows = shown.map((x) => ({ key: x.id, name: <span>{warehouseName(dims, x.id)}<span className="k-xs k-mut">{` (${x.id})`}</span></span>, lock: x.lock, full: x.full, start: x.start, compile: x.compile }));
-  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other warehouses`}</span>, lock: rest.reduce((a, x) => a + x.lock, 0), full: rest.reduce((a, x) => a + x.full, 0), start: rest.reduce((a, x) => a + x.start, 0), compile: rest.reduce((a, x) => a + x.compile, 0) });
+  if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} other warehouses, together`}</span>, lock: rest.reduce((a, x) => a + x.lock, 0), full: rest.reduce((a, x) => a + x.full, 0), start: rest.reduce((a, x) => a + x.start, 0), compile: rest.reduce((a, x) => a + x.compile, 0) });
   const worstLock = lk.rows && !lk.cut ? [...lk.rows].sort((a, b) => numOrZero(b.blocked_minutes) - numOrZero(a.blocked_minutes))[0] : null;
   const lockAll = lk.rows && lk.rows[0] ? num(lk.rows[0].account_blocked_minutes) : null;
   const biggest = [["locks", w.lock], ["a free slot", w.full], ["the warehouse start", w.start]].sort((a: any, b: any) => b[1] - a[1])[0] as [string, number];

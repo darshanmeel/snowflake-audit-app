@@ -5,14 +5,15 @@ import React from "react";
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 import { ActionList, Kind, KindLegend, LoadingRows, Status, Take } from "../components/kit";
 import type { Action, KindKey } from "../components/kit";
-import { CxBars, CxTable } from "../components/cx";
+import { CxTable } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
 import type { WasteEntry } from "../components/waste_total";
-import { BasisFoot, Band, Dash, Fact, Gone, PicTake } from "./cost_kit";
+import { BasisFoot, Band, Dash, Fact, Gone } from "./cost_kit";
 import { toKitActions } from "./fix_kit";
 import { useActions } from "../tabs/tab_actions";
 import { wasteHeadline } from "./headline";
 import { datesOf, useWaste } from "./totals";
+import { WasteCards } from "./waste_cards";
 import type { Screen, ScreenProps } from "./registry";
 
 type Unit = "waste" | "saving" | "month";
@@ -36,7 +37,7 @@ const UNIT_OF: Record<string, Unit> = { waste: "waste", saving: "saving", storag
 
 function Main(p: ScreenProps) {
   const { filters, meta, findingsById: by } = p;
-  const w = useWaste(by, filters.window), dates = datesOf(meta, filters.window);
+  const dates = datesOf(meta, filters.window), w = useWaste(by, dates.days);
   const cat = useActions(by, null, filters);
   // The fix is the catalog's own (what to change, on how many objects), the amount its own priced rows, the effort its own.
   const fixes = React.useMemo(() => toKitActions(cat.actions, dates.days), [cat.actions, dates.days]);
@@ -46,22 +47,13 @@ function Main(p: ScreenProps) {
   const loading = !cat.ready;
   const none = w.ran === 0;
   const h = wasteHeadline({ waste: w.waste.value, saving: w.saving.value, storage: w.storage.value, ran: w.ran, total: w.total, flagged: w.flaggedNoAmount, unpriced: w.unpricedFlagged, why: w.waste.why });
-  const kindFor = ORDER.find((u) => pricedOf(w.entries, u).length) as Unit | undefined;
-  const bars = kindFor ? pricedOf(w.entries, kindFor).slice(0, 7) : [];
-  const total = kindFor ? (kindFor === "waste" ? w.waste : kindFor === "saving" ? w.saving : w.storage).value : null;
+  const figs = { waste: w.waste, saving: w.saving, month: w.storage };
   const fact = (u: Unit, f: typeof w.waste) => <Fact k={<>{UNIT_WORD[u]} <Kind kind={KIND[u]} /></>} v={f.value != null ? fmtMoney(f.value, 0) : <Dash why={f.why} />} n={`${f.basis}; ${f.source} ran`} />;
   return (
     <div className="k-mainp">
       <Band h={h} sub={`${fmtInt(w.ran)} of ${fmtInt(w.total)} waste checks ran${w.notRun ? `; ${fmtInt(w.notRun)} did not` : ""}. Kinds are not added: the same money can be in two of them.`}
         facts={<>{fact("waste", w.waste)}{fact("saving", w.saving)}{fact("month", w.storage)}</>} />
-      {none ? <Gone title="Waste is not shown" why={w.waste.why} /> : bars.length ? (
-        <section className="k-sec">
-          <PicTake title={`${bars[0].title} is the largest ${kindFor === "waste" ? "waste" : kindFor === "saving" ? "saving" : "storage saving"}: ${fmtMoney(bars[0].usd!, 0)}${total ? ` of ${fmtMoney(total, 0)}` : ""}`}
-            of={`${UNIT_WORD[kindFor!].toLowerCase()}, one bar per check; each check counts only its own flagged rows`} />
-          <CxBars ariaLabel={`${UNIT_WORD[kindFor!]} per check`} items={bars.map((e) => ({ key: e.id, label: e.title, value: e.usd!, valueText: fmtMoney(e.usd!, 0), onClick: open(e.id), tone: "c1" as const }))} />
-          {w.waste.value != null && w.storage.value != null && <p className="k-xs k-mut k-basisfoot">Only the largest kind is drawn; the others are in All checks.</p>}
-        </section>
-      ) : null}
+      {none ? <Gone title="Waste is not shown" why={w.waste.why} /> : <WasteCards p={p} groups={ORDER.map((u) => ({ label: UNIT_WORD[u].replace(", per month", ""), kind: KIND[u], total: figs[u].value, why: figs[u].why, per: u === "month" ? " a month" : "", entries: pricedOf(w.entries, u) }))} />}
       <section className="k-sec">
         {loading ? <LoadingRows rows={3} /> : <ActionList actions={acts} rule="stop waste, then save, then storage; the largest first inside each." worth="Worth"
           groups={{ Waste: `paid for nothing, ${dates.days} days`, Saving: `a change would cut it, ${dates.days} days`, "Storage, per month": "freed each month" }} dataTo={dates.asOf}
@@ -106,7 +98,7 @@ function Unpriced(p: ScreenProps) {
 }
 
 function Method(p: ScreenProps) {
-  const w = useWaste(p.findingsById, p.filters.window), dates = datesOf(p.meta, p.filters.window);
+  const dates = datesOf(p.meta, p.filters.window), w = useWaste(p.findingsById, dates.days);
   const rows = (u: Unit) => w.entries.filter((e) => e.unit === u);
   return (
     <div>

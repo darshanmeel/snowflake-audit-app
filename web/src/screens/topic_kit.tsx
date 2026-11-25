@@ -148,7 +148,24 @@ export function NameLink({ r, c, p }: { r: Row; c: Col; p: ScreenProps }) {
   const name = nameOfCell(c.k, "id", v), id = c.link === "warehouse" ? name : String(r[c.id || c.k] ?? v);
   return <ObjectLink kind={c.link!} name={short(c) ? shortName(name) : name} id={id.startsWith("(") ? null : id} goTo={p.goTo} />;
 }
-const cell = (r: Row, c: Col, p: ScreenProps, twice?: Set<string>): React.ReactNode => (c.render ? c.render(r) : c.link ? <><NameLink r={r} c={c} p={p} />{twice && short(c) && twice.has(shortName(r[c.k])) && String(r[c.k]).includes(".") && <><br /><span className="k-xs k-mut">{String(r[c.k]).split(".").slice(0, -1).join(".")}</span></>}</> : cellText(r, c));
+/** The parts of a list of names ("A, B, C"); null for plain text. A comma inside quotes is part of the name. */
+export function namesIn(col: string, v: unknown): string[] | null {
+  if (typeof v !== "string" || !v.includes(", ") || /reason|to_know|finding|why|path/.test(col)) return null;
+  const parts = plainText(v).split(/, (?=(?:[^"]*"[^"]*")*[^"]*$)/).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 && (/sample|example|_list$|objects|names|tables|roles|users|columns|rights|through|grantees/.test(col) || parts.every((x) => /^["\w$#.-]+$/.test(x))) ? parts : null;
+}
+const FEW = 3;
+function NameList({ list }: { list: string[] }) {
+  const [all, setAll] = React.useState(false);
+  return (
+    <span className="k-nl">
+      {(all ? list : list.slice(0, FEW)).map((x, i) => <span key={i} title={x}>{x}</span>)}
+      {list.length > FEW && <button type="button" className="k-textlink k-xs" aria-expanded={all} onClick={(e) => { e.stopPropagation(); setAll(!all); }}>{all ? "Show fewer" : `${fmtInt(list.length - FEW)} more`}</button>}
+    </span>
+  );
+}
+const textCell = (r: Row, c: Col): React.ReactNode => { const l = namesIn(c.k, r[c.k]); return l ? <NameList list={l} /> : cellText(r, c); };
+const cell = (r: Row, c: Col, p: ScreenProps, twice?: Set<string>): React.ReactNode => (c.render ? c.render(r) : c.link ? <><NameLink r={r} c={c} p={p} />{twice && short(c) && twice.has(shortName(r[c.k])) && String(r[c.k]).includes(".") && <><br /><span className="k-xs k-mut">{String(r[c.k]).split(".").slice(0, -1).join(".")}</span></>}</> : textCell(r, c));
 const sortValue = (r: Row, c: Col): number | string | null => {
   if (c.value) return c.value(r);
   if (c.link === "query") return shapeNameOf(String(r[c.id || c.k] || ""), r).name;
@@ -242,7 +259,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
         </div>
       )}
       <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? 1080 : undefined)} empty={words ? "Nothing found." : undefined}
-        cols={have.map((c, i) => ({ num: isNum[i], width: c.width || (c.link ? "minmax(150px, 1.5fr)" : undefined), label: (
+        cols={have.map((c, i) => ({ num: isNum[i], width: c.width || (src.some((r) => namesIn(c.k, r[c.k])) ? "minmax(220px, 2fr)" : c.link ? "minmax(150px, 1.5fr)" : undefined), label: (
           <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
             onClick={() => { setTouched(true); setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] }); }}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}
         rows={list.map((r, i) => ({ key: `${i}|${r[key]}`, get cells(): React.ReactNode[] { return have.map((c) => cell(r, c, p, c === nameCol ? twice : undefined)); }, status: hasStatus ? r.status : undefined, onOpen: () => open(r) }))} foot={foot} />
@@ -305,6 +322,18 @@ export function leadFirst(list: Finding[], lead: string[]): Finding[] {
   return [...list].sort((a, b) => at(a) - at(b));
 }
 /** One fix per flagged check, the check's own first one, with the money on its flagged rows, what it flagged and the worst one. */
+/** "ACCOUNTADMIN, ADMIN_BOB: 56 queries on tables": the flagged rows by name, with what the check says of each. */
+export function flaggedNames(f: Finding, rows: Row[]): { name: string; why: string }[] {
+  const own = ((f.affected && f.affected.columns) || []) as string[], seen = new Set<string>();
+  return rows.filter((r) => r.status === "CRITICAL" || r.status === "WARN").map((r) => {
+    const cols = [...own, ...["user_name", "role_name", "warehouse_name", "table_fqn", "object_fqn"].filter((k) => !own.includes(k) && r[k] && !own.some((o) => o.replace(/_(id|fqn|name)$/, "") === k.replace(/_(id|fqn|name)$/, "")))].slice(0, 2);
+    const name = cols.map((k) => { const b = k.replace(/_id$/, ""); return r[k] == null ? "" : String(k.endsWith("_id") ? r[`${b}_full_name`] || r[`${b}_fqn`] || r[`${b}_name`] || nameOfCell(k, "id", r[k]) : nameOfCell(k, "id", r[k])); }).filter(Boolean).map(plainText).join(", ");
+    const n = ["queries", "statements", "logins", "grants", "objects", "failed_runs"].find((k) => num(r[k]) != null);
+    const why = r.reasons || r.reason || r.waste_reason || (n ? `${fmtInt(num(r[n])!)} ${n.replace(/_/g, " ")}` : "");
+    return { name, why: plainText(why) };
+  }).filter((x) => x.name && !seen.has(`${x.name}|${x.why}`) && seen.add(`${x.name}|${x.why}`));
+}
+const cutTo = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : s);
 export function useCheckFixes(p: ScreenProps, ids: string[], top = 5, lead: string[] = []): { loading: boolean; acts: Action[]; more: number } {
   const flagged = leadFirst(rankChecks([...new Set([...lead, ...ids])].map((id) => p.findingsById[id]).filter((f) => f && countOf(f, "CRITICAL") + countOf(f, "WARN") > 0)), lead);
   const picked = flagged.slice(0, top + 3);
@@ -314,7 +343,10 @@ export function useCheckFixes(p: ScreenProps, ids: string[], top = 5, lead: stri
   picked.forEach((f) => {
     const d = st.byId[f.query_id] && st.byId[f.query_id].data;
     const a = d && d.header ? actionsOf(f, d, worstText(f))[0] : null;
-    if (a) acts.push({ ...a, key: f.query_id, do: catalogOf(f).do || a.do, effort: catalogOf(f).effort, acts: <>{a.acts}<Btn onClick={() => DrawerBus.open({ id: f.query_id } as any)}>Open the check</Btn></> });
+    const who = a && d ? flaggedNames(f, d.rows || []) : [], more = Math.max(0, Number((d && d.rows_total) || 0) - 5);
+    if (a) acts.push({ ...a, key: f.query_id,
+      why: who.length ? `${String(a.why).split("; ")[0]}: ${cutTo(`${who[0].name}${who[0].why ? `, ${who[0].why}` : ""}`, 110)}` : a.why,
+      proof: <>{who.length > 0 && <div className="k-who"><b>Which ones</b><ul>{who.slice(0, 5).map((x, i) => <li key={i}><b>{x.name}</b>{x.why ? ` ${cutTo(x.why, 140)}` : ""}</li>)}</ul>{more > 0 && <p className="k-xs k-mut">{`${fmtInt(more)} more rows: Open the check`}</p>}</div>}{a.proof}</>, do: catalogOf(f).do || a.do, effort: catalogOf(f).effort, acts: <>{a.acts}<Btn onClick={() => DrawerBus.open({ id: f.query_id } as any)}>Open the check</Btn></> });
   });
   return { loading: false, acts: acts.slice(0, top), more: Math.max(0, flagged.length - top) };
 }

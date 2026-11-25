@@ -67,7 +67,7 @@ export function PicTake({ title, of, go }: { title: React.ReactNode; of?: string
 }
 
 /** "Not in this export", "needs Enterprise edition" and the rest, as a state. */
-export const Gone = ({ title, why }: { title: string; why: string | null }) => <State tone="warn" title={title}>{`Not a clean result, and not $0: ${why || "the check did not run"}.`}</State>;
+export const Gone = ({ title, why }: { title: string; why: string | null }) => <State tone="warn" title={title}>{`Not a clean result, and not $0: ${(why || "the check did not run").replace(/\.+$/, "")}.`}</State>;
 
 /** "3 critical, 5 warnings, of 18 checks". */
 export function checksTitle(list: Finding[]): string {

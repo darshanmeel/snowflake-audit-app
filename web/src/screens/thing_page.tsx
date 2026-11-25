@@ -88,6 +88,7 @@ function Tab({ t, c, match }: { t: ThingTab; c: ThingCtx; match: string[] }) {
 function OneBlock({ b, c, match }: { b: Block; c: ThingCtx; match: string[] }) {
   const s = useThingSrc(b.id, c.named, match, c.p), n = c.named.find((x) => x.query_id === b.id);
   const own = { ...b, title: b.title || ((rows: Row[]) => (rows.length ? `${getCheckLabel(b.id).title}${rows.length > 1 ? `: ${fmtInt(rows.length)} ${b.noun ? b.noun[1] : "rows"}` : ""}` : null)) };
+  if (s.rows && !s.rows.length) return <p className="k-sm k-mut k-none">{`${getCheckLabel(b.id).title}: nothing found`}</p>;
   return <Section title={blockTitle(own, s)} go={n && n.match_col ? <button type="button" className="k-textlink" onClick={() => DrawerBus.open({ id: b.id, col: n.match_col!, val: valueOf(match, n.match_col), label: c.id } as any)}>Open the check</button> : undefined}><BlockBody p={c.p} b={{ ...b, empty: "The check ran and has no row for it." }} s={s} /></Section>;
 }
 function ThingChecks({ c, match, name }: { c: ThingCtx; match: string[]; name: string }) {

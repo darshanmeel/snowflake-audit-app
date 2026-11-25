@@ -9,13 +9,21 @@ const top = (vals: (number | null)[]) => Math.max(0, ...vals.map((v) => v || 0))
 /** One value per day; null is a day the source has no row for, drawn hatched, never as zero. */
 export interface DayValue { day: string; value: number | null }
 
-/** Small bars in a table row, each on its own scale. */
-/** The dates under a strip of bars: every seventh day and the last. */
+/** The colours of the kinds in a picture: red and green stay for what is wrong and what is fine. */
+export const kindColour = (i: number) => `var(--p${(i % 8) + 1})`;
+/** The same colour for the same name, everywhere. */
+export const nameColour = (name: string) => kindColour([...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7));
+/** The dates under a strip of bars: every day of a short strip, else about eight of them and the last. */
+export function dateTicks(n: number): number[] {
+  if (n <= 10) return Array.from({ length: n }, (_, i) => i);
+  const step = Math.ceil(n / 9);
+  return Array.from({ length: n }, (_, i) => i).filter((i) => i % step === 0 && i <= n - 1 - step * 0.7).concat(n - 1);
+}
 export function SparkDates({ days }: { days: string[] }) {
   if (!days.length) return null;
-  const at = days.map((_, i) => i).filter((i) => i % 7 === 0 && i <= days.length - 4).concat(days.length - 1);
-  return <span className="k-sparkdates">{at.map((i) => <small key={i} style={i === days.length - 1 ? { right: 0 } : { left: `${(100 * i) / days.length}%` }}>{fmtDayShort(days[i])}</small>)}</span>;
+  return <span className="k-sparkdates">{dateTicks(days.length).map((i) => <small key={i} style={{ left: `${(100 * (i + 0.5)) / days.length}%` }}>{fmtDayShort(days[i])}</small>)}</span>;
 }
+/** Small bars in a table row, each on its own scale. */
 export function Spark({ days, fmt = fmtInt, color }: { days: DayValue[]; fmt?: Fmt; color?: string }) {
   if (!days.length) return null;
   const max = top(days.map((d) => d.value));
@@ -28,22 +36,24 @@ export function Spark({ days, fmt = fmtInt, color }: { days: DayValue[]; fmt?: F
 }
 
 /** Bars per day with the highest day named; `partial` marks today. */
-export function DayBars({ days, fmt = fmtInt, unit, height = 130, partial, label }: {
-  days: DayValue[]; fmt?: Fmt; unit: string; height?: number; partial?: string | null; label: string;
+export function DayBars({ days, fmt = fmtInt, unit, height = 130, partial, label, color }: {
+  days: DayValue[]; fmt?: Fmt; unit: string; height?: number; partial?: string | null; label: string; color?: string;
 }) {
   if (!days.length) return null;
   const max = top(days.map((d) => d.value));
   const peak = days.reduce((a, d) => ((d.value || 0) > (a.value || 0) ? d : a), days[0]);
-  const gaps = days.some((d) => d.value == null);
+  const gaps = days.some((d) => d.value == null), tone = color || nameColour(label);
   return (
     <figure className="k-days" role="img" aria-label={`${label}: highest ${fmtDayShort(peak.day)}, ${fmt(peak.value || 0)} ${unit}`}>
       <div className="k-days-top"><b className="k-num">{fmt(max)}</b> <span className="k-mut k-xs">{`${unit}, ${fmtDayShort(peak.day)}`}</span></div>
-      <div className="k-days-bars" style={{ height }}>
+      <div className="k-days-plot">
+      <div className="k-days-y" style={{ height }} aria-hidden="true"><span>{fmt(max)}</span><span>{fmt(max / 2)}</span><span>{fmt(0)}</span></div>
+      <div><div className="k-days-bars" style={{ height }}>
         {days.map((d) => <i key={d.day} className={d.value == null ? "k-hatch" : d.day === partial ? "k-two" : undefined}
           title={`${fmtDayShort(d.day)}: ${d.value == null ? "no data" : `${fmt(d.value)} ${unit}`}${d.day === partial ? ", partial" : ""}`}
-          style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 1 : 0, (100 * d.value) / max)}%` }} />)}
+          style={{ height: d.value == null ? "100%" : `${Math.max(d.value > 0 ? 1 : 0, (100 * d.value) / max)}%`, background: d.value == null || d.day === partial ? undefined : tone }} />)}
       </div>
-      <SparkDates days={days.map((d) => d.day)} />
+      <SparkDates days={days.map((d) => d.day)} /></div></div>
       {gaps && <div className="k-xs k-mut">hatched: no data</div>}
     </figure>
   );
@@ -63,9 +73,10 @@ export function WaitBars({ rows, fmt, label }: { rows: WaitRow[]; fmt: Fmt; labe
     <div role="img" aria-label={label}>
       <div className="k-key k-mb">
         {kinds.map(([k, w, says]) => <span key={k} title={says}><i style={{ background: `var(--${k})` }} />{w}: {says}</span>)}
-        {compile && <span><i style={{ background: "var(--compile)" }} />compile: work, not waiting, never added</span>}
+        {compile && <span><i style={{ background: "var(--compile)" }} />compile: planning the query; work, not waiting</span>}
       </div>
       <div className="k-waits">
+        <span /><b className="k-sm">Waited</b><b className="k-sm">{compile ? "Compiling: planning the query, not waiting" : ""}</b>
         {rows.map((r) => (
           <React.Fragment key={r.key}>
             <span className="k-ell">{r.name}</span>
@@ -127,7 +138,7 @@ export function Linked({ links, left, right, fmt, unit, cut }: { links: Link[]; 
       <svg viewBox={`0 0 1312 ${h}`} width="100%" role="img" aria-label={`${fmtInt(links.length)} links from ${left} to ${right}`}>
         {links.map((l, i) => {
           const a = y(L, l.from), b = y(R, l.to);
-          return <path key={i} className={l.bad ? "k-s-crit k-f-none" : "k-s-d2 k-f-none"} strokeWidth={Math.max(1.5, (12 * l.value) / max)} d={`M440 ${a}C640 ${a} 672 ${b} 872 ${b}`}><title>{`${l.from} to ${l.to}: ${fmt(l.value)} ${unit}`}</title></path>;
+          return <path key={i} className={l.bad ? "k-s-crit k-f-none" : "k-f-none"} style={l.bad ? undefined : { stroke: kindColour(L.indexOf(l.from)), strokeOpacity: 0.75 }} strokeWidth={Math.max(1.5, (12 * l.value) / max)} d={`M440 ${a}C640 ${a} 672 ${b} 872 ${b}`}><title>{`${l.from} to ${l.to}: ${fmt(l.value)} ${unit}`}</title></path>;
         })}
         {L.map((n) => <text key={n} x={428} y={y(L, n) + 5} className="k-tw k-end"><title>{n}</title>{short(n)}</text>)}
         {R.map((n) => <text key={n} x={884} y={y(R, n) + 5} className="k-tw"><title>{n}</title>{short(n)}</text>)}
