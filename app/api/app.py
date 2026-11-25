@@ -547,6 +547,7 @@ def get_meta() -> dict:
         "edition": (direct or {}).get("edition"),
         "brand": settings["brand"],
         "brand_look": app_config.brand_look(),
+        "snowsight_url": (settings["snowsight_url"] or "https://app.snowflake.com").rstrip("/"),
         "privacy": {"mask_user_identities": bool(settings["privacy"]["mask_user_identities"])},
         # The canonical tag-attribute keys at least one account actually carries: the filter bar
         # renders one picker per entry, never one for a key with zero real data.

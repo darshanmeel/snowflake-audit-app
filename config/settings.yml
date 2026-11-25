@@ -54,6 +54,10 @@ privacy:
 # The QUERY_TAG on every query this app runs; the self-cost checks find this app's own queries by
 # it. Letters, digits, _ or -. Next export.
 query_source: crosshire-audit
+# Where a query id opens Snowsight. With PrivateLink: https://app.<region>.privatelink.snowflakecomputing.com
+# The organization and account are added; an address with a path (as Snowsight shows it, up to the #)
+# is used as it is. Page refresh.
+snowsight_url: https://app.snowflake.com
 # Word lists that classify an account name into an environment (whole words; first match wins in
 # the order prod, uat, dev). Next load.
 env_patterns:

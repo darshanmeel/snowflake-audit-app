@@ -125,6 +125,7 @@ SETTINGS_KEYS = {
     "privacy",
     "cost_center_tag_keys",  # which raw tag key(s) mean "cost center"
     "query_source",  # the QUERY_TAG on this app's queries
+    "snowsight_url",  # where the links to a query open
     "export_tag_keys",  # tag names the export keeps per object; None = all
     "include_today",  # export today's partial day too
     "include_snowflake_tasks",  # task health checks keep the SNOWFLAKE database's own tasks
@@ -164,6 +165,7 @@ DEFAULT_SETTINGS: dict = {
     "privacy": {"mask_user_identities": False, "mask_fields": []},
     "cost_center_tag_keys": ["cost_center"],
     "query_source": "crosshire-audit",
+    "snowsight_url": "https://app.snowflake.com",
     "export_tag_keys": None,  # None = every tag
     "include_today": True,
     "include_snowflake_tasks": False,
@@ -247,6 +249,10 @@ def _validate_settings(settings: dict) -> dict:
         not isinstance(out["query_source"], str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", out["query_source"])
     ):
         raise SettingsError("query_source must be 1-40 letters, digits, _ or -", key="query_source")
+    if out["snowsight_url"] is not None and (
+        not isinstance(out["snowsight_url"], str) or not re.fullmatch(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9._/-]*)?", out["snowsight_url"])
+    ):
+        raise SettingsError("snowsight_url must be an https:// address", key="snowsight_url")
     keys = out["export_tag_keys"]
     if keys is not None and (
         not isinstance(keys, list) or not keys

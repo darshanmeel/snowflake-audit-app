@@ -22,7 +22,7 @@ import { HashState } from "./hash_state";
 export const Names = (function () {
   let dims = { tasks: new Map<string, any>(), warehouses: new Map<string, any>() };
   let accounts = new Map<string, any>(); // account id (string) -> full account record
-  let snowsightBase: string | null = null; // https://app.snowflake.com/<org>/<account>, only when both names are known
+  let snowsightBase: string | null = null; // <snowsight_url>/<org>/<account>, only when both names are known
   let ready = false;
   let loadPromise: Promise<void> | null = null;
   const listeners = new Set<() => void>();
@@ -40,8 +40,9 @@ export const Names = (function () {
         const acct = meta && meta.direct_export && meta.direct_export.account;
         const org = acct && (acct.organization_name || acct.org_name);
         const trueName = acct && acct.account_name && String(acct.account_name) !== String(acct.id) ? acct.account_name : null;
-        snowsightBase = org && trueName
-          ? `https://app.snowflake.com/${encodeURIComponent(String(org).toLowerCase())}/${encodeURIComponent(String(trueName).toLowerCase())}` : null;
+        const host = String((meta && meta.snowsight_url) || "https://app.snowflake.com");
+        snowsightBase = /^https:\/\/[^/]+\/./.test(host) ? host : org && trueName
+          ? `${host}/${encodeURIComponent(String(org).toLowerCase())}/${encodeURIComponent(String(trueName).toLowerCase())}` : null;
         const tasks = new Map<string, any>();
         (d.tasks || []).forEach((x: any) => tasks.set(String(x.task_full_name), x));
         const warehouses = new Map<string, any>();
