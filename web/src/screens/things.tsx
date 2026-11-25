@@ -15,6 +15,7 @@ import { num } from "./today_data";
 import { task } from "./thing_task";
 import { role, user } from "./thing_people";
 import { database, object, table } from "./thing_object";
+import { Durations } from "./query_dur";
 import type { Thing, ThingCtx } from "./thing_page";
 import type { Row } from "../types";
 
@@ -79,7 +80,9 @@ const warehouse: Thing = {
       { id: "sf_query_remote_spill", noun: ["pattern", "patterns"], sort: "remote_spill_gb", cols: [Q, { k: "remote_spill_gb", label: "To slow disk" }, { k: "spilling_runs", label: "Runs" }, { k: "exec_hours", label: "Run time" }, { k: "est_usd_list", label: "Spend" }] },
       { id: "sf_query_long_running", noun: ["pattern", "patterns"], sort: "max_hours", cols: [Q, { k: "max_hours", label: "Longest" }, { k: "long_runs", label: "Long runs" }, { k: "failed_runs", label: "Failed" }, { k: "est_usd_list", label: "Spend" }] },
     ] },
-    { key: "users", label: "Users", blocks: [
+    { key: "dur", label: "How long queries ran", top: (c) => <Durations {...c.p} only={c.id} />, blocks: [] },
+    { key: "users", label: "Users & who starts it", blocks: [
+      { id: "sf_wh_started_by", noun: ["pattern", "patterns"], sort: "starts", keyCol: "query_parameterized_hash", cols: [{ k: "user_name", label: "Started by", link: "user" }, { k: "query_parameterized_hash", label: "Query pattern", link: "query", width: "minmax(200px, 2fr)" }, { k: "starts", label: "Starts" }, { k: "start_share_pct", label: "Of its starts" }, { k: "short_runs", label: "Up under a minute" }, { k: "last_start", label: "Last start" }] },
       { id: "query_provenance_by_source", noun: ["source", "sources"], sort: "total_duration_ms_sum", cols: [{ k: "executed_by", label: "Who", link: "user" }, { k: "identity_type", label: "Kind of user" }, { k: "source_kind", label: "From" }, { k: "query_count", label: "Queries" }, { k: "total_duration_ms_sum", label: "Run time" }, { k: "p95_total_duration_ms", label: "Slow runs (p95)" }] },
       { id: "sf_chg_by_warehouse_and_user_daily", noun: ["user and day", "users and days"], sort: "usage_date", cols: [{ k: "usage_date", label: "Day" }, { k: "user_name", label: "Who", link: "user" }, { k: "queries", label: "Queries" }, { k: "est_usd_list", label: "Spend" }] },
     ] },
@@ -87,7 +90,6 @@ const warehouse: Thing = {
       { id: "sf_wh_config_current", cols: [{ k: "warehouse_type", label: "Type" }, { k: "warehouse_generation", label: "Generation" }, { k: "warehouse_size", label: "Size" }, { k: "credits_per_hour", label: "Credits an hour" }, { k: "min_clusters", label: "Clusters, least" }, { k: "max_clusters", label: "Most" }, { k: "auto_stop_minutes", label: "Stops after", kind: "min" }, { k: "tags", label: "Tags" }] },
       { id: "sf_wh_config_posture", cols: [{ k: "created_by", label: "Made by", link: "role" }, { k: "change_time", label: "Changed", kind: "day" }, { k: "reasons", label: "What is wrong" }] },
       { id: "sf_cost_resource_monitor_coverage", cols: [{ k: "monitor_name", label: "Monitor" }, { k: "monitor_level", label: "On" }, { k: "credit_quota", label: "Credits allowed" }, { k: "used_pct", label: "Used" }, { k: "notify_at", label: "Warns at %" }, { k: "suspend_at", label: "Stops at %" }, { k: "est_window_usd_list", label: "Spend" }] },
-      { id: "sf_wh_started_by", noun: ["pattern", "patterns"], sort: "starts", keyCol: "query_parameterized_hash", cols: [{ k: "user_name", label: "Started by", link: "user" }, { k: "query_parameterized_hash", label: "Query pattern", link: "query", width: "minmax(200px, 2fr)" }, { k: "starts", label: "Starts" }, { k: "start_share_pct", label: "Of its starts" }, { k: "short_runs", label: "Up under a minute" }, { k: "last_start", label: "Last start" }] },
       { id: "sf_wh_starts_resumes", cols: [{ k: "resumes", label: "Starts" }, { k: "resumes_per_day", label: "A day" }, { k: "auto_resumes", label: "By a query" }, { k: "manual_resumes", label: "By hand" }, { k: "provisioning_wait_s", label: "Queries waited" }, { k: "last_resume_time", label: "Last start" }] },
     ] },
     { key: "failures", label: "Failures", blocks: [
