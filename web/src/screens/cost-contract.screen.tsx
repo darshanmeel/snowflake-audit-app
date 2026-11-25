@@ -153,8 +153,8 @@ function Invoice(p: ScreenProps) {
   const tots = s.rows.filter((r) => r.is_total_row && r.est_metered_usd_list != null && r.invoice_amount != null);
   const tot = tots.length === 1 && String(tots[0].currency || "USD").toUpperCase() === "USD" ? tots[0] : null;
   // The check leaves the last SETTLE days out on both sides: Snowflake finalizes them late.
-  const SETTLE = 3, dates = datesOf(p.meta, p.filters.window), last = dates.dataThrough ? new Date(`${dates.dataThrough}T00:00:00Z`) : null;
-  if (last) last.setUTCDate(last.getUTCDate() - SETTLE);
+  const SETTLE = 3, dates = datesOf(p.meta, p.filters.window), last = dates.asOf ? new Date(`${dates.asOf.slice(0, 10)}T00:00:00Z`) : null;
+  if (last) last.setUTCDate(last.getUTCDate() - SETTLE - 1); // the cut-off day itself is not in
   const period = last && dates.first && dates.days > SETTLE ? `${fmtDayShort(dates.first)} to ${fmtDayShort(last.toISOString().slice(0, 10))}: ${dates.days - SETTLE} of ${dates.days} days, the last ${SETTLE} are not final yet` : null;
   const perLine = rows.some((r) => r.est_metered_usd_list != null), gaps = rows.some((r) => r.credit_gap_pct != null);
   const pc = (v: any) => `${numOrZero(v) >= 0 ? "+" : "−"}${Math.abs(numOrZero(v)).toFixed(1)}%`;

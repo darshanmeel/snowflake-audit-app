@@ -407,7 +407,7 @@ export interface Block {
 export function blockTitle(b: Block, s: Src): string {
   const name = getCheckLabel(b.id).title;
   if (s.loading) return "…";
-  if (!s.rows) return `${name}: not shown`;
+  if (!s.rows) return name === b.id ? "A newer check, not in this export" : `${name}: not shown`;
   const rows = b.keep ? s.rows.filter(b.keep) : s.rows;
   const own = b.title && rows.length ? b.title(rows, s) : null;
   if (own) return own;
