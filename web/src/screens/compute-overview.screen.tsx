@@ -13,7 +13,7 @@ import { DrawerBus } from "../components/drawer";
 import { shapeNameOf, useShapeNames } from "../components/shapes";
 import { ChecksPart, Fact, money } from "./cost_kit";
 import { waitsBy } from "./compute-waiting.screen";
-import { datesOf, useAgg, useChange, useSrc } from "./totals";
+import { aiChange, datesOf, useAgg, useChange, useSrc } from "./totals";
 import { num } from "./today_data";
 import { missing } from "./headline";
 import { B, MainTab, Section, cash, changeParts, gb, hrs, n1, say, topicChecks, totalOf, usd } from "./topic_kit";
@@ -38,7 +38,7 @@ function Summary({ p, area }: { p: ScreenProps; area: Which }) {
   const wait = useAgg("sf_qry_daily_by_warehouse", f, by, ["warehouse_name"], "blocked_s", ["queued_overload_s", "queued_provisioning_s", "compilation_s"]);
   const spill = useSrc("sf_query_remote_spill", f, by), srv = useSrc("sf_cost_serverless_features", f, by), ai = useSrc("sf_ai_spend_by_feature_reconciled", f, by), box = useSrc("sf_ai_snowpark_container_services", f, by);
   const svc = (k: string) => (change.movers ? change.movers.all.find((x) => x.svc === k) : undefined);
-  const w = svc("WAREHOUSE_METERING"), a = svc("AI_SERVICES") || svc("AI_INFERENCE");
+  const w = svc("WAREHOUSE_METERING"), a = aiChange(change);
   const sNow = totalOf(srv, (r) => usd(r, "est_current_usd_list")), sWas = totalOf(srv, (r) => usd(r, "est_previous_usd_list"));
   const bNow = totalOf(box, (r) => usd(r, "est_current_usd_list")), bWas = totalOf(box, (r) => usd(r, "est_previous_usd_list"));
   const qNow = totalOf(kind, (r) => usd(r, "est_attributed_usd_list")), gbNow = totalOf(spill, (r) => num(r.remote_spill_gb));

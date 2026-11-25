@@ -12,7 +12,7 @@ import { serviceWords } from "../tabs/tab_cost";
 import { Dash, Fact, PicTake } from "./cost_kit";
 import { DUR, durBy, from } from "./query_dur";
 import { ALSO as DUR_ALSO } from "./query_dur";
-import { srcOf, useAgg, useSrc } from "./totals";
+import { aiChange, aiOf, srcOf, useAgg, useSrc } from "./totals";
 import { cash, hrs, n1, pct, shortName, totalOf, usd } from "./topic_kit";
 import type { MixRow } from "../components/storage_mix";
 import type { TodayT } from "./today_hooks";
@@ -142,10 +142,9 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
     return { quiet: !t.people.passwordOnly, value: n1(t.people.passwordOnly, "person", "people"), note: `sign in with only a password; ${fmtInt(t.people.admins)} are admins`, none: "nobody", more: l.length - TOP, items: l.slice(0, TOP).map((r) => ({ key: String(r.user_name), name: <ObjectLink kind="user" id={String(r.user_name)} name={String(r.user_name)} goTo={p.goTo} />, value: 0, text: "" })) };
   };
   const aiSpend = (): Omit<Card, "label" | "go"> => {
-    const svc = t.change.movers ? t.change.movers.all.filter((x) => x.svc === "AI_SERVICES").concat(t.change.movers.all.filter((x) => x.svc === "AI_INFERENCE")).slice(0, 1) : null, more = t.change.movers ? t.change.movers.all.filter((x) => /CORTEX/.test(x.svc) && x.cur > 0) : [];
-    if (!svc) return none(t.change.why);
-    const now = svc.reduce((a, x) => a + x.cur, 0), was = svc.reduce((a, x) => a + x.prev, 0);
-    return { quiet: !big(now) && !big(Math.abs(now - was)), value: cash(now), note: `AI services, ${now >= was ? "+" : "−"}${cash(Math.abs(now - was))} on the period before`, none: "no AI service was billed", items: [...svc, ...more].sort((a, b) => b.cur - a.cur).slice(0, TOP).filter((x) => x.cur > 0).map((x) => ({ key: x.svc, name: serviceWords(x.svc), value: x.cur, text: cash(x.cur) })) };
+    const c = aiChange(t.change), a = aiOf(t.spend), now = a ? a.now : c ? c.cur : null;
+    if (now == null) return none(t.change.why);
+    return { quiet: !big(now) && !(c && big(Math.abs(c.delta))), value: cash(now), note: `AI, all billing lines${c ? `; full days ${c.delta >= 0 ? "+" : "−"}${cash(Math.abs(c.delta))} on the period before` : ""}${a && a.today >= 1 ? `; ${cash(a.today)} of it today` : ""}`, none: "no AI was billed", items: (a ? a.lines : []).slice(0, TOP).map((x) => ({ key: x.k, name: serviceWords(x.k), value: x.v, text: cash(x.v) })) };
   };
   const limits = (): Omit<Card, "label" | "go"> => {
     const ns = t.lim.noStop;

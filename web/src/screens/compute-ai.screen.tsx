@@ -1,15 +1,16 @@
 // web/src/screens/compute-ai.screen.tsx -- Compute > AI: what AI services cost, on which days, for which feature, person and model.
 // The bill and the per-feature meters are two bases: both are named and the part no feature explains is shown.
 import { fmtDayShort, fmtInt } from "../format";
-import { CxBars } from "../components/cx";
+import { CxBars, CxTable } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
 import { ChangeBars } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
-import { datesOf, useChange, useSpend, useSrc } from "./totals";
-import { B, GoPart, MainTab, SubTab, cash, changeParts, checksPart, desc, idsOf, n1, pct, say, sumOf, tab, usd } from "./topic_kit";
+import { aiChange, aiOf, datesOf, useChange, useSpend, useSrc } from "./totals";
+import { B, GoPart, MainTab, Section, SubTab, cash, changeParts, checksPart, desc, idsOf, n1, pct, say, sumOf, tab, usd } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
 import { isOn, num } from "./today_data";
+import { serviceWords } from "../tabs/tab_cost";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -26,6 +27,21 @@ const FEATURE: Block[] = [
     pic: (rows) => <CxBars ariaLabel="Spend by AI feature" layout="grid" items={rows.filter((r) => !isOn(r.is_total_row) && (usd(r, "est_current_usd_list") ?? 0) > 0).sort(desc("est_current_usd_list")).map((r) => ({ key: String(r.feature), label: String(r.feature), value: usd(r, "est_current_usd_list")!, valueText: cash(usd(r, "est_current_usd_list")!) }))} /> },
   { id: "sf_ai_services_spend_trend", noun: ["service", "services"], sort: "est_current_usd_list", cols: [{ k: "service_type", label: "Service" }, NOW, WAS, { k: "change_pct", label: "Change" }, { k: "share_of_bill_pct", label: "Of the whole bill" }] },
 ];
+/** Every AI billing line, today in it: what the checks below, which leave out the last days, cannot show yet. */
+const featureTab = tab("feature", "By feature", FEATURE);
+function Feature(p: ScreenProps) {
+  const sp = useSpend(p.filters, p.meta, p.findingsById), change = useChange(p.filters, p.findingsById, p.meta), ai = aiOf(sp), d = datesOf(p.meta, p.filters.window);
+  return (
+    <>
+      {ai && ai.lines.length > 0 && <Section title={`AI is billed on ${n1(ai.lines.length, "line")}: ${cash(ai.now)}, ${cash(ai.lines[0].v)} of it ${serviceWords(ai.lines[0].k)}`}>
+        <CxTable ariaLabel="AI spend by billing line" noun="lines" cols={[{ label: "Billing line" }, { label: "Spend", num: true }, { label: d.partialDay ? "Of it today" : "Last day", num: true }, { label: "Full days", num: true }, { label: "Full days before", num: true }]}
+          rows={ai.lines.map((x) => { const m = change.movers && change.movers.all.find((y) => y.svc === x.k), t = x.days.get(d.partialDay || d.dataThrough || "") || 0; return { key: x.k, cells: [serviceWords(x.k), cash(x.v), cash(t), m ? cash(m.cur) : "–", m ? cash(m.prev) : "–"] }; })} />
+        <p className="k-xs k-mut">The two lists below leave out the last 2 days, which are still filling in, so they can read lower.</p>
+      </Section>}
+      <featureTab.View {...p} />
+    </>
+  );
+}
 const ANALYST: Block[] = [
   { id: "sf_ai_cortex_analyst_spend", noun: ["user", "users"], sort: "est_current_usd_list", cols: [U, { k: "current_requests", label: "Questions" }, NOW, WAS, { k: "share_of_analyst_pct", label: "Share" }, { k: "credits_per_request", label: "Credits each" }],
     title: (rows) => { const w = top(rows), s = num(w.share_of_analyst_pct); return s != null ? `${w.user_name} asks ${pct(s)} of what Cortex Analyst costs` : null; } },
@@ -75,23 +91,21 @@ const byUser = (rows: Row[] | null) => {
 
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById, change = useChange(f, by, p.meta), sp = useSpend(f, p.meta, by), fn = useSrc(FN, f, by), feat = useSrc(FEAT, f, by);
-  const svc = change.movers ? change.movers.all.find((x) => x.svc === "AI_SERVICES") : null;
-  // The bill names one service twice on some accounts (AI_SERVICES and AI_INFERENCE): the first that has days is read, never both.
-  const key = sp.service ? ["AI_SERVICES", "AI_INFERENCE"].find((k) => sp.service!.has(k)) : undefined, m = key ? sp.service!.get(key)! : null;
-  const days = m && sp.days ? sp.days.map((d) => ({ day: d.day, value: m.get(d.day) || 0 })) : [];
-  const s = spikes(days, sp.partialDay), hotUsd = s.list.reduce((a, d) => a + d.value, 0), now = svc ? svc.cur : m ? [...m.values()].reduce((a, v) => a + v, 0) : null;
+  const svc = aiChange(change), ai = aiOf(sp), lead = ai && ai.lines.length > 1 ? ai.lines[0] : null;
+  const days = ai && ai.lines.length && sp.days ? sp.days.map((d) => ({ day: d.day, value: ai.on(d.day) })) : [];
+  const s = spikes(days, sp.partialDay), hotUsd = s.list.reduce((a, d) => a + d.value, 0), now = ai ? ai.now : svc ? svc.cur : null;
   const riser = byUser(fn.cut ? null : fn.rows).sort((a, b) => b.now - b.was - a.now + a.was)[0], tot = (feat.rows || []).find((r) => isOn(r.is_total_row)), un = tot ? num(tot.unexplained_pct) : null;
   const few = s.list.slice(0, 2), fewUsd = few.reduce((a, d) => a + d.value, 0);
-  const h = now == null ? missing("The cost of AI", change.why || sp.total.why) : now === 0 ? say("No AI spend in this period.") : say("AI costs ", B(cash(now)), svc ? changeParts(svc.cur, svc.prev) : [], ...(few.length ? ["; ", ...few.sort((a, b) => a.day.localeCompare(b.day)).flatMap((d, i) => [...(i ? [" and "] : []), B(fmtDayShort(d.day))]), " took ", B(cash(fewUsd))] : []), ".");
+  const h = now == null ? missing("The cost of AI", change.why || sp.total.why) : now === 0 ? say("No AI spend in this period.") : say("AI costs ", B(cash(now)), ...(lead ? [", ", B(cash(lead.v)), ` of it ${serviceWords(lead.k)}`] : []), svc && !(ai && ai.today >= 1) ? changeParts(svc.cur, svc.prev) : [], ...(ai && ai.today >= 100 && ai.today >= ai.now / 4 ? ["; ", B(cash(ai.today)), " of it today"] : []), ...(few.length ? ["; ", ...few.sort((a, b) => a.day.localeCompare(b.day)).flatMap((d, i) => [...(i ? [" and "] : []), B(fmtDayShort(d.day))]), " took ", B(cash(fewUsd))] : []), ".");
   const total = days.reduce((a, d) => a + d.value, 0);
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={change.loading || sp.loading || fn.loading || feat.loading} h={h}
       facts={<>
-        <Fact k={`Change on the ${datesOf(p.meta, f.window).days} days before`} v={svc ? `${svc.delta >= 0 ? "+" : "−"}${cash(Math.abs(svc.delta))}` : money(null, change.why)} n={svc ? `from ${cash(svc.prev)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "feature" })} />
+        <Fact k={`Change on the ${datesOf(p.meta, f.window).days} days before`} v={svc ? `${svc.delta >= 0 ? "+" : "−"}${cash(Math.abs(svc.delta))}` : money(null, change.why)} n={svc ? `from ${cash(svc.prev)}, full days only${ai && ai.today >= 1 ? `; today so far, ${cash(ai.today)}, is left out` : ""}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "feature" })} />
         <Fact k="Largest rise of one user, AI functions" v={riser && riser.now > riser.was ? `+${cash(riser.now - riser.was)}` : fn.rows ? "none" : money(null, fn.why)} n={riser && riser.now > riser.was ? `${riser.name}, from ${cash(riser.was)} to ${cash(riser.now)}; one query ${cash(riser.max)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "who" })} />
         <Fact k="Not known what for" v={un != null ? pct(un) : money(null, feat.why || "not recorded")} n="of the billed AI credits has no feature" onClick={() => p.goTo({ tab: TOPIC, subtab: "feature" })} />
       </>}
-      title={s.list.length ? `${n1(s.list.length, "day")} took ${pct((100 * hotUsd) / (total || 1))} of the period; who ran them is not recorded by day` : days.length ? "No day stands out" : "AI spend by day"} of="A day stands out at twice the typical (median) day and $100 above it; billed, all AI services"
+      title={s.list.length ? `${n1(s.list.length, "day")} took ${pct((100 * hotUsd) / (total || 1))} of the period; who ran them is not recorded by day` : ai && ai.today >= 100 && ai.today >= 2 * s.typical ? `Today so far took ${cash(ai.today)}, against ${cash(s.typical)} on a typical day` : days.length ? "No full day stands out" : "AI spend by day"} of="A day stands out at twice the typical (median) day and $100 above it; billed, all AI services"
       go={<GoPart p={p} topic={TOPIC} part="feature">By feature</GoPart>}
       picture={days.length ? <Days days={days} hot={new Set(s.list.map((d) => d.day))} typical={s.typical} partial={sp.partialDay} /> : <Gone title="AI spend by day is not shown" why={sp.total.why || "the bill has no AI service in this period"} />} />
   );
@@ -117,6 +131,6 @@ function Model(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, tab("feature", "By feature", FEATURE), { key: "who", label: "Who", View: Who }, { key: "model", label: "Which model", View: Model }, tab("rows", "All rows", ROWS), tab("analyst", "Analyst & agents", ANALYST), tab("search", "Search & reserved", SEARCH), tab("code", "Code & CoWork", CODE), tab("gaps", "Failed & gaps", GAPS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { ...featureTab, View: Feature }, { key: "who", label: "Who", View: Who }, { key: "model", label: "Which model", View: Model }, tab("rows", "All rows", ROWS), tab("analyst", "Analyst & agents", ANALYST), tab("search", "Search & reserved", SEARCH), tab("code", "Code & CoWork", CODE), tab("gaps", "Failed & gaps", GAPS), checksPart(TOPIC, IDS)],
   replaces: { "ai.summary": "main", "ai.cortex": "feature" },
 };

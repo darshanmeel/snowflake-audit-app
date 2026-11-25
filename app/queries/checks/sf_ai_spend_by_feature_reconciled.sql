@@ -86,10 +86,12 @@ feat AS (
 ),
 -- live accounts bill AI as AI_INFERENCE, the docs say AI_SERVICES: take the larger per day so a day under both is not counted twice
 ai_day AS (
-  SELECT usage_date, MAX(credits_billed) AS credits_billed
+  -- AI functions moved to a billing line of their own: added, as their feature is below
+  SELECT usage_date, COALESCE(MAX(IFF(service_type <> 'AI_FUNCTIONS', credits_billed, NULL)), 0)
+                     + COALESCE(SUM(IFF(service_type = 'AI_FUNCTIONS', credits_billed, NULL)), 0) AS credits_billed
   FROM (SELECT usage_date, service_type, SUM(credits_billed) AS credits_billed
         FROM SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY
-        WHERE service_type IN ('AI_SERVICES', 'AI_INFERENCE')
+        WHERE service_type IN ('AI_SERVICES', 'AI_INFERENCE', 'AI_FUNCTIONS')
           AND usage_date >= DATEADD(day, -(2 * :period_days + :settle_days), __AS_OF_DATE__)
           AND usage_date < DATEADD(day, -:settle_days, __AS_OF_DATE__)
         GROUP BY usage_date, service_type)

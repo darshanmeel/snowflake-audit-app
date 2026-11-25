@@ -138,6 +138,22 @@ export function useSpend(filters: Filters, meta: Meta | null | undefined, byId: 
   return spendOf(a, dayList, dates.partialDay, dates.days);
 }
 
+// ─────────── AI, on every billing line it has
+/** The AI billing lines. Some accounts bill functions, agents and the coding assistants apart from AI services; AI_INFERENCE repeats AI_SERVICES. */
+export const aiLines = (names: string[]): string[] => names.filter((k) => /^(AI_|CORTEX|COWORK|COPILOT)|COCO|_COWORK|INTELLIGENCE/i.test(k) && !(k === "AI_INFERENCE" && names.includes("AI_SERVICES")));
+/** AI spend of the period, today's part day in it, with each line and what today holds. */
+export function aiOf(sp: SpendT) {
+  if (!sp.service) return null;
+  const lines = aiLines([...sp.service.keys()]).map((k) => ({ k, days: sp.service!.get(k)!, v: [...sp.service!.get(k)!.values()].reduce((a, x) => a + x, 0) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+  return { lines, now: lines.reduce((a, x) => a + x.v, 0), today: sp.partialDay ? lines.reduce((a, x) => a + (x.days.get(sp.partialDay!) || 0), 0) : 0, on: (d: string) => lines.reduce((a, x) => a + (x.days.get(d) || 0), 0) };
+}
+/** Its change on the period before, full days on both sides. */
+export function aiChange(c: ChangeT) {
+  if (!c.movers) return null;
+  const on = new Set(aiLines(c.movers.all.map((x) => x.svc))), l = c.movers.all.filter((x) => on.has(x.svc)), cur = l.reduce((a, x) => a + x.cur, 0), prev = l.reduce((a, x) => a + x.prev, 0);
+  return { cur, prev, delta: cur - prev };
+}
+
 // ─────────── Change against the 30 days before
 export type Movers = NonNullable<ReturnType<typeof costMovers>>;
 export interface ChangeT { delta: Figure; pct: number | null; prev: number | null; cur: number | null; movers: Movers | null; risers: Movers["all"]; rise: number;

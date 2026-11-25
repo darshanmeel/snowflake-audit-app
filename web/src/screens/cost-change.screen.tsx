@@ -18,7 +18,7 @@ import { DayMarks, insideOf, marksOf } from "./cost_days";
 import type { Mark } from "./cost_days";
 import { changeHeadline } from "./headline";
 import { useAgg, useChange, useContract, useForecast, useLimits, useSpend, useSrc, datesOf } from "./totals";
-import type { ChangeT } from "./totals";
+import type { SpendT, ChangeT } from "./totals";
 import { Rows, Section } from "./topic_kit";
 import { SubSummary } from "./sub_summary";
 import type { Screen, ScreenProps } from "./registry";
@@ -63,19 +63,21 @@ function useActions(p: ScreenProps, change: ChangeT, spikes: ReturnType<typeof u
   return out;
 }
 
-function RisePicture({ change, goTo }: { change: ChangeT; goTo: ScreenProps["goTo"] }) {
+function RisePicture({ change, spend, goTo }: { change: ChangeT; spend: SpendT; goTo: ScreenProps["goTo"] }) {
   const mv = change.movers;
   if (!mv) return null;
   const sorted = [...mv.all].filter((g) => Math.max(g.cur, g.prev) >= 0.5).sort((a, b) => Math.max(b.cur, b.prev) - Math.max(a.cur, a.prev) || a.svc.localeCompare(b.svc));
   const n = sorted.length <= 10 ? 10 : 9, shown = sorted.slice(0, n), rest = sorted.slice(n), most = [...sorted].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0], riser = [...sorted].sort((a, b) => b.delta - a.delta)[0];
   const rows = shown.map((g) => ({ key: g.svc, name: <CheckLink id="cost_period_over_period" col="billing_origin_product" val={g.svc}>{serviceWords(g.svc)}</CheckLink>, before: g.prev, now: g.cur, hot: g === most }));
   if (rest.length) rows.push({ key: "rest", name: <span>{`${fmtInt(rest.length)} smaller ${rest.length === 1 ? "service" : "services"}`}</span>, before: rest.reduce((a, g) => a + g.prev, 0), now: rest.reduce((a, g) => a + g.cur, 0), hot: false });
+  const today = spend.partialDay && spend.service ? [...spend.service].map(([k, d]) => ({ k, v: d.get(spend.partialDay!) || 0 })).filter((x) => x.v >= 0.5).sort((a, b) => b.v - a.v) : [];
   const top = shown[0];
   const title = top ? `${serviceWords(top.svc)} is ${mv.cur > 0 ? Math.round(100 * top.cur / mv.cur) : 0}% of the spend: ${fmtMoney(top.cur, 0)}, ${signed(top.delta)}${riser && riser !== top && riser.delta >= 0.5 ? `; the largest rise is ${serviceWords(riser.svc)}, ${signed(riser.delta)}` : ""}` : `Spend ${mv.delta >= 0 ? "rose" : "fell"} by ${fmtMoney(Math.abs(mv.delta), 0)}`;
   return (
     <section className="k-sec">
       <PicTake title={title} of={`${fmtMoney(mv.prev, 0)} to ${fmtMoney(mv.cur, 0)}, metered at your effective rate`} go={<button type="button" className="k-textlink" onClick={() => goTo({ tab: "cost-change", subtab: "why" })}>All services</button>} />
       <ChangeBars rows={rows} fmt={(v) => fmtMoney(v, 0)} words={["before", "now"]} label="Spend per service, before and now" />
+      {today.length > 0 && <p className="k-sm k-mut">{`Full days only. Today so far (${fmtDayShort(spend.partialDay!)}), left out on both sides: ${fmtMoney(today.reduce((a, x) => a + x.v, 0), 0)}, most of it ${today.slice(0, 2).map((x) => `${serviceWords(x.k)} ${fmtMoney(x.v, 0)}`).join(" and ")}.`}</p>}
     </section>
   );
 }
@@ -104,7 +106,7 @@ function Main(p: ScreenProps) {
   return (
     <div className="k-mainp">
       <Band h={h} text={loading ? "…" : undefined} facts={facts} sub={`${dates.first ? `${fmtDayShort(dates.first)} to ${fmtDayShort(dates.dataThrough)}` : "The window"}${dates.partialDay ? `, and today (${fmtDayShort(dates.partialDay)}), partial` : ""}`} />
-      {loading ? <LoadingBars /> : change.movers ? <RisePicture change={change} goTo={p.goTo} /> : <Gone title="What raised spend is not shown" why={change.delta.why} />}
+      {loading ? <LoadingBars /> : change.movers ? <RisePicture change={change} spend={spend} goTo={p.goTo} /> : <Gone title="What raised spend is not shown" why={change.delta.why} />}
       <SubSummary p={p} topic="cost-change" />
       <section className="k-sec">
         <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Dates: "days left, counted from the data cut-off", Money: `dollars, ${dates.days} days, this account` }}

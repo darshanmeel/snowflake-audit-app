@@ -82,6 +82,6 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, service_type,
          ELSE 'OK'
        END AS status
 FROM s
--- explicit list: a name match on AI would also pick up Fail-safe recovery and others
-WHERE service_type = 'AI_SERVICES'
+-- whole words only: a plain match on AI would also pick up Fail-safe recovery and others
+WHERE REGEXP_LIKE(service_type, '(^|.*_)(AI|CORTEX|COCO|COWORK)(_.*|$)')
 ORDER BY est_current_usd_list DESC NULLS LAST, current_credits DESC

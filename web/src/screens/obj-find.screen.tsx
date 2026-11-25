@@ -1,5 +1,6 @@
 // web/src/screens/obj-find.screen.tsx -- Objects > Find: every kind of object the account has, how many are used, and the search of any name.
 // "Look one up" stays the profile page: every saved profile link opens there.
+import React from "react";
 import { fmtInt } from "../format";
 import { CxTable } from "../components/cx";
 import { LoadingRows } from "../components/kit";
@@ -72,12 +73,12 @@ function useKinds(p: ScreenProps) {
   const notebooks = (a.rows || []).filter((r) => /NOTEBOOK/i.test(String(r.app_type))).map(() => ({ object_type: "NOTEBOOK", object_count: 1 }));
   return { loading: c.loading || z.loading, ok: !!c.groups, why: c.why, list, all: withOthers(list, [...(o.rows || []), ...notebooks]) };
 }
-function Kinds({ list, n }: { list: Kind[]; n: number }) {
+function Kinds({ list, n, word = "kind", open }: { list: Kind[]; n: number; word?: string; open?: (k: string) => void }) {
   const max = Math.max(1, ...list.map((k) => k.n));
   return (
     <><div className="k-key k-mb"><span><i style={{ background: "var(--d1)" }} />used in the last 30 days</span><span><i style={{ background: "var(--d2)" }} />used earlier</span><span><i style={{ background: "var(--d3)" }} />no use recorded</span>{list.some((k) => k.noUse) && <span><i style={{ background: "var(--line-2)" }} />no use in this check</span>}</div>
-      <CxTable ariaLabel="Objects by kind" noun="kinds" n={n} cols={[{ label: "Kind" }, { label: "Objects", width: "minmax(320px, 3fr)" }, { label: "Used, 30 days", num: true }, { label: "Not for 180 days", num: true }, { label: "Size", num: true }]}
-        rows={list.map((k) => ({ key: k.kind, cells: [<b key="k" title={k.of}>{k.kind}</b>, k.noUse ? <span key="b" className="k-tk-segbar" title="This check does not follow the use of this kind"><i style={{ width: `${(78 * k.n) / max}%`, background: "var(--line-2)" }} /><b className="k-num">{fmtInt(k.n)}</b></span> : <span key="b" className="k-tk-segbar" title={`${fmtInt(k.n)} ${k.kind}`}><i style={{ width: `${(78 * k.used) / max}%`, minWidth: 0 }} /><i style={{ width: `${(78 * Math.max(0, k.n - k.used - k.none)) / max}%`, minWidth: 0, background: "var(--d2)" }} /><i style={{ width: `${(78 * k.none) / max}%`, minWidth: 0, background: "var(--d3)" }} /><b className="k-num">{fmtInt(k.n)}</b></span>, k.noUse ? "–" : `${fmtInt(k.used)} of ${fmtInt(k.n)}`, k.noUse || k.noQuiet ? "–" : fmtInt(k.quiet), k.gb ? gb(k.gb) : "–"] }))} /></>
+      <CxTable ariaLabel={`Objects by ${word}`} noun={`${word}s`} n={n} cols={[{ label: word === "kind" ? "Kind" : "Database" }, { label: "Objects", width: "minmax(320px, 3fr)" }, { label: "Used, 30 days", num: true }, { label: "Not for 180 days", num: true }, { label: "Size", num: true }]}
+        rows={list.map((k) => ({ key: k.kind, cells: [open ? <button key="k" type="button" className="k-textlink" onClick={() => open(k.kind)}>{k.kind}</button> : <b key="k" title={k.of}>{k.kind}</b>, k.noUse ? <span key="b" className="k-tk-segbar" title="This check does not follow the use of this kind"><i style={{ width: `${(78 * k.n) / max}%`, background: "var(--line-2)" }} /><b className="k-num">{fmtInt(k.n)}</b></span> : <span key="b" className="k-tk-segbar" title={`${fmtInt(k.n)} ${k.kind}`}><i style={{ width: `${(78 * k.used) / max}%`, minWidth: 0 }} /><i style={{ width: `${(78 * Math.max(0, k.n - k.used - k.none)) / max}%`, minWidth: 0, background: "var(--d2)" }} /><i style={{ width: `${(78 * k.none) / max}%`, minWidth: 0, background: "var(--d3)" }} /><b className="k-num">{fmtInt(k.n)}</b></span>, k.noUse ? "–" : `${fmtInt(k.used)} of ${fmtInt(k.n)}`, k.noUse || k.noQuiet ? "–" : fmtInt(k.quiet), k.gb ? gb(k.gb) : "–"] }))} /></>
   );
 }
 function Main(p: ScreenProps) {
@@ -102,6 +103,24 @@ function All(p: ScreenProps) {
   const k = useKinds(p);
   return <SubTab p={p} title={k.loading ? "…" : k.ok ? `${n1(k.all.length, "kind of object", "kinds of object")}, the most first` : "Kinds are not shown"}><section className="k-sec">{k.loading ? <LoadingRows rows={6} /> : k.ok ? <Kinds list={k.all} n={60} /> : <Gone title="Not shown" why={k.why} />}</section></SubTab>;
 }
+/** The same per database; a database opens its kinds. The names come from the rows, so objects above a database are not in it. */
+function ByDb(p: ScreenProps) {
+  const c = useAgg(LAST, p.filters, p.findingsById, ["database_name", "object_kind", "active_band"], "object_kind", undefined, "count"), z = useAgg(LAST, p.filters, p.findingsById, ["database_name", "object_kind"], "storage_gb");
+  const [db, setDb] = React.useState("");
+  if (c.loading || z.loading) return <SubTab p={p} title="…"><LoadingRows rows={6} /></SubTab>;
+  if (!c.groups) return <SubTab p={p} title="Objects by database are not shown"><Gone title="Not shown" why={c.why} /></SubTab>;
+  const of = (d: string) => kindsOf(c.groups!.filter((g) => String(g.key[0]) === d).map((g) => ({ ...g, key: g.key.slice(1) })), (z.groups || []).filter((g) => String(g.key[0]) === d).map((g) => ({ ...g, key: g.key.slice(1) })));
+  const dbs = [...new Set(c.groups.filter((g) => g.key[0] != null && g.key[1] != null).map((g) => String(g.key[0])))];
+  // One line per database: its kinds added up.
+  const all = dbs.map((d) => of(d).reduce((a, k) => ({ ...a, n: a.n + k.n, used: a.used + k.used, quiet: a.quiet + k.quiet, none: a.none + k.none, gb: a.gb + k.gb }), { kind: d, n: 0, used: 0, quiet: 0, none: 0, gb: 0 } as Kind)).sort((a, b) => b.n - a.n || a.kind.localeCompare(b.kind));
+  const top = all[0];
+  return (
+    <SubTab p={p} title={top ? `${top.kind} has ${fmtInt(top.n)} of the ${fmtInt(all.reduce((a, k) => a + k.n, 0))} objects in ${n1(all.length, "database")}; ${fmtInt(top.quiet)} not used for 180 days` : "No object in a database"}>
+      <section className="k-sec"><Kinds list={all} n={25} word="database" open={setDb} /></section>
+      <Section title={db ? `${db}: ${fmtInt(of(db).reduce((a, k) => a + k.n, 0))} objects by kind` : "Pick a database to see its kinds"}>{db && <Kinds list={of(db)} n={30} />}</Section>
+    </SubTab>
+  );
+}
 function Owner(p: ScreenProps) {
   const c = useAgg(LAST, p.filters, p.findingsById, ["object_owner", "active_band"], "object_owner", undefined, "count"), m = new Map<string, { n: number; quiet: number }>();
   // Rows without an owner are the levels above the objects as well as objects nobody owns, so they are not counted here.
@@ -116,7 +135,7 @@ function Owner(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "Use by kind", HOW), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "db", label: "By database", View: ByDb, ids: [LAST] }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "Use by kind", HOW), checksPart(TOPIC, IDS)],
   replaces: { "activity.lastactive": "quiet", "activity.objects": "kinds" },
   keeps: ["profile"],
 };
