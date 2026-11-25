@@ -94,7 +94,7 @@ export function Durations({ only, ...p }: ScreenProps & { only?: string }) {
   const word = MINS.find(([k]) => k === min)![1].replace(" and more", ""), label = BYS.find(([k]) => k === by)!, first = top[0];
   const scope = [wh && !only && `on ${wh}`, kind && plainText(kind)].filter(Boolean).join(", ");
   return (
-    <Shell p={p} title={`${fmtInt(from(all, "60"))} of ${n1(all.queries, "query", "queries")} ran an hour or more, ${fmtInt(from(all, "30"))} 30 minutes or more, ${fmtInt(from(all, "5"))} 5 minutes or more${scope ? ` (${scope})` : ""}`}>
+    <Shell p={p} title={`${fmtInt(from(all, "60"))} of ${n1(all.queries, "query", "queries")} ran an hour or more; ${fmtInt(from(all, "30"))} ran 30 minutes or more and ${fmtInt(from(all, "5"))} ran 5 minutes or more${scope ? ` (${scope})` : ""}`}>
       <div className="k-mb" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
         {!only && <select className="ax-input" aria-label="Warehouse" value={wh} onChange={(e) => setWh(e.target.value)}><option value="">All warehouses</option>{whs.map((x) => <option key={x}>{x}</option>)}</select>}
         <select className="ax-input" aria-label="Kind of work" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All kinds of work</option>{kinds.map((x) => <option key={x}>{x}</option>)}</select>
