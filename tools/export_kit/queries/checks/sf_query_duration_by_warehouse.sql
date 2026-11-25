@@ -10,7 +10,7 @@
 -- empty_if: role_cannot_see, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one UTC day, warehouse and kind of work, added up in Snowflake, so
+-- read_this: one row = one UTC day, warehouse and kind of work. Added up in Snowflake, so
 --   the totals and charts are whole whatever the detail check keeps (sf_query_duration_daily has users and roles). The counts split the queries by
 --   how long they took from submit to end (TOTAL_ELAPSED_TIME, waiting included), each query in one band:
 --   under_1m, m1_to_5, m5_to_15, m15_to_30, m30_to_60 and over_60m. queries is their sum. mostly_waited
