@@ -6035,9 +6035,36 @@
     "min_gaps": 20,
     "warm_cache_pct": 50,
     "warm_repeat_pct": 50,
-    "warm_gap_s": 300
+    "warm_gap_s": 300,
+    "min_pause_s": 10,
+    "first_n": 3,
+    "min_side": 5,
+    "min_runs": 20,
+    "low_cache_pct": 10
    },
    "needs_enterprise": false
+  },
+  "sf_wh_cache_tables": {
+   "domain": "compute",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
+    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {
+    "min_reads": 20,
+    "top_tables": 50,
+    "near_min": 10,
+    "reread_min": 30,
+    "min_rereads": 10,
+    "used_pct": 50
+   },
+   "needs_enterprise": true
   },
   "sf_wh_config_current": {
    "domain": "compute",
@@ -6603,5 +6630,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "0a6d3c4b3d10e6583b52e7a67451c661b801b0cf4a133638c3df4b8ec5f342bd"
+ "queries_sha256": "ec81ac55c92cfcceaa466edd7693cd40d833235a493e57db76faf34af88e7fb3"
 }

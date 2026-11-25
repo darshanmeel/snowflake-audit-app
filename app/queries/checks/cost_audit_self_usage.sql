@@ -53,7 +53,7 @@ attr AS (
     AND a.query_tag = __QUERY_SOURCE__
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, m.warehouse_id,
-       MAX(m.warehouse_name) AS warehouse_name, 'crosshire-audit' AS matched_client_application,
+       MAX(m.warehouse_name) AS warehouse_name, __QUERY_SOURCE__ AS matched_client_application,
        COUNT(*) AS matched_statement_count, SUM(m.secs) AS matched_duration_secs,
        MAX(w.secs) AS warehouse_all_duration_secs,
        100 * SUM(m.secs) / NULLIF(MAX(w.secs), 0) AS matched_share_pct,

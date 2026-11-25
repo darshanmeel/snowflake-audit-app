@@ -297,11 +297,36 @@
           "name": "warm_gap_s",
           "default": 300,
           "meaning": "seconds: median gap at or below which the cache is worth keeping"
+        },
+        {
+          "name": "min_pause_s",
+          "default": 10,
+          "meaning": "seconds without a query that count as a pause"
+        },
+        {
+          "name": "first_n",
+          "default": 3,
+          "meaning": "first queries after a pause that are looked at"
+        },
+        {
+          "name": "min_side",
+          "default": 5,
+          "meaning": "runs a query pattern needs on the cold and on the warm side to be compared"
+        },
+        {
+          "name": "min_runs",
+          "default": 20,
+          "meaning": "runs a warehouse needs for a cache verdict"
+        },
+        {
+          "name": "low_cache_pct",
+          "default": 10,
+          "meaning": "percent read from cache after a pause under which the cache is not used"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse. Gaps between its queries are replayed against the current auto_suspend and against 60 s, 2, 5 and 10 min. idle_min_* = billed idle minutes (a gap is billed up to the suspend time), suspends_* = resumes that setting would cause. est_saving_* = possible saving versus now (an estimate capped at the metered idle credits, part of the idle waste, never added to it). gaps, median_gap_s and longest_gap_min describe the gaps between queries. resume_p50_s / p95_s = how long a resume took, from its STARTED event to the COMPLETED or WAREHOUSE_CONSISTENT event (WAREHOUSE_EVENTS_HISTORY); resume_wait_p50_s / p95_s = time queries waited for the warehouse to resume or provision (queued_provisioning_time). manual_resizes = RESIZE_WAREHOUSE events; dml_exec_pct = share of execution time in DELETE, UPDATE and MERGE. cache_pct_weighted = share of scanned bytes read from the warehouse cache, which a suspend empties; repeat_share_pct = queries that repeat an earlier statement shape; result_cache_pct = queries answered with no scan (result cache, kept through a suspend). keep_warm = keep_warm when the cache is worth a longer setting, else suspend_sooner. recommended_auto_suspend_s is 300 for keep_warm, 60 otherwise, and is empty when the current setting is already that short or the row is NOT_ASSESSED. est_saving_usd_list is the saving at that setting.",
+      "read_this": "one row = one warehouse. Gaps between its queries are replayed against the current auto_suspend and against 60 s, 2, 5 and 10 min. idle_min_* = billed idle minutes (a gap is billed up to the suspend time), suspends_* = resumes that setting would cause. est_saving_* = possible saving versus now (an estimate capped at the metered idle credits, part of the idle waste, never added to it). gaps, median_gap_s and longest_gap_min describe the gaps between queries. resume_p50_s / p95_s = how long a resume took, from its STARTED event to the COMPLETED or WAREHOUSE_CONSISTENT event (WAREHOUSE_EVENTS_HISTORY); resume_wait_p50_s / p95_s = time queries waited for the warehouse to resume or provision (queued_provisioning_time). manual_resizes = RESIZE_WAREHOUSE events; dml_exec_pct = share of execution time in DELETE, UPDATE and MERGE. cache_pct_weighted = share of scanned bytes read from the warehouse cache, which a suspend empties; repeat_share_pct = queries that repeat an earlier statement shape; result_cache_pct = queries answered with no scan (result cache, kept through a suspend). What the cache is worth after a pause: the first first_n scanning queries after each pause, as queries and percent of bytes read from cache, where the warehouse stayed on (on_*, by length of the pause) and where it suspended (off_*). The same query pattern is compared right after a suspend (cold_runs) and otherwise (warm_runs): extra_s_per_cold_run and extra_gb_per_cold_run are what a cold run takes and reads more. reread_credits_* = that extra time at each setting. cache_verdict: not_used (after pauses over a minute little comes from cache), idle_costs_more (keeping it costs more than reading again), worth_keeping, used_cost_unknown (used, but no cold run to compare), or too_little_data, where the older rule on cache_pct_weighted, repeat_share_pct and median_gap_s decides. keep_warm = keep_warm when a longer setting is worth it, else suspend_sooner. target_auto_suspend_s = the setting that costs least; recommended_auto_suspend_s is the same, empty when the current setting is already that short or the row is NOT_ASSESSED. est_saving_usd_list is the saving at that setting, less the extra reading it causes.",
       "healthy": "status = OK when the recommended setting saves under warn_saving_credits",
       "investigate_if": "WARN when the saving at the recommended setting >= warn_saving_credits; CRITICAL when >= crit_saving_credits; auto_suspend 0 or NULL (never suspends) bills every gap in full",
       "actions": [
@@ -311,6 +336,90 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_wh_auto_suspend_tuning.sql"
+    },
+    {
+      "query_id": "sf_wh_cache_tables",
+      "title": "Tables a warehouse reads again and again, and whether its cache helps",
+      "domain": "compute",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tables of warehouses",
+        "columns": [
+          "warehouse_id",
+          "table_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "min_reads",
+          "default": 20,
+          "meaning": "queries of a warehouse that read a table before it is listed"
+        },
+        {
+          "name": "top_tables",
+          "default": 50,
+          "meaning": "tables: at most this many per warehouse, most read first"
+        },
+        {
+          "name": "near_min",
+          "default": 10,
+          "meaning": "minutes since the last read of the same table under which a read is near"
+        },
+        {
+          "name": "reread_min",
+          "default": 30,
+          "meaning": "minutes since the last read under which a read after a suspend counts as read again"
+        },
+        {
+          "name": "min_rereads",
+          "default": 10,
+          "meaning": "such reads for the hint to group runs"
+        },
+        {
+          "name": "used_pct",
+          "default": 50,
+          "meaning": "percent read from cache at or above which the cache is used"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one warehouse and one table that many of its queries read, whatever the query. reads = queries that read the table and scanned data, with their query_patterns and users. median_gap_min = typical time between two of them; near_pct = share within near_min minutes of the one before. cache_pct = share of the bytes of those queries that came from the warehouse cache. reads_again_after_suspend = reads within reread_min minutes of the one before, with a suspend in between, so the cache was lost. other_warehouses = how many more warehouses read the table as often, each with a cache of its own. hint: group_runs, share_warehouse, cache_used or little_reuse.",
+      "healthy": "n/a - inventory, it explains sf_wh_auto_suspend_tuning and judges nothing by itself.",
+      "investigate_if": "n/a - inventory. Look first at group_runs rows with the most reads_again_after_suspend.",
+      "actions": [
+        "run the jobs that read the same table close together, so the cache is still there (config)",
+        "where several warehouses read the same tables, try one shared warehouse (config)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_wh_auto_suspend_tuning",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_wh_cache_tables.sql"
     },
     {
       "query_id": "sf_wh_config_current",

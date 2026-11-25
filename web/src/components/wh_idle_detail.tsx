@@ -73,7 +73,9 @@ export function cacheVerdict(t: Row | null | undefined): { verdict: string; line
     rep != null ? `${fmtShare(Number(rep))} of queries repeat a shape` : null,
     gap != null ? `median gap ${gapText(Number(gap))}` : null,
   ].filter(Boolean).join(" · ");
-  if (t.keep_warm === "keep_warm") return { verdict: "Keep warm: 5 min", line: `${facts}. A suspend empties that cache, so the next queries read from storage again.` };
+  if (t.cache_verdict === "not_used") return { verdict: "Cache not used: suspend sooner", line: `${facts}. After pauses over a minute little comes from the cache.` };
+  if (t.cache_verdict === "idle_costs_more") return { verdict: "Idle costs more: suspend sooner", line: `${facts}. Staying on costs more than reading the data again.` };
+  if (t.keep_warm === "keep_warm") return { verdict: `Keep warm: ${Math.round(Number(t.target_auto_suspend_s || 300) / 60)} min`, line: `${facts}. A suspend empties that cache, so the next queries read from storage again.` };
   if (t.keep_warm === "suspend_sooner") return { verdict: "Suspend sooner", line: `${facts}. Little is lost when the cache empties.` };
   return facts ? { verdict: "Cache: too few scans to judge", line: facts } : null;
 }

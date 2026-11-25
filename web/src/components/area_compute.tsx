@@ -620,7 +620,7 @@ function SettingChanges({ p, tune, cfg, over, under, mc, pop }: { p: ApPageProps
   (rowsOf(tune) || []).filter((r) => isFlagged(r) && r.recommended_auto_suspend_s != null).forEach((r) => {
     tuned.add(whKey(r));
     add(tune.id, r, `AUTO_SUSPEND ${suspendText(r.auto_suspend_s == null ? null : numOrZero(r.auto_suspend_s))} → ${suspendText(numOrZero(r.recommended_auto_suspend_s))}`,
-      r.keep_warm === "keep_warm" ? "Cache is reused, so 5 min" : savingText(r, tDisc) ? "" : "Idle gaps bill until it suspends", savingText(r, tDisc));
+      r.keep_warm === "keep_warm" ? `Cache is reused, so ${suspendText(numOrZero(r.recommended_auto_suspend_s))}` : savingText(r, tDisc) ? "" : "Idle gaps bill until it suspends", savingText(r, tDisc));
   });
   // Auto-suspend off where the replay gave no setting; adaptive warehouses suspend themselves.
   (rowsOf(cfg) || []).filter((r) => String(r.warehouse_type || "").toUpperCase() !== "ADAPTIVE" && (r.auto_stop_minutes == null || numOrZero(r.auto_stop_minutes) <= 0) && !tuned.has(whKey(r)))

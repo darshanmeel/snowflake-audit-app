@@ -16,6 +16,7 @@ import { task } from "./thing_task";
 import { role, user } from "./thing_people";
 import { database, object, table } from "./thing_object";
 import { Durations } from "./query_dur";
+import { CACHE, CACHE_T } from "./compute-warehouses.screen";
 import type { Thing, ThingCtx } from "./thing_page";
 import type { Row } from "../types";
 
@@ -68,6 +69,8 @@ const warehouse: Thing = {
     ] },
     { key: "fix", label: "Which fix", blocks: [
       { id: "sf_wh_auto_suspend_tuning", cols: [{ k: "auto_suspend_s", label: "Stops after" }, { k: "idle_min_now", label: "Idle now", kind: "min" }, { k: "idle_min_60s", label: "At 60 s", kind: "min" }, { k: "idle_min_120s", label: "At 120 s", kind: "min" }, { k: "idle_min_300s", label: "At 300 s", kind: "min" }, { k: "idle_min_600s", label: "At 600 s", kind: "min" }, { k: "median_gap_s", label: "Typical gap" }, { k: "est_saving_usd_list", label: "Saving" }] },
+      { ...CACHE, keyCol: "warehouse_id", pic: undefined, title: undefined, cols: CACHE.cols.slice(1) },
+      { ...CACHE_T, title: undefined, cols: CACHE_T.cols.slice(1) },
       { id: "sf_wh_adaptive_fit", cols: [{ k: "verdict", label: "Adaptive?" }, { k: "reasons", label: "Why", width: "minmax(220px, 2fr)" }, { k: "why_not", label: "Why not" }, { k: "idle_pct", label: "Idle" }, { k: "queued_hours", label: "Waited, hours" }, { k: "convert_sql", label: "To test", width: "minmax(220px, 2fr)" }] },
       { id: "sf_wh_oversized", cols: [{ k: "warehouse_size", label: "Size" }, { k: "suggested_size", label: "Next size" }, { k: "small_query_pct", label: "Small queries" }, { k: "p90_exec_s", label: "Slow runs (p90)" }, { k: "spill_reason", label: "Spill" }, { k: "est_saving_usd_list", label: "Saving" }] },
       { id: "sf_wh_undersized", cols: [{ k: "warehouse_size", label: "Size" }, { k: "suggested_size", label: "Next size" }, { k: "remote_spill_gb", label: "To slow disk" }, { k: "spill_time_pct", label: "Of run time" }, { k: "est_spilling_usd_list", label: "Spend of runs that spill" }] },

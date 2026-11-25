@@ -23,6 +23,7 @@ def finalize(w, storage_price_tb_month: float, account_locator: str) -> None:
     _query_timings(w)
     _task_query_hashes(w)
     _resume_queries(w)
+    _cold_after_suspend(w)
     _metered_query_hours(w)
     _serverless_daily(w)
     _storage_views(w, account_locator)
@@ -58,6 +59,23 @@ def _resume_queries(w) -> None:
         j = bisect.bisect_left(qs, (r["timestamp"] - dt.timedelta(minutes=2), ""))
         near = j < len(qs) and qs[j][0] - r["timestamp"] < dt.timedelta(hours=6)
         r.update(user_name=None, role_name=None, query_id=qs[j][1] if near else f"01gone-{i}")
+
+
+def _cold_after_suspend(w) -> None:
+    """A suspend empties the warehouse cache: the first queries after it read little from it."""
+    import bisect
+    by = collections.defaultdict(list)
+    for r in _rows(w, AU, "WAREHOUSE_EVENTS_HISTORY"):
+        if r.get("event_name") == "SUSPEND_WAREHOUSE":
+            by[r["warehouse_id"]].append(r["timestamp"])
+    for ts in by.values():
+        ts.sort()
+    seen = collections.Counter()
+    for q in sorted((q for q in _rows(w, AU, "QUERY_HISTORY") if q.get("warehouse_id") in by and q.get("bytes_scanned")), key=lambda q: q["start_time"]):
+        i = bisect.bisect_right(by[q["warehouse_id"]], q["start_time"])
+        seen[(q["warehouse_id"], i)] += 1
+        if i and seen[(q["warehouse_id"], i)] <= 3:
+            q["percentage_scanned_from_cache"] = round((q.get("percentage_scanned_from_cache") or 0) * 0.08, 4)
 
 
 def _rows(w, schema: str, view: str) -> list[dict]:
