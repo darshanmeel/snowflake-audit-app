@@ -15,11 +15,29 @@ describe("the menu", () => {
   it("has 10 areas and shows each role its own", () => {
     expect(AREAS.map((a) => a.id)).toEqual(["today", "cost", "compute", "performance", "pipelines", "objects", "access", "governance", "audit", "organization", "trust"]);
     expect(areasForRole("data_engineer")).toHaveLength(11);
-    expect(areasForRole("cfo").map((a) => a.id)).toEqual(["today", "cost", "trust"]);
+    expect(areasForRole("cfo").map((a) => a.id)).toEqual(["today", "cost", "organization", "trust"]);
     ROLES.forEach((r) => {
       expect(areasForRole(r)[0].id).toBe("today");
       expect(areasForRole(r).map((a) => a.id)).toContain(placeOf({ tab: homeForRole(r), subtab: null }, r).area.id);
     });
+  });
+
+  it("gives the CTO an overview of every area, and no list of objects", () => {
+    const areas = areasForRole("cto");
+    expect(areas.map((a) => a.id)).toEqual(AREAS.map((a) => a.id));
+    areas.filter((a) => a.id !== "today" && a.id !== "trust").forEach((a) => a.topics.forEach((t) => {
+      const keys = partsOf(t, "cto").map(partKey);
+      expect([t.id, keys[0], keys.length <= 3, keys.includes("checks")]).toEqual([t.id, "main", true, false]);
+    }));
+    expect(areas.find((a) => a.id === "objects")!.topics.map((t) => t.id)).toContain("obj-storage");
+    expect(partsOf(TOPICS.find((t) => t.id === "cost-waste")!, "cto").map(partKey)).toEqual(["main", "idle", "storage"]);
+  });
+
+  it("keeps the role's topics real, and totals the same whatever the menu lists", () => {
+    ROLES.forEach((r) => areasForRole(r).forEach((a) => { expect(a.topics.length).toBeGreaterThan(0); a.topics.forEach((t) => expect(partsOf(t, r).length).toBeGreaterThan(0)); }));
+    expect(roleAreasFor("cto")).toEqual(roleAreasFor("data_engineer"));
+    expect(areasForRole("finops").find((a) => a.id === "performance")!.topics.map((t) => t.id)).toEqual(["compute-queries"]);
+    expect(place("compute-warehouses", "all", "cto")!.part.subtab).toBe("all");
   });
 
   it("gives every sub-tab of the registry exactly one place", () => {
@@ -37,7 +55,7 @@ describe("the menu", () => {
   });
 
   it("filters Actions and All findings to the menu's areas", () => {
-    expect(roleAreasFor("cfo")).toEqual(["actions", "cost", "waste", "coverage", "ai"]);
+    expect(roleAreasFor("cfo")).toEqual(["actions", "cost", "waste", "sharing", "coverage", "ai"]);
     expect(roleAreasFor("nobody")).toEqual(roleAreasFor("finops"));
   });
 });

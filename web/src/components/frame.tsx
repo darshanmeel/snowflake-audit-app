@@ -192,7 +192,9 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
   const [aside, setAside] = React.useState<HTMLElement | null>(null);
   const mine = areasForRole(role);
   // A link may open an area the role's menu leaves out: it joins the menu while it is open.
-  const areas = mine.includes(area) ? mine : [...mine, area];
+  // and so does a topic its area's menu leaves out.
+  const own = mine.find((a) => a.id === area.id);
+  const areas = !own ? [...mine, area] : own.topics.includes(topic) ? mine : mine.map((a) => (a === own ? { ...a, topics: [...a.topics, topic] } : a));
   const facts = React.useMemo(() => areaFacts(role, findings, meta), [role, findings, meta]);
   const marks = React.useMemo(() => topicFacts(role, findings), [role, findings]);
   const [menu, setMenu0] = React.useState(menuShown);
@@ -240,7 +242,7 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
       <aside className="k-side" id="k-side" hidden={!menu}>
         <nav aria-label="Pages">
           {areas.map((a) => {
-            const f = facts[a.id], at = a === area;
+            const f = facts[a.id], at = a.id === area.id;
             return (
               <div key={a.id} className={at ? "k-sidea k-on" : "k-sidea"}>
                 <MenuLink href={hrefOf(firstOf(a))} current={at && a.topics.length === 1} go={() => openMenu(firstOf(a))}>

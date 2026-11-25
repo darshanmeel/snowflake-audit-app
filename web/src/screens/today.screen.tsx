@@ -24,7 +24,7 @@ export const screen: Screen = {
     { key: "who", label: "Who pays", View: Who, roles: [FO, CF] },
     { key: "failover", label: "Failover", View: Failover, roles: [CT] },
     { key: "areas", label: "All areas", View: Areas, roles: [CT] },
-    { key: "checks", label: "Checks", View: (p) => <ChecksPart ids={CHECKS} p={p} />, roles: [DE, FO, GV, CT] },
+    { key: "checks", label: "Checks", View: (p) => <ChecksPart ids={CHECKS} p={p} />, roles: [DE, FO, GV] },
   ],
   replaces: { overview: "main", money: "main" },
 };

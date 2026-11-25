@@ -15,8 +15,8 @@ export const ROLES = ["finops", "data_engineer", "governance", "cto", "cfo"];
 export const ROLE_LABEL: Record<string, string> = { finops: "FinOps", data_engineer: "Data engineer", governance: "Governance", cto: "CTO", cfo: "CFO" };
 /** The role menu, in its order, with the line that says what the role sees. */
 export const ROLE_MENU: [string, string][] = [
-  ["data_engineer", "Every area, in depth"], ["finops", "Money, and the cost side of Compute"],
-  ["governance", "Access, data and the trail"], ["cto", "Every area, summary first"], ["cfo", "Bill, contract, trust"],
+  ["data_engineer", "Every page"], ["finops", "Cost, compute, storage, organization"],
+  ["governance", "Access, data and the trail"], ["cto", "An overview of every area"], ["cfo", "Bill, contract, waste, trust"],
 ];
 
 const P = (tab: string, subtab: string | null = null, label?: string, roles?: string[]): Part => ({ tab, subtab, label, roles });
@@ -100,8 +100,26 @@ const ALL = AREAS.map((a) => a.id);
 export const ROLE_AREA_IDS: Record<string, string[]> = {
   data_engineer: ALL, cto: ALL,
   finops: ["today", "cost", "compute", "performance", "objects", "organization", "trust"],
-  governance: ["today", "pipelines", "objects", "access", "governance", "audit", "organization", "trust"],
-  cfo: ["today", "cost", "trust"],
+  governance: ["today", "objects", "access", "governance", "audit", "organization", "trust"],
+  cfo: ["today", "cost", "organization", "trust"],
+};
+
+// What a role's menu lists inside its areas: topic -> its parts. A topic with "*" lists all its parts; an area with no
+// topic named here lists everything. A link to anything else still opens: the menu is shorter, nothing is locked.
+const EVERY = "*", MAIN = ["main"];
+const ROLE_PAGES: Record<string, Record<string, string[] | typeof EVERY>> = {
+  cto: {
+    "fix-first": MAIN, "cost-change": ["main", "why"], "cost-who": MAIN, "cost-contract": MAIN, "cost-waste": ["main", "idle", "storage"],
+    "compute-overview": MAIN, "compute-warehouses": MAIN, "perf-overview": MAIN, "compute-queries": ["main", "trend"], "compute-waiting": ["main", "hour"],
+    "pipe-broken": MAIN, "obj-databases": MAIN, "obj-storage": ["main", "why"], "acc-roles": MAIN, "acc-users": MAIN, "gov-sensitive": MAIN,
+    "audit-events": MAIN, "audit-admins": MAIN, "org-accounts": MAIN, "org-spend": MAIN, "org-replication": MAIN, trust: ["main", "bill"], guide: EVERY, today: EVERY,
+  },
+  cfo: {
+    today: EVERY, "fix-first": MAIN, "cost-change": ["main", "month"], "cost-who": MAIN, "cost-contract": ["main", "inv", "rates"], "cost-waste": MAIN,
+    "org-spend": MAIN, trust: ["main", "bill"], guide: EVERY,
+  },
+  finops: { "compute-queries": ["main", "all", "trend", "who"], "obj-storage": EVERY, "obj-cost": EVERY, "obj-cleanup": EVERY },
+  governance: { "obj-lineage": EVERY, "obj-activity": EVERY, "org-shares": EVERY },
 };
 
 export const TOPICS: Topic[] = AREAS.flatMap((a) => a.topics);
@@ -136,9 +154,18 @@ export function partLabel(p: Part): string {
   return (s && s.label) || p.tab;
 }
 
+function listedParts(topic: Topic, role: string | null): string[] | typeof EVERY {
+  const pages = role ? ROLE_PAGES[role] : undefined;
+  if (!pages || pages[topic.id]) return pages ? pages[topic.id] : EVERY;
+  // Inside an area the role sees in part, a page opened by a link shows its Overview and the part it opened.
+  const area = areaOfTopic(topic.id);
+  return topic.id in SCREENS && area.topics.some((t) => pages[t.id]) ? MAIN : EVERY;
+}
+
 // The parts a topic lists: the role's own, without sub-tabs the registry hides (no organization access).
 export function partsOf(topic: Topic, role: string | null, findings?: Finding[] | null): Part[] {
-  return allParts(topic).filter((p) => (!p.roles || !role || p.roles.includes(role))
+  const own = listedParts(topic, role);
+  return allParts(topic).filter((p) => (own === EVERY || own.includes(partKey(p))) && (!p.roles || !role || p.roles.includes(role))
     && (!p.subtab || p.tab.startsWith(NEW) || visibleSubtabs(p.tab, findings).some((s) => s.key === p.subtab)));
 }
 
@@ -211,13 +238,20 @@ export function placeOf(page: Page, role: string, findings?: Finding[] | null): 
 // ─────────── Roles
 /** The page a role lands on. */
 export const homeForRole = (role: string): string => (role === "cfo" ? "money" : "overview");
-export const areasForRole = (role: string): Area[] => AREAS.filter((a) => (ROLE_AREA_IDS[role] || ROLE_AREA_IDS.finops).includes(a.id));
+const fullAreas = (role: string): Area[] => AREAS.filter((a) => (ROLE_AREA_IDS[role] || ROLE_AREA_IDS.finops).includes(a.id));
+const menus: Record<string, Area[]> = {};
+/** The role's areas, each with the topics its menu lists. */
+export const areasForRole = (role: string): Area[] => menus[role] || (menus[role] = fullAreas(role).map((a) => {
+  const pages = ROLE_PAGES[role] || {}, some = a.topics.filter((t) => pages[t.id]);
+  return some.length ? { ...a, topics: some } : a;
+}));
 // The area tabs a role's menu reaches: Actions and All findings list these areas' checks. The CFO's
 // money actions also cover AI spend.
 const NOT_CONTENT = ["overview", "findings", "money", "tags", "guide", "profile", "states", "findings-all", "findings-object", "findings-kinds"];
 export function roleAreasFor(role: string): string[] {
   const out: string[] = [];
-  areasForRole(role).forEach((a) => a.topics.forEach((t) => t.parts.forEach((p) => { if (!out.includes(p.tab) && !NOT_CONTENT.includes(p.tab)) out.push(p.tab); })));
+  // The checks of the whole area: a shorter menu must not change a total.
+  fullAreas(role).forEach((a) => a.topics.forEach((t) => t.parts.forEach((p) => { if (!out.includes(p.tab) && !NOT_CONTENT.includes(p.tab)) out.push(p.tab); })));
   if (role === "cfo") out.push("ai");
   return out;
 }
@@ -231,7 +265,7 @@ export function pageLabel(tab: string, role?: string | null): string {
 
 // The checks behind an area's parts, for its mark and fact in the menu.
 export function checkIdsOfArea(a: Area): string[] {
-  return [...new Set(a.topics.flatMap((t) => t.parts.flatMap((p) => {
+  return [...new Set((AREAS.find((x) => x.id === a.id) || a).topics.flatMap((t) => t.parts.flatMap((p) => {
     const s = AREA_REGISTRY[p.tab] && AREA_REGISTRY[p.tab].subtabs.find((x) => x.key === p.subtab);
     return s ? s.ids : [];
   })))];
