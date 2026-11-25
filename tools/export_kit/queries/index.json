@@ -2025,6 +2025,18 @@
    },
    "needs_enterprise": false
   },
+  "sf_dt_daily": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
   "sf_dt_downstream_orphans": {
    "domain": "jobs_pipelines",
    "tier": "standard",
@@ -3702,6 +3714,22 @@
     "min_result_gb": 1,
     "warn_result_gb": 50,
     "crit_result_gb": 1000
+   },
+   "needs_enterprise": false
+  },
+  "sf_query_long_list": {
+   "domain": "performance",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+    "ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY"
+   ],
+   "params": {
+    "min_seconds": 300,
+    "row_cap": 100000
    },
    "needs_enterprise": false
   },
@@ -5757,6 +5785,23 @@
    },
    "needs_enterprise": false
   },
+  "sf_use_table_cost_daily": {
+   "domain": "storage",
+   "tier": "deep",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {
+    "row_cap": 1000000
+   },
+   "needs_enterprise": true
+  },
   "sf_use_table_daily": {
    "domain": "storage",
    "tier": "deep",
@@ -6517,5 +6562,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "1f27f93eda0b370ab4ae7df2cb968bfdb28d7db14f283e317ecc32fecec8ad85"
+ "queries_sha256": "9325d8312968b1db6f5fb18b0141a64c89b6f315cd22ba12628580782568fd7b"
 }

@@ -44,7 +44,7 @@ const TABLES: Block[] = [{ ...SPEND[0], title: (rows) => `All ${n1(rows.length, 
 const AWAKE: Block[] = [{ id: "sf_dt_lag_keeps_warehouse_awake", noun: ["warehouse", "warehouses"], sort: "est_idle_context_usd_list", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "top_dt_full_name", label: "Kept awake by", link: "table" }, { k: "top_dt_every_s", label: "Refreshed every" }, { k: "auto_suspend_s", label: "Stops after" }, { k: "up_hours_now", label: "Up" }, { k: "up_hours_without_fast_refreshes", label: "Needed" }, { k: "dt_keepawake_hours", label: "Kept awake" }, { k: "est_idle_context_usd_list", label: "Idle spend" }],
   title: (rows) => { const w = [...rows].sort(desc("est_idle_context_usd_list"))[0], m = usd(w, "est_idle_context_usd_list"); return m && bad(w) ? `${shortName(w.top_dt_full_name)} keeps warehouse ${w.warehouse_name} awake: ${cash(m)} idle` : "No dynamic table keeps a warehouse awake"; } }];
 const NEVER: Block[] = [{ id: "sf_dt_downstream_orphans", noun: ["dynamic table", "dynamic tables"], sort: "days_since_data", cols: [DT, { k: "target_lag", label: "May be late by" }, { k: "scheduling_state", label: "State" }, { k: "scheduled_refreshes", label: "Planned refreshes" }, { k: "manual_refreshes", label: "By hand" }, { k: "last_refresh_time", label: "Last refresh" }, { k: "days_since_data", label: "Days old" }, { k: "finding", label: "Finding" }] }];
-const IDS = idsOf(STREAMS, SPEND, RUNS, REFRESH, AWAKE, NEVER);
+const IDS = [...idsOf(STREAMS, SPEND, RUNS, REFRESH, AWAKE, NEVER), "sf_dt_daily"];
 
 /** The longest-running tables: hours, and the rows each one moved. */
 function RunBars({ rows }: { rows: Row[] }) {

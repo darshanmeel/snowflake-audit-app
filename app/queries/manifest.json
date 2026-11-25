@@ -10578,6 +10578,56 @@
       "sql_url": "app/queries/checks/sf_dt_cost.sql"
     },
     {
+      "query_id": "sf_dt_daily",
+      "title": "Dynamic tables, day by day: refreshes, time, rows and cost",
+      "domain": "jobs_pipelines",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "no_activity"
+      ],
+      "money": "est_dt_usd_list",
+      "entity": {
+        "noun": "dynamic tables",
+        "columns": [
+          "dt_full_name",
+          "usage_date"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one dynamic table on one UTC day it refreshed. refreshes counts every finished attempt, data_refreshes those that changed data, failed_refreshes those that failed, were canceled or whose input failed. run_p50_s and run_max_s are how long the ones that changed data took. rows_changed is inserted plus deleted rows. est_dt_usd_list is the compute Snowflake attributed to the day's refreshes, the same rule as sf_dt_cost, so the days add up to it.",
+      "healthy": "n/a - reference feed for the table's own page, every row reads OK.",
+      "investigate_if": "n/a - reference feed. A day whose cost or run time stands out is worth a look at what changed upstream.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_dt_cost",
+          "if": ""
+        },
+        {
+          "query_id": "sf_dt_refresh_profile",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_dt_daily.sql"
+    },
+    {
       "query_id": "sf_dt_downstream_orphans",
       "title": "DOWNSTREAM-lag dynamic tables that never refresh",
       "domain": "jobs_pipelines",
@@ -14491,6 +14541,71 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_query_large_result_sets.sql"
+    },
+    {
+      "query_id": "sf_query_long_list",
+      "title": "Every long query, one by one",
+      "domain": "performance",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "queries",
+        "columns": [
+          "query_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "min_seconds",
+          "default": 300,
+          "meaning": "seconds: queries that took at least this long are listed"
+        },
+        {
+          "name": "row_cap",
+          "default": 100000,
+          "meaning": "rows: the export keeps at most this many, the longest first"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one query that took :min_seconds or more from submit to end. The time splits into execution_s, compile_s, queued_s (a full warehouse), start_s (waiting for the warehouse to start) and blocked_s (a lock). spilled_gb and scanned_gb are what it wrote to disk and read; scan_pct is the share of the partitions it read. est_usd_list is the compute Snowflake attributed to it. query_id opens it in Snowsight (Monitoring, Query History) with its text and profile.",
+      "healthy": "n/a - inventory: the queries behind sf_query_duration_daily, never a finding by itself.",
+      "investigate_if": "n/a - inventory. A query mostly queued needs a larger or second cluster, one that spills a larger size, one that scans everything a filter or clustering.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_query_long_running",
+          "if": ""
+        },
+        {
+          "query_id": "sf_query_remote_spill",
+          "if": ""
+        },
+        {
+          "query_id": "sf_query_full_scans",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_query_long_list.sql"
     },
     {
       "query_id": "sf_query_long_running",
@@ -18461,6 +18576,67 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_use_table_columns.sql"
+    },
+    {
+      "query_id": "sf_use_table_cost_daily",
+      "title": "What each table costs a day, and how fast it is read and written",
+      "domain": "storage",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": "est_compute_usd_list",
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_fqn",
+          "usage_date"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many, the costliest first"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. A statement that touches several tables has its credits split evenly between them, an estimate.",
+      "read_this": "one row = one table on one UTC day it was read or written. est_read_usd_list and est_write_usd_list are the warehouse compute of the statements that read or wrote it that day, each statement split evenly over the tables it touched, the same rule as sf_storage_table_compute_cost, so the days add up to that check. read_p50_s and read_p90_s are how long those reading statements took from submit to end, write_p50_s and write_p90_s the writing ones; a join's time is the whole statement's.",
+      "healthy": "n/a - inventory: the daily cost and speed of each table, never a finding by itself.",
+      "investigate_if": "n/a - inventory. A day whose cost or p90 stands out against its neighbours is worth opening in sf_use_top_query_shapes.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_storage_table_compute_cost",
+          "if": ""
+        },
+        {
+          "query_id": "sf_use_table_daily",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_use_table_cost_daily.sql"
     },
     {
       "query_id": "sf_use_table_daily",

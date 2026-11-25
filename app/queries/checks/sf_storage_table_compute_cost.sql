@@ -42,13 +42,13 @@ acc AS (
   FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah,
        LATERAL FLATTEN(input => ah.base_objects_accessed) f
   WHERE ah.query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
-    AND f.value:objectDomain::STRING = 'Table'
+    AND UPPER(f.value:objectDomain::STRING) IN ('TABLE', 'DYNAMIC TABLE', 'ICEBERG TABLE')
   UNION ALL
   SELECT ah.query_id, f.value:objectId::NUMBER, f.value:objectName::STRING, TRUE
   FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah,
        LATERAL FLATTEN(input => ah.objects_modified) f
   WHERE ah.query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
-    AND f.value:objectDomain::STRING = 'Table'
+    AND UPPER(f.value:objectDomain::STRING) IN ('TABLE', 'DYNAMIC TABLE', 'ICEBERG TABLE')
 ),
 -- one row per statement and table: a write wins when the statement also read it
 qt AS (
@@ -113,6 +113,7 @@ rows_out AS (
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, row_level, is_total_row,
        database_name, schema_name, table_name, table_id, table_dropped, tables,
+       IFF(table_name IS NULL, NULL, database_name || '.' || schema_name || '.' || table_name) AS table_fqn,
        -- no access history at all: the compute cannot be told, never a $0
        IFF(seen.n = 0, NULL, read_queries) AS read_queries, IFF(seen.n = 0, NULL, write_queries) AS write_queries,
        IFF(seen.n = 0, NULL, read_credits) AS read_credits, IFF(seen.n = 0, NULL, write_credits) AS write_credits,

@@ -109,11 +109,13 @@ export function WaitBars({ rows, fmt, label }: { rows: WaitRow[]; fmt: Fmt; labe
 }
 
 /** Rows by columns, five steps of one colour; a cell without a value is dashed, never the lightest step. */
-export function HeatGrid({ rows, cols, value, fmt, unit, label, colLabel, showValue }: {
+export function HeatGrid({ rows, cols, value, fmt, unit, label, colLabel, showValue, onPick }: {
   rows: { key: string; label: React.ReactNode }[]; cols: { key: string; label: string }[];
   value: (row: string, col: string) => number | null; fmt: Fmt; unit: string; label: string; colLabel?: string;
   /** Few columns: the number stands in its cell. */
   showValue?: boolean;
+  /** Opens what is behind a cell that holds something. */
+  onPick?: (row: string, col: string) => void;
 }) {
   const all = rows.flatMap((r) => cols.map((c) => value(r.key, c.key)));
   const max = top(all);
@@ -128,7 +130,7 @@ export function HeatGrid({ rows, cols, value, fmt, unit, label, colLabel, showVa
               <th scope="row">{r.label}</th>
               {cols.map((c) => {
                 const v = value(r.key, c.key);
-                return <td key={c.key} className={v == null ? "k-q" : `k-h${step(v)}`} title={`${c.label}: ${v == null ? "no data" : `${fmt(v)} ${unit}`}`}><span className={showValue ? "k-cellv" : "k-sr"}>{v == null ? (showValue ? "" : "no data") : showValue && !v ? "" : fmt(v)}</span></td>;
+                return <td key={c.key} className={v == null ? "k-q" : `k-h${step(v)}`} onClick={onPick && v ? () => onPick(r.key, c.key) : undefined} style={onPick && v ? { cursor: "pointer" } : undefined} title={`${c.label}: ${v == null ? "no data" : `${fmt(v)} ${unit}`}`}><span className={showValue ? "k-cellv" : "k-sr"}>{v == null ? (showValue ? "" : "no data") : showValue && !v ? "" : fmt(v)}</span></td>;
               })}
             </tr>
           ))}

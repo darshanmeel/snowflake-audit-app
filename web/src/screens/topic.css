@@ -10,6 +10,7 @@
 .k-tk-segbar i.k-light{background:var(--d2)}
 .k-tk-segbar b{padding-left:8px}
 .k-tk-strip{display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:4px 14px;align-items:end}
+.k-tk-daily{grid-template-columns:140px minmax(0,1fr) 150px}.k-tk-daily .k-spark{height:34px}
 .k-tk-strip .k-spark{height:22px;width:100%}
 .k-tk-strip .k-spark i{flex:1}
 .k-tk-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start}

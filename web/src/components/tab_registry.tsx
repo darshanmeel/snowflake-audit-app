@@ -65,7 +65,7 @@ export const COST_SUBTABS: SubtabDef[] = [
   {
     key: "objects", label: "By database & schema",
     ids: [],
-    refIds: ["sf_storage_table_compute_cost"],
+    refIds: ["sf_storage_table_compute_cost", "sf_use_table_cost_daily"],
   },
   {
     key: "who", label: "Who spent it",
@@ -204,7 +204,7 @@ export const QUERY_SUBTABS: SubtabDef[] = [
   {
     key: "heavy", label: "Heavy",
     ids: ["query_top_by_cost", "sf_query_cost_by_statement_type", "sf_query_repeated_expensive", "sf_query_long_running", "sf_query_large_result_sets", "sf_query_io_by_shape", "sf_perf_query_insights_by_warehouse", "sf_perf_query_insights_opportunities"],
-    refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily", "sf_query_duration_daily"],
+    refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily", "sf_query_duration_daily", "sf_query_long_list"],
   },
   {
     key: "efficiency", label: "Efficiency",
@@ -257,7 +257,7 @@ export const TASK_SUBTABS: SubtabDef[] = [
   },
   {
     key: "dynamic", label: "Dynamic tables & streams",
-    ids: ["sf_dt_refresh_failures_and_lag", "sf_dt_refresh_profile", "sf_dt_cost", "sf_dt_unread_refresh_cost", "sf_dt_suspended_still_read", "sf_dt_downstream_orphans", "sf_dt_lag_keeps_warehouse_awake", "sf_stream_stale", "sf_stream_consumers"],
+    ids: ["sf_dt_refresh_failures_and_lag", "sf_dt_refresh_profile", "sf_dt_daily", "sf_dt_cost", "sf_dt_unread_refresh_cost", "sf_dt_suspended_still_read", "sf_dt_downstream_orphans", "sf_dt_lag_keeps_warehouse_awake", "sf_stream_stale", "sf_stream_consumers"],
     refIds: [],
   },
 ];

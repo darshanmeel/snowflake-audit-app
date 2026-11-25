@@ -4,15 +4,17 @@ import { fmtDayShort, fmtInt, plainText } from "../format";
 import { CxTable } from "../components/cx";
 import { LoadingRows, ObjectLink } from "../components/kit";
 import { HeatGrid, StackDays } from "../components/pics";
-import { numOrZero } from "../components/hooks";
+import { numOrZero, useFindingData } from "../components/hooks";
+import { openProfile } from "../components/profile";
+import { shapeNameOf, useShapeNames } from "../components/shapes";
 import { Gone } from "./cost_kit";
 import { Seg } from "./look_parts";
-import { datesOf, useAgg, windowDayList } from "./totals";
-import { Section, SubTab, hrs, n1 } from "./topic_kit";
+import { datesOf, srcOf, useAgg, windowDayList } from "./totals";
+import { Section, SubTab, cash, gb, hrs, n1, secs, usd } from "./topic_kit";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
-export const DUR = "sf_query_duration_daily";
+export const DUR = "sf_query_duration_daily", LIST = "sf_query_long_list";
 const BANDS = ["m5_to_15", "m15_to_30", "m30_to_60", "over_60m"] as const;
 const ALSO = [...BANDS, "elapsed_h", "mostly_waited", "failed_queries"];
 type Min = "5" | "15" | "30" | "60";
@@ -35,14 +37,47 @@ export function durBy(groups: Row[], key: (g: Row) => string): Map<string, Dur> 
 }
 /** The queries that took `min` minutes or more. */
 export const from = (d: Dur, min: Min): number => d.bands.slice(FROM[min]).reduce((a, x) => a + x, 0);
-const cellsOf = (d: Dur) => [fmtInt(d.queries), fmtInt(d.queries - from(d, "5")), ...MINS.map(([k]) => (from(d, k) ? fmtInt(from(d, k)) : "0")), hrs(d.h), d.waited ? fmtInt(d.waited) : "0", d.failed ? fmtInt(d.failed) : "0"];
+/** Which long queries the list shows. */
+interface Pick { min: Min; by?: By; key?: string; day?: string; wh?: string }
+const cellsOf = (d: Dur, open?: (m: Min) => void) => [fmtInt(d.queries), fmtInt(d.queries - from(d, "5")), ...MINS.map(([k]) => (!from(d, k) ? "0" : open ? <button key={k} type="button" className="k-textlink" title="Show these queries" onClick={() => open(k)}>{fmtInt(from(d, k))}</button> : fmtInt(from(d, k)))), hrs(d.h), d.waited ? fmtInt(d.waited) : "0", d.failed ? fmtInt(d.failed) : "0"];
 const COLS = ["Queries", "Under 5 min", "5 min +", "15 min +", "30 min +", "1 hour +", "Time in all", "Mostly waited", "Failed"].map((label) => ({ label, num: true }));
+
+const SHOW = 5000;
+const Q_COLS = [{ label: "Started (UTC)", width: "minmax(120px, 1fr)" }, { label: "Query id", width: "minmax(130px, 1.2fr)" }, { label: "Query pattern", width: "minmax(170px, 1.6fr)" }, { label: "User", width: "minmax(130px, 1fr)" }, { label: "Warehouse", width: "minmax(130px, 1fr)" }, { label: "Kind" }, { label: "Took", num: true }, { label: "Ran", num: true }, { label: "Waited", num: true }, { label: "Compiled", num: true }, { label: "Read", num: true }, { label: "Spilled", num: true }, { label: "Spend", num: true }, { label: "Result" }];
+/** The queries behind a count, the longest first. Their text is in Snowsight, by the query id. */
+function LongList({ p, pick, wh, kind, onAll, jump }: { p: ScreenProps; pick: Pick; wh: string; kind: string; onAll?: () => void; jump: boolean }) {
+  const box = React.useRef<HTMLDivElement>(null), at = JSON.stringify(pick);
+  React.useEffect(() => { if (jump) box.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [at, jump]);
+  const present = !!p.findingsById[LIST], w = pick.wh || (pick.by === "warehouse_name" ? pick.key : "") || wh;
+  // The server takes one column to match, so it gets the narrowest; the rest is left out here.
+  const match = pick.by && pick.by !== "warehouse_name" && pick.key ? [`${pick.by}:${pick.key}`] : w ? [`warehouse_name:${w}`] : pick.day ? [`usage_date:${pick.day}`] : null;
+  const st = useFindingData(present ? LIST : null, p.filters.window, p.filters.accountIds, SHOW, null, false, match), s = srcOf(LIST, st, present);
+  useShapeNames(p.filters.window, p.filters.accountIds);
+  const word = MINS.find(([k]) => k === pick.min)![1].replace(" and more", "");
+  const rows = (s.rows || []).filter((r) => numOrZero(r.elapsed_s) >= Number(pick.min) * 60 && (!w || r.warehouse_name === w) && (!kind || r.work_kind === kind) && (!pick.day || String(r.usage_date).slice(0, 10) === pick.day) && (!pick.by || !pick.key || String(r[pick.by] ?? "") === pick.key)).sort((x, y) => numOrZero(y.elapsed_s) - numOrZero(x.elapsed_s));
+  const of = [pick.by && pick.key, pick.wh && `on ${pick.wh}`, pick.day && fmtDayShort(pick.day), kind && plainText(kind)].filter(Boolean).join(", ");
+  return (
+    <div ref={box}>
+      <Section title={s.loading ? "…" : !s.rows ? "The queries one by one are not shown" : `${n1(rows.length, "query", "queries")} of ${word} and more${of ? `: ${of}` : ""}`} go={onAll ? <button type="button" className="k-textlink" onClick={onAll}>All of them</button> : undefined}>
+        <p className="k-sm k-mut k-mb">The longest first. Paste the query id into Snowsight, Query History, to see its text and profile.</p>
+        {s.loading ? <LoadingRows rows={4} /> : !s.rows ? <Gone title="Not shown" why={s.why} /> : <CxTable ariaLabel="Long queries" noun="queries" n={15} minWidth={1380} cols={Q_COLS}
+          rows={rows.slice(0, 500).map((r) => ({ key: String(r.query_id), cells: [String(r.start_time).slice(0, 16).replace("T", " "), <code key="i">{String(r.query_id)}</code>,
+            r.query_parameterized_hash ? <button key="q" type="button" className="k-textlink" onClick={() => openProfile(p.goTo, "shape", String(r.query_parameterized_hash))}>{shapeNameOf(String(r.query_parameterized_hash), r, p.filters.window).name}</button> : "–",
+            r.user_name ? <ObjectLink key="u" kind="user" id={String(r.user_name)} name={String(r.user_name)} goTo={p.goTo} /> : "not recorded", <ObjectLink key="w" kind="warehouse" id={String(r.warehouse_name)} name={String(r.warehouse_name)} goTo={p.goTo} />,
+            String(r.work_kind), <b key="t">{secs(numOrZero(r.elapsed_s))}</b>, secs(numOrZero(r.execution_s)), secs(numOrZero(r.queued_s) + numOrZero(r.start_s) + numOrZero(r.blocked_s)), secs(numOrZero(r.compile_s)),
+            gb(numOrZero(r.scanned_gb)), numOrZero(r.spilled_gb) ? gb(numOrZero(r.spilled_gb)) : "0", usd(r, "est_usd_list") == null ? "–" : cash(usd(r, "est_usd_list")!), String(r.execution_status || "").toUpperCase() === "SUCCESS" ? "ok" : `${plainText(String(r.execution_status || "failed").toLowerCase())}${r.error_code ? ` ${r.error_code}` : ""}`] }))} empty={`No query of ${word} and more here.`} />}
+        {rows.length > 500 && <p className="k-xs k-mut">{`The 500 longest of ${fmtInt(rows.length)}.`}</p>}
+        {s.cut && <p className="k-xs k-mut">{`The list reads the ${fmtInt(SHOW)} longest; pick a warehouse, a user or a day for the rest.`}</p>}
+      </Section>
+    </div>
+  );
+}
 
 const Plain = ({ title, children }: { p: ScreenProps; title: React.ReactNode; children: React.ReactNode }) => <Section title={title}>{children}</Section>;
 /** The sub-tab; on a warehouse's own page (`only`) the same for that warehouse. */
 export function Durations({ only, ...p }: ScreenProps & { only?: string }) {
   const bys = only ? BYS.slice(1) : BYS;
-  const [by, setBy] = React.useState<By>(bys[0][0]), [pick, setWh] = React.useState(""), wh = only || pick, [kind, setKind] = React.useState(""), [min, setMin] = React.useState<Min>("30");
+  const [by, setBy] = React.useState<By>(bys[0][0]), [pick, setWh] = React.useState(""), wh = only || pick, [kind, setKind] = React.useState(""), [min, setMin] = React.useState<Min>("30"), [shown, setShown] = React.useState<Pick | null>(null);
   const a = useAgg(DUR, p.filters, p.findingsById, [by === "warehouse_name" ? "account_id" : by, "warehouse_name", "work_kind"], "queries", ALSO);
   const d = useAgg(DUR, p.filters, p.findingsById, ["usage_date", "warehouse_name", "work_kind"], "queries", ALSO), dates = datesOf(p.meta, p.filters.window);
   const Shell = only ? Plain : SubTab;
@@ -70,16 +105,17 @@ export function Durations({ only, ...p }: ScreenProps & { only?: string }) {
       <Section title={`By ${label[1].toLowerCase()}`}>
         <div className="k-mb"><Seg label="Break down by" value={by} options={bys.map(([k, t]): [By, string] => [k, t])} onPick={setBy} /></div>
         {a.loading ? <LoadingRows rows={4} /> : !a.groups ? <Gone title="Not shown" why={a.why} /> : <CxTable ariaLabel={`Queries by how long they ran, by ${label[1].toLowerCase()}`} noun="rows" n={15} minWidth={860} cols={[{ label: label[1], width: "minmax(180px, 2fr)" }, ...COLS]}
-          rows={list.map(([k, x]) => ({ key: k || "-", cells: [k && label[2] ? <ObjectLink key="n" kind={label[2]} id={k} name={k} goTo={p.goTo} /> : k || "not recorded", ...cellsOf(x)] }))} />}
+          rows={list.map(([k, x]) => ({ key: k || "-", cells: [k && label[2] ? <ObjectLink key="n" kind={label[2]} id={k} name={k} goTo={p.goTo} /> : k || "not recorded", ...cellsOf(x, (m) => setShown({ min: m, by, key: k }))] }))} />}
       </Section>
       {!only && <Section title={first ? `${first[0]} has the most of ${word} and more: ${fmtInt(from(first[1], min))}` : `No query ran ${word} or more`}>
         <div className="k-mb"><Seg label="Ran at least" value={min} options={MINS} onPick={setMin} /></div>
-        {first && <HeatGrid label={`Queries of ${word} and more, by warehouse and day`} unit="queries" fmt={fmtInt} showValue={days.length <= 14} rows={top.slice(0, 20).map(([k]) => ({ key: k, label: <ObjectLink kind="warehouse" id={k} name={k} goTo={p.goTo} /> }))} cols={days.map((x) => ({ key: x, label: String(Number(x.slice(8, 10))) }))} value={(r, c) => (grid.has(`${r}|${c}`) ? from(grid.get(`${r}|${c}`)!, min) : 0)} />}
+        {first && <HeatGrid label={`Queries of ${word} and more, by warehouse and day`} unit="queries" fmt={fmtInt} showValue={days.length <= 14} rows={top.slice(0, 20).map(([k]) => ({ key: k, label: <ObjectLink kind="warehouse" id={k} name={k} goTo={p.goTo} /> }))} cols={days.map((x) => ({ key: x, label: String(Number(x.slice(8, 10))) }))} value={(r, c) => (grid.has(`${r}|${c}`) ? from(grid.get(`${r}|${c}`)!, min) : 0)} onPick={(r, c) => setShown({ min, wh: r, day: c })} />}
         {top.length > 20 && <p className="k-xs k-mut">{`${fmtInt(top.length - 20)} more warehouses: choose one above.`}</p>}
       </Section>}
+      <LongList p={p} pick={shown || { min }} wh={wh} kind={kind} onAll={shown ? () => setShown(null) : undefined} jump={!!shown} />
       <Section title="Day by day">
         <CxTable ariaLabel="Queries by how long they ran, by day" noun="days" n={10} minWidth={860} cols={[{ label: "Day", width: "minmax(120px, 1fr)" }, ...COLS]}
-          rows={[...days].reverse().map((x) => ({ key: x, cells: [`${fmtDayShort(x)}${x === dates.partialDay ? " (partial)" : ""}`, ...cellsOf(perDay.get(x) || { queries: 0, bands: [0, 0, 0, 0], h: 0, waited: 0, failed: 0 })] }))} />
+          rows={[...days].reverse().map((x) => ({ key: x, cells: [`${fmtDayShort(x)}${x === dates.partialDay ? " (partial)" : ""}`, ...cellsOf(perDay.get(x) || { queries: 0, bands: [0, 0, 0, 0], h: 0, waited: 0, failed: 0 }, (m) => setShown({ min: m, day: x }))] }))} />
       </Section>
     </Shell>
   );

@@ -1,10 +1,11 @@
 // web/src/screens/thing_object.tsx -- the story of one table or other object (by its full name) and of one database: what it is, who uses it, what
 // it connects to, who may read it, what it costs and what is wrong with it.
+import React from "react";
 import { fmtDayShort, fmtInt } from "../format";
 import { Linked, Spark, SparkDates } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
-import { windowDayList } from "./totals";
-import { Section, B, cash, gb, n1, say, shortName, sumOf, usd } from "./topic_kit";
+import { datesOf, windowDayList } from "./totals";
+import { Section, B, cash, gb, n1, say, secs, shortName, sumOf, usd } from "./topic_kit";
 import { SIZE_PARTS, partGb } from "./table_size";
 import { LineageOf } from "./lin_look";
 import { openProfile } from "../components/profile";
@@ -42,6 +43,9 @@ const ACCESS: Block[] = [
   { id: "sf_gov_policy_separation_of_duties", noun: ["rule", "rules"], cols: [{ k: "policy_kind", label: "Rule" }, { k: "policy_fqn", label: "Name" }, { k: "policy_owner", label: "Owner", link: "role" }, { k: "table_owner", label: "Table owner", link: "role" }, { k: "same_owner", label: "Same owner" }, { k: "reasons", label: "To know" }] },
 ];
 const COST: Block[] = [
+  { id: "sf_use_table_cost_daily", noun: ["day", "days"], sort: "usage_date", title: () => "Cost and speed, a day", cols: [{ k: "usage_date", label: "Day" }, { k: "est_read_usd_list", label: "Reading" }, { k: "est_write_usd_list", label: "Writing" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "read_p50_s", label: "Usual read" }, { k: "read_p90_s", label: "Slow read (p90)" }, { k: "write_p50_s", label: "Usual write" }, { k: "write_p90_s", label: "Slow write (p90)" }] },
+  { id: "sf_dt_daily", noun: ["day", "days"], sort: "usage_date", title: () => "Refreshes, a day", cols: [{ k: "usage_date", label: "Day" }, { k: "refreshes", label: "Refreshes" }, { k: "data_refreshes", label: "That moved rows" }, { k: "failed_refreshes", label: "Failed" }, { k: "run_p50_s", label: "Usual run" }, { k: "run_max_s", label: "Longest run" }, { k: "rows_changed", label: "Rows changed" }, { k: "est_dt_usd_list", label: "Spend" }] },
+  { id: "sf_dt_refresh_profile", title: () => "Refreshes in this period", cols: [{ k: "target_lag_seconds", label: "May be late by" }, { k: "refresh_every_s", label: "Refreshed every" }, { k: "no_data_pct", label: "Found nothing new" }, { k: "run_p50_s", label: "Usual run" }, { k: "runs_5m", label: "5 min +" }, { k: "runs_15m", label: "15 min +" }, { k: "runs_30m", label: "30 min +" }, { k: "runs_60m", label: "1 hour +" }, { k: "rows_changed_per_run", label: "Rows a run" }] },
   { id: "sf_storage_table_rows_monthly", noun: ["month", "months"], sort: "month_start", title: () => "Rows a month", cols: [{ k: "month_start", label: "Month", kind: "day" }, { k: "rows_added", label: "Added" }, { k: "rows_removed", label: "Removed" }, { k: "rows_updated", label: "Changed" }, { k: "net_rows", label: "Net" }, { k: "is_partial_month", label: "Partial" }] },
   { id: "sf_storage_table_compute_cost", cols: [{ k: "est_compute_usd_list", label: "Query cost" }, { k: "est_read_usd_list", label: "Reading" }, { k: "est_write_usd_list", label: "Writing" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "est_storage_usd_month", label: "Storage a month" }] },
   { id: "sf_use_top_query_shapes", noun: ["pattern", "patterns"], sort: "total_elapsed_s", cols: [{ k: "shape_hash", label: "Query pattern", link: "query", width: "minmax(220px, 2fr)" }, { k: "runs", label: "Runs" }, { k: "total_elapsed_s", label: "Run time" }, { k: "avg_elapsed_s", label: "Each" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }] },
@@ -50,9 +54,64 @@ const COST: Block[] = [
   { id: "sf_storage_search_optimization_value", cols: [{ k: "est_search_optimization_usd_list", label: "Search optimization" }, { k: "scans_helped", label: "Scans it helped" }, { k: "waste_reason", label: "Why" }] },
   { id: "sf_storage_time_travel_heavy", cols: [{ k: "retention_days", label: "Keeps, days" }, { k: "active_bytes", label: "Live" }, { k: "time_travel_bytes", label: "Old versions" }, { k: "failsafe_bytes", label: "Safety copy" }, { k: "est_storage_usd_month", label: "A month" }] },
 ];
+const days$ = (c: ThingCtx) => datesOf(c.p.meta, c.p.filters.window).days;
+/** Its compute in the period: reading, plus refreshing (a dynamic table) or writing. */
+const costOf = (c: ThingCtx): number | null => {
+  const dt = c.src.sf_dt_daily.rows || [], q = c.src.sf_use_table_cost_daily.rows || [];
+  const a = sumOf(q, (r) => usd(r, "est_read_usd_list")), b = dt.length ? sumOf(dt, (r) => usd(r, "est_dt_usd_list")) : sumOf(q, (r) => usd(r, "est_write_usd_list"));
+  return a == null && b == null ? null : (a || 0) + (b || 0);
+};
+/** One strip of bars: a bar is a day, the figure at the end says what they come to. */
+interface Strip { label: string; help: string; values: Map<string, number | null>; end: string; fmt: (v: number) => string; color: string }
+const byDay = (rows: Row[] | null, v: (r: Row) => number | null) => new Map((rows || []).map((r) => [String(r.usage_date).slice(0, 10), v(r)]));
+const peak = (m: Map<string, number | null>, f: (v: number) => string) => { const l = [...m.values()].filter((x): x is number => x != null); return l.length ? `up to ${f(Math.max(...l))} a day` : "not recorded"; };
+const typical = (m: Map<string, number | null>) => { const l = [...m.values()].filter((x): x is number => x != null).sort((a, b) => a - b); return l.length ? `${secs(l[Math.floor(l.length / 2)])} on a usual day` : "not recorded"; };
+const allOf = (m: Map<string, number | null>) => [...m.values()].reduce((a: number, v) => a + (v || 0), 0);
+/** What it costs a day, how fast it is, and how it is used, each group with what its bars are. A strip with nothing recorded is left out. */
+function dayGroups(c: ThingCtx, days: string[]) {
+  const use = c.src.sf_use_table_daily, cost = c.src.sf_use_table_cost_daily, dt = c.src.sf_dt_daily, isDt = !!(dt.rows || []).length;
+  const strip = (label: string, help: string, rows: Row[] | null, v: (r: Row) => number | null, color: string, end: (m: Map<string, number | null>) => string, fmt: (x: number) => string = fmtInt): Strip | null => {
+    const values = byDay(rows, v);
+    return [...values.values()].some((x) => x) ? { label, help, values, end: end(values), fmt, color } : null;
+  };
+  const sum$ = (m: Map<string, number | null>) => cash(allOf(m));
+  const groups: [string, string, (Strip | null)[], string | null][] = [
+    ["What it costs a day", isDt ? "compute of its refreshes and of the queries that read it; a query on several tables is split between them" : "compute of the queries that read and wrote it; a query on several tables is split between them", [
+      isDt ? strip("Refreshing", "compute of its refreshes", dt.rows, (r) => usd(r, "est_dt_usd_list"), "var(--p2)", sum$, cash) : strip("Writing", "compute of the queries that wrote it", cost.rows, (r) => usd(r, "est_write_usd_list"), "var(--p3)", sum$, cash),
+      strip("Reading", "compute of the queries that read it", cost.rows, (r) => usd(r, "est_read_usd_list"), "var(--p4)", sum$, cash),
+    ], cost.rows ? null : cost.why],
+    ["How fast it is", "the time of a usual query that day, from submit to end", [
+      isDt ? strip("A refresh", "a usual refresh that changed data", dt.rows, (r) => num(r.run_p50_s), "var(--p2)", typical, secs) : strip("A write", "a usual query that wrote it", cost.rows, (r) => num(r.write_p50_s), "var(--p3)", typical, secs),
+      strip("A read", "a usual query that read it", cost.rows, (r) => num(r.read_p50_s), "var(--p4)", typical, secs),
+      strip("A slow read (p90)", "nine in ten reads were faster", cost.rows, (r) => num(r.read_p90_s), "var(--p6)", typical, secs),
+    ], null],
+    ["How it is used", "queries and people a day", [
+      strip("Reads", "queries that read it", use.rows, (r) => num(r.read_queries), "var(--p4)", (m) => fmtInt(allOf(m))),
+      strip("Readers", "users who read it", use.rows, (r) => num(r.readers), "var(--p5)", (m) => peak(m, fmtInt)),
+      isDt ? strip("Refreshes", "every finished refresh, also those that found nothing new", dt.rows, (r) => num(r.refreshes), "var(--p2)", (m) => fmtInt(allOf(m))) : strip("Writes", "queries that wrote it", use.rows, (r) => num(r.write_queries), "var(--p3)", (m) => fmtInt(allOf(m))),
+      isDt ? strip("Failed refreshes", "failed, cancelled, or its input failed", dt.rows, (r) => num(r.failed_refreshes), "var(--crit)", (m) => fmtInt(allOf(m))) : null,
+      isDt ? strip("Rows changed", "rows its refreshes put in and took out", dt.rows, (r) => num(r.rows_changed), "var(--p8)", (m) => peak(m, big), big) : strip("Rows changed", "rows added, removed and updated", use.rows, (r) => num(r.dml_rows), "var(--p8)", (m) => peak(m, big), big),
+    ], null],
+  ];
+  return groups.map(([title, of, list, why]) => {
+    const on = list.filter((x): x is Strip => !!x);
+    if (!on.length) return why ? <Section key={title} title={title} of={of}><Gone title="Not shown" why={why} /></Section> : null;
+    return (
+      <Section key={title} title={title}>
+        <p className="k-sm k-mut k-mb">{`${of[0].toUpperCase()}${of.slice(1)}.`}</p>
+        <div className="k-tk-strip k-tk-daily">
+          {on.map((x) => <React.Fragment key={x.label}><b title={x.help}>{x.label}</b><Spark days={days.map((d) => ({ day: d, value: x.values.get(d) ?? 0 }))} color={x.color} fmt={x.fmt} /><span className="k-r k-xs">{x.end}</span></React.Fragment>)}
+          <span className="k-xs k-mut">a bar is a day</span><SparkDates days={days} /><span />
+        </div>
+      </Section>
+    );
+  });
+}
+const big = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)} B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `${Math.round(v / 1e3)} K` : fmtInt(v));
+
 const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   word, name: (id) => shortName(id),
-  reads: ["sf_use_table_activity", "sf_use_table_daily", "sf_acc_sensitive_reach", "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_lin_copied_links", "sf_use_last_active"],
+  reads: ["sf_use_table_activity", "sf_use_table_daily", "sf_acc_sensitive_reach", "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_lin_copied_links", "sf_use_last_active", "sf_use_table_cost_daily", "sf_dt_daily"],
   headline: (c) => {
     const reach = r0(c, "sf_acc_sensitive_reach"), open = (c.src.sf_gov_sensitive_columns_unprotected.rows || []).filter((r) => !isOn(r.is_masked)), read = new Set((c.src.sf_gov_sensitive_data_access.rows || []).filter((r) => !!r.unmasked_columns).map((r) => r.user_name)).size, a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active");
     const name = shortName(c.id), kind = l && l.object_kind ? String(l.object_kind).charAt(0) + String(l.object_kind).slice(1).toLowerCase() : word, can = reach ? num(reach.people_readers) ?? num(reach.readers) : null;
@@ -66,6 +125,7 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
     return <>
       <Fact k="What it is" v={a && num(a.row_count) != null ? `${num(a.row_count)! >= 1e6 ? `${(num(a.row_count)! / 1e6).toFixed(0)} M` : fmtInt(num(a.row_count)!)} rows` : l ? String(l.object_kind || "object").toLowerCase() : "not recorded"} n={[owner ? `owner role ${owner}` : null].filter(Boolean).join(", ") || undefined} />
       {a && num(a.storage_gb) ? <Fact k="Its size" v={gb(num(a.storage_gb)!)} n={SIZE_PARTS.map((x) => [x.label, partGb(a, x)] as const).filter(([, v]) => v != null).map(([l, v]) => `${l} ${v ? gb(v) : "0"}`).join(", ")} /> : null}
+      {costOf(c) != null && <Fact k="It costs" v={cash(costOf(c)!)} n={`compute in this period${days$(c) ? `, ${cash(costOf(c)! / days$(c))} a day` : ""}`} />}
       <Fact k="Last filled" v={a && a.last_write_at ? fmtDayShort(String(a.last_write_at).slice(0, 10)) : l && l.last_write_at ? fmtDayShort(String(l.last_write_at).slice(0, 10)) : money(null, "no write recorded")} n={a ? `${fmtInt(num(a.write_queries) ?? 0)} writes in this period` : undefined} />
       <Fact k="Who uses it" v={a && num(a.readers) != null ? n1(num(a.readers)!, "reader") : money(null, "not recorded")} n={reach && num(reach.readers) != null ? `${fmtInt(num(reach.readers)!)} may read it` : undefined} />
     </>;
@@ -73,10 +133,10 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   picture: (c) => {
     const s = c.src.sf_use_table_daily, days = windowDayList(c.p.meta, c.p.filters.window, (s.rows || []).map((r) => String(r.usage_date).slice(0, 10)));
     const links = (c.src.sf_lin_copied_links.rows || []).slice(0, 14).map((r) => ({ from: shortName(r.source_fqn), to: shortName(r.target_fqn), value: num(r.queries) || 1 }));
-    const m = (k: string) => { const x = new Map((s.rows || []).map((r) => [String(r.usage_date).slice(0, 10), num(r[k])])); return days.map((d) => ({ day: d, value: x.has(d) ? x.get(d)! : null })); };
-    const most = (k: string) => { const v = Math.max(0, ...(s.rows || []).map((r) => num(r[k]) ?? 0)); return <span className="k-r k-xs k-mut">{`up to ${fmtInt(v)} a day`}</span>; };
     const rd = sumOf(s.rows, (r) => num(r.read_queries)), wr = sumOf(s.rows, (r) => num(r.write_queries));
-    if (s.rows && s.rows.length) return { title: `Read ${fmtInt(rd ?? 0)} times, written ${fmtInt(wr ?? 0)} times`, body: <><div className="k-tk-strip"><b>Reads</b><Spark days={m("read_queries")} color="var(--p4)" /><span className="k-num k-r">{fmtInt(rd ?? 0)}</span><b>Readers</b><Spark days={m("readers")} color="var(--p5)" />{most("readers")}<b>Writes</b><Spark days={m("write_queries")} color="var(--p3)" /><span className="k-num k-r">{fmtInt(wr ?? 0)}</span><b>Rows changed</b><Spark days={m("dml_rows")} color="var(--p2)" />{most("dml_rows")}<span /><SparkDates days={days} /><span /></div>{links.length > 0 && <Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" cut={links.length === 14} />}</> };
+    const body = <>{dayGroups(c, days)}{links.length > 0 && <Section title="Copied from and into" of="the tables queries filled it from, and filled from it"><Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" cut={links.length === 14} /></Section>}</>;
+    if (s.rows && s.rows.length) return { title: `Read ${fmtInt(rd ?? 0)} times, written ${fmtInt(wr ?? 0)} times`, body };
+    if ((c.src.sf_dt_daily.rows || []).length || (c.src.sf_use_table_cost_daily.rows || []).length) return { title: "Day by day", body };
     if (links.length) return { title: "What it is copied from and into", body: <Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" /> };
     return { title: "Its use by day is not recorded", body: s.rows ? null : <Gone title="Use by day" why={s.why} /> };
   },
