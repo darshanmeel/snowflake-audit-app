@@ -98,7 +98,7 @@ def _dt_rows(c, tid, name, db, schema, wh, lag, created, owner, data_ts=None):
 
 def _refresh(c, tid, name, db, schema, wh, start, secs, action, trigger, lag, role, src, rng):
     """One refresh: its statement on the warehouse (unless NO_DATA) and its refresh history row."""
-    from tests.fake_snowflake.demo_pipelines import _obj
+    from tests.fake_snowflake.demo_pipelines import _obj, refresh_stats
     b = c.b
     fqn = f"{db}.{schema}.{name}"
     qid = None
@@ -113,7 +113,7 @@ def _refresh(c, tid, name, db, schema, wh, start, secs, action, trigger, lag, ro
          schema_id=c.schema_id.get((db, schema)), database_id=c.db_id[db], qualified_name=fqn, state="SUCCEEDED",
          state_code=None, state_message=None, query_id=qid, data_timestamp=start, refresh_start_time=start,
          refresh_end_time=end, completion_target=start + dt.timedelta(seconds=lag or 600),
-         statistics={"numInsertedRows": int(rng.uniform(0, 5e4))}, refresh_action=action,
+         statistics=refresh_stats(f"{name}{start}", action, "SUCCEEDED", secs, int(rng.uniform(0, 5e4))), refresh_action=action,
          refresh_trigger=trigger, target_lag_sec=lag)
     return _obj(fqn, tid)
 

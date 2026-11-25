@@ -51,7 +51,7 @@ t AS (
          COUNT_IF(r.state = 'SKIPPED') AS skipped_refreshes,
          COUNT_IF(r.is_bad AND r.data_timestamp > COALESCE(l.last_success_data_timestamp, '1970-01-01'::TIMESTAMP_LTZ))
            AS consecutive_failures,
-         COUNT_IF(r.state = 'SUCCEEDED' AND r.refresh_action = 'INCREMENTAL') AS incremental_refreshes,
+         COUNT_IF(r.state = 'SUCCEEDED' AND r.refresh_action IN ('INCREMENTAL', 'CUSTOM_INCREMENTAL')) AS incremental_refreshes,
          COUNT_IF(r.state = 'SUCCEEDED' AND r.refresh_action = 'FULL') AS full_refreshes,
          COUNT_IF(r.state = 'SUCCEEDED' AND r.refresh_action = 'REINITIALIZE') AS reinitialize_refreshes,
          COUNT_IF(r.state = 'SUCCEEDED' AND r.refresh_action = 'NO_DATA') AS no_data_refreshes,

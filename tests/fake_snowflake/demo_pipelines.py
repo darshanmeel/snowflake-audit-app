@@ -961,7 +961,7 @@ def dynamic_tables(c: _Ctx) -> None:
             b.au("DYNAMIC_TABLE_REFRESH_HISTORY", name=name, schema_name="MARTS", database_name=db, id=tid, schema_id=sid,
                  database_id=c.db_id[db], qualified_name=fqn, state=state, state_code=code, state_message=msg,
                  query_id=qid, data_timestamp=start, refresh_start_time=start, refresh_end_time=end,
-                 completion_target=start + dt.timedelta(seconds=lag), statistics={"numInsertedRows": int(rng.uniform(0, 5e5))},
+                 completion_target=start + dt.timedelta(seconds=lag), statistics=refresh_stats(f"{name}{start}", action, state, secs, int(rng.uniform(0, 5e5))),
                  refresh_action=action, refresh_trigger=trigger, target_lag_sec=lag)
             first = False
             t += dt.timedelta(seconds=every)
@@ -984,6 +984,25 @@ def dynamic_tables(c: _Ctx) -> None:
             user = rng.choice(readers)
             at = min(at, c.users[user]["last_success_login"] - MIN)   # a read never post-dates the reader's last sign-in
             c.access(c.qid("r"), at, obj, obj, user=user)
+
+
+def refresh_stats(seed: str, action: str, state: str, secs: float, rows: int) -> dict:
+    """The STATISTICS of one refresh: a failed one has only its times; a full one rewrites every row."""
+    import random
+    rng = random.Random(seed)   # its own draws, so nothing else in the demo moves
+    out = {"queuedTimeMs": int(rng.choice([0, 0, 0, rng.uniform(200, 9000)])), "compilationTimeMs": int(rng.uniform(300, 2500)),
+           "executionTimeMs": int(secs * 1000)}
+    if state != "SUCCEEDED":
+        return out
+    if action == "NO_DATA":
+        rows = gone = copied = 0
+    elif action in ("FULL", "REINITIALIZE"):
+        rows, gone, copied = rows * 8, rows * 8 - rng.randint(0, rows // 4 + 1), 0
+    else:
+        gone, copied = int(rows * rng.uniform(0.05, 0.6)), int(rows * rng.uniform(0.5, 12))
+    out.update(numInsertedRows=rows, numDeletedRows=max(0, gone), numCopiedRows=copied,
+               numAddedPartitions=(rows + copied) // 60000, numRemovedPartitions=(max(0, gone) + copied) // 70000)
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------------

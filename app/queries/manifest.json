@@ -1325,6 +1325,74 @@
       "sql_url": "app/queries/checks/sf_wh_snowpark_optimized_fit.sql"
     },
     {
+      "query_id": "sf_wh_started_by",
+      "title": "Who and which query starts each warehouse",
+      "domain": "compute",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "query patterns",
+        "columns": [
+          "warehouse_id",
+          "user_name",
+          "query_parameterized_hash",
+          "query_type",
+          "started_by"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (or USAGE_VIEWER and GOVERNANCE_VIEWER)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 100000,
+          "meaning": "rows: the export keeps at most this many, the most starts first"
+        },
+        {
+          "name": "short_run_s",
+          "default": 60,
+          "meaning": "seconds: a run shorter than this is billed the 60-second minimum"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one warehouse, user and query pattern that started it. starts counts the resumes whose event names a query of that pattern (WAREHOUSE_EVENTS_HISTORY.QUERY_ID, matched to QUERY_HISTORY); start_share_pct is their share of all the warehouse's starts. started_by says whether a query woke it (WAREHOUSE_AUTORESUME) or a person resumed it (WAREHOUSE_RESUME). short_runs are the starts after which the warehouse stopped again within :short_run_s seconds; up_minutes is how long it stayed up after these starts, whoever used it then. wait_p50_s is how long the waking query waited. who_known is FALSE when neither the event nor query history names a user: those starts are counted, never dropped.",
+      "healthy": "n/a - inventory: who wakes a warehouse, never a finding by itself.",
+      "investigate_if": "n/a - inventory. One pattern that starts a warehouse hundreds of times is the one to batch, move to another warehouse or run on a schedule.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_wh_starts_resumes",
+          "if": ""
+        },
+        {
+          "query_id": "sf_wh_resume_churn",
+          "if": ""
+        },
+        {
+          "query_id": "sf_wh_keepalive_pollers",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_wh_started_by.sql"
+    },
+    {
       "query_id": "sf_wh_starts_resumes",
       "title": "Warehouse resumes, suspends and cluster starts",
       "domain": "compute",
@@ -10721,6 +10789,59 @@
       "sql_url": "app/queries/checks/sf_dt_refresh_failures_and_lag.sql"
     },
     {
+      "query_id": "sf_dt_refresh_profile",
+      "title": "Dynamic tables: how often, how long and how much data",
+      "domain": "jobs_pipelines",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "dynamic tables",
+        "columns": [
+          "dt_full_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one dynamic table that refreshed in the window. target_lag_seconds is how late the table may be (empty for TARGET_LAG = DOWNSTREAM); refresh_every_s is the usual time between two refreshes. data_refreshes changed the table, no_data_refreshes found nothing new and used no warehouse. run_p50_s, run_p90_s and run_max_s are how long a refresh that changed data took, run_hours their total; queued_s is the time they waited for the warehouse. runs_5m, runs_15m, runs_30m and runs_60m count the runs of at least that many minutes (one of an hour is in all four). rows_inserted, rows_deleted and rows_copied add up the refresh statistics (an update counts as one inserted and one deleted row; copied rows are rewritten unchanged); rows_changed_per_run and largest_run_rows are inserted plus deleted. table_rows and table_gb are the size of the table now.",
+      "healthy": "n/a - inventory: the shape of the refreshes, never a finding by itself.",
+      "investigate_if": "n/a - inventory. A table that refreshes far more often than anyone reads it, or copies many more rows than it changes, is worth a longer TARGET_LAG or a rewrite that clusters the changes.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_dt_cost",
+          "if": ""
+        },
+        {
+          "query_id": "sf_dt_refresh_failures_and_lag",
+          "if": ""
+        },
+        {
+          "query_id": "sf_dt_unread_refresh_cost",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_dt_refresh_profile.sql"
+    },
+    {
       "query_id": "sf_dt_suspended_still_read",
       "title": "Suspended dynamic tables that are still read",
       "domain": "jobs_pipelines",
@@ -14066,6 +14187,65 @@
       "actions": [],
       "next": [],
       "sql_url": "app/queries/checks/sf_query_cost_by_statement_type.sql"
+    },
+    {
+      "query_id": "sf_query_duration_daily",
+      "title": "How long queries ran, by day, warehouse, user, role and kind",
+      "domain": "performance",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "query groups",
+        "columns": [
+          "usage_date",
+          "warehouse_id",
+          "user_name",
+          "role_name",
+          "work_kind"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 500000,
+          "meaning": "rows: the export keeps at most this many, those with the longest queries first"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one UTC day, warehouse, user, role and kind of work. The counts split the queries by how long they took from submit to end (TOTAL_ELAPSED_TIME, waiting included), each query in one band: under_1m, m1_to_5, m5_to_15, m15_to_30, m30_to_60 and over_60m. queries is their sum. mostly_waited counts the queries of 5 minutes and more that spent over half of it queued, blocked by a lock or waiting for the warehouse to start. elapsed_h is the total time, max_elapsed_s the longest. work_kind is SELECT, MERGE, INSERT, UPDATE, DELETE, COPY, CTAS (a table made from a query), DDL, CALL, Dynamic table (a refresh), or Other.",
+      "healthy": "n/a - reference feed, every row reads OK.",
+      "investigate_if": "n/a - reference feed. Queries over 30 minutes on one warehouse or by one user are the ones to open in sf_query_long_running.",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_query_long_running",
+          "if": ""
+        },
+        {
+          "query_id": "sf_query_failed_by_error",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_query_duration_daily.sql"
     },
     {
       "query_id": "sf_query_failed_by_error",

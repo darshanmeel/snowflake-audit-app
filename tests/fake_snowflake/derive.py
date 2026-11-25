@@ -22,6 +22,7 @@ STORAGE_SERVICES = ("STORAGE", "STORAGE_READER")
 def finalize(w, storage_price_tb_month: float, account_locator: str) -> None:
     _query_timings(w)
     _task_query_hashes(w)
+    _resume_queries(w)
     _metered_query_hours(w)
     _serverless_daily(w)
     _storage_views(w, account_locator)
@@ -40,6 +41,23 @@ def _task_query_hashes(w) -> None:
         if q:
             r.setdefault("query_hash", q.get("query_hash"))
             r.setdefault("query_parameterized_hash", q.get("query_parameterized_hash"))
+
+
+def _resume_queries(w) -> None:
+    """An automatic resume names the query that woke the warehouse, and no user; a few queries are not in history."""
+    import bisect
+    by = collections.defaultdict(list)
+    for q in _rows(w, AU, "QUERY_HISTORY"):
+        if q.get("warehouse_id") is not None and q.get("start_time") is not None:
+            by[q["warehouse_id"]].append((q["start_time"], q["query_id"]))
+    for qs in by.values():
+        qs.sort()
+    for i, r in enumerate(x for x in _rows(w, AU, "WAREHOUSE_EVENTS_HISTORY")
+                          if x.get("event_name") == "RESUME_WAREHOUSE" and x.get("event_reason") == "WAREHOUSE_AUTORESUME"):
+        qs = by.get(r["warehouse_id"]) or []
+        j = bisect.bisect_left(qs, (r["timestamp"] - dt.timedelta(minutes=2), ""))
+        near = j < len(qs) and qs[j][0] - r["timestamp"] < dt.timedelta(hours=6)
+        r.update(user_name=None, role_name=None, query_id=qs[j][1] if near else f"01gone-{i}")
 
 
 def _rows(w, schema: str, view: str) -> list[dict]:

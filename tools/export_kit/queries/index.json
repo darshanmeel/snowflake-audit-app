@@ -2105,6 +2105,18 @@
     ]
    }
   },
+  "sf_dt_refresh_profile": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {},
+   "needs_enterprise": false
+  },
   "sf_dt_suspended_still_read": {
    "domain": "jobs_pipelines",
    "tier": "standard",
@@ -3609,6 +3621,20 @@
     "ACCOUNT_USAGE.METERING_DAILY_HISTORY"
    ],
    "params": {},
+   "needs_enterprise": false
+  },
+  "sf_query_duration_daily": {
+   "domain": "performance",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY"
+   ],
+   "params": {
+    "row_cap": 500000
+   },
    "needs_enterprise": false
   },
   "sf_query_failed_by_error": {
@@ -6375,6 +6401,21 @@
     ]
    }
   },
+  "sf_wh_started_by": {
+   "domain": "compute",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY"
+   ],
+   "params": {
+    "row_cap": 100000,
+    "short_run_s": 60
+   },
+   "needs_enterprise": false
+  },
   "sf_wh_starts_resumes": {
    "domain": "compute",
    "tier": "standard",
@@ -6476,5 +6517,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "22455e0f0ad22839d4b8c4d2c8dc4e69b5e0770215d16e3b278edb8ef2409707"
+ "queries_sha256": "1f27f93eda0b370ab4ae7df2cb968bfdb28d7db14f283e317ecc32fecec8ad85"
 }

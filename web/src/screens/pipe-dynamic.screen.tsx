@@ -1,6 +1,7 @@
 // web/src/screens/pipe-dynamic.screen.tsx -- Pipelines > Dynamic tables & streams: which stream loses its unread changes and when, what the
 // refreshes cost, which tables nobody reads and what keeps a warehouse awake.
-import { fmtDayShort, fmtInt } from "../format";
+import { fmtDayShort, fmtDuration, fmtInt } from "../format";
+import { CxBars } from "../components/cx";
 import { Linked, ChangeBars } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
@@ -33,11 +34,29 @@ const REFRESH: Block[] = [
     title: (rows) => { const w = [...rows].sort((a, b) => (num(b.failed_refreshes) ?? 0) - (num(a.failed_refreshes) ?? 0))[0], n = num(w.failed_refreshes) ?? 0; return n ? `${shortName(w.dt_full_name)} failed ${fmtInt(n)} of its ${fmtInt(num(w.refreshes) ?? 0)} refreshes` : "No refresh failed"; } },
   { id: "sf_dt_suspended_still_read", noun: ["dynamic table", "dynamic tables"], sort: "read_queries", cols: [DT, { k: "scheduling_state", label: "State" }, { k: "suspended_since", label: "Frozen since", kind: "day" }, { k: "read_queries", label: "Reads since" }, { k: "target_lag", label: "May be late by" }, { k: "reasons", label: "To know" }] },
 ];
+/** Rows as people say them: 1.2 M. */
+const rowsText = (v: number | null) => (v == null ? "–" : v >= 1e9 ? `${(v / 1e9).toFixed(1)} B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `${Math.round(v / 1e3)} K` : fmtInt(v));
+const RUNS: Block[] = [{ id: "sf_dt_refresh_profile", noun: ["dynamic table", "dynamic tables"], sort: "run_hours", n: 25,
+  title: (rows) => { const w = [...rows].sort(desc("run_hours"))[0], h = num(w.run_hours); return h ? `${shortName(w.dt_full_name)} refreshed for ${h.toFixed(1)} h: every ${fmtDuration(w.refresh_every_s)}, ${rowsText(num(w.rows_changed_per_run))} rows a time` : "No refresh changed data"; },
+  pic: (rows) => <RunBars rows={rows} />,
+  cols: [DT, { k: "target_lag_seconds", label: "May be late by" }, { k: "refresh_every_s", label: "Refreshed every" }, { k: "refreshes_per_day", label: "A day" }, { k: "no_data_pct", label: "Found nothing new" }, { k: "run_p50_s", label: "Usual run" }, { k: "run_p90_s", label: "Slow run (p90)" }, { k: "run_hours", label: "Ran in all" }, { k: "runs_5m", label: "5 min +" }, { k: "runs_15m", label: "15 min +" }, { k: "runs_30m", label: "30 min +" }, { k: "runs_60m", label: "1 hour +" }, { k: "queued_s", label: "Waited" }, { k: "rows_inserted", label: "Rows in" }, { k: "rows_deleted", label: "Rows out" }, { k: "rows_copied", label: "Rows rewritten" }, { k: "rows_changed_per_run", label: "Rows a run" }, { k: "table_rows", label: "Rows now" }, { k: "table_gb", label: "Size now" }] }];
 const TABLES: Block[] = [{ ...SPEND[0], title: (rows) => `All ${n1(rows.length, "dynamic table")}`, pic: undefined, cols: [DT, { k: "owner", label: "Owner", link: "role" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "refreshes", label: "Refreshes" }, { k: "data_refreshes", label: "That moved rows" }, { k: "est_dt_usd_list", label: "Spend" }, { k: "cost_reason", label: "To know", width: "minmax(200px, 2fr)" }] }];
 const AWAKE: Block[] = [{ id: "sf_dt_lag_keeps_warehouse_awake", noun: ["warehouse", "warehouses"], sort: "est_idle_context_usd_list", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "top_dt_full_name", label: "Kept awake by", link: "table" }, { k: "top_dt_every_s", label: "Refreshed every" }, { k: "auto_suspend_s", label: "Stops after" }, { k: "up_hours_now", label: "Up" }, { k: "up_hours_without_fast_refreshes", label: "Needed" }, { k: "dt_keepawake_hours", label: "Kept awake" }, { k: "est_idle_context_usd_list", label: "Idle spend" }],
   title: (rows) => { const w = [...rows].sort(desc("est_idle_context_usd_list"))[0], m = usd(w, "est_idle_context_usd_list"); return m && bad(w) ? `${shortName(w.top_dt_full_name)} keeps warehouse ${w.warehouse_name} awake: ${cash(m)} idle` : "No dynamic table keeps a warehouse awake"; } }];
 const NEVER: Block[] = [{ id: "sf_dt_downstream_orphans", noun: ["dynamic table", "dynamic tables"], sort: "days_since_data", cols: [DT, { k: "target_lag", label: "May be late by" }, { k: "scheduling_state", label: "State" }, { k: "scheduled_refreshes", label: "Planned refreshes" }, { k: "manual_refreshes", label: "By hand" }, { k: "last_refresh_time", label: "Last refresh" }, { k: "days_since_data", label: "Days old" }, { k: "finding", label: "Finding" }] }];
-const IDS = idsOf(STREAMS, SPEND, REFRESH, AWAKE, NEVER);
+const IDS = idsOf(STREAMS, SPEND, RUNS, REFRESH, AWAKE, NEVER);
+
+/** The longest-running tables: hours, and the rows each one moved. */
+function RunBars({ rows }: { rows: Row[] }) {
+  const list = (k: string) => [...rows].filter((r) => num(r[k])).sort(desc(k)).slice(0, 6);
+  const bars = (k: string, label: string, text: (r: Row) => string, value: (r: Row) => number) => <div><h3 className="k-tk-h3">{label}</h3><CxBars ariaLabel={label} layout="grid" items={list(k).map((r) => ({ key: String(r.dt_full_name), label: shortName(r.dt_full_name), value: value(r), valueText: text(r) }))} /></div>;
+  return (
+    <div className="k-mb">
+      {bars("run_hours", "The longest to refresh, in all", (r) => `${num(r.run_hours)!.toFixed(1)} h, ${fmtInt(num(r.data_refreshes) ?? 0)} runs of ${fmtDuration(r.run_p50_s)}`, (r) => num(r.run_hours)!)}
+      {bars("rows_inserted", "The most rows in", (r) => `${rowsText(num(r.rows_inserted))}, ${rowsText(num(r.rows_changed_per_run))} a run`, (r) => num(r.rows_inserted)!)}
+    </div>
+  );
+}
 
 interface S { name: string; fqn: string; days: number | null; lost: boolean; when: string | null; tone: "crit" | "warn" | "ok" }
 /** Every stream with a date: lost, under 2 days, flagged, or later. One read in time has no date that matters and is counted. */
@@ -97,6 +116,6 @@ function Chain(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Connects to", View: Chain }, tab("streams", "Streams", STREAMS), tab("spend", "Spend", SPEND), tab("refresh", "Refreshes", REFRESH), tab("tables", "Dynamic tables", TABLES), tab("awake", "Kept awake", AWAKE), tab("never", "Never refresh", NEVER), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Connects to", View: Chain }, tab("streams", "Streams", STREAMS), tab("spend", "Spend", SPEND), tab("runs", "How often & how much", RUNS), tab("refresh", "Refreshes", REFRESH), tab("tables", "Dynamic tables", TABLES), tab("awake", "Kept awake", AWAKE), tab("never", "Never refresh", NEVER), checksPart(TOPIC, IDS)],
   replaces: { "tasks.dynamic": "main" },
 };

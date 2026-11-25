@@ -25,7 +25,8 @@
 --   right-sized warehouse of their own to see and cap the spend (config).
 -- next: none
 -- caveats: estimated from per-query attribution, so warehouse idle time and queries under ~100 ms are
---   not included; a refresh with no attributed row counts $0. Initial and manual refreshes count.
+--   not included; a refresh with no attributed row adds nothing, and a table with no attributed refresh at
+--   all is not priced. Refreshes that find no new data use no warehouse. Initial and manual refreshes count.
 WITH __INCLUDE_sf_dt_dim__,
 r AS (
   SELECT database_name || '.' || schema_name || '.' || name AS dt_full_name,
@@ -46,11 +47,11 @@ t AS (
   SELECT r.dt_full_name, MAX(r.dt_name) AS dt_name, MAX(r.database_name) AS database_name,
          MAX(r.schema_name) AS schema_name, MAX(a.warehouse_name) AS warehouse_name,
          COUNT_IF(r.period = 'current') AS refreshes,
-         COUNT_IF(r.period = 'current' AND r.refresh_action IN ('FULL', 'INCREMENTAL', 'REINITIALIZE')) AS data_refreshes,
+         COUNT_IF(r.period = 'current' AND r.refresh_action <> 'NO_DATA') AS data_refreshes,
          COUNT_IF(r.period = 'current' AND a.refresh_query_id IS NOT NULL) AS attributed_refreshes,
          SUM(IFF(r.period = 'current', a.credits, 0)) AS credits,
          SUM(IFF(r.period = 'current' AND r.refresh_action IN ('FULL', 'REINITIALIZE'), a.credits, 0)) AS full_credits,
-         SUM(IFF(r.period = 'current' AND r.refresh_action = 'INCREMENTAL', a.credits, 0)) AS incremental_credits,
+         SUM(IFF(r.period = 'current' AND r.refresh_action IN ('INCREMENTAL', 'CUSTOM_INCREMENTAL'), a.credits, 0)) AS incremental_credits,
          SUM(IFF(r.period = 'current' AND r.refresh_action = 'NO_DATA', a.credits, 0)) AS no_data_credits,
          SUM(IFF(r.period = 'previous', a.credits, 0)) AS prev_credits
   FROM r LEFT JOIN attr a ON a.refresh_query_id = r.query_id
@@ -59,14 +60,16 @@ t AS (
 ),
 scored AS (
   SELECT t.*, d.dt_id, d.owner,
-         COALESCE(credits, 0) * __CREDIT_PRICE__ AS usd,
+         -- refreshes that did work and have no attribution cost an unknown amount, not $0
+         attributed_refreshes = 0 AND data_refreshes > 0 AS unattributed,
+         IFF(attributed_refreshes = 0 AND data_refreshes > 0, NULL, COALESCE(credits, 0)) * __CREDIT_PRICE__ AS usd,
          COALESCE(prev_credits, 0) * __CREDIT_PRICE__ AS prev_usd
   FROM t LEFT JOIN sf_dt_dim d ON d.dt_full_name = t.dt_full_name
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        dt_full_name, dt_name, dt_id, database_name, schema_name, owner, warehouse_name,
        refreshes, data_refreshes, attributed_refreshes,
-       COALESCE(credits, 0) AS credits, COALESCE(full_credits, 0) AS full_refresh_credits,
+       IFF(unattributed, NULL, COALESCE(credits, 0)) AS credits, COALESCE(full_credits, 0) AS full_refresh_credits,
        COALESCE(incremental_credits, 0) AS incremental_refresh_credits,
        COALESCE(no_data_credits, 0) AS no_data_credits, COALESCE(prev_credits, 0) AS prev_credits,
        100 * full_credits / NULLIF(credits, 0) AS full_credit_pct,
@@ -74,12 +77,13 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        usd AS est_dt_usd_list, prev_usd AS est_prev_usd_list, usd - prev_usd AS est_change_usd_list,
        usd / NULLIF(data_refreshes, 0) AS est_usd_per_refresh,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
-       ROUND(COALESCE(credits, 0), 2) || ' credits over ' || refreshes || ' refreshes ('
-         || ROUND(COALESCE(100 * full_credits / NULLIF(credits, 0), 0)) || '% in full refreshes)' AS cost_reason,
+       IFF(unattributed, 'Snowflake attributes no compute to its ' || data_refreshes || ' refreshes',
+           ROUND(COALESCE(credits, 0), 2) || ' credits over ' || refreshes || ' refreshes ('
+             || ROUND(COALESCE(100 * full_credits / NULLIF(credits, 0), 0)) || '% in full refreshes)') AS cost_reason,
        CASE WHEN __CREDIT_PRICE__ IS NULL THEN 'unpriced'
-            WHEN attributed_refreshes = 0 AND refreshes > 0 THEN 'no_attributed_usage' END AS not_assessed_reason,
+            WHEN unattributed THEN 'no_attributed_usage' END AS not_assessed_reason,
        CASE
-         WHEN __CREDIT_PRICE__ IS NULL OR (attributed_refreshes = 0 AND refreshes > 0) THEN 'NOT_ASSESSED'
+         WHEN __CREDIT_PRICE__ IS NULL OR unattributed THEN 'NOT_ASSESSED'
          WHEN usd >= :crit_usd THEN 'CRITICAL'
          WHEN usd >= :warn_usd
            OR (usd - prev_usd >= :min_growth_usd

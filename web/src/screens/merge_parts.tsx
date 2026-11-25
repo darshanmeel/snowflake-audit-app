@@ -9,16 +9,16 @@ export const InJoin = React.createContext(false);
 
 /** topic -> [label, the keys it joins]; the first key stays the sub-tab's own. */
 export const MERGE: Record<string, [string, string[]][]> = {
-  "compute-queries": [["All patterns", ["all", "long"]], ["Failures & flagged", ["fail", "flags"]], ["Change & kind", ["trend", "kind"]], ["Who, tool & tags", ["who", "tags"]]],
+  "compute-queries": [["How long they ran", ["dur", "long"]], ["Run again, read & written", ["rep", "io"]], ["Failures & flagged", ["fail", "flags"]], ["Change & kind", ["trend", "kind"]], ["Who, tool & tags", ["who", "tags"]]],
   "obj-storage": [["Why it grew", ["why", "months"]], ["Old versions & Fail-safe", ["hist", "fs"]], ["Rewritten & clones", ["rew", "cln"]], ["Stages & expiry", ["stages", "exp"]]],
-  "compute-warehouses": [["Idle & savings", ["idle", "save"]], ["What raised it, starts", ["rise", "starts"]], ["Settings & clusters", ["set", "size"]]],
+  "compute-warehouses": [["Idle & savings", ["idle", "save"]], ["Who starts it, what raised it", ["starts", "rise"]], ["Settings & clusters", ["set", "size"]]],
   "compute-ai": [["By feature & model", ["feature", "model"]], ["Who", ["who", "rows"]]],
   "pipe-broken": [["Who is hit", ["chain", "queue"]], ["Tasks & why they fail", ["tasks", "errors"]]],
   "pipe-loading": [["From file to table", ["chain", "tables"]], ["Pipes & time to land", ["pipes", "time"]]],
   "fix-first": [["Ask, decide, storage", ["ask", "storage"]]],
   "compute-containers": [["Notebooks & models", ["nb", "models"]]],
   "pipe-tasks": [["Slower", ["rise", "slower"]]],
-  "pipe-dynamic": [["Spend & tables", ["spend", "tables"]]],
+  "pipe-dynamic": [["Spend & tables", ["spend", "tables"]], ["Awake & never", ["awake", "never"]]],
   trust: [["Fresh & sources", ["fresh", "sources"]]],
   "acc-users": [["Sign-in tries", ["tries", "new"]]],
   "org-spend": [["By service", ["svc", "less"]], ["Cloud services & overage", ["cs", "ov"]]],

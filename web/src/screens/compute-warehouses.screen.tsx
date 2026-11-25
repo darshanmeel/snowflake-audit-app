@@ -1,7 +1,8 @@
 // web/src/screens/compute-warehouses.screen.tsx -- Compute > Warehouses: one verdict per warehouse on one spend scale, then waits, spill
 // and cache in one view, the memory, the rise, why they stay awake, the sizes and the settings, each from its own check.
 import { fmtInt } from "../format";
-import { CxTable } from "../components/cx";
+import { CxBars, CxTable } from "../components/cx";
+import { openProfile } from "../components/profile";
 import { DrawerBus } from "../components/drawer";
 import { HeatGrid, Spark, SparkDates } from "../components/pics";
 import { LoadingRows, ObjectLink } from "../components/kit";
@@ -9,7 +10,7 @@ import { numOrZero } from "../components/hooks";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, useAgg, useChange, useLimits, useSrc, windowDayList } from "./totals";
-import { B, GoPart, MainTab, Section, SubTab, cash, changeParts, checksPart, gb, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd, secs } from "./topic_kit";
+import { B, GoPart, MainTab, Section, SubTab, cash, changeParts, checksPart, desc, gb, hrs, idsOf, n1, pct, say, sumOf, tab, totalOf, usd, secs } from "./topic_kit";
 import type { Block } from "./topic_kit";
 import { VERDICTS, warehousesOf } from "./wh_data";
 import type { Wh } from "./wh_data";
@@ -52,7 +53,14 @@ const SET: Block[] = [
     title: (rows) => { const f = rows.filter((r) => r.has_suspend !== true && (r.status === "CRITICAL" || r.status === "WARN")), m = sumOf(f, (r) => usd(r, "est_window_usd_list")); return f.length ? `No limit stops ${n1(f.length, "warehouse")}${m != null ? `, ${cash(m)} of spend` : ""}` : null; } },
   { id: "sf_wh_config_current", noun: ["warehouse", "warehouses"], cols: [W, { k: "warehouse_type", label: "Type" }, { k: "warehouse_generation", label: "Generation" }, { k: "warehouse_size", label: "Size" }, { k: "credits_per_hour", label: "Credits an hour" }, { k: "min_clusters", label: "Clusters, least" }, { k: "max_clusters", label: "Most" }, { k: "auto_stop_minutes", label: "Stops after", kind: "min" }, { k: "delete_time", label: "Dropped", kind: "day" }] },
 ];
+/** The share of each warehouse's starts that its main pattern makes. */
+const startedBy = (r: Row) => (r.user_name ? String(r.user_name) : "not recorded");
+const STARTED: Block = { id: "sf_wh_started_by", noun: ["pattern", "patterns"], sort: "starts", n: 25, keyCol: "query_parameterized_hash",
+  cols: [W, { k: "user_name", label: "Started by", link: "user" }, { k: "query_parameterized_hash", label: "Query pattern", link: "query", width: "minmax(200px, 2fr)" }, { k: "query_type", label: "Kind" }, { k: "starts", label: "Starts" }, { k: "start_share_pct", label: "Of its starts" }, { k: "starts_per_day", label: "A day" }, { k: "short_runs", label: "Up under a minute" }, { k: "up_minutes", label: "Up after", kind: "min" }, { k: "wait_p50_s", label: "Query waited" }, { k: "last_start", label: "Last start" }],
+  pic: (rows, _s, p) => <div className="k-mb"><h3 className="k-tk-h3">The patterns that start a warehouse most</h3><CxBars ariaLabel="Starts by user and warehouse" layout="grid" labelWidth={380} items={[...rows].sort(desc("starts")).slice(0, 10).map((r, i) => ({ key: String(i), label: `${startedBy(r)} on ${r.warehouse_name}`, value: numOrZero(r.starts), valueText: fmtInt(numOrZero(r.starts)), share: `${pct(numOrZero(r.start_share_pct))} of its starts${numOrZero(r.short_runs) ? `, ${fmtInt(numOrZero(r.short_runs))} up under a minute` : ""}`, onClick: () => openProfile(p.goTo, "warehouse", String(r.warehouse_id)) }))} /></div>,
+  title: (rows) => { const w = worst(rows, "starts"); return `${startedBy(w)} started ${w.warehouse_name} ${fmtInt(numOrZero(w.starts))} of its ${fmtInt(numOrZero(w.warehouse_starts))} times with one query pattern`; } };
 const STARTS: Block[] = [
+  STARTED,
   { id: "sf_wh_starts_resumes", noun: ["warehouse", "warehouses"], sort: "resumes", cols: [W, { k: "resumes", label: "Starts" }, { k: "resumes_per_day", label: "A day" }, { k: "auto_resumes", label: "By a query" }, { k: "manual_resumes", label: "By hand" }, { k: "monitor_suspends", label: "Stopped by a limit" }, { k: "queries_waiting_provisioning", label: "Queries that waited" }, { k: "provisioning_wait_s", label: "Waited" }, { k: "provisioning_p95_s", label: "Slow starts (p95)" }, { k: "last_resume_time", label: "Last start", kind: "day" }],
     title: (rows) => { const w = worst(rows, "resumes"); return `${w.warehouse_name} started most often: ${fmtInt(numOrZero(w.resumes))} times`; } },
   { id: "sf_wh_resume_churn", noun: ["warehouse", "warehouses"], sort: "short_runs", cols: [W, { k: "runs", label: "Runs" }, { k: "short_runs", label: "Under a minute" }, { k: "short_run_pct", label: "Share" }, { k: "median_short_run_s", label: "Typical short run" }, { k: "by_auto", label: "Stopped itself" }, { k: "by_manual", label: "Stopped by hand" }, { k: "top_suspend_user_name", label: "Who stops it", link: "user" }, { k: "est_idle_context_usd_list", label: "Idle spend" }] },

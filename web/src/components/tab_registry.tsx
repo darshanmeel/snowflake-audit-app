@@ -175,7 +175,7 @@ export const WAREHOUSE_SUBTABS: SubtabDef[] = [
   },
   {
     key: "load", label: "Load & scaling",
-    ids: ["sf_wh_starts_resumes", "sf_wh_load_utilization", "sf_wh_multicluster_scaling", "sf_wh_mixed_workload_contention", "sf_wh_query_acceleration_eligible", "sf_wh_query_acceleration_spend", "sf_wh_adaptive_attribution"],
+    ids: ["sf_wh_starts_resumes", "sf_wh_started_by", "sf_wh_load_utilization", "sf_wh_multicluster_scaling", "sf_wh_mixed_workload_contention", "sf_wh_query_acceleration_eligible", "sf_wh_query_acceleration_spend", "sf_wh_adaptive_attribution"],
     refIds: ["sf_wh_state_daily", "sf_wh_spend_monthly", "sf_wh_run_intervals"],
   },
 ];
@@ -204,7 +204,7 @@ export const QUERY_SUBTABS: SubtabDef[] = [
   {
     key: "heavy", label: "Heavy",
     ids: ["query_top_by_cost", "sf_query_cost_by_statement_type", "sf_query_repeated_expensive", "sf_query_long_running", "sf_query_large_result_sets", "sf_query_io_by_shape", "sf_perf_query_insights_by_warehouse", "sf_perf_query_insights_opportunities"],
-    refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily"],
+    refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily", "sf_query_duration_daily"],
   },
   {
     key: "efficiency", label: "Efficiency",
@@ -257,7 +257,7 @@ export const TASK_SUBTABS: SubtabDef[] = [
   },
   {
     key: "dynamic", label: "Dynamic tables & streams",
-    ids: ["sf_dt_refresh_failures_and_lag", "sf_dt_cost", "sf_dt_unread_refresh_cost", "sf_dt_suspended_still_read", "sf_dt_downstream_orphans", "sf_dt_lag_keeps_warehouse_awake", "sf_stream_stale", "sf_stream_consumers"],
+    ids: ["sf_dt_refresh_failures_and_lag", "sf_dt_refresh_profile", "sf_dt_cost", "sf_dt_unread_refresh_cost", "sf_dt_suspended_still_read", "sf_dt_downstream_orphans", "sf_dt_lag_keeps_warehouse_awake", "sf_stream_stale", "sf_stream_consumers"],
     refIds: [],
   },
 ];
