@@ -121,8 +121,8 @@ function noExportPrice(unit: string | null, f: Finding) {
 // A flagged-only check's own $ (its flagged part when the figure covers every row), or null.
 function ownMoneyOf(unit: string | null, flagged: boolean, m: Row | null | undefined): WasteEntry["ownMoney"] {
   if (unit || !flagged || !m || isCurrencyMoney(m)) return null;
-  const v = Number(m.basis === "all" && m.usd_flagged != null ? m.usd_flagged : m.usd);
-  return Number.isFinite(v) && v > 0 ? { usd: v, kind: String(m.kind || "spend"), perMonth: m.kind === "saving_month" } : null;
+  const v = Number(m.basis === "all" ? m.usd_flagged ?? NaN : m.usd);
+  return Number.isFinite(v) && v > 0 ? { usd: v, kind: String(m.kind || "spend"), perMonth: m.kind === "saving_month" || m.kind === "spend_month" } : null;
 }
 
 // Every WASTE_ITEMS entry, in order -- the single call every page makes. `findingsById` is the

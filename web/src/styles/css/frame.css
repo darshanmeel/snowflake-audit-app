@@ -33,6 +33,7 @@ body { background: var(--bg); }
 .k-side a:focus-visible { outline: 2px solid var(--band-mark); outline-offset: -2px; }
 .k-side b { font: 600 15px/22px var(--fd); }
 .k-sidea.k-on > a b { color: var(--band-mark); }
+.k-sidea.k-on > a:hover b { color: var(--band-ink); }
 .k-sidet { padding-bottom: 8px; }
 .k-sidet a { padding: 5px 18px 5px 30px; font-size: 14px; line-height: 20px; }
 .k-side a[aria-current] { background: var(--side-2); color: var(--band-ink); border-left-color: var(--band-mark); font-weight: 600; }

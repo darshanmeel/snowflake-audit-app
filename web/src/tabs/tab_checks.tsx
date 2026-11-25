@@ -32,7 +32,7 @@ export function placeOfCheck(f: Finding, role: string) {
   return QUERY_HOME[f.query_id] ? placeOf(homeForQuery(f), role) : { area: areaOfTopic("findings"), topic: areaOfTopic("findings").topics.find((t) => t.id === "findings")!, part: null };
 }
 const amountOf = (f: Finding) => {
-  const m = f.money, usd = m && (m.basis === "all" && m.usd_flagged != null ? m.usd_flagged : m.usd);
+  const m = f.money, usd = m && (m.basis === "all" ? m.usd_flagged ?? null : m.usd);
   return m && kindOfMoney(m.kind) && isNumericValue(usd) && !m.mixed_currency ? <><b className="k-num">{fmtMoneyOf(m, usd, 0)}</b> <Kind kind={kindOfMoney(m.kind)!} /></> : <span className="k-mut">–</span>;
 };
 

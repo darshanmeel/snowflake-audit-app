@@ -70,7 +70,7 @@ export function rowOf(f: Finding, refs: Set<string>): CkRow {
   const kind = String(moneyKindOf(f) || "");
   const usd = ran && m && f.money_reason !== "unpriced" && !m.mixed_currency ? usdOf(f) : null;
   // Impact is what the flagged rows cost; a figure over every row is the scope.
-  const own = f.money && f.money.basis === "all" && kind === "spend_month" && f.money.usd_flagged != null ? Number(f.money.usd_flagged) : usd;
+  const own = f.money && f.money.basis === "all" && kind === "spend_month" ? (usd != null && f.money.usd_flagged != null ? Number(f.money.usd_flagged) : null) : usd;
   const impact = own != null && IMPACT_WORD[kind] ? own : null;
   const scope = usd != null && SCOPE_KINDS.has(kind) ? usd : null;
   // A reference list is never counted as a finding, flagged rows or not (the badges agree).
@@ -145,7 +145,7 @@ function WorstLine({ f }: { f: Finding }) {
   // Names as plain text: "WH_ETL (1001)", a shape by its name, else the value itself.
   const text = col && PROFILE_COLS[col] === "shape" ? shapeNameOf(String(w.name)).name
     : w.id != null && String(w.id) !== String(w.name) ? `${w.label || plainText(w.name)} (${w.id})`
-      : w.label ? `${w.label} (${w.name})` : nm && String(nm) !== String(w.name) ? `${nm} (${w.name})` : /^\d{6}$/.test(String(w.name)) && /error_code/.test(col || "") ? `error ${w.name}` : plainText(w.name);
+      : w.label ? (w.label.includes(`(${w.name})`) ? w.label : `${w.label} (${w.name})`) : nm && String(nm) !== String(w.name) ? `${nm} (${w.name})` : /^\d{6}$/.test(String(w.name)) && /error_code/.test(col || "") ? `error ${w.name}` : plainText(w.name);
   return (
     <span className="cx-ck-worst">
       {`${worstWord(f)} `}{text}

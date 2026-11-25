@@ -51,4 +51,4 @@
 .k-dlwhen{white-space:normal}
 .k-look .k-seg,.k .k-seg{flex-wrap:wrap;max-width:100%}
 }
-@media (max-width:700px){.k-body,.c-main{overflow-x:auto;max-width:100vw}.k-tools,.k-tools>div{flex-wrap:wrap}}
+@media (max-width:700px){.k-body,.c-main{overflow-x:auto;max-width:100vw}.k-tools,.k-tools>div,.k-acts{flex-wrap:wrap}.k-bar1 .k-acts{flex:1 1 auto}}

@@ -18,6 +18,8 @@ def test_registry_holds_unique_checks():
     specs = registry.load_registry()
     assert len(specs) == CHECK_FILES
     assert len({s.query_id for s in specs}) == CHECK_FILES
+    # The export kit is a second copy: a check lost from one folder shows.
+    assert {s.query_id for s in specs} == {p.stem for p in (ROOT / "tools" / "export_kit" / "queries" / "checks").glob("*.sql")}
     assert {s.origin for s in specs} == {"checks"}
 
 

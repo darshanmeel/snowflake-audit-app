@@ -27,16 +27,20 @@ def mask(tmp_path, monkeypatch, on: bool):
     (tmp_path / "settings.yml").write_text(f"privacy:\n  mask_user_identities: {str(on).lower()}\n", encoding="utf-8")
 
 
+def label(rows, col):
+    con, cols = rows
+    sql = app_data._label_sql(col, cols)
+    return sql and con.execute(f"SELECT {sql} FROM f").fetchone()[0]
+
+
 def test_an_id_gets_the_name_beside_it(rows, tmp_path, monkeypatch):
     mask(tmp_path, monkeypatch, False)
-    con, cols = rows
-    assert app_data._worst_label(con, "f", "warehouse_id", cols, "9") == "WH_ONE"
-    assert app_data._worst_label(con, "f", "user_id", cols, "7") == "P_ONE"
-    assert app_data._worst_label(con, "f", "user_name", cols, "P_ONE") is None
+    assert label(rows, "warehouse_id") == "WH_ONE"
+    assert label(rows, "user_id") == "P_ONE"
+    assert label(rows, "user_name") is None
 
 
 def test_a_masked_person_is_never_named(rows, tmp_path, monkeypatch):
     mask(tmp_path, monkeypatch, True)
-    con, cols = rows
-    assert app_data._worst_label(con, "f", "user_id", cols, "7") is None
-    assert app_data._worst_label(con, "f", "warehouse_id", cols, "9") == "WH_ONE"
+    assert label(rows, "user_id") is None
+    assert label(rows, "warehouse_id") == "WH_ONE"

@@ -2,7 +2,7 @@
 // section made from one check's rows, the fixes of a topic's checks, and the last tab. A cell prints what its column
 // is (money after the discount, share, hours, size, date); a column the export does not have is left out.
 import React from "react";
-import { fmtBytes, fmtDayShort, fmtInt, fmtMoney, plainText } from "../format";
+import { fmtBytes, fmtDayShort, fmtInt, fmtMoney, fmtSchedule, plainText } from "../format";
 import { columnMeta } from "../components/columns";
 import { nameOfCell } from "../components/check_picture";
 import { actionsOf, checksOfTopic, withTitles, worstText } from "../components/finding_page";
@@ -132,6 +132,7 @@ const CODE_COL = /(^|_)(type|subtype|domain|kind|reason|state|topic|event|action
 function wordOf(col: string, raw: unknown): string {
   const s = nameOfCell(col, "id", raw), word = columnEnumLabel(col, raw);
   if (word) return word;
+  if (/schedule$|^attr_value$/.test(col)) return fmtSchedule(s);
   if (CODE_COL.test(col) && /^[A-Z]+(_[A-Z0-9]+)+$/.test(s)) return s.replace(/^QUERY_INSIGHT_/, "").replace(/_/g, " ").toLowerCase();
   return /^[a-z]+(_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, " ") : inTb(readable(s));
 }
@@ -165,7 +166,7 @@ const firstOf = (t: unknown) => { const m = /^(.*?[.!?])(\s|$)/.exec(String(t ||
 /** "What this shows": at most three points with a colour, from the check's own words; the rest is on the check's page. */
 function About({ s, cols, say: own }: { s: Src; cols: Col[]; say?: string }) {
   const h: Row = (s.data && s.data.header) || {};
-  const plain = (t: unknown) => withTitles(String(t).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (k) => { const c = cols.find((x) => x.k === k); return c ? `“${labelOf(c)}”` : k.replace(/_/g, " "); }));
+  const plain = (t: unknown) => withTitles(String(t).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (k) => { const c = cols.find((x) => x.k === k); return c ? `“${labelOf(c)}”` : k; }), (s.data && s.data.columns) || undefined);
   const todo = fixesOf(Array.isArray(h.actions) ? h.actions : h.actions ? [h.actions] : [])[0];
   const points = ([["var(--accent)", own ? firstOf(own) : firstOf(h.read_this)], ["var(--warn-mark)", h.investigate_if && !/^n\/a/i.test(String(h.investigate_if)) ? `Flagged: ${firstOf(h.investigate_if)}` : ""], ["var(--ok)", todo ? `Do: ${firstOf(todo.text)}` : ""]] as [string, string][]).filter(([, t]) => t);
   if (!points.length) return null;
@@ -291,7 +292,7 @@ const countOf = (f: Finding, k: string) => Number((f.status_counts && f.status_c
 /** Waste, then saving, then decisions, then risk; inside each the larger amount, then critical before warning. */
 export function rankChecks(list: Finding[]): Finding[] {
   const kind = (f: Finding) => KIND_RANK[kindOfMoney(f.money && f.money.kind) || "risk"] ?? 4;
-  const amount = (f: Finding) => Number((f.money && (f.money.basis === "all" && f.money.usd_flagged != null ? f.money.usd_flagged : f.money.usd)) || 0);
+  const amount = (f: Finding) => Number((f.money && (f.money.basis === "all" ? f.money.usd_flagged : f.money.usd)) || 0);
   return [...list].sort((a, b) => kind(a) - kind(b) || amount(b) - amount(a) || Number(countOf(b, "CRITICAL") > 0) - Number(countOf(a, "CRITICAL") > 0) || a.query_id.localeCompare(b.query_id));
 }
 /** The check behind a page's headline: its fix comes first. */

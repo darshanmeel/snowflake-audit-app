@@ -67,9 +67,9 @@ export function userKind(type: string | null | undefined, name?: string | null):
   if (t === "SERVICE" || t === "LEGACY_SERVICE") return "service";
   return "kind not recorded";
 }
-export function UserName({ name, type }: { name: string; type?: string | null }) {
+export function UserName({ name, type, plain }: { name: string; type?: string | null; plain?: boolean }) {
   const k = userKind(type, name);
-  return <><ObjectLink kind="user" name={name} /> <span className={`k-uk k-${k.split(" ")[0]}`}>{k}</span></>;
+  return <>{plain ? <span className="k-ob">{name}</span> : <ObjectLink kind="user" name={name} />} <span className={`k-uk k-${k.split(" ")[0]}`}>{k}</span></>;
 }
 
 // ─────────── Object link: opens the object's page when it has one; a name without a page is plain text.

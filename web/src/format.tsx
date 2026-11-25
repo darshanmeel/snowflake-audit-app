@@ -192,30 +192,28 @@ export function fmtSchedule(v: any): string {
   const [, mi, h, d, mo, wd, tz] = c;
   if (mo !== "*" || !/^\d+$/.test(mi)) return `cron ${mi} ${h} ${d} ${mo} ${wd} ${tz}`;
   const step = /^\*\/(\d+)$/.exec(h), at = /^\d+$/.test(h) ? `${h.padStart(2, "0")}:${mi.padStart(2, "0")} ${tz}` : null;
-  if (d === "*" && wd === "*" && (h === "*" || step)) return step ? `every ${step[1]} h` : `every hour at :${mi.padStart(2, "0")}`;
+  if (d === "*" && wd === "*" && (h === "*" || (step && 24 % Number(step[1]) === 0))) return step ? `every ${step[1]} h${Number(mi) ? ` at :${mi.padStart(2, "0")}` : ""}` : `every hour at :${mi.padStart(2, "0")}`;
   if (at && d === "*" && wd === "*") return `daily at ${at}`;
   if (at && d === "*" && /^[0-7]$/.test(wd)) return `${WEEKDAYS[Number(wd)]}s at ${at}`;
   if (at && /^\d+$/.test(d) && wd === "*") return `day ${d} of the month at ${at}`;
   return `cron ${mi} ${h} ${d} ${mo} ${wd} ${tz}`;
 }
-const ONE: Record<string, string> = { runs: "run", tasks: "task", rows: "row", users: "user", tables: "table", columns: "column", warehouses: "warehouse", checks: "check", files: "file", queries: "query", objects: "object", statements: "statement", days: "day", "app(s)": "app" };
-/** Text of a check as people read it: no ISO time, JSON, raw number or doubled name in it. */
+const ONE: Record<string, string> = { runs: "run", tasks: "task", rows: "row", users: "user", tables: "table", columns: "column", warehouses: "warehouse", checks: "check", files: "file", queries: "query", objects: "object", statements: "statement", days: "day" };
+const jsonWords = (x: unknown): string => (Array.isArray(x) ? x.map(jsonWords).join(", ") : x && typeof x === "object" ? Object.entries(x).map(([k, v]) => `${k}: ${jsonWords(v)}`).join(" · ") : String(x));
+/** Text of a check as people read it: no ISO time, JSON, raw number or doubled name in it. A name, an address or a file is left alone. */
 export function plainText(v: any): string {
-  let s = String(v ?? "");
-  const t = s.trim(), list = /^\[(.*)\]$/.exec(t);
-  if (list) return list[1].split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean).join(", ") || "–";
-  if (/^\{.*\}$/.test(t)) try { s = Object.entries(JSON.parse(t)).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.join(", ") : typeof x === "object" && x ? JSON.stringify(x) : x}`).join(" · "); } catch { /* not JSON: as it is */ }
-  if (/^USING CRON |^\d+ (MINUTE|HOUR|SECOND)S?$/i.test(t)) return fmtSchedule(t);
+  const t = String(v ?? "").trim();
+  if (/^[[{]/.test(t)) try { return jsonWords(JSON.parse(t)) || "–"; } catch { /* not JSON: as it is */ }
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return fmtDayShort(t);
-  return s
-    .replace(/\bLEGACY_SERVICE\b/g, "legacy service")
-    .replace(/\bWAREHOUSE_AUTO(RESUME|SUSPEND)\b/g, (_m, w) => `auto-${w.toLowerCase()}`)
-    .replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, (_m, d, h) => fmtTimeShort(`${d} ${h}`))
-    .replace(/\b(\d+(?:\.\d+)?) USD\b/g, (_m, n) => fmtMoney(Number(n), Number(n) < 10 ? 2 : 0))
+  return String(v ?? "")
+    .replace(/(?<![\w.])LEGACY_SERVICE(?!\w|\.\w)/g, "legacy service")
+    .replace(/(?<![\w.])WAREHOUSE_AUTO(RESUME|SUSPEND)(?!\w|\.\w)/g, (_m, w) => `auto-${w.toLowerCase()}`)
+    .replace(/(?<![\w/.-])(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|\+00:?00)?(?![\w+/:-]|\.\w)/g, (_m, d, h) => fmtTimeShort(`${d} ${h}`))
+    .replace(/(?<![\w.,])(\d[\d,]*(?:\.\d+)?) USD\b/g, (_m, n) => { const x = Number(n.replace(/,/g, "")); return fmtMoney(x, x < 10 ? 2 : 0); })
     .replace(/(?<![\w.,])(\d{1,15})\.0(?=%| (?:files|rows|queries|runs|bytes|h\b|days|GB|TB))/g, (_m, n) => fmtInt(Number(n)))
     .replace(/(?<![\w.,])(\d+) app\(s\)/g, (_m, n) => `${n} ${n === "1" ? "app" : "apps"}`)
-    .replace(/(?<![\d.,])1 (runs|tasks|rows|users|tables|columns|warehouses|checks|files|queries|objects|statements|days)\b/g, (_m, w) => `1 ${ONE[w]}`)
-    .replace(/\b((?:\w+\.){2})\1/g, "$1");
+    .replace(/(?<![\w.,])1 (runs|tasks|rows|users|tables|columns|warehouses|checks|files|queries|objects|statements|days)\b/g, (_m, w) => `1 ${ONE[w]}`)
+    .replace(/(?<![\w.])([A-Za-z_]\w*\.[A-Za-z_]\w*\.)\1(?=[A-Za-z_])/g, "$1");
 }
 
 // Adaptive byte size (B/KB/MB/GB/TB): picks the smallest unit that keeps the number readable, so a

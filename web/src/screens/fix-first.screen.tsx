@@ -104,7 +104,7 @@ function Kind({ k, p }: { k: Bucket; p: ScreenProps }) {
   return (
     <div>
       <Band text={rows.length ? `${fmtInt(rows.length)} ${BUCKET_NOUN[k]} ${rows.length === 1 ? "fix" : "fixes"}${priced ? `; ${fmtInt(priced)} with a price` : ""}` : `No ${BUCKET_NOUN[k]} fix`} />
-      <Take title={`Every fix in this kind, ${rows.some((f) => f.dated != null) ? "dated ones first" : "the largest first"}`} of={all && all.value != null ? `${k === "waste" ? "all possible waste" : k === "saving" ? "all possible saving" : "all storage saving, per month"}, overlaps taken out: ${fmtMoney(all.value, 0)}` : undefined} go={all && all.value != null ? <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-waste", subtab: "all" })}>Waste & saving</button> : undefined} />
+      <Take title={`The fixes of this kind, ${rows.some((f) => f.dated != null) ? "dated ones first" : "the largest first"}`} of={all && all.value != null ? `Waste & saving counts ${fmtMoney(all.value, 0)}${k === "storage" ? " a month" : ""} of this kind over its own checks: not the sum of this list` : undefined} go={all && all.value != null ? <button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "cost-waste", subtab: "all" })}>Waste & saving</button> : undefined} />
       <ActionList actions={rows} top={500} rule={rows.some((f) => f.dated != null) ? "dated first, nearest first; then critical, then the largest amount." : "critical first, then the largest amount."} worth="At stake" dataTo={t.dates.asOf} />
     </div>
   );

@@ -1014,8 +1014,8 @@ def _dim_scope_count(
     return int(row[0]) if row and row[0] is not None else 0
 
 
-def _worst_label(con, table: str, id_col: str, col_names, value) -> str | None:
-    """The name beside an id column, so a check never names its worst object by number only."""
+def _label_sql(id_col: str, col_names) -> str | None:
+    """SQL of the name beside an id column, so a check never names its worst object by number only."""
     base = next((id_col[: -len(x)] for x in ("_id", "_locator") if id_col.endswith(x)), None)
     if base is None:
         return None
@@ -1023,10 +1023,8 @@ def _worst_label(con, table: str, id_col: str, col_names, value) -> str | None:
     if col is None or col in _masked_columns(col_names):
         return None
     parts = [c for c in ("database_name", "schema_name") if c in col_names] if col == "table_name" else []
-    names = [f'CAST("{c}" AS VARCHAR)' for c in [*parts, col]]
-    row = con.execute(f"SELECT concat_ws('.', {', '.join(names)}) FROM {table} WHERE CAST(\"{id_col}\" AS VARCHAR) = ? "
-                      f"AND \"{col}\" IS NOT NULL LIMIT 1", [str(value)]).fetchone()
-    return row[0] if row and row[0] else None
+    names = ", ".join(f'CAST("{c}" AS VARCHAR)' for c in [*parts, col])
+    return f"any_value(concat_ws('.', {names})) FILTER (WHERE \"{col}\" IS NOT NULL)"
 
 
 def _entity_key_sql(id_cols, has_account_id: bool) -> str:
@@ -1261,14 +1259,16 @@ def finding_window_counts(
                         money_where += f' AND COALESCE("{app_finding_columns.ALT_BASIS_COLUMN}", FALSE) = FALSE'
                     # The flagged rows' share of an every-row figure rides along, so a tile can say "$x of $y".
                     row = con.execute(
-                        f'SELECT SUM("{col}"), count("{col}"), SUM("{col}") FILTER (WHERE {is_flagged}), count(*) '
+                        f'SELECT SUM("{col}"), count("{col}"), SUM("{col}") FILTER (WHERE {is_flagged}), count(*), '
+                        f'count(*) FILTER (WHERE {is_flagged}), count("{col}") FILTER (WHERE {is_flagged}) '
                         f"FROM {filtered_table} WHERE {money_where}", params
                     ).fetchone()
                     raw = float(row[0]) if row and row[0] is not None else None
                     priced_rows = int(row[1]) if row and row[1] is not None else 0
                     raw_flagged = None
                     if basis == "all":
-                        raw_flagged = float(row[2]) if row[2] is not None else 0.0
+                        # Flagged rows without an amount are unpriced, never $0.
+                        raw_flagged = float(row[2]) if row[2] is not None else (None if row[4] and not row[5] else 0.0)
                     currency = None
                     mixed_currency = False
                     cur_col = app_finding_columns.currency_column(col_names) if unit == "currency" else None
@@ -1363,9 +1363,12 @@ def finding_window_counts(
                         id_sql = f'CAST("{id_col}" AS VARCHAR)' if id_col else "NULL"
                         # One object, all its flagged rows summed: the same grouping the opened check lists.
                         alt = ' AND NOT COALESCE("is_alt_basis", FALSE)' if "is_alt_basis" in col_names else ""
+                        # Ids repeat across accounts, so an account's object is its own.
+                        acct = ', "account_id"' if "account_id" in col_names else ""
                         w = con.execute(
-                            f'SELECT CAST("{name_col}" AS VARCHAR) AS nm, {id_sql} AS oid, SUM({mon}) AS usd FROM {filtered_table} '
-                            f"WHERE {where_sql} AND {is_flagged} AND {ent_sql}{alt} GROUP BY 1, 2 "
+                            f'SELECT CAST("{name_col}" AS VARCHAR) AS nm, {id_sql} AS oid, SUM({mon}) AS usd, '
+                            f'{_label_sql(name_col, col_names) or "NULL"} AS label FROM {filtered_table} '
+                            f"WHERE {where_sql} AND {is_flagged} AND {ent_sql}{alt} GROUP BY 1, 2{acct} "
                             f"ORDER BY {'3 DESC NULLS LAST, ' if mcol else ''}MAX(CASE WHEN ({status_col}) = 'CRITICAL' THEN 1 ELSE 0 END) DESC, COUNT(*) DESC, 1 LIMIT 1",
                             params,
                         ).fetchone()
@@ -1374,9 +1377,8 @@ def finding_window_counts(
                             hidden = _masked_columns(col_names)
                             mask = lambda c, v: app_identity.mask_value("user_name", v) if c in hidden else v  # noqa: E731
                             affected["worst"] = {"name": mask(name_col, w[0]), "id": mask(id_col, w[1]) if id_col else w[1], "usd": usd_w}
-                            label = _worst_label(con, filtered_table, name_col, col_names, w[0])
-                            if label:
-                                affected["worst"]["label"] = label
+                            if w[3]:
+                                affected["worst"]["label"] = w[3]
                 else:
                     # No entity column on this table -- the check's own row is the thing being
                     # counted (a grant, a classified column, an event), so fall back to its own

@@ -131,7 +131,7 @@ export function StatesPage({ filters, meta, role, findings, goTo }: { filters: F
           <Trust>ties to the bill</Trust><Trust part>some warehouses hidden</Trust>
           <span><Basis>possible saving, 30 days</Basis> <span className="k-mut">basis, always beside the number</span></span>
           <span><Scope>This account</Scope> <Scope org>Whole organization</Scope></span>
-          <span><UserName name="A_PERSON" type="PERSON" /> <UserName name="A_SERVICE" type="SERVICE" /> <UserName name="SYSTEM" /></span>
+          <span><UserName plain name="A_PERSON" type="PERSON" /> <UserName plain name="A_SERVICE" type="SERVICE" /> <UserName name="SYSTEM" /></span>
           <span><FromTo from="600 s" to="60 s" /> <span className="k-mut">a change, both ends</span></span>
           <Term says="A query wrote to disk because its memory was full">spill</Term>
           <span style={{ display: "inline-flex", gap: 14 }}>{["CRITICAL", "WARN", "OK", "NOT_ASSESSED", "INVENTORY"].map((b) => <Status key={b} band={b} />)}</span>
