@@ -170,7 +170,7 @@ export const WAREHOUSE_SUBTABS: SubtabDef[] = [
   },
   {
     key: "sizing", label: "Sizing",
-    ids: ["sf_wh_oversized", "sf_wh_undersized", "query_warehouse_pressure", "sf_wh_consolidation_candidates", "sf_wh_resize_left_upsized", "sf_wh_snowpark_optimized_fit", "sf_wh_gen2_fit"],
+    ids: ["sf_wh_oversized", "sf_wh_undersized", "query_warehouse_pressure", "sf_wh_consolidation_candidates", "sf_wh_resize_left_upsized", "sf_wh_snowpark_optimized_fit", "sf_wh_gen2_fit", "sf_wh_adaptive_fit"],
     refIds: [],
   },
   {

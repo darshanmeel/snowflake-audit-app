@@ -2,7 +2,7 @@
 // Money comes from screens/totals.ts, so Today prints the same figures as the cost pages.
 import { fmtDayShort, fmtInt } from "../format";
 import { useFindingData } from "../components/hooks";
-import { datesOf, srcOf, useChange, useContract, useLimits, useSpend, useSrc, useUserTypes } from "./totals";
+import { datesOf, srcOf, useChange, useContract, useLimits, useSpend, useSrc, useUserTypes, useWaste } from "./totals";
 import type { Src } from "./totals";
 import { bypassItems, brokenCounts, failoverOf, isOn, pipeItems, rankDates, silentOf, streamItems, taskItems, waitsOf, peopleOf } from "./today_data";
 import type { DateItem } from "./today_data";
@@ -32,6 +32,7 @@ export function useToday(p: ScreenProps) {
   const tasks = useSrc("sf_task_failures", filters, by), copy = useSrc("sf_load_copy_errors", filters, by), silent = useSrc("sf_task_silent_failures", filters, by);
   const repl = useSrc("sf_repl_group_health", filters, by);
   const ct = useContract(filters, by), lim = useLimits(filters, by), spend = useSpend(filters, meta, by), change = useChange(filters, by, meta), types = useUserTypes(filters, by);
+  const wasteT = useWaste(by, dates.days);
   const loading = [streams, mon, auth, noMfa, tasks, copy, repl].some((s) => s.loading) || ct.runwayDays.loading || spend.loading || change.loading;
 
   const ci = contractItemOf(ct), contractItem: DateItem[] = ci ? [ci] : [];
@@ -59,13 +60,14 @@ export function useToday(p: ScreenProps) {
     date: nearest ? { name: nearest.name, kind: nearest.kind as "limit" | "contract" | "bypass", days: nearest.days, passed: nearest.passed, label: dateLabel(nearest) } : null,
     tasks: intact(tasks, counts.tasks), pipes: intact(copy, counts.pipes), loads: intact(copy, counts.loads), tasksPart: counts.tasksPart, pipesPart: counts.pipesPart, loadsPart: counts.loadsPart,
     spend: spend.total.value, pct: change.pct, noEarlier: change.noEarlier, changeWhy: change.why, stopWarehouses: cov.rows && monitors.length ? stopKeys.size : null, limitsNear: lim.pace.n,
+    waste: wasteT.waste.value,
     people: people ? people.passwordOnly : null, admins: people ? people.admins : null,
     contract: { state: ct.state, runsOut: ct.depletion ? fmtDayShort(ct.depletion) : null, endDate: ct.endDate ? fmtDayShort(ct.endDate) : null, short: ct.short.value, currency: ct.currency, why: ct.runwayDays.why },
     failover: fail ? (fail.bad[0] ? { name: fail.bad[0].name, kind: fail.bad[0].kind, hours: fail.bad[0].lag } : "none") : null,
     datedRead: !!mon.rows && !!auth.rows && ct.state !== "not_run" && ct.state !== "loading", unread,
     why: spend.total.why || tasks.why || streams.why,
   }; };
-  return { dates, streams, mon, cov, auth, noMfa, tasks, copy, silent, repl, ct, lim, spend, change, types, loading, items, stream, monitors, bypass, taskList, pipeList, counts, silentFig, people, fail, failWhy, stopKeys, input, dateLabel };
+  return { wasteT, dates, streams, mon, cov, auth, noMfa, tasks, copy, silent, repl, ct, lim, spend, change, types, loading, items, stream, monitors, bypass, taskList, pipeList, counts, silentFig, people, fail, failWhy, stopKeys, input, dateLabel };
 }
 export type TodayT = ReturnType<typeof useToday>;
 export { fmtInt, waitsOf };

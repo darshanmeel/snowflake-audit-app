@@ -14,9 +14,9 @@ export const screen: Screen = {
   topic: "today",
   parts: [
     { key: "main", label: "Overview", View: TodayMain },
-    { key: "broken", label: "Broken", View: Broken, roles: [DE, GV] },
+        { key: "money", label: "Money", View: Money, roles: [DE, FO, CT, CF] },
     { key: "time", label: "Time", View: Time, roles: [DE] },
-    { key: "money", label: "Money", View: Money, roles: [DE, FO, CT, CF] },
+    { key: "broken", label: "Broken", View: Broken, roles: [DE, GV, CT] },
     { key: "risk", label: "Risk", View: Risk, roles: [DE, GV] },
     { key: "sens", label: "Sensitive data", View: Sensitive, roles: [GV] },
     { key: "chg", label: "Changes", View: Changes, roles: [GV] },

@@ -20,6 +20,8 @@ export interface TodayIn {
   tasks: number | null; pipes: number | null; loads: number | null; tasksPart: number; pipesPart: number; loadsPart: number;
   spend: number | null; pct: number | null; noEarlier: boolean; changeWhy: string | null; stopWarehouses: number | null; limitsNear: number | null;
   people: number | null; admins: number | null;
+  /** Possible waste in the period, the waste page's own figure. */
+  waste?: number | null;
   contract: { state: "loading" | "not_run" | "none" | "exhausted" | "runs_out" | "lasts" | "no_end" | "ended"; runsOut: string | null; endDate: string | null; short: number | null; currency: string; why: string | null } | null;
   /** The worst failover copy; "none" when the check was read and none needs a repair; null when it was not read. */
   failover: FailoverIn | "none" | null;
@@ -119,6 +121,11 @@ export function todayHeadline(i: TodayIn): Headline {
     if (i.people === 0) return { variant: "good", subject: "risk", parts: [p("Nobody signs in with only a password.")] };
     return missing("Sign-ins", i.why);
   }
+  // The home page leads with money; what is broken has its card and its sub-tab.
+  if (money) {
+    const tail = i.waste ? [p(i.pct != null ? "; " : spendTail(i).replace(/\.$/, "; ")), b(usd(i.waste)), p(" paid for nothing.")] : [p(spendTail(i))];
+    return { variant: i.waste ? "problem" : spendVariant(i), subject: "money", parts: [...spendParts(i), ...tail] };
+  }
   const failBad = i.failover && i.failover !== "none" ? i.failover : null;
   if (role === "cto" && (brokenParts(i).length || failBad)) {
     const x: Part[] = [...brokenParts(i)];
@@ -126,7 +133,7 @@ export function todayHeadline(i: TodayIn): Headline {
     if (money && i.pct != null) x.push(p(", spend is "), p(i.pct >= 0 ? "up " : "down "), b(`${Math.round(Math.abs(i.pct))}%`));
     return { variant: "problem", subject: "broken", parts: [...x, p(".")] };
   }
-  // The data engineer, and the CTO with nothing broken: the written order picks the subject.
+  // No spend in this export: the written order picks the subject.
   const s = pickSubject(todayCandidates(i));
   if (s) {
     const tail = s.subject !== "broken" ? brokenParts(i) : [];

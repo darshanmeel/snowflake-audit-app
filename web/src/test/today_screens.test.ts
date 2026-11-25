@@ -36,7 +36,9 @@ describe("today headline: five variants, the subject by the written order", () =
     const i: TodayIn = { ...none, tasks: 4, pipes: 4, loads: 0, tasksPart: 4, spend: 90000, pct: 36, stopWarehouses: 6, limitsNear: 2, people: 29, admins: 4, failover: { name: "RG_X", kind: "behind", hours: 52 }, datedRead: true, contract: { state: "runs_out", runsOut: "6 Nov", endDate: "25 Nov", short: 73732, currency: "USD", why: null } };
     expect(textOf(todayHeadline({ ...i, role: "finops" }))).toBe("This account spent $90,000, up 36%; 2 spending limits are passed or on pace to pass and would stop 6 warehouses.");
     expect(textOf(todayHeadline({ ...i, role: "governance" }))).toBe("29 people sign in with only a password; 4 are administrators.");
-    expect(textOf(todayHeadline({ ...i, role: "cto" }))).toBe("4 tasks and 4 pipes fail; 4 more fail in part, the failover copy is 52 h behind, spend is up 36%.");
+    expect(textOf(todayHeadline({ ...i, role: "cto", waste: 17000 }))).toBe("This account spent $90,000, up 36%; $17,000 paid for nothing.");
+    expect(textOf(todayHeadline({ ...i, role: "data_engineer" }))).toBe("This account spent $90,000, up 36%.");
+    expect(textOf(todayHeadline({ ...i, role: "cto", spend: null, pct: null }))).toBe("4 tasks and 4 pipes fail; 4 more fail in part, the failover copy is 52 h behind.");
     expect(textOf(todayHeadline({ ...i, role: "cfo" }))).toBe("The contract is empty about 6 Nov; $73,732 of use is not covered.");
   });
   it("the CFO without a contract date still gets a headline from the bill", () => {

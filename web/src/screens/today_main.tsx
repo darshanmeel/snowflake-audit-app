@@ -12,6 +12,7 @@ import { DayMarks, marksOf } from "./cost_days";
 import { Runway } from "./cost-contract.screen";
 import { useSplit } from "./cost-who.screen";
 import { todayHeadline } from "./today_headline";
+import { HomeCards, Moved } from "./home_cards";
 import { byWorth, toKitActions } from "./fix_kit";
 import { SavingCards } from "./waste_groups";
 import { todayList } from "./today_actions";
@@ -50,7 +51,7 @@ export function DateLine({ items, goTo }: { items: DateItem[]; goTo?: ScreenProp
     </div>
   );
 }
-function datesTitle(t: TodayT): string {
+export function datesTitle(t: TodayT): string {
   const lost = t.items.filter((x) => x.lost).length, passed = t.items.filter((x) => !x.lost && x.passed).length;
   const near = t.items.filter((x) => !x.lost && !x.passed && x.days != null).sort((a, b) => a.days! - b.days!)[0];
   const x = [lost ? `${fmtInt(lost)} ${lost === 1 ? "stream lost" : "streams lost"} data already` : null, passed ? `${fmtInt(passed)} ${passed === 1 ? "limit or date is" : "limits or dates are"} passed` : null,
@@ -127,9 +128,9 @@ function linesOf(role: string, t: TodayT, p: ScreenProps): Line[] {
   const riskText = t.people ? `${fmtInt(t.people.passwordOnly)} people sign in with a password only; ${fmtInt(t.people.admins)} are administrators` : <Dash why={t.noMfa.why} />;
   if (role === "finops" || role === "cfo") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Who pays", text: <WhoText p={p} />, to: "who" }];
   if (role === "governance") return [{ label: "Risk", text: riskText, to: "risk" }, { label: "Sensitive data", text: <SensText p={p} t={t} />, to: "sens" }, { label: "Changes", text: <ChangesText p={p} />, to: "chg" }, { label: "Broken", text: brokenLine(t), to: "broken" }];
-  if (role === "cto") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Failover", text: failLine(t), to: "failover" },
+  if (role === "cto") return [{ label: "Money", text: moneyText, to: "money" }, { label: "Broken", text: brokenLine(t), to: "broken" }, { label: "Contract", text: contractLine(t), to: "contract" }, { label: "Failover", text: failLine(t), to: "failover" },
     { label: "All areas", text: `${fmtInt(areasForRole(role).filter((a) => a.id !== "today").length)} areas, one line each`, to: "areas" }];
-  return [{ label: "Broken", text: brokenLine(t), to: "broken" }, { label: "Time", text: <TimeText p={p} />, to: "time" }, { label: "Money", text: moneyText, to: "money" }, { label: "Risk", text: riskText, to: "risk" }];
+  return [{ label: "Money", text: moneyText, to: "money" }, { label: "Time", text: <TimeText p={p} />, to: "time" }, { label: "Broken", text: brokenLine(t), to: "broken" }, { label: "Risk", text: riskText, to: "risk" }];
 }
 
 // ─────────── Facts, at most three per role
@@ -149,18 +150,11 @@ function GovFacts({ p, t }: { p: ScreenProps; t: TodayT }) {
   );
 }
 
+const lostN = (t: TodayT) => t.stream.filter((x) => x.lost).length;
 function factsOf(role: string, t: TodayT, p: ScreenProps) {
-  const total = (rows: any[] | null, k: string) => (rows ? new Set(rows.map((x) => String(x[k]))).size : null);
-  const totalTasks = total(t.tasks.rows, "task_full_name"), c = t.counts;
+  const c = t.counts;
   const money = (f: { loading: boolean; value: number | null; why: string | null }) => (f.loading ? "…" : f.value != null ? usd(f.value) : <Dash why={f.why} />);
   const d = t.dates.days;
-  const tasksF = <Fact key="t" k="Tasks that fail" scope="acct" v={t.tasks.rows ? (t.tasks.cut ? <Dash why={cutWhy(t.tasks)} /> : `${fmtInt(c.tasks)}${totalTasks != null ? ` of ${fmtInt(totalTasks)} tasks` : " tasks"}`) : <Dash why={t.tasks.why} />}
-    n={t.tasks.rows && !t.tasks.cut ? [c.tasksPart ? `${fmtInt(c.tasksPart)} more fail in part` : null, t.silentFig ? `${fmtInt(t.silentFig.runs)} failed runs told nobody` : null].filter(Boolean).join("; ") || undefined : undefined} onClick={() => p.goTo({ tab: "today", subtab: "broken" })} />;
-  const streamsF = <Fact key="s" k="Streams" scope="acct" v={t.streams.rows ? `${fmtInt(t.stream.filter((x) => x.lost).length)} lost` : <Dash why={t.streams.why} />}
-    n={t.streams.rows ? `${fmtInt(t.stream.filter((x) => !x.lost).length)} more flagged, not yet stale` : undefined} />;
-  const filesFailed = t.pipeList.filter((x) => x.kind === "pipe" && x.crit).reduce((a, x) => a + (x.failed || 0), 0);
-  const pipesF = <Fact key="p" k="Pipes with failed files" scope="acct" v={t.copy.rows ? (t.copy.cut ? <Dash why={cutWhy(t.copy)} /> : `${fmtInt(c.pipes)} pipes`) : <Dash why={t.copy.why} />}
-    n={t.copy.rows && !t.copy.cut ? [filesFailed ? `${fmtInt(filesFailed)} files failed` : null, c.loads ? `${fmtInt(c.loads)} loads into tables fail apart` : null, c.pipesPart ? `${fmtInt(c.pipesPart)} more fail in part` : null].filter(Boolean).join("; ") || undefined : undefined} />;
   const lim = t.lim;
   if (role === "finops") return [
     <Fact key="a" k={`Spend, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.pct != null ? `${t.change.pct >= 0 ? "up" : "down"} ${Math.round(Math.abs(t.change.pct))}% on the days before` : t.change.why || undefined} />,
@@ -178,12 +172,15 @@ function factsOf(role: string, t: TodayT, p: ScreenProps) {
     ];
   }
   if (role === "governance") return [<GovFacts key="g" p={p} t={t} />];
-  if (role === "cto") {
-    const f = t.fail && t.fail.bad[0];
-    return [tasksF, <Fact key="f" k="Failover copy" scope="acct" v={t.fail ? (f ? (f.kind === "no_copy" ? "no copy" : f.kind === "failed" ? "refresh failed" : f.lag != null ? `${f.lag.toFixed(0)} h behind` : "late") : "none need a repair") : <Dash why={t.failWhy} />} n={f ? f.name : undefined} />,
-      <Fact key="m" k={`Spend, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.pct != null ? `${t.change.pct >= 0 ? "up" : "down"} ${Math.round(Math.abs(t.change.pct))}%` : undefined} />];
+  if (MONEY_HOME(role)) {
+    const w = t.wasteT, now = c.tasks + c.pipes + c.loads;
+    const brokenF = <Fact key="x" k="Broken now" scope="acct" v={t.tasks.rows && !t.tasks.cut && !t.copy.cut ? fmtInt(now) : <Dash why={t.tasks.why || cutWhy(t.tasks)} />} n={t.tasks.rows ? `${fmtInt(c.tasks)} tasks, ${fmtInt(c.pipes)} pipes${lostN(t) ? `, ${fmtInt(lostN(t))} streams lost data` : ""}` : undefined} onClick={() => p.goTo({ tab: "today", subtab: "broken" })} />;
+    const spendF = <Fact key="m" k={`Spend, ${d} days`} scope="acct" v={money(t.spend.total)} n={t.change.delta.value != null ? `${sgn(t.change.delta.value)} on the days before` : t.change.delta.why || undefined} onClick={() => p.goTo({ tab: "cost-change" })} />;
+    const wasteF = <Fact key="w" k="Paid for nothing" scope="acct" v={money(w.waste)} n={w.saving.value != null ? `${usd(w.saving.value)} more could be saved by a change, counted apart` : undefined} onClick={() => p.goTo({ tab: "cost-waste" })} />;
+    const storF = <Fact key="s" k="Storage to clear" scope="acct" v={money(w.storage)} n="a month" onClick={() => p.goTo({ tab: role === "cto" ? "cost-waste" : "obj-cleanup" })} />;
+    return [spendF, wasteF, storF, brokenF];
   }
-  return [tasksF, streamsF, pipesF];
+  return [];
 }
 
 // ─────────── The picture of each role
@@ -201,6 +198,8 @@ function Funnel({ t }: { t: TodayT }) {
   );
 }
 
+/** The roles whose home page leads with spend, waste, storage and queries. */
+const MONEY_HOME = (role: string) => role === "data_engineer" || role === "cto";
 const NEAR_DAYS = 45;
 function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
   if (role === "cfo") {
@@ -216,7 +215,7 @@ function Picture({ role, t, p }: { role: string; t: TodayT; p: ScreenProps }) {
   }
   // Dates far away say nothing today: the spend of each day is drawn instead.
   const near = t.items.some((x) => x.lost || x.passed || (x.days != null && x.days <= NEAR_DAYS));
-  if (role === "finops" || (!near && t.spend.days && !t.streams.loading)) {
+  if (role !== "cfo" && role !== "governance" && (role === "finops" || MONEY_HOME(role) || (!near && t.spend.days && !t.streams.loading))) {
     const s = t.spend;
     if (!s.days) return <Gone title="Spend per day is not shown" why={s.total.why} />;
     const marks = marksOf(s.service, s.days.map((d) => d.day), s.partialDay), n = new Set(marks.map((m) => m.day)).size;
@@ -239,17 +238,20 @@ export function TodayMain(p: ScreenProps) {
   const list = todayList(role, t, fixes, p.goTo, t.dates.days);
   // A quiet day still shows five things to do: the largest of all fixes fill the list.
   const have = new Set(list.actions.flatMap((a) => [a.key, ...((a as any).checks || [])]));
-  const acts = [...list.actions, ...(list.actions.length < 5 ? fixes.filter((f) => !have.has(f.key) && !(f.checks || []).some((c) => have.has(c))).sort(byWorth).slice(0, 5 - list.actions.length).map((f) => ({ ...f, group: "More to fix" })) : [])];
+  const home = MONEY_HOME(role);
+  const acts = home ? [...fixes].sort(byWorth).slice(0, 6) : [...list.actions, ...(list.actions.length < 5 ? fixes.filter((f) => !have.has(f.key) && !(f.checks || []).some((c) => have.has(c))).sort(byWorth).slice(0, 5 - list.actions.length).map((f) => ({ ...f, group: "More to fix" })) : [])];
   const h = t.loading ? null : todayHeadline(t.input(role));
   const lost = t.stream.filter((x) => x.lost).length;
-  const sub = `${ROLE_WORD[role] || role}: ${t.dates.days} days to ${fmtDayShort(t.dates.partialDay || t.dates.dataThrough)}${lost && role !== "cfo" ? `; ${fmtInt(lost)} ${lost === 1 ? "stream lost" : "streams lost"} data already` : ""}`;
+  const sub = `${ROLE_WORD[role] || role}: ${t.dates.days} days to ${fmtDayShort(t.dates.partialDay || t.dates.dataThrough)}${lost && role !== "cfo" && !home ? `; ${fmtInt(lost)} ${lost === 1 ? "stream lost" : "streams lost"} data already` : ""}`;
   return (
     <div className="k-mainp">
       <Band h={h} text={t.loading ? "…" : undefined} sub={sub} facts={t.loading ? undefined : <>{factsOf(role, t, p)}</>} />
       <Picture role={role} t={t} p={p} />
+      {home && <Moved p={p} t={t} />}
       {role !== "governance" && <SavingCards p={p} />}
+      {home && <HomeCards p={p} t={t} />}
       <section className="k-sec">
-        <ActionList actions={acts} rule={list.rule} groups={{ ...list.groups, "More to fix": "from all fixes, the largest first" }} worth="At stake" dataTo={t.dates.asOf} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes, by kind</button>} />
+        <ActionList actions={acts} rule={home ? "the largest first; kinds are not added: the same money can be in two rows" : list.rule} groups={{ ...list.groups, "More to fix": "from all fixes, the largest first" }} worth="At stake" dataTo={t.dates.asOf} go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes, by kind</button>} />
       </section>
       <Lines lines={linesOf(role, t, p)} go={(k) => p.goTo({ tab: "today", subtab: k })} />
       <BasisFoot basis={`${t.dates.basis}; days left count from the end of ${fmtDayShort(t.dates.dataThrough)}`} partial={t.dates.partialDay ? fmtDayShort(t.dates.partialDay) : null} cut={t.spend.cutAt != null ? `spend is cut at ${fmtInt(t.spend.cutAt)} rows by the export, a lower bound` : null} />

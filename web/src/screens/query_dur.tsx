@@ -17,7 +17,7 @@ import type { Row } from "../types";
 /** The totals and charts; the split by user and role has its own, larger check. */
 export const DUR = "sf_query_duration_by_warehouse", WHO = "sf_query_duration_daily", LIST = "sf_query_long_list";
 const BANDS = ["m5_to_15", "m15_to_30", "m30_to_60", "over_60m"] as const;
-const ALSO = [...BANDS, "elapsed_h", "mostly_waited", "failed_queries"];
+export const ALSO = [...BANDS, "elapsed_h", "mostly_waited", "failed_queries"];
 type Min = "5" | "15" | "30" | "60";
 const FROM: Record<Min, number> = { "5": 0, "15": 1, "30": 2, "60": 3 };
 const MINS: [Min, string][] = [["5", "5 min and more"], ["15", "15 min"], ["30", "30 min"], ["60", "1 hour"]];

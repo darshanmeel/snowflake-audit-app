@@ -14,6 +14,7 @@ import { serviceWords } from "../tabs/tab_cost";
 import { Band, CheckLink, CutNote, Dash, Gone, days } from "./cost_kit";
 import { Runway } from "./cost-contract.screen";
 import { useSplit } from "./cost-who.screen";
+import { DateLine, datesTitle } from "./today_main";
 import { useToday, useSrcIf } from "./today_hooks";
 import { failoverOf, isFlagged, num, scheduleHours, sensitiveOf, waitsOf } from "./today_data";
 import { useWaste } from "./totals";
@@ -41,6 +42,7 @@ export function Broken(p: ScreenProps) {
   return (
     <div>
       <Band text={cutAny ? "The export cut the list of failures, so no count is taken from it" : n ? `${fmtInt(now)} ${now === 1 ? "thing fails" : "things fail"} now and ${fmtInt(part)} in part${lost.length ? `; ${lost.length === 1 ? "the data of 1 stream is" : `the data of ${fmtInt(lost.length)} streams is`} gone` : ""}` : "Nothing is broken in this export"} />
+      {t.items.length > 0 && <><Take title={datesTitle(t)} of="days count from the end of the data" /><DateLine items={t.items} goTo={p.goTo} /></>}
       <Take title="Every failing task, pipe and stream, the worst first" of="what failed; who reads it is not mapped" />
       <CxTable ariaLabel="Broken now" cols={[{ label: "State" }, { label: "What" }, { label: "Last good" }]}
         rows={rows.map((r) => ({ key: r.key, status: r.crit ? "CRITICAL" : "WARN", onOpen: open(r.check, r.col, r.val), cells: [r.state, <span key="n"><b>{r.name}</b> <span className="k-xs k-mut">{r.what}</span></span>, r.last || <Gap>not recorded</Gap>] }))}

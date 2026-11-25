@@ -5992,6 +5992,30 @@
    },
    "needs_enterprise": true
   },
+  "sf_wh_adaptive_fit": {
+   "domain": "compute",
+   "tier": "standard",
+   "windowed": true,
+   "pre": [
+    "SHOW WAREHOUSES"
+   ],
+   "sources": [
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
+    "SHOW.WAREHOUSES"
+   ],
+   "params": {
+    "min_credits": 20,
+    "idle_pct": 30,
+    "queued_h": 1,
+    "small_pct": 30,
+    "spill_pct": 1,
+    "long_exec_s": 300,
+    "small_scan_gb": 1,
+    "small_exec_s": 10
+   },
+   "needs_enterprise": false
+  },
   "sf_wh_auto_suspend_tuning": {
    "domain": "compute",
    "tier": "standard",
@@ -6579,5 +6603,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "fb83fc02a1bc8edb1cc0a721d9150f814d67f519c7e89b65278953e382016006"
+ "queries_sha256": "73ae49634567e45240e747e9cabf7fc1614cf943648af4443b9b8cf1c6cf4fcb"
 }
