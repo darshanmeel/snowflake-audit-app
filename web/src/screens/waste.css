@@ -10,3 +10,7 @@
 .k-wcard li>b{font-family:var(--fd)}
 .k-wcard li>i{grid-column:1/-1;height:5px;background:var(--d1)}
 .k-wn,.k-wn .k-ob{min-width:0;overflow-wrap:anywhere;text-align:left}
+.k .k-wcard .k-wc,.k-wcard .k-wc{border:0;background:none;padding:0;text-align:left;font:400 12px/16px var(--fb);color:var(--ink-2);cursor:pointer}
+.k-wcard .k-wc:hover{text-decoration:underline}
+.k-wcard li.k-wl{display:block;overflow-wrap:anywhere}.k-wcard li.k-wl>b{font:600 13px/18px var(--fb);margin-right:6px}
+.k-wsplit{display:flex;gap:1px;height:8px;border-radius:2px;overflow:hidden}.k-wcard .k-wchecks{border-top:1px solid var(--line);padding-top:6px;gap:3px}.k-wcard .k-wchecks small{color:var(--ink-2);font-size:12px}.k-dotc,.k-dotw{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--crit)}.k-dotw{background:var(--warn-mark)}

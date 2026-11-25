@@ -7,7 +7,7 @@ import { areasForRole, checkIdsOfArea } from "./frame_nav";
 import { homeForQuery } from "./tab_registry";
 import type { Finding, Meta } from "../types";
 
-export interface AreaFact { mark: "act" | "look" | null; fact: string | null }
+export interface AreaFact { mark: "act" | "look" | null; fact: string | null; /** Flagged checks: critical, warning. */ crit?: number; warn?: number }
 export const MARK_WORD = { act: "act: broken, lost, open or dated", look: "look: money or time to check" };
 // Their checks are about money and time: worth a look, whatever the status.
 const MONEY_AREAS = ["cost", "compute", "objects"];
@@ -41,8 +41,9 @@ function factFor(ids: string[], byId: Record<string, Finding>, money = false): A
   const ran = own.filter((f) => !["NOT_ASSESSED", "ERROR"].includes(bandOf(f)));
   if (!ran.length) return { mark: null, fact: "– no check ran in this export" };
   const top = worstOf(ran.filter((f) => ["CRITICAL", "WARN"].includes(bandOf(f))));
+  const crit = ran.filter((f) => bandOf(f) === "CRITICAL").length, warn = ran.filter((f) => bandOf(f) === "WARN").length;
   if (!top) return { mark: null, fact: `nothing flagged, ${fmtInt(ran.length)} of ${fmtInt(ids.length)} checks ran` };
-  return { mark: bandOf(top) === "CRITICAL" && !money ? "act" : "look", fact: factOf(top) };
+  return { mark: bandOf(top) === "CRITICAL" && !money ? "act" : "look", fact: factOf(top), crit, warn };
 }
 
 /** The mark and the fact of each page, by the same rule as its area's. */

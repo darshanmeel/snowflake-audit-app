@@ -1,35 +1,34 @@
-/* web/src/styles/css/kit.css -- the design system: tokens on :root (cream) and :root[data-theme="coffee"], then components. Every class starts with k-, and element rules apply inside
+/* web/src/styles/css/kit.css -- the design system: tokens on :root (snow) and :root[data-theme="night"], then components. Every class starts with k-, and element rules apply inside
    .k only, so nothing here reaches a page drawn before the kit. */
 :root{
  color-scheme:light;
- --bg:#F5EEE0;--sheet:#FFFBF3;--sheet-2:#F8F2E6;--hover:#EBE0CC;
- --line:#D8C9AE;--line-2:#8B7355;--ink:#2A1C12;--ink-2:#5F4B39;
- --p1:#6F4E37;--p2:#1F7A74;--p3:#B7832A;--p4:#3A6EA5;--p5:#8A3F6B;--p6:#6F7F2A;--p7:#B5532A;--p8:#56687A;
- --side:#50382A;--side-2:#6B4C38;--side-word:#E6D6BD;
- --band:#2E1F15;--band-2:#453023;--band-ink:#FFF9EC;--band-word:#D3BFA3;--band-line:#6E543E;--band-mark:#D4A84B;--band-crit:#FFB0A6;--band-warn:#FFC27A;
- --accent:#74520A;--accent-ink:#FFF9EC;--accent-soft:#F1DFB4;--focus:#8A5F00;
- --d1:#6F4E37;--d2:#C9A24A;--d3:#E6D3A8;
- --lock:#8A2F86;--full:#0B8A70;--start:#A0662B;--compile:#3A86C0;
- --h1:#EAD9BC;--h2:#D8BC8C;--h3:#B58F56;--h4:#86632F;--h5:#54391A;--h-ink:#FFFFFF;
- --crit:#9E1B1B;--crit-soft:#F6E0DC;--warn:#A63C00;--warn-soft:#FBDCC6;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#5F4B39;
- --sel:#D4A84B;--gone:#6B5A48;--warn-mark:#D65A00;
+ --bg:#F3F8FC;--sheet:#FFFFFF;--sheet-2:#EAF3F9;--hover:#DCEBF5;
+ --line:#C9DCE8;--line-2:#6B8799;--ink:#10242F;--ink-2:#435B6A;
+ --p1:#11567F;--p2:#1591C4;--p3:#D45B90;--p4:#7D44CF;--p5:#2B8C8C;--p6:#D97400;--p7:#5E7178;--p8:#003545;
+ --side:#003545;--side-2:#0B5570;--side-word:#CFE6F2;
+ --band:#11567F;--band-2:#1B6C9B;--band-ink:#FFFFFF;--band-word:#CBE5F3;--band-line:#3E82A8;--band-mark:#8FE0FF;--band-crit:#FFC0B8;--band-warn:#FFC27A;
+ --accent:#0B6391;--accent-ink:#FFFFFF;--accent-soft:#CDE9F7;--focus:#0B6391;
+ --d1:#11567F;--d2:#29B5E8;--d3:#B9E2F5;
+ --lock:#7D44CF;--full:#2B8C8C;--start:#D97400;--compile:#1591C4;
+ --h1:#DCEFF9;--h2:#A9D8EF;--h3:#5CB8E0;--h4:#1F84B6;--h5:#0C4766;--h-ink:#FFFFFF;
+ --crit:#9E1B1B;--crit-soft:#F9E2DF;--warn:#A63C00;--warn-soft:#FBDCC6;--ok:#1C5A34;--ok-soft:#DBEBDF;--na:#435B6A;
+ --sel:#29B5E8;--gone:#5E7178;--warn-mark:#D65A00;
 }
 @media screen{
-:root[data-theme="coffee"]{
+:root[data-theme="night"]{
  color-scheme:dark;
- --bg:#2E1F15;--sheet:#3A291D;--sheet-2:#443124;--hover:#4A3627;
- --line:#5C4533;--line-2:#A58A6A;--ink:#F3E6C8;--ink-2:#D3BFA3;
- --p1:#D4A84B;--p2:#5BC0B5;--p3:#E88E5A;--p4:#7FB3E6;--p5:#D58BC0;--p6:#B5C464;--p7:#C9A58A;--p8:#9FB3C8;
- --side:#4A3324;--side-2:#654733;--side-word:#E6D6BD;
- --band:#20140C;--band-2:#3A281B;--band-ink:#FFF9EC;--band-word:#D9C6A8;--band-line:#6E543E;--band-mark:#E0B65A;--band-crit:#FFB0A6;--band-warn:#FFC27A;
- --accent:#E0B65A;--accent-ink:#20140C;--accent-soft:#54401F;--focus:#E0B65A;
- --d1:#D4A84B;--d2:#A67F45;--d3:#6E5638;
- --lock:#D58BD2;--full:#3DB99C;--start:#D99A55;--compile:#6FB2E0;
- --h1:#4F3D28;--h2:#735731;--h3:#9A773F;--h4:#C79F52;--h5:#EFD79E;--h-ink:#20140C;
- --crit:#FF9A92;--crit-soft:#5A2620;--warn:#FFB070;--warn-soft:#573010;--ok:#86D1A0;--ok-soft:#1F3D28;--na:#D3BFA3;
- --sel:#E0B65A;--gone:#BBA384;--warn-mark:#F08A2C;
+ --bg:#0B1C26;--sheet:#112A38;--sheet-2:#17364A;--hover:#1D4059;
+ --line:#26506A;--line-2:#6E9BB5;--ink:#E6F4FB;--ink-2:#A9CBDD;
+ --p1:#29B5E8;--p2:#8FE0FF;--p3:#F08FB9;--p4:#B394F0;--p5:#5CC6C6;--p6:#FFB25C;--p7:#A9BAC2;--p8:#5F9FC4;
+ --side:#0F3244;--side-2:#17506B;--side-word:#CFE6F2;
+ --band:#061219;--band-2:#17364A;--band-ink:#FFFFFF;--band-word:#BBD9E8;--band-line:#26506A;--band-mark:#5CCBF5;--band-crit:#FFB0A6;--band-warn:#FFC27A;
+ --accent:#5CCBF5;--accent-ink:#06222F;--accent-soft:#164860;--focus:#5CCBF5;
+ --d1:#29B5E8;--d2:#1A7CA6;--d3:#1B4A63;
+ --lock:#B394F0;--full:#5CC6C6;--start:#FFB25C;--compile:#8FE0FF;
+ --h1:#163F55;--h2:#1C6285;--h3:#2489B8;--h4:#4DB8E6;--h5:#B5E8FC;--h-ink:#06222F;
+ --crit:#FF9A92;--crit-soft:#5A2620;--warn:#FFB070;--warn-soft:#573010;--ok:#86D1A0;--ok-soft:#1F3D28;--na:#A9CBDD;
+ --sel:#29B5E8;--gone:#8FA8B5;--warn-mark:#F08A2C;
 }
-:root[data-theme="coffee"] .k h2,:root[data-theme="coffee"] .k h3,:root[data-theme="coffee"] .k-tabbar button[aria-selected="true"],:root[data-theme="coffee"] .k-logo{color:var(--accent)}
 }
 :root{
  --fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;

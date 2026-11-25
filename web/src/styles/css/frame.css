@@ -37,6 +37,9 @@ body { background: var(--bg); }
 .k-sidet { padding-bottom: 8px; }
 .k-sidet a { padding: 5px 18px 5px 30px; font-size: 14px; line-height: 20px; }
 .k-side a[aria-current] { background: var(--side-2); color: var(--band-ink); border-left-color: var(--band-mark); font-weight: 600; }
+.k-cnt { display: inline-flex; gap: 8px; font: 400 12px/16px var(--fb); font-weight: 400; flex: none; }
+.k-cnt > span { display: inline-flex; align-items: center; gap: 3px; }
+.k-side .k-cnt .k-mk { width: 7px; height: 7px; }
 .k-side .k-mk { width: 9px; height: 9px; flex: none; background: currentColor; }
 .k-side .k-mk.k-act { color: var(--band-crit); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .k-side .k-mk.k-look { color: var(--band-warn); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }

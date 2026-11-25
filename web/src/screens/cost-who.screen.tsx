@@ -11,6 +11,7 @@ import { BasisFoot, Band, ChecksPart, CutNote, Dash, Fact, Gone, PicTake, money,
 import { whoHeadline } from "./headline";
 import { datesOf, kindCounts, useSrc, useUserTypes } from "./totals";
 import type { Src } from "./totals";
+import { SubSummary } from "./sub_summary";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -91,6 +92,7 @@ function Main(p: ScreenProps) {
           {sp.cut && <p className="k-xs k-mut k-cutnote">{`The export cut ${sp.cut} at its row limit, so tagged spend can read low.`}</p>}
         </section>
       ) : <Gone title="Spend by cost center is not shown" why={sp.why} />}
+      <SubSummary p={p} topic="cost-who" />
       <section className="k-sec">
         <ActionList actions={acts} rule="largest first in each group." worth="Worth" groups={{ "Warehouses without a cost center": `spend, ${dates.days} days, billed`, "The same money, seen by query and by role": `spend of queries, ${dates.days} days` }} dataTo={dates.asOf}
           go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button>} />

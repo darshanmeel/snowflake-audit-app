@@ -17,6 +17,7 @@ import type { ContractT } from "./totals";
 import type { Row } from "../types";
 import { tab } from "./topic_kit";
 import type { Block } from "./topic_kit";
+import { SubSummary } from "./sub_summary";
 import type { Screen, ScreenProps } from "./registry";
 
 const CHECKS = ["sf_cost_contract_balance_burn", "sf_cost_resource_monitor_coverage", "sf_cost_resource_monitor_projection", "sf_acct_budgets", "sf_acct_parameters_posture", "sf_cost_invoice_vs_metered", "sf_cost_rate_sheet"];
@@ -85,6 +86,7 @@ function Main(p: ScreenProps) {
           <Runway c={ct} from={dates.dataThrough} />
         </section>
       ) : <Gone title="The contract is not shown" why={ct.runwayDays.why} />}
+      <SubSummary p={p} topic="cost-contract" />
       <section className="k-sec">
         <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Dates: "days left, counted from the data cut-off", Money: `spend, ${dates.days} days, this account` }} dataTo={dates.asOf}
           go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button>} />

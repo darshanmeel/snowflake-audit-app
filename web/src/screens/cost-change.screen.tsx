@@ -20,6 +20,7 @@ import { changeHeadline } from "./headline";
 import { useAgg, useChange, useContract, useForecast, useLimits, useSpend, useSrc, datesOf } from "./totals";
 import type { ChangeT } from "./totals";
 import { Rows, Section } from "./topic_kit";
+import { SubSummary } from "./sub_summary";
 import type { Screen, ScreenProps } from "./registry";
 
 const CHECKS = ["cost_daily_spikes", "sf_cost_anomalies_vs_spikes", "cost_period_over_period", "cost_by_hour_of_day", "sf_cost_month_end_forecast",
@@ -104,6 +105,7 @@ function Main(p: ScreenProps) {
     <div className="k-mainp">
       <Band h={h} text={loading ? "…" : undefined} facts={facts} sub={`${dates.first ? `${fmtDayShort(dates.first)} to ${fmtDayShort(dates.dataThrough)}` : "The window"}${dates.partialDay ? `, and today (${fmtDayShort(dates.partialDay)}), partial` : ""}`} />
       {loading ? <LoadingBars /> : change.movers ? <RisePicture change={change} goTo={p.goTo} /> : <Gone title="What raised spend is not shown" why={change.delta.why} />}
+      <SubSummary p={p} topic="cost-change" />
       <section className="k-sec">
         <ActionList actions={acts} rule="dates first, then the largest amount." worth="Worth" groups={{ Dates: "days left, counted from the data cut-off", Money: `dollars, ${dates.days} days, this account` }}
           go={<button type="button" className="k-textlink" onClick={() => p.goTo({ tab: "fix-first" })}>All fixes</button>} dataTo={dates.asOf} />

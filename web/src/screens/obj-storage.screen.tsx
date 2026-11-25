@@ -14,6 +14,7 @@ import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
 import { tb } from "./obj_parts";
 import { isOn, num } from "./today_data";
+import { StorageMix } from "../components/storage_mix";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -95,6 +96,8 @@ export function monthChange(rows: Row[]): { name: string; table: number; failsaf
   const all = (x: { table: number; failsafe: number; other: number }) => Math.abs(x.table + x.failsafe + x.other);
   return [...m].map(([name, x]) => ({ name, ...x, from: months[0], to: months[1] })).filter((x) => x.table || x.failsafe || x.other).sort((a, b) => all(b) - all(a));
 }
+/** What the storage is made of: the account, the largest databases and schemas, each in its four parts. */
+const StorageMixBox = (p: ScreenProps) => <StorageMix {...({ filters: p.filters, findings: p.findings, findingsById: p.findingsById, meta: p.meta || {}, goTo: p.goTo, area: "storage", subtab: "summary", allFindingsIndex: p.findingsById, dims: {} } as any)} />;
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
   const g = useSrc("sf_storage_growth_by_database", f, by), st = useSrc("sf_storage_stage_bytes", f, by), tt = useSrc("sf_storage_time_travel_heavy", f, by);
@@ -115,12 +118,12 @@ function Main(p: ScreenProps) {
         <Fact k="Old versions, not live data" v={hist != null && live != null ? `${tb(hist / TIB)} beside ${tb(live / TIB)}` : money(null, tt.why || "the list is cut")} n={tt.rows ? `${n1(tt.rows.length, "table")} with the most` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hist" })} />
       </>}
       title={top && grew && topG > 0 ? growthTitle(String(top.database_name), topG, grew, rows.reduce((a, r) => a + Math.min(0, num(r.growth_bytes) ?? 0), 0)) : topG > 0 ? `${top.database_name} grew by ${tb(topG / TIB)}, the most` : "No database grew"} go={<GoPart p={p} topic={TOPIC} part="why">Why it grew</GoPart>}
-      picture={!g.rows ? <Gone title="Growth is not shown" why={g.why} /> : (
+      picture={<><div className="k-oldblock">{StorageMixBox(p)}</div>{!g.rows ? <Gone title="Growth is not shown" why={g.why} /> : (
         <CxTable ariaLabel="Growth by database" noun="databases" cols={[{ label: "Database" }, { label: "Grew in this period", width: "minmax(320px, 3fr)" }, { label: "A month, for that", num: true }]}
           rows={[...shown.map((r, i) => ({ key: String(r.database_name), onOpen: () => DrawerBus.open({ id: "sf_storage_growth_by_database", col: "database_name", val: String(r.database_name) } as any), cells: [<ObjectLink key="d" kind="database" id={String(r.database_name)} name={String(r.database_name)} goTo={p.goTo} />, bar(num(r.growth_bytes)!, i === 0, `+${tb(num(r.growth_bytes)! / TIB)}${num(r.growth_pct) != null ? `, +${pct(num(r.growth_pct)!)}` : ", new"}${num(r.failsafe_growth_bytes) ? `, Fail-safe ${num(r.failsafe_growth_bytes)! > 0 ? "+" : "−"}${tb(Math.abs(num(r.failsafe_growth_bytes)!) / TIB)} of it` : ""}`), `+${per(num(r.growth_bytes)!)}`] })),
             ...(rest.length ? [{ key: "rest", cells: [<span key="r" className="k-mut">{`other ${fmtInt(rest.length)}`}</span>, `${restG >= 0 ? "+" : "−"}${tb(Math.abs(restG) / TIB)}`, `${restG >= 0 ? "+" : "−"}${per(Math.abs(restG))}`] }] : []),
             ...(s0 ? [{ key: "stages", cells: ["Files in stages", bar(numOrZero(s0.growth_bytes), false, `${numOrZero(s0.growth_bytes) >= 0 ? "+" : "−"}${tb(Math.abs(numOrZero(s0.growth_bytes)) / TIB)}`), usd(s0, "est_storage_usd_month") != null ? `${cash(usd(s0, "est_storage_usd_month")!)} in all` : "–"] }] : [])]}
-          foot={add != null ? `At the same pace another ${cash(add)} a month in 30 days.` : undefined} />)} />
+          foot={add != null ? `At the same pace another ${cash(add)} a month in 30 days.` : undefined} />)}</>} />
   );
 }
 function Months(p: ScreenProps) {

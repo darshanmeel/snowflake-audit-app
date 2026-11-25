@@ -26,6 +26,7 @@ import { num } from "./today_data";
 import { GROUP_SIZE_COLS, MOST, SIZE_COLS, SIZE_PARTS, groupKey, partGb, sizeKey, useGroupSizes, useTableSizes } from "./table_size";
 import type { ScreenPart, ScreenProps } from "./registry";
 import type { Finding, Row } from "../types";
+import { SubSummary } from "./sub_summary";
 import "./topic.css";
 
 // ─────────── Reading a row
@@ -312,6 +313,8 @@ export function rankChecks(list: Finding[]): Finding[] {
   const amount = (f: Finding) => Number((f.money && (f.money.basis === "all" ? f.money.usd_flagged : f.money.usd)) || 0);
   return [...list].sort((a, b) => kind(a) - kind(b) || amount(b) - amount(a) || Number(countOf(b, "CRITICAL") > 0) - Number(countOf(a, "CRITICAL") > 0) || a.query_id.localeCompare(b.query_id));
 }
+/** What a card names first: critical, then money a change would stop or save, then the larger share flagged. */
+export const rankForCard = (list: Finding[]): Finding[] => { const order = rankChecks(list); return [...order].sort((a, b) => Number(countOf(b, "CRITICAL") > 0) - Number(countOf(a, "CRITICAL") > 0)); };
 /** The check behind a page's headline: its fix comes first. */
 export const LEAD: Record<string, string[]> = {
   "compute-warehouses": ["sf_wh_idle_minutes"], "compute-waiting": ["sf_query_blocked_lock_waits", "query_queuing_waits"], "compute-serverless": ["sf_storage_search_optimization_value"], "compute-ai": ["sf_ai_services_spend_trend"],
@@ -323,14 +326,14 @@ export function leadFirst(list: Finding[], lead: string[]): Finding[] {
 }
 /** One fix per flagged check, the check's own first one, with the money on its flagged rows, what it flagged and the worst one. */
 /** "ACCOUNTADMIN, ADMIN_BOB: 56 queries on tables": the flagged rows by name, with what the check says of each. */
-export function flaggedNames(f: Finding, rows: Row[]): { name: string; why: string }[] {
+export function flaggedNames(f: Finding, rows: Row[]): { name: string; why: string; row: Row }[] {
   const own = ((f.affected && f.affected.columns) || []) as string[], seen = new Set<string>();
   return rows.filter((r) => r.status === "CRITICAL" || r.status === "WARN").map((r) => {
     const cols = [...own, ...["user_name", "role_name", "warehouse_name", "table_fqn", "object_fqn"].filter((k) => !own.includes(k) && r[k] && !own.some((o) => o.replace(/_(id|fqn|name)$/, "") === k.replace(/_(id|fqn|name)$/, "")))].slice(0, 2);
     const name = cols.map((k) => { const b = k.replace(/_id$/, ""); return r[k] == null ? "" : String(k.endsWith("_id") ? r[`${b}_full_name`] || r[`${b}_fqn`] || r[`${b}_name`] || nameOfCell(k, "id", r[k]) : nameOfCell(k, "id", r[k])); }).filter(Boolean).map(plainText).join(", ");
     const n = ["queries", "statements", "logins", "grants", "objects", "failed_runs"].find((k) => num(r[k]) != null);
     const why = r.reasons || r.reason || r.waste_reason || (n ? `${fmtInt(num(r[n])!)} ${n.replace(/_/g, " ")}` : "");
-    return { name, why: plainText(why) };
+    return { name, why: plainText(why), row: r };
   }).filter((x) => x.name && !seen.has(`${x.name}|${x.why}`) && seen.add(`${x.name}|${x.why}`));
 }
 const cutTo = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : s);
@@ -351,7 +354,7 @@ export function useCheckFixes(p: ScreenProps, ids: string[], top = 5, lead: stri
   return { loading: false, acts: acts.slice(0, top), more: Math.max(0, flagged.length - top) };
 }
 export function Fixes({ p, ids, topic, first = [], rule }: { p: ScreenProps; ids: string[]; topic: string; first?: Action[]; rule?: string }) {
-  const f = useCheckFixes(p, ids, 5, LEAD[topic]), d = datesOf(p.meta, p.filters.window);
+  const f = useCheckFixes(p, ids, 3, LEAD[topic]), d = datesOf(p.meta, p.filters.window);
   return (
     <section className="k-sec">
       {f.loading ? <LoadingRows rows={3} /> : <ActionList actions={[...first, ...f.acts]} dataTo={d.asOf} rule={rule || "waste, then saving, then decisions and risk; the largest first in each. Not added up: the same money can be in two rows."}
@@ -371,6 +374,7 @@ export function MainTab({ p, h, facts, title, picture, go, ids, topic, first, of
     <div className="k-mainp">
       {loading || !h ? <Band text="…" /> : <Band h={h} facts={facts} />}
       {loading ? <LoadingRows rows={5} /> : <Section title={title} go={go} of={of}>{picture}</Section>}
+      {!loading && <SubSummary p={p} topic={topic} />}
       <Fixes p={p} ids={ids} topic={topic} first={first} rule={rule} />
       <BasisFoot basis={d.basis} partial={d.partialDay ? fmtDayShort(d.partialDay) : null} />
     </div>
@@ -423,7 +427,7 @@ export function tab(key: string, label: string, blocks: Block[], roles?: string[
       </SubTab>
     );
   }
-  return { key, label, View, roles };
+  return { key, label, View, roles, ids: [...new Set(blocks.map((b) => b.id))] };
 }
 /** The checks a list of tabs reads, for the Checks part and the fixes. */
 export const idsOf = (...blocks: Block[][]): string[] => [...new Set(blocks.flat().map((b) => b.id))];

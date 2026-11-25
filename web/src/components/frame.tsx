@@ -6,7 +6,8 @@ import { fmtInt } from "../format";
 import { PageCopyLink } from "./fixcopy_button";
 import { Find } from "./frame_find";
 import { BandSlot } from "./frame_band";
-import { MARK_WORD, areaFacts, topicFacts } from "./frame_menu";
+import { areaFacts, topicFacts } from "./frame_menu";
+import type { AreaFact } from "./frame_menu";
 import { ROLE_LABEL, ROLE_MENU, areasForRole, partKey, partLabel, partsOf } from "./frame_nav";
 import type { Area, Part, Topic } from "./frame_nav";
 import { navHref } from "./nav_hash";
@@ -30,14 +31,16 @@ function BusyBar() {
   return <div className="busy" role="status" aria-live="polite"><span className="busy-bar" /><span className="busy-text">Loading…</span></div>;
 }
 
-// ─────────── Colours: cream, or coffee and gold; cream until the reader picks.
-const storedColours = () => { try { return localStorage.getItem("colours") === "coffee" ? "coffee" : "cream"; } catch (e) { return "cream"; } };
-const paint = (c: string) => { if (c === "coffee") document.documentElement.setAttribute("data-theme", "coffee"); else document.documentElement.removeAttribute("data-theme"); };
+/** "4 critical, 2 warnings" of a page, as two small figures. */
+const Counts = ({ f }: { f: AreaFact }) => !f.crit && !f.warn ? <i className={`k-mk k-${f.mark}`} role="img" aria-label={f.fact || "look"} title={f.fact || undefined} /> : <span className="k-cnt" title={f.fact || undefined}>{f.crit ? <span className="k-c1"><i className="k-mk k-act" aria-hidden="true" />{f.crit}<span className="k-sr"> critical</span></span> : null}{f.warn ? <span className="k-c2"><i className="k-mk k-look" aria-hidden="true" />{f.warn}<span className="k-sr"> warnings</span></span> : null}</span>;
+// ─────────── Colours: Snowflake blue on white, or on night blue; white until the reader picks.
+const storedColours = () => { try { return localStorage.getItem("colours") === "night" ? "night" : "snow"; } catch (e) { return "snow"; } };
+const paint = (c: string) => { if (c === "night") document.documentElement.setAttribute("data-theme", "night"); else document.documentElement.removeAttribute("data-theme"); };
 if (typeof document !== "undefined") paint(storedColours());
 export function ColourPicker() {
   const [c, setC] = React.useState(storedColours);
   const pick = (v: string) => { try { localStorage.setItem("colours", v); } catch (e) { /* this session's state still drives it */ } paint(v); setC(v); };
-  return <span className="k-seg" role="group" aria-label="Colours">{[["cream", "Cream"], ["coffee", "Coffee"]].map(([k, l]) => <button key={k} type="button" aria-pressed={c === k} onClick={() => pick(k)}>{l}</button>)}</span>;
+  return <span className="k-seg" role="group" aria-label="Colours">{[["snow", "Light"], ["night", "Night"]].map(([k, l]) => <button key={k} type="button" aria-pressed={c === k} onClick={() => pick(k)}>{l}</button>)}</span>;
 }
 
 // ─────────── Period: one button per GET /api/meta `windows` entry. A window this database never exported is
@@ -242,11 +245,11 @@ export function Frame({ meta, role, onRoleChange, windows, windowDays, onSetWind
               <div key={a.id} className={at ? "k-sidea k-on" : "k-sidea"}>
                 <MenuLink href={hrefOf(firstOf(a))} current={at && a.topics.length === 1} go={() => openMenu(firstOf(a))}>
                   <b>{a.label}</b>
-                  {f && f.mark && <i className={`k-mk k-${f.mark}`} role="img" aria-label={MARK_WORD[f.mark]} title={f.fact ? `${MARK_WORD[f.mark]}. ${f.fact}` : MARK_WORD[f.mark]} />}
+                  {f && f.mark && <Counts f={f} />}
                 </MenuLink>
                 {at && a.topics.length > 1 && <div className="k-sidet">{a.topics.map((t) => {
                   const m = marks[t.id];
-                  return <MenuLink key={t.id} href={hrefOf(t)} current={t === topic} go={() => openMenu(t)}><span>{t.label}</span>{m && m.mark === "act" && <i className={`k-mk k-${m.mark}`} role="img" aria-label={MARK_WORD[m.mark]} title={m.fact || MARK_WORD[m.mark]} />}</MenuLink>;
+                  return <MenuLink key={t.id} href={hrefOf(t)} current={t === topic} go={() => openMenu(t)}><span>{t.label}</span>{m && m.mark && <Counts f={m} />}</MenuLink>;
                 })}</div>}
               </div>
             );

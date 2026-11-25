@@ -29,7 +29,7 @@ function joined(label: string, list: ScreenPart[]): ScreenPart {
   function View(p: ScreenProps) {
     return <><first.View {...p} /><InJoin.Provider value={true}>{rest.map((x) => <section key={x.key} className="k-sec k-joined"><x.View {...p} /></section>)}</InJoin.Provider></>;
   }
-  return { key: first.key, label, View, roles: first.roles, was: rest.map((x) => x.key) };
+  return { key: first.key, label, View, roles: first.roles, was: rest.map((x) => x.key), ids: list.flatMap((x) => x.ids || []) };
 }
 /** The screen with its thin parts joined, in the place of the first of them. */
 export function joinParts(s: Screen): Screen {
