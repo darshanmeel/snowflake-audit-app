@@ -83,7 +83,7 @@ function useThingFixes(c: ThingCtx, match: string[], name: string): { loading: b
 }
 
 function Tab({ t, c, match }: { t: ThingTab; c: ThingCtx; match: string[] }) {
-  return <>{t.top && t.top(c)}{t.blocks.map((b) => <OneBlock key={b.id} b={b} c={c} match={match} />)}</>;
+  return <>{t.top && t.top(c)}{t.blocks.map((b, i) => <OneBlock key={b.id + i} b={b} c={c} match={match} />)}</>;
 }
 function OneBlock({ b, c, match }: { b: Block; c: ThingCtx; match: string[] }) {
   const s = useThingSrc(b.id, c.named, match, c.p), n = c.named.find((x) => x.query_id === b.id);

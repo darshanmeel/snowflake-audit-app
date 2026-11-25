@@ -40,7 +40,8 @@
 --   pause, as queries and percent of bytes read from cache, where the warehouse stayed on (on_*, by length of
 --   the pause) and where it suspended (off_*). The same query pattern is compared right after a suspend (cold_runs) and
 --   otherwise (warm_runs): extra_s_per_cold_run and extra_gb_per_cold_run are what a cold run takes and reads more.
---   reread_credits_* = that extra time at each setting. cache_verdict: not_used (after pauses over a minute
+--   The re-read cost is that extra time once per pause
+--   longer than the setting. cache_verdict: not_used (after pauses over a minute
 --   little comes from cache), idle_costs_more (keeping it costs more than reading again), worth_keeping,
 --   used_cost_unknown (used, but no cold run to compare), or too_little_data, where the older rule on
 --   cache_pct_weighted, repeat_share_pct and median_gap_s decides. keep_warm = keep_warm when a longer setting is
@@ -60,12 +61,13 @@
 --   nothing, and a current setting under 60 s is replayed as 60 s. Each extra resume drops the warehouse
 --   cache and can make the next queries wait. Gaps are measured between query end and next query start.
 --   A result-cache hit is approximate (a successful SELECT that scanned no bytes and no partitions).
---   The cold and warm comparison also moves with data volume and load, so it takes medians. Its time is priced
---   as if the query ran alone, an upper bound; what people lose by waiting is not priced. A resize drops cache too and
+--   The cold and warm comparison also moves with data volume and load, so it takes medians. Each pause counts one
+--   extra run time, for first queries that run side by side; queries one after another lose more. What people lose by
+--   waiting is not priced. A resize drops cache too and
 --   another cluster has its own, both can read as a miss.
 WITH __INCLUDE_warehouse_config__,
 base AS (
-  SELECT warehouse_name, start_time, end_time, execution_time, query_type, execution_status,
+  SELECT query_id, warehouse_name, warehouse_size, start_time, end_time, execution_time, query_type, execution_status,
          query_parameterized_hash, COALESCE(bytes_scanned, 0) AS bytes_scanned,
          COALESCE(partitions_total, 0) AS partitions_total,
          -- documented as 0 to 1; capped so a stray percent-scale value cannot read over 100%
@@ -75,7 +77,7 @@ base AS (
     AND warehouse_id IS NOT NULL
 ),
 q AS (
-  SELECT warehouse_name, start_time, end_time, execution_time, query_parameterized_hash, bytes_scanned, percentage_scanned_from_cache,
+  SELECT warehouse_name, start_time,
          -- the latest end of any earlier query, so overlapping queries count as one busy stretch
          MAX(end_time) OVER (PARTITION BY warehouse_name ORDER BY start_time, end_time
                              ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_end
@@ -105,13 +107,21 @@ qs AS (
   FROM base
   GROUP BY 1
 ),
+p0 AS (
+  -- only what ran on compute: a SHOW or DDL that carries the warehouse neither uses nor wakes it
+  SELECT query_id, warehouse_name, start_time, end_time, execution_time, query_parameterized_hash, bytes_scanned, percentage_scanned_from_cache,
+         MAX(end_time) OVER (PARTITION BY warehouse_name ORDER BY start_time, end_time, query_id
+                             ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_end
+  FROM base
+  WHERE execution_time > 0 AND warehouse_size IS NOT NULL
+),
 p1 AS (
   -- each pause of min_pause_s or more opens a new busy stretch
-  SELECT q.*, IFF(prev_end IS NULL OR DATEDIFF(millisecond, prev_end, start_time) >= :min_pause_s * 1000, 1, 0) AS opens
-  FROM q
+  SELECT p0.*, IFF(prev_end IS NULL OR DATEDIFF(millisecond, prev_end, start_time) >= :min_pause_s * 1000, 1, 0) AS opens
+  FROM p0
 ),
 p2 AS (
-  SELECT p1.*, SUM(opens) OVER (PARTITION BY warehouse_name ORDER BY start_time, end_time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS stretch_no
+  SELECT p1.*, SUM(opens) OVER (PARTITION BY warehouse_name ORDER BY start_time, end_time, query_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS stretch_no
   FROM p1
 ),
 st AS (
@@ -130,22 +140,24 @@ su AS (
 ),
 sx AS (
   SELECT su.*, MAX(IFF(is_stretch = 0, ts, NULL)) OVER (PARTITION BY warehouse_name ORDER BY ts, is_stretch
-                                                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS last_suspend
+                                                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS last_suspend,
+         COUNT_IF(is_stretch = 0) OVER (PARTITION BY warehouse_name) AS suspends
   FROM su
 ),
 sq AS (
   SELECT p2.warehouse_name, p2.stretch_no, p2.query_parameterized_hash, p2.execution_time / 1000 AS exec_s, p2.bytes_scanned,
          COALESCE(p2.percentage_scanned_from_cache, 0) * p2.bytes_scanned AS cache_bytes,
-         ROW_NUMBER() OVER (PARTITION BY p2.warehouse_name, p2.stretch_no ORDER BY p2.start_time, p2.end_time) AS rn
+         ROW_NUMBER() OVER (PARTITION BY p2.warehouse_name, p2.stretch_no ORDER BY p2.start_time, p2.end_time, p2.query_id) AS rn
   FROM p2
   WHERE p2.bytes_scanned > 0
 ),
 fq AS (
   SELECT sq.*, DATEDIFF(millisecond, sx.paused_at, sx.ts) / 1000 AS pause_s,
          sq.rn <= :first_n AS is_first,
-         -- a pause well past its own auto-suspend stopped it, even where no event was logged
+         -- on a warehouse that does suspend, a pause well past its auto-suspend stopped it, even where the event is missing
          COALESCE(sx.last_suspend >= sx.paused_at, FALSE)
-           OR COALESCE(c.auto_stop_minutes > 0 AND DATEDIFF(second, sx.paused_at, sx.ts) > c.auto_stop_minutes * 60 + 120, FALSE) AS was_suspended
+           OR COALESCE(c.auto_stop_minutes > 0 AND sx.suspends > 0 AND DATEDIFF(second, sx.paused_at, sx.ts) > c.auto_stop_minutes * 60 + 120, FALSE) AS was_suspended,
+         COALESCE(c.auto_stop_minutes > 0 AND DATEDIFF(second, sx.paused_at, sx.ts) > GREATEST(c.auto_stop_minutes * 60, 60), FALSE) AS stops_now
   FROM sq
   JOIN sx ON sx.warehouse_name = sq.warehouse_name AND sx.stretch_no = sq.stretch_no AND sx.is_stretch = 1
   LEFT JOIN warehouse_config c ON c.warehouse_name = sq.warehouse_name
@@ -165,17 +177,19 @@ pc AS (
          100 * SUM(IFF(is_first AND NOT was_suspended AND pause_s >= 60, cache_bytes, 0)) / NULLIF(SUM(IFF(is_first AND NOT was_suspended AND pause_s >= 60, bytes_scanned, 0)), 0) AS on_cache_pct_over1m,
          COUNT_IF(is_first AND was_suspended) AS off_queries,
          100 * SUM(IFF(is_first AND was_suspended, cache_bytes, 0)) / NULLIF(SUM(IFF(is_first AND was_suspended, bytes_scanned, 0)), 0) AS off_cache_pct,
-         COUNT_IF(is_first AND pause_s > 60) AS first_queries_60s, COUNT_IF(is_first AND pause_s > 120) AS first_queries_120s,
-         COUNT_IF(is_first AND pause_s > 300) AS first_queries_300s, COUNT_IF(is_first AND pause_s > 600) AS first_queries_600s
+         -- pauses, not queries: the first queries after one run side by side on the same warehouse
+         COUNT(DISTINCT IFF(stops_now, stretch_no, NULL)) AS cold_starts_now,
+         COUNT(DISTINCT IFF(pause_s > 60, stretch_no, NULL)) AS cold_starts_60s, COUNT(DISTINCT IFF(pause_s > 120, stretch_no, NULL)) AS cold_starts_120s,
+         COUNT(DISTINCT IFF(pause_s > 300, stretch_no, NULL)) AS cold_starts_300s, COUNT(DISTINCT IFF(pause_s > 600, stretch_no, NULL)) AS cold_starts_600s
   FROM fq
   GROUP BY 1
 ),
 pat AS (
   SELECT warehouse_name, query_parameterized_hash,
-         COUNT_IF(is_first AND was_suspended) AS cold_n, COUNT_IF(NOT (is_first AND was_suspended)) AS warm_n,
-         MEDIAN(IFF(is_first AND was_suspended, exec_s, NULL)) AS cold_s, MEDIAN(IFF(is_first AND was_suspended, NULL, exec_s)) AS warm_s,
+         COUNT_IF(is_first AND was_suspended) AS cold_n, COUNT_IF(NOT was_suspended) AS warm_n,
+         MEDIAN(IFF(is_first AND was_suspended, exec_s, NULL)) AS cold_s, MEDIAN(IFF(was_suspended, NULL, exec_s)) AS warm_s,
          AVG(IFF(is_first AND was_suspended, bytes_scanned - cache_bytes, NULL)) / POWER(1024, 3) AS cold_gb,
-         AVG(IFF(is_first AND was_suspended, NULL, bytes_scanned - cache_bytes)) / POWER(1024, 3) AS warm_gb
+         AVG(IFF(was_suspended, NULL, bytes_scanned - cache_bytes)) / POWER(1024, 3) AS warm_gb
   FROM fq
   WHERE query_parameterized_hash IS NOT NULL
   GROUP BY 1, 2
@@ -276,11 +290,11 @@ s AS (
          pc.on_queries_over10m, pc.on_cache_pct_over10m, pc.on_queries_over1m, pc.on_cache_pct_over1m, pc.off_queries, pc.off_cache_pct,
          cw.compared_patterns, cw.cold_runs, cw.warm_runs, cw.extra_s_per_cold_run, cw.extra_gb_per_cold_run,
          COALESCE(cw.cold_runs >= :min_runs AND cw.warm_runs >= :min_runs, FALSE) AS compared,
-         pc.off_queries * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_now,
-         pc.first_queries_60s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_60s,
-         pc.first_queries_120s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_120s,
-         pc.first_queries_300s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_300s,
-         pc.first_queries_600s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_600s
+         pc.cold_starts_now * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_now,
+         pc.cold_starts_60s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_60s,
+         pc.cold_starts_120s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_120s,
+         pc.cold_starts_300s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_300s,
+         pc.cold_starts_600s * cw.extra_s_per_cold_run / 3600 * credits_per_hour AS reread_credits_600s
   FROM sim LEFT JOIN ev e ON e.warehouse_name = sim.warehouse_name
   LEFT JOIN qs ON qs.warehouse_name = sim.warehouse_name
   LEFT JOIN rt ON rt.warehouse_name = sim.warehouse_name
@@ -292,22 +306,23 @@ cv AS (
   -- idle plus re-reading at each setting; the cheapest one wins
   SELECT s.*,
          idle_min_60s / 60 * credits_per_hour + reread_credits_60s AS cost_60s,
+         idle_min_120s / 60 * credits_per_hour + reread_credits_120s AS cost_120s,
          idle_min_300s / 60 * credits_per_hour + reread_credits_300s AS cost_300s,
          idle_min_600s / 60 * credits_per_hour + reread_credits_600s AS cost_600s
   FROM s
 ),
 cx AS (
   SELECT cv.*,
-         CASE WHEN on_queries_over1m >= :min_runs AND on_cache_pct_over1m < :low_cache_pct THEN 'not_used'
-              WHEN compared AND cost_60s <= LEAST(cost_300s, cost_600s) THEN 'idle_costs_more'
+         CASE WHEN compared AND cost_60s <= LEAST(cost_120s, cost_300s, cost_600s) THEN 'idle_costs_more'
               WHEN compared AND cost_60s IS NOT NULL THEN 'worth_keeping'
+              WHEN on_queries_over1m >= :min_runs AND on_cache_pct_over1m < :low_cache_pct THEN 'not_used'
               WHEN on_queries_over1m >= :min_runs THEN 'used_cost_unknown'
               ELSE 'too_little_data' END AS cache_verdict
   FROM cv
 ),
 tg AS (
   SELECT cx.*,
-         CASE WHEN cache_verdict = 'worth_keeping' THEN IFF(cost_600s < cost_300s, 600, 300)
+         CASE WHEN cache_verdict = 'worth_keeping' THEN IFF(cost_600s < LEAST(cost_120s, cost_300s), 600, IFF(cost_300s < cost_120s, 300, 120))
               WHEN cache_verdict IN ('not_used', 'idle_costs_more') THEN 60
               ELSE IFF(keep_rule = 'keep_warm', 300, 60) END AS target_s,
          CASE WHEN cache_verdict = 'worth_keeping' THEN 'keep_warm'
@@ -322,9 +337,9 @@ r AS (
 ),
 f AS (
   SELECT r.*, IFF(credits_per_hour IS NULL OR gaps < :min_gaps, NULL,
-                   GREATEST(COALESCE(CASE recommended_auto_suspend_s WHEN 60 THEN saving_credits_60s WHEN 300 THEN saving_credits_300s WHEN 600 THEN saving_credits_600s END, 0)
+                   GREATEST(COALESCE(CASE recommended_auto_suspend_s WHEN 60 THEN saving_credits_60s WHEN 120 THEN saving_credits_120s WHEN 300 THEN saving_credits_300s WHEN 600 THEN saving_credits_600s END, 0)
                             -- a shorter setting reads again what a suspend empties, where that was measured
-                            - IFF(compared, GREATEST(COALESCE(CASE recommended_auto_suspend_s WHEN 60 THEN reread_credits_60s WHEN 300 THEN reread_credits_300s WHEN 600 THEN reread_credits_600s END, 0)
+                            - IFF(compared, GREATEST(COALESCE(CASE recommended_auto_suspend_s WHEN 60 THEN reread_credits_60s WHEN 120 THEN reread_credits_120s WHEN 300 THEN reread_credits_300s WHEN 600 THEN reread_credits_600s END, 0)
                                                      - COALESCE(reread_credits_now, 0), 0), 0), 0)) AS saving_credits_rec
   FROM r
 )
@@ -337,7 +352,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, 
        resume_waits, resume_wait_p50_s, resume_wait_p95_s,
        ROUND(cache_pct_weighted, 1) AS cache_pct_weighted, ROUND(repeat_share_pct, 1) AS repeat_share_pct,
        ROUND(result_cache_pct, 1) AS result_cache_pct, ROUND(dml_exec_pct, 1) AS dml_exec_pct, keep_warm,
-       cache_verdict, IFF(credits_per_hour IS NULL OR gaps < :min_gaps, NULL, target_s) AS target_auto_suspend_s,
+       IFF(credits_per_hour IS NULL OR gaps < :min_gaps, NULL, cache_verdict) AS cache_verdict, IFF(credits_per_hour IS NULL OR gaps < :min_gaps, NULL, target_s) AS target_auto_suspend_s,
        on_queries_lt1m, ROUND(on_cache_pct_lt1m, 1) AS on_cache_pct_lt1m, on_queries_1_5m, ROUND(on_cache_pct_1_5m, 1) AS on_cache_pct_1_5m,
        on_queries_5_10m, ROUND(on_cache_pct_5_10m, 1) AS on_cache_pct_5_10m, on_queries_over10m, ROUND(on_cache_pct_over10m, 1) AS on_cache_pct_over10m,
        off_queries, ROUND(off_cache_pct, 1) AS off_cache_pct, compared_patterns, cold_runs, warm_runs,
@@ -355,7 +370,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, 
        saving_credits_300s * __CREDIT_PRICE__ AS est_saving_300s_usd_list,
        saving_credits_600s AS est_saving_credits_600s,
        saving_credits_600s * __CREDIT_PRICE__ AS est_saving_600s_usd_list,
-       recommended_auto_suspend_s,
+       -- no shorter setting where reading again would cost what it saves
+       IFF(compared AND saving_credits_rec <= 0, NULL, recommended_auto_suspend_s) AS recommended_auto_suspend_s,
        saving_credits_rec AS est_saving_credits,
        saving_credits_rec * __CREDIT_PRICE__ AS est_saving_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
