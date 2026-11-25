@@ -11,7 +11,7 @@
 --   date; :warn_cost_usd (default 50) dollars a group must reach in the window to flag WARN;
 --   :crit_cost_usd (default 200) the same for CRITICAL; :warn_share_frac (default 0.2) the group's
 --   share of its warehouse's own window cost, 0-1, that flags WARN at any dollar amount;
---   :crit_share_frac (default 0.4) the same for CRITICAL; :top_n (default 100000) row cap - keep only the
+--   :crit_share_frac (default 0.4) the same for CRITICAL; :top_n (default 40000) row cap - keep only the
 --   top groups by cost
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
