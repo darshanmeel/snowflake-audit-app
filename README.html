@@ -6,24 +6,23 @@
 <title>Crosshire: Snowflake audit</title>
 <style>
 @page{size:A4 landscape;margin:0}
-:root{--bg:#FAF8F2;--sheet:#fff;--line:#DDD6C3;--ink:#161412;--ink2:#565045;--band:#0E0D0B;--line2:#CBBB83;--mark:#8A6A0E;--crit:#9E1B1B;--warn:#A63C00;--fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,Arial,sans-serif;--fb:'Segoe UI',system-ui,-apple-system,Arial,sans-serif}
+:root{--bg:#F3F8FC;--sheet:#fff;--line:#C9DCE8;--ink:#10242F;--ink2:#435B6A;--band:#CDEBFA;--line2:#8CC3DF;--mark:#0B6391;--side:#E4F3FB;--crit:#9E1B1B;--warn:#A63C00;--fd:'Bahnschrift','DIN Alternate','Segoe UI',system-ui,Arial,sans-serif;--fb:'Segoe UI',system-ui,-apple-system,Arial,sans-serif}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;background:#E6E1D4;color:var(--ink);font:14.5px/1.5 var(--fb);font-variant-numeric:tabular-nums}
+body{margin:0;background:#DDE7EE;color:var(--ink);font:14.5px/1.5 var(--fb);font-variant-numeric:tabular-nums}
 .page{width:297mm;min-height:210mm;margin:24px auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 .band{background:var(--band);padding:11mm 15mm 8mm}
 .in{padding:7mm 15mm 0;flex:1}
 h1,h2,h3,p,ul{margin:0}
-h1{font:300 44px/50px var(--fd);letter-spacing:-.01em;color:#D8D0BD}
-h2{font:300 33px/39px var(--fd);letter-spacing:-.01em;color:#D8D0BD}
-h1 b,h2 b{font-weight:600;color:#E2B93B}
-.band .logo{color:#fff}.band .fake{color:#D8D0BD;border-color:#5C4F26}
+h1{font:300 44px/50px var(--fd);letter-spacing:-.01em;color:#33566A}
+h2{font:300 33px/39px var(--fd);letter-spacing:-.01em;color:#33566A}
+h1 b,h2 b{font-weight:600;color:var(--mark)}
 h3{font:600 17px/22px var(--fd)}
-.lede{font-size:16.5px;line-height:25px;color:#D8D0BD;max-width:205mm;margin-top:10px}
-.logo svg *{stroke:#E2B93B}
+.lede{font-size:16.5px;line-height:25px;color:#23485C;max-width:205mm;margin-top:10px}
+.logo svg *{stroke:var(--ink)}
 .logo{display:flex;align-items:center;gap:9px;font:600 19px/24px var(--fd)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.fake{font-size:12px;color:inherit;border:1px solid var(--line2);border-radius:4px;padding:2px 9px}
-.shot{display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 5px 18px rgba(22,20,18,.16)}
+.fake{font-size:12px;color:#33566A;border:1px solid var(--line2);border-radius:4px;padding:2px 9px}
+.shot{display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 5px 18px rgba(16,36,47,.13)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .muted{color:var(--ink2)}
 .facts{display:grid;grid-template-columns:repeat(4,1fr)}
@@ -43,13 +42,13 @@ h3{font:600 17px/22px var(--fd)}
 .cap b{font:600 15.5px/20px var(--fd);color:var(--ink);display:block}
 .g4 .shot{aspect-ratio:960/446}.g6 .shot{aspect-ratio:960/620}
 .flow{display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr 26px 1fr;align-items:stretch}
-.step{background:var(--sheet);border:1px solid var(--line);border-top:3px solid #C9A227;border-radius:4px;padding:10px 13px;font-size:13px;line-height:18px;color:var(--ink2)}
+.step{background:var(--sheet);border:1px solid var(--line);border-top:3px solid var(--mark);border-radius:4px;padding:10px 13px;font-size:13px;line-height:18px;color:var(--ink2)}
 .arr{display:grid;place-items:center;color:var(--mark);font-size:20px}
 .cols3{display:grid;grid-template-columns:1fr 1.15fr 1.5fr;gap:8mm;margin-top:8mm;align-items:start}
 .cols3 ul{padding-left:16px;margin-top:5px;font-size:14.5px;line-height:21px;color:var(--ink2)}
 .cols3 li{margin:3px 0}
 code,pre{font:12.5px/18px 'Cascadia Mono',Consolas,Menlo,monospace}
-pre{margin:7px 0;background:var(--ink);color:#F4EEDD;border-radius:4px;padding:9px 12px;white-space:pre-wrap}
+pre{margin:7px 0;background:var(--ink);color:#E6F4FB;border-radius:4px;padding:9px 12px;white-space:pre-wrap}
 .foot{display:flex;justify-content:space-between;padding:4mm 15mm 6mm;font-size:12px;color:var(--ink2)}
 a{color:var(--mark)}
 @media print{body{background:none}.page{margin:0;width:297mm;height:210mm;min-height:0;break-after:page;break-inside:avoid}.page:last-child{break-after:auto}}

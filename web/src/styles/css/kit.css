@@ -46,6 +46,11 @@
  --side:#161412;--side-2:#383017;--side-word:#DDD5C0;
  --band:#0E0D0B;--band-2:#2C2614;--band-ink:#FFF;--band-word:#D8D0BD;--band-line:#5C4F26;--band-mark:#E2B93B;--band-crit:#FFB0A6;--band-warn:#FFC27A;
 }}
+html:root[data-theme="night"][data-brand="crosshire"]{
+ --bg:#14120F;--sheet:#1D1A16;--sheet-2:#26221C;--hover:#302B22;--line:#413A2C;--line-2:#93866A;--ink:#F4EFE2;--ink-2:#CFC6B2;
+ --accent:#E2B93B;--accent-ink:#161412;--accent-soft:#4A3D18;--focus:#E2B93B;--sel:#E2B93B;--d1:#E2B93B;--d2:#A8862A;--d3:#4A3D18;--p1:#E2B93B;--p2:#F2DFA4;--p8:#A8862A;
+ --h1:#2C2614;--h2:#4F4220;--h3:#80692A;--h4:#B8922F;--h5:#F0D58A;--h-ink:#161412;--na:#CFC6B2;--gone:#A99E87;
+}
 html:root[data-brand="crosshire"] .k-logo svg *{stroke:#B8901F}
 }
 :root{

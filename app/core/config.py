@@ -159,7 +159,7 @@ DEFAULT_SETTINGS: dict = {
         "contact_name": "Darshan Singh",
         "contact_email": "",
         "logo": "",  # none = the Crosshire mark
-        "color": "crosshire",  # black and gold
+        "color": "snowflake",  # blue
     },
     "privacy": {"mask_user_identities": False, "mask_fields": []},
     "cost_center_tag_keys": ["cost_center"],
