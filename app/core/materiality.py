@@ -115,6 +115,16 @@ REPORT_IDS_CAPPED_AT_WARN = frozenset({
     "sf_storage_schema_sprawl",
     "sf_task_suspended_or_stale",
     "sf_wh_undersized",
+    # Rankings: the most depended-on or heaviest are worth knowing, not broken.
+    "query_costly_statements_grouped",
+    "sf_lin_blast_radius",
+    "sf_lin_table_flows",
+    # Classification guesses which columns are sensitive: a list to check, not a confirmed exposure.
+    "sf_acc_sensitive_reach",
+    "sf_gov_classification_coverage",
+    "sf_gov_sensitive_columns_unprotected",
+    # Cleanup candidates: nothing is at risk while they sit unused.
+    "sf_lin_unused_views",
 })
 
 
