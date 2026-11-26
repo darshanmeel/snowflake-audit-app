@@ -197,7 +197,8 @@ a{color:var(--mark)}
 <pre>python start.py --refresh --lite --windows 7</pre></div>
       <div><h3>Fill in later</h3><p class="cap">Runs only what the last export left out, and keeps the rest.</p>
 <pre>python start.py --rerun --standard</pre><p class="cap">Lite to standard.</p>
-<pre>python start.py --rerun</pre><p class="cap">Lite or standard to deep. Failed checks run again too.</p></div>
+<pre>python start.py --rerun</pre><p class="cap">Lite or standard to deep. Failed checks run again too.</p>
+<pre>python start.py --rerun sf_use_last_active --timeout-minutes 20</pre><p class="cap">Just the checks named, with a longer limit; it reads only their views, so it starts in about a minute.</p></div>
       <div><h3>Just one part</h3><p class="cap">cost, compute, performance, pipelines, storage, ai, governance; one or several.</p>
 <pre>python start.py --refresh --area performance</pre><p class="cap">A new export of that part.</p>
 <pre>python start.py --rerun --area storage</pre><p class="cap">That part again, into the last export. <code>--workers 4</code> runs four checks at once.</p></div>
