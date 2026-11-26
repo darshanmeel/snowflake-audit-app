@@ -3053,7 +3053,7 @@
   "sf_obj_catalog_linked_db_cost": {
    "domain": "cost",
    "tier": "standard",
-   "lite": true,
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3070,7 +3070,7 @@
   "sf_obj_external_tables": {
    "domain": "storage",
    "tier": "standard",
-   "lite": true,
+   "lite": false,
    "windowed": true,
    "pre": [
     "SHOW EXTERNAL TABLES IN ACCOUNT"
@@ -3087,7 +3087,7 @@
   "sf_obj_hybrid_tables": {
    "domain": "cost",
    "tier": "standard",
-   "lite": true,
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3104,7 +3104,7 @@
   "sf_obj_iceberg_compaction_cost": {
    "domain": "storage",
    "tier": "standard",
-   "lite": true,
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3125,7 +3125,7 @@
   "sf_obj_iceberg_tables": {
    "domain": "storage",
    "tier": "standard",
-   "lite": true,
+   "lite": false,
    "windowed": true,
    "pre": [
     "SHOW ICEBERG TABLES IN ACCOUNT"

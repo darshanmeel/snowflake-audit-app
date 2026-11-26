@@ -269,3 +269,16 @@ def test_rerun_fills_a_lite_export_unless_it_stays_lite(tmp_path, monkeypatch):
     kept, _ = _rerun_kept(tmp_path, monkeypatch, {**ran, **left}, [], True, False, ["performance"])
     perf = {q for q, s in specs.items() if s.domain == "performance"}
     assert not kept & perf and set(left) <= kept, "an area rerun runs that area, and only it"
+
+
+def test_rerun_standard_adds_the_standard_checks_a_lite_export_left_out(tmp_path, monkeypatch):
+    from app.core import registry
+    from tools import export_results as ex
+    specs, light = {s.query_id: s for s in registry.load_registry()}, ex.lite_ids()
+    std = next(q for q, s in specs.items() if s.tier == "standard" and q not in light)
+    deep = next(q for q, s in specs.items() if s.tier == "deep" and q not in light)
+    left = {q: {"status": "not_assessed", "cause": "lite_check"} for q in (std, deep)}
+    ran = {q: {"status": "ok"} for q in specs if q not in left}
+    kept, info = _rerun_kept(tmp_path, monkeypatch, {**ran, **left}, [], False)
+    assert std not in kept and deep in kept, "standard runs the standard checks lite left out, not the deep ones"
+    assert not info["lite"] and not info["deep"]

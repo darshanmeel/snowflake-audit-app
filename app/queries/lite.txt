@@ -1,6 +1,6 @@
 # The checks a --lite export runs, one id a line. The rest read "not in a lite export".
 
-# Cost, chargeback by user, role and tag, budgets, invoices (47)
+# Cost, chargeback by user, role and tag, budgets, invoices (45)
 cost_audit_self_usage
 cost_by_hour_of_day
 cost_chargeback_by_account
@@ -44,8 +44,6 @@ sf_cost_resource_monitor_projection
 sf_cost_serverless_features
 sf_cost_source_freshness
 sf_cost_warehouse_idle_credits_daily
-sf_obj_catalog_linked_db_cost
-sf_obj_hybrid_tables
 sf_share_reader_accounts
 sf_wh_spend_monthly
 
@@ -113,10 +111,7 @@ sf_use_query_type_mix
 sf_use_table_heaviest
 sf_use_user_activity
 
-# Storage, unused tables, basic table and database activity (31)
-sf_obj_external_tables
-sf_obj_iceberg_compaction_cost
-sf_obj_iceberg_tables
+# Storage, unused tables, basic table and database activity (28)
 sf_storage_archive_retrieval
 sf_storage_backup_snapshot
 sf_storage_churn_unread
