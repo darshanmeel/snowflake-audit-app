@@ -57,6 +57,7 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
   const act = useOf("sf_use_table_activity", "table_fqn", name, p), read = useOf("sf_use_table_readers", "table_fqn", name, p), q = useOf("sf_use_top_query_shapes", "table_fqn", name, p), pr = useOf("sf_use_table_procedures", "table_fqn", name, p),
     tk = useOf("sf_task_tables", "table_fqn", name, p), rel = useOf("sf_use_related_tables", "table_fqn", name, p), cost = useOf("sf_storage_table_compute_cost", "table_fqn", name, p), col = useOf("sf_use_table_columns", "table_fqn", name, p), calls = useOf("sf_use_procedure_calls", "procedure_name", name, p);
   const prof = useOf("sf_use_query_profile", "table_fqn", name, p);
+  const perDay = useOf("sf_use_table_cost_daily", "table_fqn", name, p);
   const daily = useOf("sf_use_table_daily", "table_fqn", name, p), shR = useOf("sf_query_shape_objects", "main_read_object", name, p), shW = useOf("sf_query_shape_objects", "main_written_object", name, p);
   // Fewer tables have their top queries listed than are read: the patterns whose main table this is stand in.
   const seen = new Set<string>(), more = [...(shR.rows || []), ...(shW.rows || [])].filter((r) => { const h = String(r.query_parameterized_hash || ""); return h && !seen.has(h) && seen.add(h); });
@@ -91,7 +92,7 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
           {c && month != null && <Fact k="Storage" v={`${cash(month)} a month`} />}
         </div>
       )}
-      <TimeSplit rows={(prof.rows || []).filter((r) => r.row_level === "table")} what="across all its queries" />
+      <TimeSplit rows={(prof.rows || []).some((r) => r.row_level === "table") ? (prof.rows || []).filter((r) => r.row_level === "table") : perDay.rows || []} what="across all its queries" />
       {daily.rows && daily.rows.length > 0 && <>
         <h3 className="k-tk-h3">What happened to it each day</h3>
         <StackDays days={days} fmt={fmtInt} height={120} partial={partial} label="Reads, writes and DDL a day" series={[{ key: "r", label: "reads", color: "var(--p4)", values: per("read_queries") }, { key: "w", label: "writes (DML)", color: "var(--p6)", values: per("write_queries") }, { key: "d", label: "DDL", color: "var(--p3)", values: per("ddl_queries") }]} />

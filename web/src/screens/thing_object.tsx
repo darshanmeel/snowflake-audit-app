@@ -2,7 +2,7 @@
 // it connects to, who may read it, what it costs and what is wrong with it.
 import React from "react";
 import { fmtDayShort, fmtInt } from "../format";
-import { Linked, Spark, SparkDates } from "../components/pics";
+import { Linked, Spark, SparkDates, StackDays } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
 import { datesOf, windowDayList } from "./totals";
 import { Section, B, cash, gb, n1, say, secs, shortName, sumOf, usd } from "./topic_kit";
@@ -98,7 +98,20 @@ function dayGroups(c: ThingCtx, days: string[]) {
       isDt ? strip("Rows changed", "rows its refreshes put in and took out", dt.rows, (r) => num(r.rows_changed), "var(--p8)", (m) => peak(m, big), big) : strip("Rows changed", "rows added, removed and updated", use.rows, (r) => num(r.dml_rows), "var(--p8)", (m) => peak(m, big), big),
     ], null],
   ];
-  return groups.map(([title, of, list, why]) => {
+  // Where the day's query time went: the waits and compiling stacked a day, the whole split over them.
+  const tw = cost.rows || [], waitDays = days.map((d) => tw.filter((r) => String(r.usage_date).slice(0, 10) === d));
+  const part = (k: string) => waitDays.map((l) => (l.length ? l.reduce((x, r) => x + (num(r[k]) || 0), 0) : null));
+  const time = tw.some((r) => r.execution_s != null) ? (
+    <Section key="time" title="Where the time went">
+      <TimeSplit rows={tw} what="across its queries" />
+      <StackDays days={days} fmt={secs} height={110} label="Waiting and compiling a day" series={[
+        { key: "full", label: "waited for a free slot", color: "var(--full)", values: part("queued_overload_s") },
+        { key: "start", label: "waited for the warehouse to start", color: "var(--start)", values: part("queued_provisioning_s") },
+        { key: "lock", label: "waited for a lock", color: "var(--lock)", values: part("blocked_s") },
+        { key: "compile", label: "compiling", color: "var(--compile)", values: part("compilation_s") }]} />
+      <p className="k-xs k-mut">Waiting and compiling a day; running is in the line above. Whole queries: a query on several tables counts in full on each.</p>
+    </Section>) : null;
+  return [...groups.map(([title, of, list, why]) => {
     const on = list.filter((x): x is Strip => !!x);
     if (!on.length) return why ? <Section key={title} title={title} of={of}><Gone title="Not shown" why={why} /></Section> : null;
     return (
@@ -110,7 +123,7 @@ function dayGroups(c: ThingCtx, days: string[]) {
         </div>
       </Section>
     );
-  });
+  }), time];
 }
 const big = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)} B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `${Math.round(v / 1e3)} K` : fmtInt(v));
 

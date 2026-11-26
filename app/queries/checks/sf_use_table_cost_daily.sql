@@ -19,6 +19,9 @@
 --   statement split evenly over the tables it touched, the same rule as sf_storage_table_compute_cost, so the
 --   days add up to that check. read_p50_s and read_p90_s are how long those reading statements took from
 --   submit to end, write_p50_s and write_p90_s the writing ones; a join's time is the whole statement's.
+--   queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time of
+--   the day's queries on the table, in seconds: waiting for a free slot, for the warehouse to start, for a
+--   lock, compiling and running. They are whole queries: a query on three tables counts in full on each.
 -- healthy: n/a - inventory: the daily cost and speed of each table, never a finding by itself.
 -- investigate_if: n/a - inventory. A day whose cost or p90 stands out against its neighbours is worth opening
 --   in sf_use_top_query_shapes.
@@ -55,12 +58,17 @@ qa AS (
   GROUP BY 1
 ),
 qh AS (
-  SELECT query_id, total_elapsed_time / 1000 AS s
+  SELECT query_id, total_elapsed_time / 1000 AS s,
+         (COALESCE(queued_overload_time, 0)) / 1000 AS t_queued_overload_s,
+         (COALESCE(queued_provisioning_time, 0) + COALESCE(queued_repair_time, 0)) / 1000 AS t_queued_provisioning_s,
+         (COALESCE(transaction_blocked_time, 0)) / 1000 AS t_blocked_s,
+         (COALESCE(compilation_time, 0)) / 1000 AS t_compilation_s,
+         (COALESCE(execution_time, 0)) / 1000 AS t_execution_s
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days - 1, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
 ),
 shares AS (
-  SELECT qt.*, qa.credits IS NULL AS unattributed, qh.s,
+  SELECT qt.*, qa.credits IS NULL AS unattributed, qh.s, qh.t_queued_overload_s, qh.t_queued_provisioning_s, qh.t_blocked_s, qh.t_compilation_s, qh.t_execution_s,
          COALESCE(qa.credits, 0) / COUNT(*) OVER (PARTITION BY qt.query_id) AS credits_share
   FROM qt
   LEFT JOIN qa ON qa.query_id = qt.query_id
@@ -72,7 +80,12 @@ d AS (
          SUM(IFF(NOT is_write, credits_share, 0)) AS read_credits, SUM(IFF(is_write, credits_share, 0)) AS write_credits,
          COUNT_IF(unattributed) AS unattributed_queries,
          MEDIAN(IFF(is_write, NULL, s)) AS read_p50_s, APPROX_PERCENTILE(IFF(is_write, NULL, s), 0.9) AS read_p90_s,
-         MEDIAN(IFF(is_write, s, NULL)) AS write_p50_s, APPROX_PERCENTILE(IFF(is_write, s, NULL), 0.9) AS write_p90_s
+         MEDIAN(IFF(is_write, s, NULL)) AS write_p50_s, APPROX_PERCENTILE(IFF(is_write, s, NULL), 0.9) AS write_p90_s,
+         SUM(t_queued_overload_s) AS queued_overload_s,
+         SUM(t_queued_provisioning_s) AS queued_provisioning_s,
+         SUM(t_blocked_s) AS blocked_s,
+         SUM(t_compilation_s) AS compilation_s,
+         SUM(t_execution_s) AS execution_s
   FROM shares GROUP BY 1, 2
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, d.usage_date,
@@ -84,6 +97,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, d.usage_date,
        d.unattributed_queries,
        ROUND(d.read_p50_s, 2) AS read_p50_s, ROUND(d.read_p90_s, 2) AS read_p90_s,
        ROUND(d.write_p50_s, 2) AS write_p50_s, ROUND(d.write_p90_s, 2) AS write_p90_s,
+       ROUND(d.queued_overload_s, 1) AS queued_overload_s, ROUND(d.queued_provisioning_s, 1) AS queued_provisioning_s, ROUND(d.blocked_s, 1) AS blocked_s, ROUND(d.compilation_s, 1) AS compilation_s, ROUND(d.execution_s, 1) AS execution_s,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        'OK' AS status
 FROM d
