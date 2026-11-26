@@ -3138,7 +3138,15 @@
    "params": {
     "stale_days": 7
    },
-   "needs_enterprise": false
+   "needs_enterprise": false,
+   "fallback": {
+    "pre": [],
+    "reads": "SNOWFLAKE.ACCOUNT_USAGE.TABLES, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+    "note": "from ACCOUNT_USAGE.TABLES, as SHOW ICEBERG TABLES failed for this role: catalog, external volume and auto-refresh are not known, so only unread tables can flag",
+    "needs": null,
+    "query_feed": false,
+    "shims": []
+   }
   },
   "sf_obj_streamlit_notebooks": {
    "domain": "governance_access",
@@ -6993,5 +7001,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "e4f3cb117a90d648720264eff8944d5f8f33abff6bfcf2e4e4af72e2c4cad7ed"
+ "queries_sha256": "c397cd86cfd2a82e8171eb5365401bff1bd04451918b7eed6bce0f9926d3a497"
 }
