@@ -814,6 +814,24 @@ WHERE m.start_time >= DATEADD(day, -30, CAST('{as_of.isoformat()}' AS DATE))
     return out
 
 
+def merge_visibility(before: dict, now: dict, specs) -> dict:
+    """The last export's probe with this run's on top: what was probed again counts as probed now."""
+    asked = {f"{sch}.{name}" for spec in specs for sch, name in spec.sources} | {st for spec in specs for st in spec.pre}
+    out = dict(now)
+    for k in ("unreadable", "failed_pre"):
+        out[k] = {**{s: m for s, m in (before.get(k) or {}).items() if s not in asked}, **now[k]}
+    out["probed"] = max(int(before.get("probed") or 0), now["probed"])
+    out["warehouses"] = now.get("warehouses") or before.get("warehouses")
+    return out
+
+
+def _read_json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def unreadable_sources(spec, visibility: dict) -> list[str]:
     """The sources of one check the probe found unreadable (views, and its own `pre` SHOW lines)."""
     bad = [f"{sch}.{name}" for sch, name in spec.sources if f"{sch}.{name}" in visibility["unreadable"]]
@@ -943,6 +961,7 @@ LAG_HOURS = 8
 
 RUN_INFO_FILE = "run.json"
 PROGRESS_FILE = "progress.jsonl"
+VISIBILITY_FILE = "visibility.json"  # a rerun keeps the last export's probe for the checks it does not run
 # A check with one of these is done; a failed or timed-out one runs again on resume.
 _DONE_STATUSES = ("ok", "empty", "not_assessed")
 
@@ -1215,11 +1234,16 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             if not resume:
                 shutil.rmtree(work, ignore_errors=True)
             raise ExportConnectionError(explain_connection_error(exc)) from exc
-        visibility = probe_visibility(cur, [app_registry.by_id(q) for q in checks], as_of=as_of)
+        before = _read_json(work / VISIBILITY_FILE) if kept else None
+        # A rerun probes only what it runs; the kept checks keep the last export's probe.
+        probe = [q for q in checks if not (before and (q in kept or left_out(q)))]
+        visibility = probe_visibility(cur, [app_registry.by_id(q) for q in probe], as_of=as_of)
+        if before:
+            visibility = merge_visibility(before, visibility, [app_registry.by_id(q) for q in probe])
         lap("visibility_probes")
         step("detecting the edition")
         edition = detect_edition(cur)
-        fallbacks = {q: t for q, t in load_fallbacks(sql_dir).items() if q in checks}
+        fallbacks = {q: t for q, t in load_fallbacks(sql_dir).items() if q in probe}
         ctx["info_schema_db"] = info_schema_db(cur) if fallbacks else None
         ctx["monitor_usage"] = has_monitor_usage(cur, ctx) if ctx["info_schema_db"] else False
         ctx["account_privileges"] = account_privileges(cur) if ctx["info_schema_db"] else set()

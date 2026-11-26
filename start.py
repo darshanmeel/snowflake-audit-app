@@ -348,6 +348,8 @@ def prepare_rerun(ids: list[str], deep: bool = False, lite: bool = False, areas:
     shutil.copytree(src, work)
     for name in ("manifest.json", "report.md"):
         (work / name).unlink(missing_ok=True)
+    if manifest.get("visibility"):
+        (work / ex.VISIBILITY_FILE).write_text(json.dumps(manifest["visibility"], default=str), encoding="utf-8")
     for q in again:
         (work / "findings" / f"{q}.parquet").unlink(missing_ok=True)
     days = int(manifest.get("days") or 30)

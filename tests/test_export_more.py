@@ -638,3 +638,27 @@ def test_resume_keeps_the_checks_already_done_and_runs_the_rest(tmp_path, monkey
     manifest = ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW, resume=True)
     assert seen == [two[1]], "only the check the stop cut off runs again"
     assert set(manifest["findings"]) == set(two) and (tmp_path / "out").is_dir() and not work.exists()
+
+
+def test_rerun_probes_only_what_it_runs_and_keeps_the_last_probe(tmp_path, monkeypatch):
+    two = [CHECK, "sf_wh_oversized"]
+    real = ex._run_check
+
+    def stop_on_second(cur, qid, *a, **k):
+        if qid == two[1]:
+            raise KeyboardInterrupt
+        return real(cur, qid, *a, **k)
+
+    monkeypatch.setattr(ex, "_run_check", stop_on_second)
+    with pytest.raises(KeyboardInterrupt):
+        ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW)
+    work = tmp_path / "out.tmp"
+    before = {"probed": 9, "unreadable": {"KEPT.ONLY_VIEW": "no access"}, "failed_pre": {}, "warehouses": None}
+    (work / ex.VISIBILITY_FILE).write_text(json.dumps(before), encoding="utf-8")
+    monkeypatch.setattr(ex, "_run_check", real)
+    asked: list[list[str]] = []
+    probe = ex.probe_visibility
+    monkeypatch.setattr(ex, "probe_visibility", lambda cur, specs, **k: (asked.append([s.query_id for s in specs]), probe(cur, specs, **k))[1])
+    manifest = ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW, resume=True)
+    assert asked == [[two[1]]], "only the check that runs is probed"
+    assert manifest["visibility"]["unreadable"]["KEPT.ONLY_VIEW"] == "no access"
