@@ -23,7 +23,7 @@ const SLOWER: Block[] = [
 ];
 const STOPPED: Block[] = [
   { id: "sf_task_suspended_or_stale", noun: ["task", "tasks"], sort: "days_suspended", keep: (r) => r.finding !== "ok", cols: [TASK, { k: "finding", label: "What happened" }, { k: "state", label: "State" }, { k: "last_suspended_on", label: "Off since" }, { k: "days_suspended", label: "Days off" }, { k: "last_run_time", label: "Last run" }, { k: "last_state", label: "It ended" }, { k: "predecessors", label: "Runs after" }, { k: "owner", label: "Owner", link: "role" }, { k: "stale_reason", label: "To know", width: "minmax(160px, 1.6fr)" }],
-    title: (rows, s) => `${fmtInt(rows.length)} of ${n1(s.rows!.length, "task")} do not run` },
+    title: (rows, s) => `${fmtInt(rows.length)} of ${n1(s.rows!.length, "task")} ${rows.length === 1 ? "does" : "do"} not run` },
   { id: "sf_task_silent_failures", noun: ["task", "tasks"], sort: "failed_runs_in_graph", cols: [TASK, { k: "failed_runs_in_graph", label: "Failed runs" }, { k: "last_suspended_reason", label: "Switched off because" }, { k: "state", label: "State" }, { k: "finding", label: "Finding" }, { k: "reasons", label: "To know", width: "minmax(160px, 1.6fr)" }] },
 ];
 const LATE: Block[] = [
@@ -78,7 +78,7 @@ function Main(p: ScreenProps) {
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={c.loading || noop.loading || st.loading || slow.loading} h={h}
       facts={<>
-        <Fact k="Paid for runs that changed nothing" v={noop.rows ? money(waste ?? 0) : money(null, noop.why)} n={noop.rows ? `${n1(noop.rows.filter(bad).length, "task")}, ${datesOf(p.meta, f.window).days} days` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "idle" })} />
+        <Fact k="Paid for runs that changed nothing" v={noop.rows ? (noop.cut ? money(null, "the list is cut") : money(waste ?? 0)) : money(null, noop.why)} n={noop.rows ? `${n1(noop.rows.filter(bad).length, "task")}, ${datesOf(p.meta, f.window).days} days` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "idle" })} />
         <Fact k="Tasks that do not run" v={st.rows ? `${fmtInt(off.length)} of ${fmtInt(st.rows.length)}` : money(null, st.why)} onClick={() => p.goTo({ tab: TOPIC, subtab: "stopped" })} />
         <Fact k="Slower than the period before" v={slow.rows ? `${fmtInt(sl.length)} of ${fmtInt(slow.rows.length)}` : money(null, slow.why)} n={slow.rows ? `${fmtInt(sl.filter((r) => r.definition_changed_recently === true).length)} changed recently` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "slower" })} />
       </>}

@@ -64,7 +64,7 @@ function Main(p: ScreenProps) {
       facts={<>
         <Fact k="Tables and clones nobody reads" v={u.rows && !cut ? cash(all$) : money(null, u.why || "the list is cut")} n="a month; a part of what can be cleared" onClick={() => p.goTo({ tab: TOPIC, subtab: "unread" })} />
         <Fact k="Can be cleared, all checks" v={money(st, w.storage.why)} n={`${w.storage.basis}`} onClick={() => p.goTo({ tab: TOPIC, subtab: "what" })} />
-        <Fact k="Work that fills unread tables" v={wr.rows ? money(fill ?? 0) : money(null, wr.why)} n="compute, in this period" onClick={() => p.goTo({ tab: TOPIC, subtab: "fill" })} />
+        <Fact k="Work that fills unread tables" v={wr.rows ? (wr.cut ? money(null, "the list is cut") : money(fill ?? 0)) : money(null, wr.why)} n="compute, in this period" onClick={() => p.goTo({ tab: TOPIC, subtab: "fill" })} />
       </>}
       title={top.length ? `${n1(top.length, "unread object")} cost ${cash(topUsd)} a month${loaded ? `; ${fmtInt(loaded)} of them ${loaded === 1 ? "is" : "are"} still being loaded` : ""}` : "No unread table or clone"} go={<GoPart p={p} topic={TOPIC} part="unread">{`All ${fmtInt(list.length)}`}</GoPart>}
       picture={!u.rows ? <Gone title="Unread tables are not shown" why={u.why} /> : (

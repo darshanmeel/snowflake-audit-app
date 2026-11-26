@@ -86,13 +86,14 @@ function Main(p: ScreenProps) {
   const list = k0.list, n = list.reduce((a, k) => a + k.n, 0), quiet = list.reduce((a, k) => a + k.quiet, 0);
   const openT = new Set((o.rows || []).filter((r) => !isOn(r.is_masked)).map((r) => r.table_fqn)).size, bad = (r: Row) => r.status === "CRITICAL" || r.status === "WARN";
   const parts: [number, string][] = [[(tk.rows || []).filter(bad).length, "task"], [new Set((cp.rows || []).filter((r) => bad(r) && r.pipe_full_name).map((r) => r.pipe_full_name)).size, "pipe"], [(st.rows || []).filter((r) => isOn(r.is_stale)).length, "stream"], [(bv.rows || []).filter(bad).length, "view"]];
-  const broken = parts.reduce((a, [x]) => a + x, 0);
-  const h = !k0.ok ? missing("The list of objects", k0.why) : say(...(openT ? [B(fmtInt(openT)), ` ${openT === 1 ? "table leaves" : "tables leave"} sensitive data open`] : ["No table is known to leave sensitive data open"]), ", ", B(fmtInt(broken)), " objects are late, failing or lost.");
+  const broken = parts.reduce((a, [x]) => a + x, 0), miss = [tk, cp, st, bv].find((x) => x.rows == null);  // one list not read: the count is not the whole
+  const open = !o.rows ? ["Sensitive columns are not read"] : openT ? [B(fmtInt(openT)), ` ${openT === 1 ? "table leaves" : "tables leave"} sensitive data open`] : ["No table is known to leave sensitive data open"];
+  const h = !k0.ok ? missing("The list of objects", k0.why) : say(...open, ...(miss ? ["; not every list of late or failing objects was read."] : [", ", B(fmtInt(broken)), " objects are late, failing or lost."]));
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={k0.loading || o.loading || tk.loading || cp.loading || st.loading || bv.loading} h={h}
       facts={<>
         <Fact k="Sensitive data open" v={o.rows ? n1(openT, "table") : money(null, o.why)} n="a sensitive column with no mask" onClick={() => p.goTo({ tab: "gov-sensitive" })} />
-        <Fact k="Late, failing or lost" v={n1(broken, "object")} n={parts.filter(([x]) => x).map(([x, w]) => n1(x, w)).join(", ") || undefined} onClick={() => p.goTo({ tab: "pipe-broken" })} />
+        <Fact k="Late, failing or lost" v={miss ? money(null, miss.why) : n1(broken, "object")} n={parts.filter(([x]) => x).map(([x, w]) => n1(x, w)).join(", ") || undefined} onClick={() => p.goTo({ tab: "pipe-broken" })} />
         <Fact k="Not used for 180 days or more" v={k0.ok ? n1(quiet, "object") : money(null, k0.why)} n={n ? `of ${fmtInt(n)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "quiet" })} />
       </>}
       title={n ? `${fmtInt(k0.all.reduce((a, k) => a + k.n, 0))} objects of ${n1(k0.all.length, "kind")}; of the ${n1(list.length, "kind")} whose use is recorded ${pct((100 * list.reduce((a, k) => a + k.used, 0)) / n)} were used in the last 30 days` : "Objects by kind"} go={<><GoPart p={p} topic={TOPIC} part="profile">Search any name</GoPart> <GoPart p={p} topic={TOPIC} part="kinds">All kinds</GoPart></>}

@@ -9,7 +9,7 @@ import { roleAreasFor } from "../components/frame_nav";
 import { useFixes } from "../components/fixes";
 import { useActions } from "../tabs/tab_actions";
 import { effortMinutes } from "../tabs/tab_actions";
-import { BasisFoot, Band, Fact, PicTake, days } from "./cost_kit";
+import { BasisFoot, Band, Fact, PicTake, days, money } from "./cost_kit";
 import { BUCKET_LABEL, BUCKET_NOUN, BUCKET_ORDER, byWorth, toKitActions } from "./fix_kit";
 import type { Bucket, FixItem } from "./fix_kit";
 import { brokenActions, dateAction, failoverAction, peopleAction } from "./today_actions";
@@ -76,14 +76,14 @@ function Main(p: ScreenProps) {
   const quick = items.filter((f) => f.mins != null && f.mins <= QUICK_MINS).length;
   const passedN = dated.filter((f) => f.dated! <= 0).length, nextOne = dated.filter((f) => f.dated! > 0)[0];
   const h = loading ? null : fixFirstHeadline({ total: items.length, quick, quickMins: QUICK_MINS, nearest: dated[0] ? { days: Math.max(0, dated[0].dated!), passed: dated[0].dated! <= 0 } : null, lost: t.stream.filter((x) => x.lost).length, why: t.tasks.why || t.streams.why });
-  const lostN = t.stream.filter((x) => x.lost).length;
+  const lostN = t.stream.filter((x) => x.lost).length, dWhy = t.tasks.why || t.streams.why;  // a source not read: its dates are unknown, not none
   return (
     <div className="k-mainp">
       <Band h={h} text={loading ? "…" : undefined} sub={`${t.dates.days} days to ${fmtDayShort(t.dates.partialDay || t.dates.dataThrough)}`}
         facts={loading ? undefined : <>
-          <Fact k="A date is passed" scope="acct" v={passedN ? `${fmtInt(passedN)} passed` : "none"} n={passedN ? "a limit or a date is already over" : undefined} />
-          <Fact k="The next date" scope="acct" v={nextOne ? `in ${days(nextOne.dated!)} days` : "none ahead"} />
-          <Fact k="Data lost already" scope="acct" v={t.streams.rows ? `${fmtInt(lostN)} ${lostN === 1 ? "stream" : "streams"}` : "–"} />
+          <Fact k="A date is passed" scope="acct" v={passedN ? `${fmtInt(passedN)} passed` : dWhy ? money(null, dWhy) : "none"} n={passedN ? "a limit or a date is already over" : undefined} />
+          <Fact k="The next date" scope="acct" v={nextOne ? `in ${days(nextOne.dated!)} days` : dWhy ? money(null, dWhy) : "none ahead"} />
+          <Fact k="Data lost already" scope="acct" v={t.streams.rows ? `${fmtInt(lostN)} ${lostN === 1 ? "stream" : "streams"}` : money(null, t.streams.why || "not read")} />
         </>} />
       {loading ? <LoadingBars /> : !items.length ? null : (
         <section className="k-sec"><PicTake title={`${fmtInt(quick)} ${quick === 1 ? "fix needs" : "fixes need"} half an hour or less`} of="a dot is one fix, in the column of its effort; a diamond is a fix with a date" /><Matrix items={items} /></section>

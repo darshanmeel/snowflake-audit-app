@@ -1,6 +1,7 @@
 // web/src/screens/thing_page.tsx -- one thing (a warehouse, a query pattern, later a task, user, role, database): a headline, three facts, one
 // picture, its fixes, and tabs of the checks that name it, each narrowed to it. Which checks those are comes from the server, so a
 // new check with a row for it shows with no change here.
+import { moneyText } from "../components/checks_list";
 import React from "react";
 import { fmtInt } from "../format";
 import { getJson } from "../api";
@@ -61,7 +62,7 @@ function useThingSrc(id: string, named: Named[], match: string[], p: ScreenProps
   if (n) return srcOf(id, st, true);
   const none: Src = { id, loading: false, rows: null, data: null, disc: 0, why: "not in this export", shown: 0, total: 0, cut: false, empty: false, truncatedAt: null };
   if (!f) return none;
-  if (f.outcome === "not_assessed" || f.outcome === "error") return { ...none, why: (f.not_assessed && f.not_assessed.label) || "the check did not run" };
+  if (f.outcome === "not_assessed" || f.outcome === "error" || f.not_assessed?.code === "all_rows_not_assessed") return { ...none, why: (f.not_assessed && f.not_assessed.label) || "the check did not run" };
   return { ...none, rows: [], why: null, empty: true };
 }
 const flags = (n: Named) => Number((n.status_counts && n.status_counts.CRITICAL) || 0) * 1000 + Number((n.status_counts && n.status_counts.WARN) || 0);
@@ -91,11 +92,19 @@ function OneBlock({ b, c, match }: { b: Block; c: ThingCtx; match: string[] }) {
   if (s.rows && !s.rows.length) return <p className="k-sm k-mut k-none">{`${getCheckLabel(b.id).title}: nothing found`}</p>;
   return <Section title={blockTitle(own, s)} go={n && n.match_col ? <button type="button" className="k-textlink" onClick={() => DrawerBus.open({ id: b.id, col: n.match_col!, val: valueOf(match, n.match_col), label: c.id } as any)}>Open the check</button> : undefined}><BlockBody p={c.p} b={{ ...b, empty: "The check ran and has no row for it." }} s={s} /></Section>;
 }
+const KIND_WORD: Record<string, string> = { spend: "spend", spend_month: "spend a month", waste: "waste", saving_month: "saving a month", change: "change", context: "of the idle spend", balance: "balance" };
+/** Its $ with what kind of money it is; "–" when no row of it could be judged, never $0. */
+function amountOf(n: Named): string {
+  const m = n.money, c = n.status_counts || {};
+  const judged = Object.entries(c).some(([k, v]) => k !== "NOT_ASSESSED" && Number(v) > 0);
+  if (!m || m.usd == null || m.mixed_currency || !judged) return "–";
+  return `${moneyText(m as any, Number(m.usd))}${KIND_WORD[String(m.kind)] ? ` ${KIND_WORD[String(m.kind)]}` : ""}`;
+}
 function ThingChecks({ c, match, name }: { c: ThingCtx; match: string[]; name: string }) {
   const list = [...c.named].sort((a, b) => flags(b) - flags(a) || a.title.localeCompare(b.title));
   return <CxTable ariaLabel="Checks that name it" noun="checks" n={40} cols={[{ label: "Check", width: "minmax(260px, 3fr)" }, { label: "Its rows", num: true }, { label: "Flagged", num: true }, { label: "Amount", num: true }]}
     rows={list.map((n) => ({ key: n.query_id, status: flags(n) >= 1000 ? "critical" : flags(n) ? "warn" : undefined, onOpen: () => DrawerBus.open({ id: n.query_id, ...(n.match_col ? { col: n.match_col, val: valueOf(match, n.match_col), label: name } : {}) } as any),
-      cells: [getCheckLabel(n.query_id, n.title).title, fmtInt(n.rows_total), fmtInt((flags(n) % 1000) + Math.floor(flags(n) / 1000)), n.money && n.money.usd != null && !n.money.mixed_currency ? cash(Number(n.money.usd)) : "–"] }))} empty="No check names it." />;
+      cells: [getCheckLabel(n.query_id, n.title).title, fmtInt(n.rows_total), fmtInt((flags(n) % 1000) + Math.floor(flags(n) / 1000)), amountOf(n)] }))} empty="No check names it." />;
 }
 
 export const thingTabs = (t: Thing): [string, string][] => [["main", "Overview"], ...t.tabs.map((x): [string, string] => [x.key, x.label]), ["checks", "Checks"]];

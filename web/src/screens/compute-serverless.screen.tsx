@@ -34,7 +34,7 @@ const VIEWS: Block[] = [
     title: (rows) => { const z = rows.filter((r) => num(r.read_queries) === 0), m = sumOf(z, (r) => usd(r, "est_refresh_usd_list")); return z.length ? `${n1(z.length, "materialized view")} nobody reads: ${cash(m ?? 0)} to refresh` : `Every one of the ${n1(rows.length, "materialized view")} is read`; } },
 ];
 const SEARCH: Block[] = [
-  { id: "sf_storage_search_optimization_value", noun: ["table", "tables"], sort: "est_search_optimization_usd_list", cols: [T, { k: "is_dropped", label: "Dropped" }, { k: "read_queries", label: "Reads" }, { k: "scans_helped", label: "Scans it helped" }, { k: "avg_scan_pct", label: "Scanned" }, { k: "maintenance_runs", label: "Runs" }, { k: "active_bytes", label: "Size" }, { k: "usd_per_read", label: "Per read" }, { k: "est_search_optimization_usd_list", label: "Spend" }],
+  { id: "sf_storage_search_optimization_value", noun: ["table", "tables"], sort: "est_search_optimization_usd_list", keep: (r) => r.is_dropped !== true, cols: [T, { k: "read_queries", label: "Reads" }, { k: "scans_helped", label: "Scans it helped" }, { k: "avg_scan_pct", label: "Scanned" }, { k: "maintenance_runs", label: "Runs" }, { k: "active_bytes", label: "Size" }, { k: "usd_per_read", label: "Per read" }, { k: "est_search_optimization_usd_list", label: "Spend" }],
     title: (rows) => { const z = rows.filter((r) => num(r.scans_helped) === 0); return `Search optimization helped no scan on ${fmtInt(z.length)} of ${n1(rows.length, "table")}`; } },
 ];
 const BESIDE: Block[] = [
@@ -95,7 +95,7 @@ function Main(p: ScreenProps) {
       facts={<>
         <Fact k={`Change on the ${days} days before`} v={now != null && before != null ? `${now >= before ? "+" : "−"}${cash(Math.abs(now - before))}` : money(null, s.why)} n={riser && riser[1].now > riser[1].was ? `most on ${words(riser[0]).toLowerCase()}: from ${cash(riser[1].was)} to ${cash(riser[1].now)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "rise" })} />
         <Fact k="Search optimization that helped no scan" v={so.rows ? `${fmtInt(soBad.length)} of ${n1(so.rows.filter((r) => r.is_dropped !== true).length, "table")}` : money(null, so.why)} n={soUsd != null ? `${cash(soUsd)} on live tables` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "search" })} />
-        <Fact k="Clustering on the wrong column" v={km.rows ? money(wrongUsd ?? 0) : money(null, km.why)} n={km.rows ? `${fmtInt(wrong.length)} of ${n1(km.rows.length, "clustered table")}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "clustering" })} />
+        <Fact k="Clustering on the wrong column" v={km.rows ? (km.cut ? money(null, "the list is cut") : money(wrongUsd ?? 0)) : money(null, km.why)} n={km.rows ? `${fmtInt(wrong.length)} of ${n1(km.rows.length, "clustered table")}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "clustering" })} />
       </>}
       title={!marks.length ? "No table or view with a serverless feature" : few.length ? `${cash(fewUsd)} pays for ${n1(few.length, "table or view", "tables and views")} read less than once a day` : "Every table and view a feature keeps up is read at least once a day"} of="Reads are the ones the account records for the table or view itself"
       go={<GoPart p={p} topic={TOPIC} part="objects">All objects</GoPart>}

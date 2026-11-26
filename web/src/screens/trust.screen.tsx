@@ -16,13 +16,14 @@ import { num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Finding, Row } from "../types";
 
-const COVER = "sf_cost_resource_monitor_coverage", FRESH = "sf_cost_source_freshness", SELF = "cost_audit_self_usage", BILL = "sf_cost_invoice_reconciliation";
+const COVER = "sf_cost_resource_monitor_coverage", FRESH = "sf_cost_source_freshness", SELF = "cost_audit_self_usage", BILL = "sf_cost_invoice_vs_metered";
 const FR: Block[] = [{ id: FRESH, noun: ["source", "sources"], sort: "lag_hours", n: 30, keyCol: "source_view", cols: [{ k: "source_view", label: "Source" }, { k: "source_schema", label: "In" }, { k: "feed_kind", label: "Kind" }, { k: "newest_time", label: "Newest row", kind: "text" }, { k: "lag_hours", label: "Behind" }, { k: "expected_latency_hours", label: "Allowed" }, { k: "reasons", label: "To know", width: "minmax(180px, 2fr)" }], title: (rows) => { const ok = rows.filter((r) => r.status === "OK"); return `${fmtInt(ok.length)} of ${n1(rows.length, "source")} are on time`; } }];
 const SELF_B: Block[] = [{ id: SELF, noun: ["warehouse", "warehouses"], sort: "est_audit_usd_list", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "matched_client_application", label: "Found by" }, { k: "matched_statement_count", label: "Statements" }, { k: "matched_duration_secs", label: "Run time" }, { k: "matched_share_pct", label: "Of the warehouse" }, { k: "est_audit_usd_list", label: "Spend" }, { k: "last_query_time", label: "Last", kind: "day" }], title: (rows) => { const m = sumOf(rows, (r) => usd(r, "est_audit_usd_list")); return m != null ? `The audit itself cost ${cash(m)}` : null; } }];
 const hiddenRow = (r: Row) => r.not_assessed_reason === "not_in_show_warehouses";
 const HID: Block[] = [{ id: COVER, noun: ["warehouse", "warehouses"], sort: "est_window_usd_list", n: 60, keyCol: "warehouse_name", keep: hiddenRow, cols: [{ k: "warehouse_name", label: "Hidden warehouse", link: "warehouse" }, { k: "warehouse_id", label: "Id", kind: "text" }, { k: "window_credits", label: "Credits" }, { k: "est_window_usd_list", label: "Spend" }], title: (rows, s) => `${fmtInt(rows.length)} of ${n1(s.rows!.length, "warehouse")} bill, but the role cannot see their settings`, empty: "The role sees every warehouse." }];
 
-export const ranOk = (f: Finding) => f.outcome !== "not_assessed" && f.outcome !== "error" && f.outcome != null;
+// A check whose every row could not be judged did not run, whatever its outcome says.
+export const ranOk = (f: Finding) => f.outcome !== "not_assessed" && f.outcome !== "error" && f.outcome != null && f.not_assessed?.code !== "all_rows_not_assessed";
 /** Rows no check could judge, and all rows, over the checks that ran. */
 export function judged(list: Finding[]): { rows: number; not: number; checks: number } {
   let rows = 0, not = 0, checks = 0;
@@ -42,7 +43,7 @@ function Lines({ lines }: { lines: { k: string; ok: number; of: number; note?: s
 function Main(p: ScreenProps) {
   const cov = useSrc(COVER, p.filters, p.findingsById), fr = useSrc(FRESH, p.filters, p.findingsById), bill = useSrc(BILL, p.filters, p.findingsById), d = datesOf(p.meta, p.filters.window);
   const all = p.findings, ok = all.filter(ranOk), j = judged(all), hid = (cov.rows || []).filter(hiddenRow), hUsd = totalOf(cov, (r) => usd(r, "est_window_usd_list"), hiddenRow), onTime = (fr.rows || []).filter((r) => r.status === "OK").length, go = (part: string) => () => p.goTo({ tab: "trust", subtab: part });
-  const gapPct = bill.rows && bill.rows[0] ? num(bill.rows[0].difference_pct ?? bill.rows[0].gap_pct) : null;
+  const billTotal = (bill.rows || []).find((r) => r.is_total_row === true || r.usage_type === "ALL CREDITS"), gapPct = billTotal && billTotal.credit_gap_pct != null ? num(billTotal.credit_gap_pct) : null;
   const h = !all.length ? missing("What the audit saw", "no check in this export") : hid.length && cov.rows ? say("Not all of it: ", B(fmtInt(hid.length)), ` of ${n1(cov.rows.length, "warehouse")} ${hid.length === 1 ? "is" : "are"} hidden`, ...(hUsd != null ? [", ", B(cash(hUsd))] : []), ".") : ok.length < all.length ? say("Not all of it: ", B(n1(all.length - ok.length, "check")), ` of ${fmtInt(all.length)} did not finish.`) : say("Yes: all ", B(fmtInt(all.length)), " checks finished and nothing is known to be hidden.");
   const bad = all.filter((f) => !ranOk(f)), why = new Map<string, Finding[]>();
   bad.forEach((f) => { const k = (f.not_assessed && f.not_assessed.label) || (f.outcome === "error" ? "failed in the export" : "did not run"); why.set(k, [...(why.get(k) || []), f]); });

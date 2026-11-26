@@ -39,7 +39,7 @@ function Main(p: ScreenProps) {
   (br.rows || []).forEach((r) => m.set(String(r.source_fqn), { built: num(r.total_dependents) ?? 0, feeds: 0 }));
   (fl.rows || []).forEach((r) => { const k = String(r.table_fqn), g = m.get(k) || { built: 0, feeds: 0 }; g.feeds = num(r.feeds_tables) ?? 0; m.set(k, g); });
   const top = [...m].filter(([, g]) => g.built + g.feeds > 0).sort((a, b) => b[1].built + b[1].feeds - a[1].built - a[1].feeds || a[0].localeCompare(b[0])), broken = (bv.rows || []).filter(bad), t = top[0];
-  const h = !br.rows && !fl.rows ? missing("What depends on what", br.why || fl.why) : t ? say("Change table ", B(shortName(t[0])), " and ", B(fmtInt(t[1].built + t[1].feeds)), " objects can break", ...(broken.length ? ["; ", B(n1(broken.length, "view")), ` ${broken.length === 1 ? "is" : "are"} broken now`] : []), ".") : say("No object is known to depend on another.");
+  const h = !br.rows && !fl.rows ? missing("What depends on what", br.why || fl.why) : t ? say("Change table ", B(shortName(t[0])), ": ", ...(t[1].built ? [B(fmtInt(t[1].built)), ` ${t[1].built === 1 ? "object is" : "objects are"} built on it`] : []), ...(t[1].built && t[1].feeds ? [" and "] : []), ...(t[1].feeds ? ["it feeds ", B(n1(t[1].feeds, "table"))] : []), ...(broken.length ? ["; ", B(n1(broken.length, "view")), ` ${broken.length === 1 ? "is" : "are"} broken now`] : []), ".") : say("No object is known to depend on another.");
   return (
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={br.loading || fl.loading || bv.loading} h={h}
       facts={<>

@@ -90,7 +90,7 @@ const warehouse: Thing = {
     { key: "users", label: "Users & who starts it", blocks: [
       { id: "sf_wh_started_by", noun: ["pattern", "patterns"], sort: "starts", keyCol: "query_parameterized_hash", cols: [{ k: "user_name", label: "Started by", link: "user" }, { k: "query_parameterized_hash", label: "Query pattern", link: "query", width: "minmax(200px, 2fr)" }, { k: "starts", label: "Starts" }, { k: "start_share_pct", label: "Of its starts" }, { k: "short_runs", label: "Up under a minute" }, { k: "last_start", label: "Last start" }] },
       { id: "query_provenance_by_source", noun: ["source", "sources"], sort: "total_duration_ms_sum", cols: [{ k: "executed_by", label: "Who", link: "user" }, { k: "identity_type", label: "Kind of user" }, { k: "source_kind", label: "From" }, { k: "query_count", label: "Queries" }, { k: "total_duration_ms_sum", label: "Run time" }, { k: "p95_total_duration_ms", label: "Slow runs (p95)" }] },
-      { id: "sf_chg_by_warehouse_and_user_daily", noun: ["user and day", "users and days"], sort: "usage_date", cols: [{ k: "usage_date", label: "Day" }, { k: "user_name", label: "Who", link: "user" }, { k: "queries", label: "Queries" }, { k: "est_usd_list", label: "Spend" }] },
+      { id: "sf_chg_by_warehouse_and_user_daily", noun: ["user and day", "users and days"], sort: "usage_date", cols: [{ k: "usage_date", label: "Day" }, { k: "user_name", label: "Who", link: "user" }, { k: "queries", label: "Queries" }, { k: "est_attributed_usd_list", label: "Spend" }] },
     ] },
     { key: "settings", label: "Settings", blocks: [
       { id: "sf_wh_config_current", cols: [{ k: "warehouse_type", label: "Type" }, { k: "warehouse_generation", label: "Generation" }, { k: "warehouse_size", label: "Size" }, { k: "credits_per_hour", label: "Credits an hour" }, { k: "min_clusters", label: "Clusters, least" }, { k: "max_clusters", label: "Most" }, { k: "auto_stop_minutes", label: "Stops after", kind: "min" }, { k: "tags", label: "Tags" }] },
@@ -99,7 +99,7 @@ const warehouse: Thing = {
       { id: "sf_wh_starts_resumes", cols: [{ k: "resumes", label: "Starts" }, { k: "resumes_per_day", label: "A day" }, { k: "auto_resumes", label: "By a query" }, { k: "manual_resumes", label: "By hand" }, { k: "provisioning_wait_s", label: "Queries waited" }, { k: "last_resume_time", label: "Last start" }] },
     ] },
     { key: "failures", label: "Failures", blocks: [
-      { id: "query_failed_queries_daily", noun: ["day", "days"], sort: "day", cols: [{ k: "day", label: "Day" }, { k: "failed_count", label: "Failed" }, { k: "canceled_count", label: "Cancelled" }, { k: "query_count", label: "Queries" }, { k: "failure_rate", label: "Share" }] },
+      { id: "query_failed_queries_daily", noun: ["row", "rows"], sort: "day", cols: [{ k: "day", label: "Day" }, { k: "statement_type", label: "Statement" }, { k: "execution_status", label: "Ended as" }, { k: "query_count", label: "Failed or cancelled" }] },
       { id: "cost_failed_statement_waste", cols: [{ k: "failed_statements", label: "Failed" }, { k: "canceled_statements", label: "Cancelled" }, { k: "failed_cost_share_pct", label: "Of its query spend" }, { k: "est_wasted_usd_list", label: "Paid for failed runs" }, { k: "waste_reason", label: "Why" }] },
       { id: "sf_query_failed_by_error", noun: ["error", "errors"], sort: "failures", cols: [{ k: "error_pattern", label: "Error", width: "minmax(220px, 2fr)" }, { k: "failures", label: "Failures" }, { k: "main_user_name", label: "Who", link: "user" }, { k: "last_seen", label: "Last seen" }] },
     ] },

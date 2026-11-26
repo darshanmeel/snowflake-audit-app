@@ -113,7 +113,9 @@ const peoplePart = tab("people", "Who, when, tool", PEOPLE), DOW = ["Sun", "Mon"
 function People(p: ScreenProps) {
   const s = useSrc("sf_use_access_hours", p.filters, p.findingsById), r0 = (s.rows || [])[0], keys = r0 ? Object.keys(r0) : [], hk = keys.find((k) => /hour/.test(k)), dk = keys.find((k) => /day_of_week|weekday|dow/.test(k)), vk = keys.find((k) => /^(queries|accesses|query_count|uses|reads|read_queries)$/.test(k));
   const m = new Map<string, number>();
-  if (hk && dk && vk) s.rows!.forEach((r) => { const k = `${r[dk]}|${r[hk]}`; m.set(k, (m.get(k) || 0) + numOrZero(r[vk])); });
+  // The check has the day, not the weekday: work it out from usage_date (0 = Sunday, UTC).
+  const dow = (r: Row) => (dk ? r[dk] : r.usage_date != null ? new Date(`${String(r.usage_date).slice(0, 10)}T00:00:00Z`).getUTCDay() : null);
+  if (hk && vk) s.rows!.forEach((r) => { const d = dow(r); if (d == null) return; const k = `${d}|${r[hk]}`; m.set(k, (m.get(k) || 0) + numOrZero(r[vk])); });
   const dows = [...new Set([...m.keys()].map((k) => k.split("|")[0]))].sort((a, b) => Number(a) - Number(b));
   return <><peoplePart.View {...p} />{dows.length > 0 && <Section title="When the account is used" of="by weekday and hour, UTC"><HeatGrid rows={dows.map((d) => ({ key: d, label: DOW[Number(d) % 7] || d }))} cols={Array.from({ length: 24 }, (_, i) => ({ key: String(i), label: String(i) }))} value={(r, c) => m.get(`${r}|${c}`) ?? null} fmt={fmtInt} unit="queries" label="Use by weekday and hour" /></Section>}</>;
 }

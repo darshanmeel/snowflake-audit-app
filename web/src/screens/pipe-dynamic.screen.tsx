@@ -93,8 +93,8 @@ function Main(p: ScreenProps) {
     <MainTab p={p} topic={TOPIC} ids={IDS.filter((x) => x.startsWith("sf_dt"))} h={h} loading={st.loading || dt.loading || un.loading || aw.loading} first={[...live, ...gone].map((x) => dateAction(x, ct, p.goTo))} rule="the next date, what is lost, then money: waste first, the largest first. Not added up: the same money can be in two rows."
       facts={<>
         <Fact k={`Dynamic tables, ${d.days} days`} v={now != null ? cash(now) : money(null, dt.why || "the list is cut")} n={ch != null ? `${ch >= 0 ? "up" : "down"} ${cash(Math.abs(now! - was!))} (${pct(Math.abs(ch))})` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "spend" })} />
-        <Fact k="Dynamic tables nobody reads" v={un.rows ? money(un$ ?? 0) : money(null, un.why)} n={un.rows ? `their refreshes, ${n1(un.rows.filter(bad).length, "table")}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "spend" })} />
-        <Fact k="Warehouse kept running by them" v={aw.rows ? money(aw$ ?? 0) : money(null, aw.why)} n="idle spend, not in the others" onClick={() => p.goTo({ tab: TOPIC, subtab: "awake" })} />
+        <Fact k="Dynamic tables nobody reads" v={un.rows ? (un.cut ? money(null, "the list is cut") : money(un$ ?? 0)) : money(null, un.why)} n={un.rows ? `their refreshes, ${n1(un.rows.filter(bad).length, "table")}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "spend" })} />
+        <Fact k="Warehouse kept running by them" v={aw.rows ? (aw.cut ? money(null, "the list is cut") : money(aw$ ?? 0)) : money(null, aw.why)} n="idle spend, not in the others" onClick={() => p.goTo({ tab: TOPIC, subtab: "awake" })} />
       </>}
       title={next ? `Stream ${next.name} is next: its unread changes are gone${next.when ? ` on ${fmtDayShort(next.when)}` : ` in ${next.days!.toFixed(1)} days`}` : st.rows ? "No stream has a date on which it loses data" : "Streams"} of="A stream keeps the changes of a table until a task reads them"
       go={<GoPart p={p} topic={TOPIC} part="streams">{fine ? `${fmtInt(fine)} more are read in time` : "All streams"}</GoPart>}

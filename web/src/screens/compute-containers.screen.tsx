@@ -68,7 +68,7 @@ function Main(p: ScreenProps) {
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={w.loading} h={h}
       facts={<>
         <Fact k={`Change on the ${datesOf(p.meta, p.filters.window).days} days before`} v={now != null && was != null ? sign(now - was) : money(null, w.s.why)} n={was != null ? `from ${cash(was)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "all" })} />
-        <Fact k="Ran with nothing on it" v={w.e.rows ? money(empty ?? 0) : money(null, w.e.why)} n={worst ? `most on pool ${worst.name}` : "possible waste"} onClick={() => p.goTo({ tab: TOPIC, subtab: "all" })} />
+        <Fact k="Ran with nothing on it" v={w.e.rows ? (w.e.cut ? money(null, "the list is cut") : money(empty ?? 0)) : money(null, w.e.why)} n={worst ? `most on pool ${worst.name}` : "possible waste"} onClick={() => p.goTo({ tab: TOPIC, subtab: "all" })} />
         <Fact k="Up every hour" v={w.s.rows ? n1(always.length, "pool") : money(null, w.s.why)} n={always.length ? `${cash(always.reduce((a, x) => a + (x.now ?? 0), 0))} spend` : undefined} />
       </>}
       title={known && now != null && was != null && now > was ? `${n1(fresh.length, "new pool")} make${fresh.length === 1 ? "s" : ""} ${cash(freshUsd)} of the spend` : w.list.length ? `${w.list[0].name} is the costliest pool: ${cash(w.list[0].now ?? 0)}` : "No compute pool ran"}

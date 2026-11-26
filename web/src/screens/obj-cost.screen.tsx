@@ -42,7 +42,7 @@ function Main(p: ScreenProps) {
       facts={<>
         <Fact k={`All ${fmtInt(rows.length)} tables, a part of warehouse spend`} v={money(total, s.why || "the list is cut")} n={read != null && write != null ? `reading ${cash(read)}, writing ${cash(write)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "tables" })} />
         <Fact k="The dearest table" v={top[0] ? cash(usd(top[0], "est_compute_usd_list") ?? 0) : money(null, s.why)} n={top[0] ? String(top[0].table_name) : undefined} />
-        <Fact k="Dynamic tables nobody reads" v={dt.rows ? money(dead ?? 0) : money(null, dt.why)} n="their refreshes, in this period" onClick={() => p.goTo({ tab: "pipe-dynamic", subtab: "spend" })} />
+        <Fact k="Dynamic tables nobody reads" v={dt.rows ? (dt.cut ? money(null, "the list is cut") : money(dead ?? 0)) : money(null, dt.why)} n="their refreshes, in this period" onClick={() => p.goTo({ tab: "pipe-dynamic", subtab: "spend" })} />
       </>}
       title={top[0] && total ? `${top[0].table_name} is the dearest: ${cash(usd(top[0], "est_compute_usd_list") ?? 0)}, ${(usd(top[0], "est_write_usd_list") ?? 0) > (usd(top[0], "est_read_usd_list") ?? 0) ? "most of it writing" : "most of it reading"}` : "Tables by query cost"} of="Each query's cost is split over the tables it touches" go={<GoPart p={p} topic={TOPIC} part="chain">See the chains</GoPart>}
       picture={!s.rows ? <Gone title="Cost by table is not shown" why={s.why} /> : (
