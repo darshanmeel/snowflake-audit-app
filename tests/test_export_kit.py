@@ -105,6 +105,23 @@ def _broken_kit(kit, tmp_path):
     return copy
 
 
+def test_the_kit_runs_lite_and_areas(kit, tmp_path):
+    copy = tmp_path / "kit"
+    shutil.copytree(kit, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    index_path = copy / "queries" / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["checks"] = {q: {**index["checks"][q], "lite": q != "sf_acct_budgets"} for q in CHECKS}
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+    con = sql_smoke.build_fake_db(fake_data.NOW.date())
+    run = lambda name, **kw: _runner(copy).run_export(tmp_path / name, windows=30, include_today=False, now=fake_data.NOW,  # noqa: E731
+                                                     connect_fn=lambda: sql_smoke.FakeConnection(con), **kw)
+    lite = run("lite", lite=True)
+    assert lite["lite"] and lite["findings"]["sf_acct_budgets"]["not_assessed_reason"] == "lite_check"
+    assert lite["findings"]["sf_ai_cowork_spend"]["status"] == "ok"
+    ai = run("ai", areas=["ai"])
+    assert set(ai["findings"]) == {"sf_ai_cowork_spend"} and ai["areas"] == ["ai"]
+
+
 def test_errors_are_recorded_and_the_run_goes_on(kit, tmp_path):
     copy = _broken_kit(kit, tmp_path)
     con = sql_smoke.build_fake_db(fake_data.NOW.date())

@@ -100,6 +100,29 @@ def parse_header(text: str) -> dict[str, str]:
     return fields
 
 
+# --area names, and the check domain each one runs
+AREAS = {"cost": "cost", "compute": "compute", "performance": "performance", "pipelines": "jobs_pipelines",
+         "storage": "storage", "ai": "serving_ai", "governance": "governance_access"}
+
+
+def lite_ids(sql_dir: Path = SQL_DIR) -> set[str]:
+    """The checks a lite export runs (queries/lite.txt, one id a line); a standard export runs them too."""
+    try:
+        lines = (sql_dir / "lite.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    return {x.strip() for x in lines if x.strip() and not x.lstrip().startswith("#")}
+
+
+def parse_areas(areas) -> list[str]:
+    """--area performance,cost (or several --area): the names, checked."""
+    out = [a.strip().lower() for x in (areas or []) for a in str(x).split(",") if a.strip()]
+    unknown = sorted(set(out) - set(AREAS))
+    if unknown:
+        raise ExportConfigError(f"no area called {', '.join(unknown)}; the areas are {', '.join(AREAS)}")
+    return list(dict.fromkeys(out))
+
+
 def load_checks(sql_dir: Path = SQL_DIR) -> dict[str, str]:
     """{query_id: sql text} for every checks/*.sql file."""
     out = {}
@@ -924,9 +947,10 @@ PROGRESS_FILE = "progress.jsonl"
 _DONE_STATUSES = ("ok", "empty", "not_assessed")
 
 
-def write_run_info(work: Path, *, now: dt.datetime, windows: int, deep: bool, all_windows: bool, total: int) -> None:
+def write_run_info(work: Path, *, now: dt.datetime, windows: int, deep: bool, all_windows: bool, total: int,
+                   lite: bool = False, areas: list | None = None) -> None:
     """What a resumed run must repeat exactly: the same cut-off, window and checks."""
-    (work / RUN_INFO_FILE).write_text(json.dumps({"now": now.isoformat(), "windows": windows, "deep": deep,
+    (work / RUN_INFO_FILE).write_text(json.dumps({"now": now.isoformat(), "windows": windows, "deep": deep, "lite": lite, "areas": areas or [],
                                                   "all_windows": all_windows, "total": total}), encoding="utf-8")
 
 
@@ -1098,7 +1122,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                only: list[str] | None = None, mask: list[str] | None = None, mask_salt: str | None = None,
                connect_fn=None, workers: int = 1,
                include_today: bool = False, progress=None, all_windows: bool = False,
-               deep: bool = False, resume: bool = False,
+               deep: bool = False, lite: bool = False, areas: list | None = None, resume: bool = False,
                now: dt.datetime | None = None, sql_dir: Path = SQL_DIR) -> dict:
     """Run every check into out_dir; a failed check is recorded, never fatal. `progress(i, n, qid, entry)`
     is called after each check. `workers` sessions run checks at once. `mask` lists the kinds of names to mask (app/core/masking.py); the files
@@ -1118,9 +1142,20 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if unknown:
             raise ExportConfigError(f"no Snowflake check for: {unknown}")
         checks = {q: checks[q] for q in only}
-    # A standard export leaves the deep checks out (role hierarchy, tags and sensitive data, lineage,
-    # who reads what); --standard leaves them out, and naming checks with --only, runs them.
-    skip_deep = not deep and not only
+    areas = parse_areas(areas)
+    if areas:
+        doms = {AREAS[a] for a in areas}
+        checks = {q: t for q, t in checks.items() if app_registry.by_id(q).domain in doms}
+    # Lite runs the checks in lite.txt; standard adds the other standard ones; deep (the default) runs all.
+    # Naming checks with --only runs them, whatever the level.
+    lite = bool(lite) and not only
+    skip_deep = (not deep or lite) and not only
+    light = lite_ids(sql_dir)
+
+    def left_out(q: str) -> str | None:
+        if lite and q not in light:
+            return "lite_check"
+        return "deep_check" if skip_deep and q not in light and app_registry.by_id(q).tier == "deep" else None
     thresholds = app_config.load_thresholds()
     plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
     sources = window_sources(plan)
@@ -1135,8 +1170,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         (work / "findings").mkdir(parents=True)
         (work / "dims").mkdir()
         if not mask:  # a masked run keeps nothing on disk, so there is nothing to resume
-            write_run_info(work, now=now, windows=int(windows), deep=deep, all_windows=all_windows,
-                           total=len([q for q in checks if deep or only or app_registry.by_id(q).tier != "deep"]))
+            write_run_info(work, now=now, windows=int(windows), deep=not skip_deep, all_windows=all_windows,
+                           total=len([q for q in checks if not left_out(q)]), lite=lite, areas=areas)
     elif kept:
         step(f"resuming: {len(kept)} checks already done are kept, the rest run now")
 
@@ -1236,12 +1271,14 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                        and app_reasons.needs_enterprise(spec.requires, spec.empty_if))
             if qid in kept:
                 entry = kept[qid]  # done before the run was cut short: kept as it was
-            elif skip_deep and spec.tier == "deep":
-                # Not run: a deep check, left out of a standard export on purpose.
+            elif left_out(qid):
+                # Not run: left out of a lite or standard export on purpose.
+                why = left_out(qid)
                 entry = {"status": "not_assessed", "exported_rows": None, "truncated": False,
                          "truncated_windows": [], "columns": None, "not_assessed_rows": None,
-                         "not_assessed_reason": "deep_check", "cause": "deep_check", "unreadable": [],
-                         "error": "deep_check: a deep check; this export ran with --standard",
+                         "not_assessed_reason": why, "cause": why, "unreadable": [],
+                         "error": "lite_check: not in a lite export; this export ran with --lite" if why == "lite_check"
+                                  else "deep_check: a deep check; this export ran with --standard",
                          "duration_s": 0.0, "domain": _domain(qid, text)}
             elif too_low:
                 # Not run: the account's edition lacks the feature, and a grant changes nothing.
@@ -1392,7 +1429,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "last_complete_day": ((now - dt.timedelta(hours=LAG_HOURS)).date() - dt.timedelta(days=1)).isoformat(),
         "export_date": now.date().isoformat(), "lag_hours": LAG_HOURS, "visibility": visibility,
         "sources": _SOURCES or {},
-        "edition": edition, "statement_timeout_s": int(_statement_timeout_s), "deep": not skip_deep,
+        "edition": edition, "statement_timeout_s": int(_statement_timeout_s), "deep": not skip_deep, "lite": lite, "areas": areas,
         "monitor_usage": ctx.get("monitor_usage"),
         "manage_grants": bool({"ACCOUNTADMIN", "MANAGE GRANTS"} & (ctx.get("account_privileges") or set())),
         "windows": [w for w, _ in plan], "window_coverage": {str(w): d for w, d in plan},
@@ -1572,6 +1609,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
     p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    p.add_argument("--lite", action="store_true", help="only the checks in queries/lite.txt: cost, waste, performance, storage, pipelines, AI and basic audit; the fastest")
+    p.add_argument("--area", action="append", metavar="AREAS", help="run just these areas, comma-separated: " + ", ".join(AREAS))
     p.add_argument("--all-windows", action="store_true",
                    help="also run the shorter windows (7 and 30 days), one run each: slower, every window button filled")
     p.add_argument("--credit-price", type=float, help="USD per credit when the org billing view is not readable")
@@ -1658,6 +1697,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: nothing to resume at {args.out}.tmp (no {RUN_INFO_FILE})", file=sys.stderr)
             return 2
         args.windows, args.deep, args.all_windows = info["windows"], info["deep"], info["all_windows"]
+        args.lite, args.area = bool(info.get("lite")), info.get("areas") or None
         resume_now = dt.datetime.fromisoformat(info["now"])
     try:
         manifest = run_export(args.out, windows=args.windows, max_rows=args.max_rows,
@@ -1665,7 +1705,8 @@ def main(argv: list[str] | None = None) -> int:
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, mask=mask_kinds(args.mask), mask_salt=args.mask_salt,
                               workers=max(int(args.workers or default_workers()), 1), include_today=include_today_setting(), progress=_print_progress,
-                              all_windows=args.all_windows, deep=args.deep, resume=bool(args.resume), now=resume_now)
+                              all_windows=args.all_windows, deep=args.deep, lite=args.lite, areas=args.area,
+                              resume=bool(args.resume), now=resume_now)
     except ExportConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

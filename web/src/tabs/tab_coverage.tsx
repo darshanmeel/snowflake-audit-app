@@ -368,6 +368,7 @@ export const CV_CAUSE: Record<string, string> = {
   timeout: "timed out",
   edition_too_low: "needs a higher Snowflake edition",
   deep_check: "a deep check (export with the deep checks on)",
+  lite_check: "not in a lite export (export without --lite)",
   unknown: "failed",
 };
 

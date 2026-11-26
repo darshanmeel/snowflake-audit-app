@@ -12,6 +12,7 @@
   "access_broad_grants": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -39,6 +40,7 @@
   "access_column_masks_inventory": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -60,6 +62,7 @@
   "access_grants_inventory": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -83,6 +86,7 @@
   "access_login_concentration": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -105,6 +109,7 @@
   "access_row_filters_inventory": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -126,6 +131,7 @@
   "access_tags_inventory": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -137,6 +143,7 @@
   "access_views_inventory": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -164,6 +171,7 @@
   "cost_audit_self_usage": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -178,6 +186,7 @@
   "cost_by_hour_of_day": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -208,6 +217,7 @@
   "cost_chargeback_by_account": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -237,6 +247,7 @@
   "cost_chargeback_by_service": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -267,6 +278,7 @@
   "cost_chargeback_by_warehouse": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -297,6 +309,7 @@
   "cost_daily_by_resource": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -326,6 +339,7 @@
   "cost_daily_spikes": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -356,6 +370,7 @@
   "cost_dollarized_by_service_day": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -381,6 +396,7 @@
   "cost_failed_statement_waste": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -396,6 +412,7 @@
   "cost_monthly_actuals": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -421,6 +438,7 @@
   "cost_period_over_period": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -451,6 +469,7 @@
   "overview_credits_by_service": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -472,6 +491,7 @@
   "overview_daily_credits_trend": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -493,6 +513,7 @@
   "overview_spend_estimate": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -518,6 +539,7 @@
   "overview_warehouse_vs_serverless": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -539,6 +561,7 @@
   "query_cache_coldstart": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -554,6 +577,7 @@
   "query_costly_statements_grouped": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -579,6 +603,7 @@
   "query_failed_queries_daily": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -601,6 +626,7 @@
   "query_local_spillage": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -615,6 +641,7 @@
   "query_provenance_by_source": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -629,6 +656,7 @@
   "query_pruning_effectiveness": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -646,6 +674,7 @@
   "query_queuing_waits": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -670,6 +699,7 @@
   "query_top_by_cost": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -690,6 +720,7 @@
   "query_warehouse_pressure": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -716,6 +747,7 @@
   "query_workload_mix_hours": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -737,6 +769,7 @@
   "sf_acc_address_by_object": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -751,6 +784,7 @@
   "sf_acc_disabled_users_roles": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -765,6 +799,7 @@
   "sf_acc_future_grants": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW FUTURE GRANTS IN ACCOUNT"
@@ -778,6 +813,7 @@
   "sf_acc_grant_links": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -793,6 +829,7 @@
   "sf_acc_object_grant_log": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -804,6 +841,7 @@
   "sf_acc_readonly_roles_write": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -820,6 +858,7 @@
   "sf_acc_redundant_role_grants": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -833,6 +872,7 @@
   "sf_acc_roles_held_unused": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -846,6 +886,7 @@
   "sf_acc_roles_used_both_ways": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -859,6 +900,7 @@
   "sf_acc_sensitive_reach": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -877,6 +919,7 @@
   "sf_acc_streamlit_shares": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -888,6 +931,7 @@
   "sf_acct_budgets": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW SNOWFLAKE.CORE.BUDGET INSTANCES IN ACCOUNT"
@@ -907,6 +951,7 @@
   "sf_acct_object_counts": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW STREAMS IN ACCOUNT",
@@ -958,6 +1003,7 @@
   "sf_acct_observability_cost": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -974,6 +1020,7 @@
   "sf_acct_parameters_posture": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW PARAMETERS IN ACCOUNT"
@@ -990,6 +1037,7 @@
   "sf_ai_access_open_to_all": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW PARAMETERS LIKE 'CORTEX_MODELS_ALLOWLIST' IN ACCOUNT"
@@ -1005,6 +1053,7 @@
   "sf_ai_agent_spend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1021,6 +1070,7 @@
   "sf_ai_compute_pools_config": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1038,6 +1088,7 @@
   "sf_ai_cortex_analyst_spend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1054,6 +1105,7 @@
   "sf_ai_cortex_code_spend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1075,6 +1127,7 @@
   "sf_ai_cortex_search_spend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1091,6 +1144,7 @@
   "sf_ai_cortex_search_stale_index_serving": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1106,6 +1160,7 @@
   "sf_ai_cowork_spend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1122,6 +1177,7 @@
   "sf_ai_credits_on_failed_queries": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1140,6 +1196,7 @@
   "sf_ai_functions_spend_by_user": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1159,6 +1216,7 @@
   "sf_ai_model_serving_spend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1174,6 +1232,7 @@
   "sf_ai_notebook_runtime_by_notebook": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1189,6 +1248,7 @@
   "sf_ai_provisioned_throughput_use": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1206,6 +1266,7 @@
   "sf_ai_services_spend_trend": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1223,6 +1284,7 @@
   "sf_ai_snowpark_container_services": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1239,6 +1301,7 @@
   "sf_ai_spcs_costs_outside_pools": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1255,6 +1318,7 @@
   "sf_ai_spcs_pool_no_live_service": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW SERVICES IN ACCOUNT"
@@ -1275,6 +1339,7 @@
   "sf_ai_spcs_public_endpoints": {
    "domain": "serving_ai",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -1302,6 +1367,7 @@
   "sf_ai_spend_by_feature_reconciled": {
    "domain": "serving_ai",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1327,6 +1393,7 @@
   "sf_audit_admin_sessions": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1344,6 +1411,7 @@
   "sf_audit_admin_signins": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1377,6 +1445,7 @@
   "sf_audit_grant_activity": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1388,6 +1457,7 @@
   "sf_audit_object_ddl_timeline": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1402,6 +1472,7 @@
   "sf_chg_allocation_reconciliation": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1429,6 +1500,7 @@
   "sf_chg_bi_dashboards": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1447,6 +1519,7 @@
   "sf_chg_by_database_schema": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1472,6 +1545,7 @@
   "sf_chg_by_role": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1489,6 +1563,7 @@
   "sf_chg_by_warehouse_and_user_daily": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1505,6 +1580,7 @@
   "sf_chg_dbt_models": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1522,6 +1598,7 @@
   "sf_chg_idle_allocation": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1540,6 +1617,7 @@
   "sf_chg_tag_based_allocation": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1558,6 +1636,7 @@
   "sf_chg_tag_coverage": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1577,6 +1656,7 @@
   "sf_cost_anomalies_vs_spikes": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1594,6 +1674,7 @@
   "sf_cost_cloud_services_billed": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1619,6 +1700,7 @@
   "sf_cost_cloud_services_drivers": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1646,6 +1728,7 @@
   "sf_cost_contract_balance_burn": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -1666,6 +1749,7 @@
   "sf_cost_data_transfer_egress": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1693,6 +1777,7 @@
   "sf_cost_invoice_vs_metered": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1709,6 +1794,7 @@
   "sf_cost_listing_auto_fulfillment": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1725,6 +1811,7 @@
   "sf_cost_marketplace_paid_listings": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1739,6 +1826,7 @@
   "sf_cost_month_end_forecast": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -1772,6 +1860,7 @@
   "sf_cost_native_app_inventory": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW APPLICATIONS"
@@ -1788,6 +1877,7 @@
   "sf_cost_native_app_spend": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1804,6 +1894,7 @@
   "sf_cost_openflow_spend": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1821,6 +1912,7 @@
   "sf_cost_query_attribution_by_query_tag": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1839,6 +1931,7 @@
   "sf_cost_query_attribution_by_user": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1857,6 +1950,7 @@
   "sf_cost_rate_sheet": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1872,6 +1966,7 @@
   "sf_cost_resource_monitor_coverage": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES",
@@ -1908,6 +2003,7 @@
   "sf_cost_resource_monitor_projection": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW RESOURCE MONITORS"
@@ -1923,6 +2019,7 @@
   "sf_cost_serverless_features": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -1961,6 +2058,7 @@
   "sf_cost_source_freshness": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -1985,6 +2083,7 @@
   "sf_cost_warehouse_idle_credits_daily": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2010,6 +2109,7 @@
   "sf_dt_cost": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2028,6 +2128,7 @@
   "sf_dt_daily": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2040,6 +2141,7 @@
   "sf_dt_downstream_orphans": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW DYNAMIC TABLES IN ACCOUNT"
@@ -2070,6 +2172,7 @@
   "sf_dt_lag_keeps_warehouse_awake": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -2089,6 +2192,7 @@
   "sf_dt_refresh_failures_and_lag": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2120,6 +2224,7 @@
   "sf_dt_refresh_profile": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2132,6 +2237,7 @@
   "sf_dt_suspended_still_read": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW DYNAMIC TABLES IN ACCOUNT"
@@ -2148,6 +2254,7 @@
   "sf_dt_unread_refresh_cost": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2165,6 +2272,7 @@
   "sf_gov_ai_agent_data_access": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2178,6 +2286,7 @@
   "sf_gov_classification_coverage": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2191,6 +2300,7 @@
   "sf_gov_classification_denominator": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2206,6 +2316,7 @@
   "sf_gov_data_egress": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2233,6 +2344,7 @@
   "sf_gov_dmf_coverage": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2250,6 +2362,7 @@
   "sf_gov_dmf_expectation_failures": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2265,6 +2378,7 @@
   "sf_gov_dmf_static_table_schedules": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2282,6 +2396,7 @@
   "sf_gov_file_downloads": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2298,6 +2413,7 @@
   "sf_gov_integrations_exposure": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW INTEGRATIONS"
@@ -2327,6 +2443,7 @@
   "sf_gov_ownership_concentration": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2356,6 +2473,7 @@
   "sf_gov_policy_hits": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2373,6 +2491,7 @@
   "sf_gov_policy_separation_of_duties": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2389,6 +2508,7 @@
   "sf_gov_privacy_policies_unattached": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2416,6 +2536,7 @@
   "sf_gov_public_role_grants": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2437,6 +2558,7 @@
   "sf_gov_role_hygiene": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2464,6 +2586,7 @@
   "sf_gov_sensitive_columns_unprotected": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2476,6 +2599,7 @@
   "sf_gov_sensitive_data_access": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2492,6 +2616,7 @@
   "sf_gov_sensitive_suggestions": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2508,6 +2633,7 @@
   "sf_gov_shares_and_listings": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [
     "SHOW SHARES"
@@ -2537,6 +2663,7 @@
   "sf_gov_shares_sensitive_columns": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2553,6 +2680,7 @@
   "sf_gov_tag_hygiene": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2568,6 +2696,7 @@
   "sf_gov_tag_objects": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2581,6 +2710,7 @@
   "sf_gov_unused_object_grants": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2600,6 +2730,7 @@
   "sf_govx_admin_role_daily_use": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2626,6 +2757,7 @@
   "sf_govx_external_stage_credentials": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW STAGES IN ACCOUNT"
@@ -2654,6 +2786,7 @@
   "sf_govx_schema_grant_control": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2671,6 +2804,7 @@
   "sf_lin_blast_radius": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2686,6 +2820,7 @@
   "sf_lin_copied_links": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2699,6 +2834,7 @@
   "sf_lin_declared_links": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2712,6 +2848,7 @@
   "sf_lin_table_flows": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2727,6 +2864,7 @@
   "sf_lin_unused_views": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2742,6 +2880,7 @@
   "sf_load_bulk_copy_vs_snowpipe": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -2777,6 +2916,7 @@
   "sf_load_copy_errors": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2802,6 +2942,7 @@
   "sf_load_copy_listing_overhead": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2827,6 +2968,7 @@
   "sf_load_small_files": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2843,6 +2985,7 @@
   "sf_load_snowpipe_latency": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2859,6 +3002,7 @@
   "sf_load_streaming_channel_errors": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2875,6 +3019,7 @@
   "sf_load_streaming_cost": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2893,6 +3038,7 @@
   "sf_obj_broken_views": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -2907,6 +3053,7 @@
   "sf_obj_catalog_linked_db_cost": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2923,6 +3070,7 @@
   "sf_obj_external_tables": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW EXTERNAL TABLES IN ACCOUNT"
@@ -2939,6 +3087,7 @@
   "sf_obj_hybrid_tables": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2955,6 +3104,7 @@
   "sf_obj_iceberg_compaction_cost": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -2975,6 +3125,7 @@
   "sf_obj_iceberg_tables": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW ICEBERG TABLES IN ACCOUNT"
@@ -2992,6 +3143,7 @@
   "sf_obj_streamlit_notebooks": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW STREAMLITS IN ACCOUNT",
@@ -3027,6 +3179,7 @@
   "sf_obj_udfs_procedures": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3054,6 +3207,7 @@
   "sf_org_account_inventory": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3069,6 +3223,7 @@
   "sf_org_cloud_services_billed_by_account": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3086,6 +3241,7 @@
   "sf_org_daily_spikes_by_account": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3104,6 +3260,7 @@
   "sf_org_data_transfer_by_account": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3122,6 +3279,7 @@
   "sf_org_dormant_accounts": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3141,6 +3299,7 @@
   "sf_org_edition_fit": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3157,6 +3316,7 @@
   "sf_org_listing_auto_fulfillment": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3173,6 +3333,7 @@
   "sf_org_login_activity_by_account": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3190,6 +3351,7 @@
   "sf_org_overage_and_adjustments": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3206,6 +3368,7 @@
   "sf_org_region_spread": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3223,6 +3386,7 @@
   "sf_org_replication_cost": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3240,6 +3404,7 @@
   "sf_org_security_posture_by_account": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -3256,6 +3421,7 @@
   "sf_org_serverless_by_account": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3274,6 +3440,7 @@
   "sf_org_spend_by_account": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3292,6 +3459,7 @@
   "sf_org_spend_by_account_and_service": {
    "domain": "cost",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3308,6 +3476,7 @@
   "sf_org_storage_by_account": {
    "domain": "storage",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3325,6 +3494,7 @@
   "sf_org_warehouse_spend_across_accounts": {
    "domain": "compute",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3345,6 +3515,7 @@
   "sf_perf_high_frequency_tail_latency": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3363,6 +3534,7 @@
   "sf_perf_query_insights_by_warehouse": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3381,6 +3553,7 @@
   "sf_perf_query_insights_opportunities": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3396,6 +3569,7 @@
   "sf_perf_query_retries": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3412,6 +3586,7 @@
   "sf_perf_query_shape_regression": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -3431,6 +3606,7 @@
   "sf_perf_table_pruning_regression": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -3449,6 +3625,7 @@
   "sf_perf_table_scan_selectivity": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3469,6 +3646,7 @@
   "sf_pipe_cost_and_files": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3500,6 +3678,7 @@
   "sf_pipe_inactive": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -3516,6 +3695,7 @@
   "sf_pipe_invalid_or_unnotified": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW PIPES IN ACCOUNT"
@@ -3533,6 +3713,7 @@
   "sf_qry_daily_by_warehouse": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3552,6 +3733,7 @@
   "sf_qry_kind_by_warehouse_hour": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3563,6 +3745,7 @@
   "sf_query_blocked_lock_waits": {
    "domain": "performance",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3579,6 +3762,7 @@
   "sf_query_by_client_application": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3598,6 +3782,7 @@
   "sf_query_compilation_heavy": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3628,6 +3813,7 @@
   "sf_query_cost_by_statement_type": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3641,6 +3827,7 @@
   "sf_query_duration_by_warehouse": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3655,6 +3842,7 @@
   "sf_query_duration_daily": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3669,6 +3857,7 @@
   "sf_query_failed_by_error": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3686,6 +3875,7 @@
   "sf_query_full_scans": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3705,6 +3895,7 @@
   "sf_query_io_by_shape": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3720,6 +3911,7 @@
   "sf_query_large_result_sets": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3737,6 +3929,7 @@
   "sf_query_long_list": {
    "domain": "performance",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3753,6 +3946,7 @@
   "sf_query_long_running": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3769,6 +3963,7 @@
   "sf_query_remote_spill": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3785,6 +3980,7 @@
   "sf_query_repeated_expensive": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3801,6 +3997,7 @@
   "sf_query_result_cache_misses": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3818,6 +4015,7 @@
   "sf_query_shape_daily": {
    "domain": "performance",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3832,6 +4030,7 @@
   "sf_query_shape_names": {
    "domain": "performance",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3848,6 +4047,7 @@
   "sf_query_shape_objects": {
    "domain": "performance",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3862,6 +4062,7 @@
   "sf_repl_group_health": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW REPLICATION GROUPS"
@@ -3897,6 +4098,7 @@
   "sf_sec_account_security_settings": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW PARAMETERS IN ACCOUNT"
@@ -3910,6 +4112,7 @@
   "sf_sec_admin_role_holders": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -3940,6 +4143,7 @@
   "sf_sec_data_movement_violations": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3955,6 +4159,7 @@
   "sf_sec_failed_logins": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -3982,6 +4187,7 @@
   "sf_sec_failover_readiness": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW REPLICATION GROUPS"
@@ -4010,6 +4216,7 @@
   "sf_sec_native_app_permissions": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4023,6 +4230,7 @@
   "sf_sec_network_policy_coverage": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW PARAMETERS LIKE 'NETWORK_POLICY' IN ACCOUNT"
@@ -4042,6 +4250,7 @@
   "sf_sec_network_policy_unattached": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW PARAMETERS LIKE 'NETWORK_POLICY' IN ACCOUNT"
@@ -4072,6 +4281,7 @@
   "sf_sec_new_login_sources": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4103,6 +4313,7 @@
   "sf_sec_outbound_privatelink_endpoints": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4118,6 +4329,7 @@
   "sf_sec_password_service_users": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4143,6 +4355,7 @@
   "sf_sec_privatelink_bypass": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4160,6 +4373,7 @@
   "sf_sec_privileged_grant_changes": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4172,6 +4386,7 @@
   "sf_sec_security_config_changes": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4193,6 +4408,7 @@
   "sf_sec_stale_users": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4223,6 +4439,7 @@
   "sf_sec_trust_center_finding_age": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4237,6 +4454,7 @@
   "sf_sec_trust_center_findings": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4248,6 +4466,7 @@
   "sf_sec_usage_view_access": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4278,6 +4497,7 @@
   "sf_sec_users_without_mfa": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4309,6 +4529,7 @@
   "sf_secx_authentication_policy_posture": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW AUTHENTICATION POLICIES ON ACCOUNT"
@@ -4324,6 +4545,7 @@
   "sf_secx_direct_user_grants": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4354,6 +4576,7 @@
   "sf_secx_external_access_calls": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4372,6 +4595,7 @@
   "sf_secx_grant_option": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4389,6 +4613,7 @@
   "sf_secx_key_and_password_age": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4406,6 +4631,7 @@
   "sf_secx_key_pair_age": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4424,6 +4650,7 @@
   "sf_secx_login_client_versions": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4448,6 +4675,7 @@
   "sf_secx_network_rule_exposure": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4462,6 +4690,7 @@
   "sf_secx_password_policy_posture": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [
     "SHOW PASSWORD POLICIES ON ACCOUNT"
@@ -4481,6 +4710,7 @@
   "sf_secx_pat_hygiene": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [
     "SHOW PARAMETERS LIKE 'NETWORK_POLICY' IN ACCOUNT"
@@ -4504,6 +4734,7 @@
   "sf_secx_policy_body_exemptions": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4522,6 +4753,7 @@
   "sf_secx_secondary_roles_usage": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4539,6 +4771,7 @@
   "sf_secx_secrets_hygiene": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4565,6 +4798,7 @@
   "sf_secx_sensitive_lineage_untagged": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4578,6 +4812,7 @@
   "sf_secx_session_policy_coverage": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4594,6 +4829,7 @@
   "sf_secx_sso_oauth_integrations": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [
     "SHOW SECURITY INTEGRATIONS"
@@ -4624,6 +4860,7 @@
   "sf_secx_unused_policies": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4640,6 +4877,7 @@
   "sf_secx_user_auth_state": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4667,6 +4905,7 @@
   "sf_share_inbound_databases": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [
     "SHOW DATABASES"
@@ -4683,6 +4922,7 @@
   "sf_share_reader_accounts": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW MANAGED ACCOUNTS"
@@ -4713,6 +4953,7 @@
   "sf_share_table_consumers": {
    "domain": "governance_access",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4726,6 +4967,7 @@
   "sf_storage_archive_retrieval": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4742,6 +4984,7 @@
   "sf_storage_backup_snapshot": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4759,6 +5002,7 @@
   "sf_storage_churn_unread": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4777,6 +5021,7 @@
   "sf_storage_clone_retained_bytes": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4792,6 +5037,7 @@
   "sf_storage_clustering_candidates": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4815,6 +5061,7 @@
   "sf_storage_clustering_key_mismatch": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4833,6 +5080,7 @@
   "sf_storage_clustering_value": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4854,6 +5102,7 @@
   "sf_storage_dropped_not_purged": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4872,6 +5121,7 @@
   "sf_storage_failsafe_on_staging": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4889,6 +5139,7 @@
   "sf_storage_growth_by_database": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4913,6 +5164,7 @@
   "sf_storage_lifecycle_policy_failures": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4930,6 +5182,7 @@
   "sf_storage_monthly_by_type": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4944,6 +5197,7 @@
   "sf_storage_mv_value": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -4961,6 +5215,7 @@
   "sf_storage_oldest_untouched_tables": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4977,6 +5232,7 @@
   "sf_storage_retention_policy": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -4994,6 +5250,7 @@
   "sf_storage_schema_sprawl": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5015,6 +5272,7 @@
   "sf_storage_search_optimization_value": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5036,6 +5294,7 @@
   "sf_storage_stage_bytes": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5067,6 +5326,7 @@
   "sf_storage_stale_stage_files": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5083,6 +5343,7 @@
   "sf_storage_table_compute_cost": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5100,6 +5361,7 @@
   "sf_storage_table_rows_monthly": {
    "domain": "storage",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5113,6 +5375,7 @@
   "sf_storage_time_travel_heavy": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5130,6 +5393,7 @@
   "sf_storage_unread_table_writes": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5149,6 +5413,7 @@
   "sf_storage_unused_tables": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5167,6 +5432,7 @@
   "sf_stream_consumers": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW STREAMS IN ACCOUNT",
@@ -5199,6 +5465,7 @@
   "sf_stream_stale": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW STREAMS IN ACCOUNT"
@@ -5218,6 +5485,7 @@
   "sf_task_alerts": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5237,6 +5505,7 @@
   "sf_task_alerts_silenced": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW ALERTS IN ACCOUNT"
@@ -5253,6 +5522,7 @@
   "sf_task_cost": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5272,6 +5542,7 @@
   "sf_task_duration_regression": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5289,6 +5560,7 @@
   "sf_task_failure_attributes": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5302,6 +5574,7 @@
   "sf_task_failures": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5318,6 +5591,7 @@
   "sf_task_graph_health": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5335,6 +5609,7 @@
   "sf_task_noop_runs": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5355,6 +5630,7 @@
   "sf_task_owner_missing": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW TASKS IN ACCOUNT"
@@ -5369,6 +5645,7 @@
   "sf_task_ownership_orphans": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW TASKS IN ACCOUNT"
@@ -5398,6 +5675,7 @@
   "sf_task_run_errors": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5413,6 +5691,7 @@
   "sf_task_run_times": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5426,6 +5705,7 @@
   "sf_task_runs_daily": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5440,6 +5720,7 @@
   "sf_task_silent_failures": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5467,6 +5748,7 @@
   "sf_task_skipped_overlaps": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5484,6 +5766,7 @@
   "sf_task_start_delay": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5502,6 +5785,7 @@
   "sf_task_suspended_or_stale": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW TASKS IN ACCOUNT"
@@ -5530,6 +5814,7 @@
   "sf_task_tables": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5544,6 +5829,7 @@
   "sf_task_warehouse_vs_serverless": {
    "domain": "jobs_pipelines",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -5569,6 +5855,7 @@
   "sf_use_access_hours": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5589,6 +5876,7 @@
   "sf_use_access_log": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5607,6 +5895,7 @@
   "sf_use_database_activity": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5626,6 +5915,7 @@
   "sf_use_last_active": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5653,6 +5943,7 @@
   "sf_use_object_activity": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5674,6 +5965,7 @@
   "sf_use_procedure_calls": {
    "domain": "performance",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5689,6 +5981,7 @@
   "sf_use_query_profile": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5706,6 +5999,7 @@
   "sf_use_query_type_mix": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5724,6 +6018,7 @@
   "sf_use_related_tables": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5739,6 +6034,7 @@
   "sf_use_streamlit_access": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5755,6 +6051,7 @@
   "sf_use_table_activity": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5772,6 +6069,7 @@
   "sf_use_table_churn": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5790,6 +6088,7 @@
   "sf_use_table_columns": {
    "domain": "storage",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5805,6 +6104,7 @@
   "sf_use_table_cost_daily": {
    "domain": "storage",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5822,6 +6122,7 @@
   "sf_use_table_daily": {
    "domain": "storage",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5839,6 +6140,7 @@
   "sf_use_table_heaviest": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5855,6 +6157,7 @@
   "sf_use_table_perf_daily": {
    "domain": "performance",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5875,6 +6178,7 @@
   "sf_use_table_procedures": {
    "domain": "storage",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5889,6 +6193,7 @@
   "sf_use_table_readers": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5908,6 +6213,7 @@
   "sf_use_top_query_shapes": {
    "domain": "performance",
    "tier": "standard",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5926,6 +6232,7 @@
   "sf_use_unused_clones": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -5944,6 +6251,7 @@
   "sf_use_user_activity": {
    "domain": "performance",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5962,6 +6270,7 @@
   "sf_use_user_data_io": {
    "domain": "governance_access",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5978,6 +6287,7 @@
   "sf_wh_adaptive_attribution": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -5995,6 +6305,7 @@
   "sf_wh_adaptive_fit": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6019,6 +6330,7 @@
   "sf_wh_auto_suspend_tuning": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6047,6 +6359,7 @@
   "sf_wh_cache_tables": {
    "domain": "compute",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -6070,6 +6383,7 @@
   "sf_wh_config_current": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6096,6 +6410,7 @@
   "sf_wh_config_posture": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6122,6 +6437,7 @@
   "sf_wh_consolidation_candidates": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6156,6 +6472,7 @@
   "sf_wh_gen2_fit": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6176,6 +6493,7 @@
   "sf_wh_idle_minutes": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6213,6 +6531,7 @@
   "sf_wh_keepalive_pollers": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6233,6 +6552,7 @@
   "sf_wh_last_activity": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6254,6 +6574,7 @@
   "sf_wh_load_utilization": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6289,6 +6610,7 @@
   "sf_wh_mixed_workload_contention": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6323,6 +6645,7 @@
   "sf_wh_multicluster_scaling": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6346,6 +6669,7 @@
   "sf_wh_oversized": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6372,6 +6696,7 @@
   "sf_wh_query_acceleration_eligible": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6392,6 +6717,7 @@
   "sf_wh_query_acceleration_spend": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6427,6 +6753,7 @@
   "sf_wh_resize_left_upsized": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -6443,6 +6770,7 @@
   "sf_wh_resume_churn": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6462,6 +6790,7 @@
   "sf_wh_run_intervals": {
    "domain": "compute",
    "tier": "deep",
+   "lite": false,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -6475,6 +6804,7 @@
   "sf_wh_short_cycles": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6500,6 +6830,7 @@
   "sf_wh_snowpark_optimized_fit": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6520,6 +6851,7 @@
   "sf_wh_spend_monthly": {
    "domain": "cost",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [
@@ -6543,6 +6875,7 @@
   "sf_wh_started_by": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -6558,6 +6891,7 @@
   "sf_wh_starts_resumes": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [],
    "sources": [
@@ -6572,6 +6906,7 @@
   "sf_wh_state_daily": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6600,6 +6935,7 @@
   "sf_wh_undersized": {
    "domain": "compute",
    "tier": "standard",
+   "lite": true,
    "windowed": true,
    "pre": [
     "SHOW WAREHOUSES"
@@ -6623,6 +6959,7 @@
   "table_inventory_type": {
    "domain": "storage",
    "tier": "standard",
+   "lite": true,
    "windowed": false,
    "pre": [],
    "sources": [

@@ -728,12 +728,13 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const split: Part[] | null = act && act.active_gb != null && act.time_travel_gb != null
     ? splitOf(num(act.active_gb), num(act.time_travel_gb), num(act.failsafe_gb), num(act.clone_gb))
     : null;
-  // Why a section is empty: its check did not run (a deep check in a standard export), or ran with no rows here.
+  // Why a section is empty: its check did not run (left out of a lite or standard export), or ran with no rows here.
   const why = (id: string, what: string) => {
     const f = findingsById[id];
     if (!f) return `– ${what}: not in this export.`;
     if (f.outcome === "not_assessed" || f.outcome === "error") {
       const label = String((f.not_assessed && f.not_assessed.label) || "");
+      if (/lite_check/.test(String(f.not_assessed_reason || "")) || /lite export/i.test(label)) return `– ${what}: not in a lite export. Export again without --lite.`;
       return /deep/i.test(label) || /deep_check/.test(String(f.not_assessed_reason || ""))
         ? `– ${what}: a deep check, and this export ran without them. Export again with the deep checks on.`
         : `– ${what}: ${label || "did not run in this export"}.`;

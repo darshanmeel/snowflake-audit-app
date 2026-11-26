@@ -1685,11 +1685,16 @@ def finish_folder(work: Path, out_dir: Path) -> None:
     shutil.rmtree(work, ignore_errors=True)
 
 
+# --area names, and the check domain each one runs
+AREAS = {"cost": "cost", "compute": "compute", "performance": "performance", "pipelines": "jobs_pipelines",
+         "storage": "storage", "ai": "serving_ai", "governance": "governance_access"}
+
+
 def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None, credit_price=None,
                storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 300,
                connect_fn=None, now: dt.datetime | None = None, queries: Path = QUERIES,
                mask=None, mask_salt: str | None = None, sources=None, all_windows: bool = False,
-               deep: bool = False) -> dict:
+               deep: bool = False, lite: bool = False, areas=None) -> dict:
     """Run every check, tag source and dim into out_dir; one failure is recorded and the rest go on.
     `mask` lists the kinds of names to replace with tokens before the manifest and report are written.
     `sources` maps SNOWFLAKE views or schemas to your copies ({"ACCOUNT_USAGE": "MY_DB.AU_COPY"})."""
@@ -1716,6 +1721,14 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if unknown:
             raise StopExport(f"no check called: {unknown}")
         checks = {q: checks[q] for q in only}
+    areas = [a.strip().lower() for x in (areas or []) for a in str(x).split(",") if a.strip()]
+    unknown = sorted(set(areas) - set(AREAS))
+    if unknown:
+        raise StopExport(f"no area called {', '.join(unknown)}; the areas are {', '.join(AREAS)}")
+    if areas:
+        checks = {q: m for q, m in checks.items() if m["domain"] in {AREAS[a] for a in areas}}
+    lite = bool(lite) and not only
+    skip_deep = (not deep or lite) and not only
     plan = window_plan(int(windows)) if all_windows else single_window_plan(int(windows))
     sources = window_sources(plan)
 
@@ -1778,7 +1791,11 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             started = time.monotonic()
             blocked = [s for s in meta["sources"] if s in visibility["unreadable"]]
             blocked += [s for s in meta["pre"] if s in visibility["failed_pre"]]
-            if not deep and not only and meta.get("tier") == "deep":
+            if lite and not meta.get("lite"):
+                # left out of a lite export on purpose
+                findings[qid] = _skipped("lite_check", "lite_check",
+                                         "lite_check: not in a lite export; this export ran with --lite", meta["domain"])
+            elif skip_deep and not meta.get("lite") and meta.get("tier") == "deep":
                 # left out of a standard export on purpose: role hierarchy, tags, lineage, who reads what
                 findings[qid] = _skipped("deep_check", "deep_check",
                                          "deep_check: a deep check; this export ran with --standard", meta["domain"])
@@ -1916,7 +1933,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         "last_complete_day": ((now - dt.timedelta(hours=LAG_HOURS)).date() - dt.timedelta(days=1)).isoformat(),
         "export_date": now.date().isoformat(), "lag_hours": LAG_HOURS, "visibility": visibility,
         "sources": _SOURCES or {},
-        "edition": edition, "statement_timeout_s": int(timeout_s), "deep": bool(deep or only),
+        "edition": edition, "statement_timeout_s": int(timeout_s), "deep": not skip_deep, "lite": lite, "areas": areas,
         "monitor_usage": ctx.get("monitor_usage"),
         "manage_grants": bool({"ACCOUNTADMIN", "MANAGE GRANTS"} & (ctx.get("account_privileges") or set())),
         "windows": [w for w, _ in plan], "window_coverage": {str(w): d for w, d in plan},
@@ -1951,6 +1968,8 @@ def main(argv=None) -> int:
     p.add_argument("--all-windows", action="store_true", help="also run the shorter windows (7 and 30 days): slower")
     p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    p.add_argument("--lite", action="store_true", help="only the lite checks: cost, waste, performance, storage, pipelines, AI and basic audit; the fastest")
+    p.add_argument("--area", action="append", metavar="AREAS", help="run just these areas, comma-separated: " + ", ".join(AREAS))
     p.add_argument("--credit-price", type=float, help="USD per credit, when the org billing view is not readable")
     p.add_argument("--ai-credit-price", type=float, help="USD per AI credit (Cortex, Copilot), same")
     p.add_argument("--use-fallbacks", action="store_true",
@@ -1978,7 +1997,7 @@ def main(argv=None) -> int:
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, timeout_s=max(args.statement_timeout, 1),
                               mask=args.mask, mask_salt=args.mask_salt, all_windows=args.all_windows, deep=args.deep,
-                              sources=dict(x.split("=", 1) for x in args.source))
+                              lite=args.lite, areas=args.area, sources=dict(x.split("=", 1) for x in args.source))
     except StopExport as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

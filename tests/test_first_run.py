@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -238,3 +239,33 @@ def test_start_takes_mask_and_refuses_to_add_checks_to_a_masked_export(tmp_path,
     monkeypatch.setattr(datasource, "data_dir", lambda: tmp_path)
     with pytest.raises(start.Stop, match="is masked"):
         start.prepare_rerun([])
+
+
+def _rerun_kept(tmp_path, monkeypatch, findings, *args, manifest_extra=None):
+    """prepare_rerun on a fake finished export: the checks it keeps, and the run info it writes."""
+    import shutil
+    import start
+    from app.core import datasource
+    done = tmp_path / "results" / "20260928T103000Z"
+    shutil.rmtree(tmp_path / "results", ignore_errors=True)
+    (done / "findings").mkdir(parents=True)
+    (done / "manifest.json").write_text(json.dumps({"findings": findings, "as_of": "2026-09-28T10:30:00Z", "days": 7,
+                                                    **(manifest_extra or {})}), encoding="utf-8")
+    monkeypatch.setattr(datasource, "data_dir", lambda: tmp_path)
+    work = tmp_path / "results" / (start.prepare_rerun(*args) + ".tmp")
+    kept = {json.loads(x)["qid"] for x in (work / "progress.jsonl").read_text(encoding="utf-8").splitlines()}
+    return kept, json.loads((work / "run.json").read_text(encoding="utf-8"))
+
+
+def test_rerun_fills_a_lite_export_unless_it_stays_lite(tmp_path, monkeypatch):
+    from app.core import registry
+    specs = {s.query_id: s for s in registry.load_registry()}
+    left = {q: {"status": "not_assessed", "cause": "lite_check"} for q in ("sf_use_access_log", "sf_gov_tag_objects")}
+    ran = {q: {"status": "ok"} for q in specs if q not in left}
+    kept, info = _rerun_kept(tmp_path, monkeypatch, {**ran, **left}, [], True)
+    assert not kept & set(left) and not info["lite"]
+    kept, info = _rerun_kept(tmp_path, monkeypatch, {**ran, **left}, ["sf_wh_idle_minutes"], True, True)
+    assert set(left) <= kept and info["lite"] and "sf_wh_idle_minutes" not in kept
+    kept, _ = _rerun_kept(tmp_path, monkeypatch, {**ran, **left}, [], True, False, ["performance"])
+    perf = {q for q, s in specs.items() if s.domain == "performance"}
+    assert not kept & perf and set(left) <= kept, "an area rerun runs that area, and only it"

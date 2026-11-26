@@ -61,9 +61,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--resume", nargs="?", const="", default=None, metavar="STAMP",
                     help="carry on a stopped export: the latest, or the one named")
     ap.add_argument("--rerun", nargs="*", default=None, metavar="CHECK",
-                    help="run again the checks that failed or timed out in the last export (or the checks named), keeping the rest; with deep (the default), also the deep checks a standard export left out")
+                    help="run again the checks that failed or timed out in the last export (or the checks named, or the --area named), keeping the rest; with deep (the default), also the checks a lite or standard export left out")
     ap.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     ap.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    ap.add_argument("--lite", action="store_true", help="only the lite checks: cost, waste and savings, performance, storage, pipelines, AI and serverless, basic audit and lineage; the fastest")
+    ap.add_argument("--area", action="append", metavar="AREAS",
+                    help="run just these areas, comma-separated: cost, compute, performance, pipelines, storage, ai, governance; with --rerun, run them again into the last export")
     ap.add_argument("--mask", default=None, metavar="KINDS",
                     help="replace these kinds of names with tokens before anything is saved, e.g. user,account,ip or all (default: privacy.mask_fields in the settings)")
     ap.add_argument("--port", type=int, default=None, help="app port (8010, or the next free one)")
@@ -287,17 +290,18 @@ def pick_resume(wanted: str) -> str:
     if not match:
         raise Stop(f"No stopped export {stamp}. These can be resumed: {', '.join(r[0] for r in runs)}")
     _, info, done = match[0]
-    print(f"\nResuming {stamp}: {info['windows']} days{', deep' if info.get('deep') else ''}, "
+    level = "lite" if info.get("lite") else "deep" if info.get("deep") else "standard"
+    print(f"\nResuming {stamp}: {info['windows']} days, {level}{', ' + ', '.join(info['areas']) if info.get('areas') else ''}, "
           f"{done} of {info.get('total', '?')} checks done." + (f" Others: {', '.join(r[0] for r in runs[1:])}" if len(runs) > 1 else ""),
           flush=True)
     return stamp
 
 
-def prepare_rerun(ids: list[str], deep: bool = False) -> str:
+def prepare_rerun(ids: list[str], deep: bool = False, lite: bool = False, areas: list[str] | None = None) -> str:
     """A new stopped export made from the latest finished one: every check is kept except the ones to
-    run again (the named ones, else those that failed or timed out, plus checks it never had), so
-    --resume runs just those, with that export's window, deep setting and cut-off. With deep, the deep
-    checks a standard export left out run too, so a standard export becomes a deep one."""
+    run again (the named ones or the areas named, else those that failed or timed out, plus checks it
+    never had), so --resume runs just those, with that export's window and cut-off. The checks a lite or
+    standard export left out run too when the level asked for (deep, the default) takes them in."""
     import datetime as dt
     import json
     import shutil
@@ -319,9 +323,23 @@ def prepare_rerun(ids: list[str], deep: bool = False) -> str:
     unknown = sorted(set(ids) - known)
     if unknown:
         raise Stop(f"No check called {', '.join(unknown)}.")
-    again = set(ids) if ids else {q for q, e in findings.items() if e.get("status") == "failed"} | (known - set(findings))
-    if deep:
-        again |= {q for q, e in findings.items() if e.get("cause") == "deep_check"}
+    try:
+        areas = ex.parse_areas(areas)
+    except ex.ExportConfigError as exc:
+        raise Stop(str(exc)) from None
+    # An area export never had the other areas, on purpose: they stay out unless named.
+    had = list(dict.fromkeys((manifest.get("areas") or []) + areas)) if manifest.get("areas") else []
+    doms = {ex.AREAS[a] for a in had}
+    spec = {s.query_id: s for s in registry.load_registry()}
+    light = ex.lite_ids()
+    takes = (lambda q: q in light) if lite else (lambda q: True) if deep else (lambda q: q in light or spec[q].tier != "deep")
+    if ids or areas:
+        again = set(ids) | {q for q in known if areas and spec[q].domain in {ex.AREAS[a] for a in areas} and takes(q)}
+    else:
+        again = {q for q, e in findings.items() if e.get("status") == "failed"} | {q for q in known - set(findings) if not doms or spec[q].domain in doms}
+    # what a lite or standard export left out, when this level takes it in
+    again |= {q for q, e in findings.items() if e.get("cause") in ("lite_check", "deep_check") and takes(q)
+              and (not areas or spec[q].domain in {ex.AREAS[x] for x in areas})}
     if not again:
         raise Stop(f"Nothing to rerun: no check failed or timed out in {src.name}. Name checks to rerun: --rerun ID ...")
     stamp = datasource.results_stamp(dt.datetime.now(dt.timezone.utc))
@@ -335,7 +353,8 @@ def prepare_rerun(ids: list[str], deep: bool = False) -> str:
     days = int(manifest.get("days") or 30)
     labels = manifest.get("window_coverage") or {}
     ex.write_run_info(work, now=dt.datetime.fromisoformat(str(manifest["as_of"]).replace("Z", "+00:00")), windows=days,
-                      deep=bool(manifest.get("deep")) or deep, all_windows=days > 7 and "7" in labels, total=len(known))
+                      deep=bool(manifest.get("deep")) or deep, all_windows=days > 7 and "7" in labels, total=len(known),
+                      lite=lite, areas=had)
     with open(work / ex.PROGRESS_FILE, "w", encoding="utf-8") as fh:
         for q, e in findings.items():
             if q not in again:
@@ -367,12 +386,16 @@ def export(args: argparse.Namespace) -> int:
         env = ask_env(force=True)
     cmd = [sys.executable, "tools/first_run.py", "--windows", str(args.windows)]
     if args.rerun is not None:
-        cmd += ["--resume", prepare_rerun(args.rerun, args.deep)]  # its window and cut-off come from that export
+        cmd += ["--resume", prepare_rerun(args.rerun, args.deep, args.lite, args.area)]  # its window and cut-off come from that export
     elif args.resume is not None:
         cmd += ["--resume", pick_resume(args.resume)]
     if args.workers:
         cmd += ["--workers", str(args.workers)]
     cmd.append("--deep" if args.deep else "--standard")
+    if args.lite:
+        cmd.append("--lite")
+    for a in args.area or []:
+        cmd += ["--area", a]
     if args.mask is not None:
         cmd += ["--mask", args.mask]
     if args.timeout_minutes:
@@ -389,7 +412,7 @@ def export(args: argparse.Namespace) -> int:
 
 def run_inside(args: argparse.Namespace) -> int:
     sys.path.insert(0, str(ROOT))
-    if args.refresh or args.resume is not None or args.rerun is not None or not has_data():
+    if args.refresh or args.lite or args.area or args.resume is not None or args.rerun is not None or not has_data():
         rc = export(args)
         if rc:
             return rc

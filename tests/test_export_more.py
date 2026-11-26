@@ -451,7 +451,8 @@ def test_the_readme_names_what_a_run_needs():
 
 def test_a_standard_export_marks_deep_checks_not_assessed_and_deep_runs_them(tmp_path):
     from app.core import registry
-    deep_check = next(s.query_id for s in registry.load_registry() if s.tier == "deep" and s.executable)
+    deep_check = next(s.query_id for s in registry.load_registry()
+                      if s.tier == "deep" and s.executable and s.query_id not in ex.lite_ids())
     every = [q for q in ex.load_checks() if q in (CHECK, deep_check)]
     # no --only: a standard export; a fake load_checks keeps it to these two checks
     real = ex.load_checks
@@ -463,6 +464,53 @@ def test_a_standard_export_marks_deep_checks_not_assessed_and_deep_runs_them(tmp
         ex.load_checks = real
     assert std["findings"][deep_check]["not_assessed_reason"] == "deep_check" and not std["deep"]
     assert full["findings"][deep_check].get("not_assessed_reason") != "deep_check" and full["deep"]
+
+
+def _run_few(tmp_path, ids, name, **kw):
+    """run_export with no --only, kept to these checks by a fake load_checks."""
+    real = ex.load_checks
+    ex.load_checks = lambda *a, **k: {q: t for q, t in real(*a, **k).items() if q in ids}
+    try:
+        return ex.run_export(tmp_path / name, windows=30, connect_fn=lambda: Conn(Cursor()), now=NOW, **kw)
+    finally:
+        ex.load_checks = real
+
+
+def test_the_lite_list_names_real_checks_and_holds_the_core():
+    light, specs = ex.lite_ids(), {s.query_id: s for s in registry.load_registry()}
+    assert light and light <= set(specs)
+    assert CHECK in light and "sf_obj_broken_views" in light and "sf_dt_cost" in light
+    assert {specs[q].domain for q in light} == set(ex.AREAS.values())
+
+
+def test_lite_leaves_out_the_rest_and_standard_holds_lite(tmp_path):
+    light = ex.lite_ids()
+    other = next(s.query_id for s in registry.load_registry()
+                 if s.tier == "standard" and s.executable and s.query_id not in light)
+    deep_lite = next(s.query_id for s in registry.load_registry() if s.tier == "deep" and s.query_id in light)
+    lite = _run_few(tmp_path, {CHECK, other, deep_lite}, "lite", lite=True)
+    assert lite["lite"] and not lite["deep"]
+    assert lite["findings"][other]["not_assessed_reason"] == "lite_check"
+    assert lite["findings"][CHECK].get("not_assessed_reason") != "lite_check"
+    std = _run_few(tmp_path, {other, deep_lite}, "std")
+    assert not std["lite"] and std["findings"][deep_lite].get("not_assessed_reason") != "deep_check"
+    assert std["findings"][other].get("not_assessed_reason") != "lite_check"
+
+
+def test_an_area_export_runs_just_those_areas(tmp_path):
+    perf = next(s.query_id for s in registry.load_registry() if s.domain == "performance" and s.executable)
+    out = _run_few(tmp_path, {CHECK, perf}, "area", areas=["performance"])
+    assert set(out["findings"]) == {perf} and out["areas"] == ["performance"]
+    assert ex.parse_areas(["performance,cost", "ai", "cost"]) == ["performance", "cost", "ai"]
+    with pytest.raises(ex.ExportConfigError, match="no area called nope"):
+        ex.parse_areas(["nope"])
+
+
+def test_the_kit_knows_the_same_lite_checks_and_areas():
+    from tools.export_kit import run_export as kit
+    index = json.loads((Path(ex.ROOT) / "tools" / "export_kit" / "queries" / "index.json").read_text(encoding="utf-8"))
+    assert {q for q, m in index["checks"].items() if m.get("lite")} == ex.lite_ids()
+    assert kit.AREAS == ex.AREAS
 
 
 def test_the_standard_admin_checks_walk_up_from_the_admin_roles_only():

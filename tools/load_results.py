@@ -776,6 +776,9 @@ def main(argv: list[str] | None = None) -> int:
         for q in failed_ids:
             by_reason.setdefault(result["reasons"].get(q) or "failed", []).append(q)
         for reason, ids in sorted(by_reason.items(), key=lambda kv: -len(kv[1])):
+            if reason == "lite_check":  # left out on purpose: the count says enough
+                print(f"{len(ids)} not in a lite export, left out on purpose")
+                continue
             print(f"{len(ids)} not loaded ({reason}): " + ", ".join(ids))
         if not_run_ids:
             print(

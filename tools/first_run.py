@@ -98,6 +98,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="leave the deep checks out, passed to tools/export_results.py: faster on a large account",
     )
     ap.add_argument(
+        "--lite", action="store_true",
+        help="only the lite checks (cost, waste, performance, storage, pipelines, AI, basic audit), passed to tools/export_results.py: the fastest",
+    )
+    ap.add_argument(
+        "--area", action="append", metavar="AREAS",
+        help="run just these areas, comma-separated (cost, compute, performance, pipelines, storage, ai, governance), passed to tools/export_results.py",
+    )
+    ap.add_argument(
         "--all-windows", action="store_true",
         help="also run the shorter windows (7 and 30 days), passed to tools/export_results.py; slower",
     )
@@ -155,6 +163,10 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
     if args.all_windows:
         cmd.append("--all-windows")
     cmd.append("--deep" if args.deep else "--standard")
+    if getattr(args, "lite", False):
+        cmd.append("--lite")
+    for a in getattr(args, "area", None) or []:
+        cmd += ["--area", a]
     if args.timeout_minutes:
         cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
     if args.mask is not None:

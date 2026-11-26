@@ -42,6 +42,7 @@ export function notAssessedText(data: Row | null | undefined) {
   if (info.status === "failed" || info.status === "error") {
     const msg = String(info.message || "");
     if (/^deep_check/.test(msg)) return "Not assessed: a deep check. Export again with the deep checks on to run it.";
+    if (/^lite_check/.test(msg)) return "Not in a lite export. Export again without --lite to run it.";
     if (/^edition_too_low/.test(msg)) return `Not assessed: ${msg.replace(/^edition_too_low:\s*/, "")}.`.replace(/\.\.$/, ".");
     if (/^role_cannot_see|not authorized/i.test(msg)) {
       const view = msg.match(/(?:ACCOUNT_USAGE|ORGANIZATION_USAGE)\.\w+/);

@@ -115,6 +115,7 @@ export const REASON_INFO: Record<string, [string, string]> = {
   runs_jobs: ["The pool runs jobs, so idle time cannot be judged", "Nothing to fix: job pools are billed for the job."],
   edition_too_low: ["Needs a higher Snowflake edition", "No grant helps: it needs Enterprise or Business Critical edition."],
   deep_check: ["A deep check", "Not in a standard export: export with the deep checks on to run it."],
+  lite_check: ["Not in a lite export", "Left out of a lite export on purpose: export without --lite to run it."],
   no_access: ["The role cannot read this view", "Run the GRANT shown for the check, or use a role that can read it."],
   view_missing: ["The view is not in this account", "Nothing to fix here: the view is missing or not rolled out to this account yet."],
   timeout: ["The query timed out", "Re-run the export with a longer --statement-timeout."],
@@ -141,7 +142,7 @@ export const ENUM_BY_COLUMN: Record<string, Record<string, string>> = {
   set_kind: { backup: "Backup", snapshot: "Snapshot (deprecated)" },
   feed_kind: { billing: "Billing view", always_on: "Always-on view", activity: "Activity view" },
   cause: {
-    no_access: "Role cannot read it", view_missing: "View missing", timeout: "Timed out", edition_too_low: "Needs a higher edition", deep_check: "Deep check", unknown: "Unknown",
+    no_access: "Role cannot read it", view_missing: "View missing", timeout: "Timed out", edition_too_low: "Needs a higher edition", deep_check: "Deep check", lite_check: "Not in a lite export", unknown: "Unknown",
   },
   provider_kind: { azure: "Azure", other: "Other" },
   owner_state: { not_listed: "Owner not listed", deleted: "Owner deleted", disabled: "Owner disabled", active: "Active" },

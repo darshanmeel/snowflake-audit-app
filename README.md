@@ -53,7 +53,8 @@ It runs only `SELECT`, `WITH` and `SHOW`, so nothing in Snowflake changes, and t
 your machine. Any role works: whatever it can't read shows as "the role can't see it", never as
 zero. It exports 30 days, the app's own window. To get fresh data later, run `python start.py --refresh`; add
 `--windows 90` for more days or `--windows 7` for a faster first look (the views show only what was exported). Every run includes the deep access and
-data-governance checks (role hierarchy, tags, lineage, who reads what); `--standard` leaves them out. Add
+data-governance checks (role hierarchy, tags, lineage, who reads what); `--standard` leaves them out, `--lite` runs
+only the core checks, and `--area performance` (or several, `--area performance,cost`) runs one part. Add
 `--timeout-minutes 15` on a busy account where some checks time out. If an export stops part way,
 `python start.py --resume` carries on from the last finished check, and `--rerun` runs only the
 checks that failed or timed out. The answers are saved in
@@ -181,7 +182,7 @@ python -m app.api
   another, one browser tab each (setup plus 4).
 - Large account: each statement stops after 5 minutes by default; `--timeout-minutes 10` (or 15)
   gives heavy checks longer.
-- Standard or deep, and the other flags: see [Standard or deep](#standard-or-deep) under Run.
+- Lite, standard or deep, and the other flags: see [Lite, standard or deep](#lite-standard-or-deep) under Run.
 - To sign in once per run, an admin runs `ALTER ACCOUNT SET ALLOW_ID_TOKEN = TRUE;` once. The
   connector then keeps the token in the operating system's keystore.
 - `SNOWFLAKE_AUTHENTICATOR` picks another authenticator; the default is `externalbrowser`.
@@ -417,15 +418,20 @@ python -m app.api
 
 Then open `http://127.0.0.1:8010/`. `python -m app.api --port 8020` picks another port. Stop the app with Ctrl+C.
 
-### Standard or deep
+### Lite, standard or deep
 
 | Run | What it covers | When |
 |---|---|---|
 | Deep (default) | Standard plus the deep checks: the full role hierarchy (roles users get through other roles), tags and sensitive data, data quality, lineage, who reads what (the access log), and the object profile's readers, columns and procedures | Every run. Each statement stops after 5 minutes. It takes longer on accounts with many roles, tags or queries. |
 | Standard (`--standard`) | Cost, waste, compute, queries, pipelines, storage, AI, sharing, and the user and admin security checks | A quick look at cost on a very large account. |
+| Lite (`--lite`) | 217 of the 337 checks: cost (chargeback by user, role and tag, budgets, invoice), warehouses and waste, query performance by warehouse, user and role, storage and unused tables, dynamic tables, tasks, pipes and loads, AI and serverless, and a basic audit: broken views, declared lineage, admin holders, MFA, sign-ins, grant and DDL changes. The list is `app/queries/lite.txt`. | A first look, or a short window on a busy account. |
 
 In a standard run the deep checks read "a deep check: this export ran with --standard" in the app, never as
-clean. The admin checks (MFA, admin holders, stale users, network policy) find admin roles at any
+clean; in a lite run the others read "not in a lite export". Each level holds the one before it.
+
+`--area` runs one part, or several: `cost`, `compute`, `performance`, `pipelines`, `storage`, `ai`, `governance`
+(`--area performance,cost`). It works with any level (`--lite --area performance`). On its own it makes a new
+export of just those parts; with `--rerun` it runs them again into the last export and keeps the rest. The admin checks (MFA, admin holders, stale users, network policy) find admin roles at any
 depth in both runs.
 
 ### Flags
@@ -436,11 +442,13 @@ The same flags work on `start.py` and `tools/first_run.py`:
 |---|---|
 | `--windows N` | Days of history, run once (default 30) |
 | `--standard` | Leave the deep checks out (`--deep`, the default, runs them) |
+| `--lite` | Only the lite checks (see the table above): the fastest |
+| `--area AREAS` | Only these parts: `cost`, `compute`, `performance`, `pipelines`, `storage`, `ai`, `governance`, one or several, comma-separated |
 | `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
 | `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |
 | `--resume [STAMP]` | Carry on an export that was stopped (Ctrl+C, sleep, network): the checks it finished are kept and the rest run, with its own window, deep setting and cut-off. Alone it takes the latest stopped export; `--resume 20261117T162742Z` names another. A failed or timed-out check runs again. |
 | `--mask KINDS` | Names become tokens before anything is saved: `all`, or kinds such as `user,account,domain,ip` (see "Masking names"). Without it, the kinds in `privacy.mask_fields` are masked (none by default). |
-| `--rerun [CHECK ...]` (`start.py`) | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. On a standard export, `--rerun` adds the deep checks the same way, without running the rest again (`--rerun --standard` doesn't). |
+| `--rerun [CHECK ...]` (`start.py`) | Run again only the checks that failed or timed out in the last finished export (and checks it never had, after an update), or the checks named, e.g. `--rerun sf_obj_broken_views`. Every other result is kept, with that export's window, deep setting and cut-off, and the app loads the merged export. On a lite or standard export, `--rerun` adds the checks it left out the same way, without running the rest again (`--rerun --lite` or `--rerun --standard` doesn't). `--rerun --area performance` runs that part again. |
 
 `tools/first_run.py` also takes `--all-windows` (run the 7- and 30-day windows too, so every window
 button is filled; slower) and the price flags. `start.py` also takes `--refresh` (export again),
@@ -449,6 +457,8 @@ button is filled; slower) and the price flags. `start.py` also takes `--refresh`
 ```
 python start.py --refresh --windows 30 --workers 4 --timeout-minutes 10
 python start.py --refresh --windows 30 --workers 4 --standard
+python start.py --lite --windows 7
+python start.py --rerun --area performance,pipelines
 ```
 
 Stop the app before you run `first_run.py` again: on Windows the load cannot replace

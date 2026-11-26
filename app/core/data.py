@@ -2031,13 +2031,15 @@ COVERAGE_REASON_FIX: dict[str, tuple[str, str]] = {
         "This feature needs Enterprise Edition or higher; no grant changes that.",
     ),
     "deep_check": ("a deep check, not in a standard export", "Export again with the deep checks on to run it."),
+    "lite_check": ("not in a lite export", "Export again without --lite, or with --rerun, to run it."),
     "timeout": ("timed out reading it", "Export again with --timeout-minutes 30."),
     "not_exported": ("not run in this export", "Re-run the export: this check produced no result last time."),
     "unknown": ("failed in the export", "Re-run the export and check its own error output for this check."),
 }
 # The stored cause an export or validate wrote, in this vocabulary (a real SQL error reads "unknown").
 _CAUSE_TO_REASON = {"no_access": "no_access", "view_missing": "view_missing", "timeout": "timeout",
-                    "edition_too_low": "edition_too_low", "deep_check": "deep_check", "sql_error": "unknown"}
+                    "edition_too_low": "edition_too_low", "deep_check": "deep_check", "lite_check": "lite_check",
+                    "sql_error": "unknown"}
 
 
 def coverage_reason(message: str | None, stored: str | None = None) -> str:
