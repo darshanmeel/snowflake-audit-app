@@ -153,14 +153,14 @@ o AS (
   QUALIFY ROW_NUMBER() OVER (PARTITION BY warehouse_name ORDER BY COUNT(*) DESC, opener_user, opener_hash) = 1
 ),
 ld AS (
-  SELECT warehouse_name, TIME_SLICE(start_time, 5, 'MINUTE') AS slot, AVG(avg_running) AS avg_running
+  SELECT warehouse_name, TIME_SLICE(start_time::TIMESTAMP_NTZ, 5, 'MINUTE') AS slot, AVG(avg_running) AS avg_running
   FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__ AND avg_running > 0
   GROUP BY 1, 2
 ),
 bs AS (
   -- bursts per five minutes: an equal join on the slot, never a range join
-  SELECT warehouse_name, TIME_SLICE(burst_start, 5, 'MINUTE') AS slot, COUNT(*) AS bursts FROM b0 GROUP BY 1, 2
+  SELECT warehouse_name, TIME_SLICE(burst_start::TIMESTAMP_NTZ, 5, 'MINUTE') AS slot, COUNT(*) AS bursts FROM b0 GROUP BY 1, 2
 ),
 hb AS (
   SELECT bs.warehouse_name, ld.warehouse_name AS host_name, SUM(bs.bursts) AS host_bursts
