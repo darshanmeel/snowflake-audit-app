@@ -635,8 +635,11 @@ def test_resume_keeps_the_checks_already_done_and_runs_the_rest(tmp_path, monkey
     monkeypatch.setattr(ex, "_run_check", real)
     seen: list[str] = []
     monkeypatch.setattr(ex, "_run_check", lambda cur, qid, *a, **k: (seen.append(qid), real(cur, qid, *a, **k))[1])
-    manifest = ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW, resume=True)
+    shown: list[tuple] = []
+    manifest = ex.run_export(tmp_path / "out", windows=30, only=two, connect_fn=lambda: Conn(Cursor()), now=NOW, resume=True,
+                             progress=lambda i, n, qid, e: shown.append((i, n, qid)))
     assert seen == [two[1]], "only the check the stop cut off runs again"
+    assert shown == [(1, 1, two[1])], "a kept check is neither counted nor shown as run"
     assert set(manifest["findings"]) == set(two) and (tmp_path / "out").is_dir() and not work.exists()
 
 

@@ -1261,8 +1261,8 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                       render7, assert_read_only)
         lap("edition_and_fallbacks")
         findings: dict[str, dict] = {}
-        total_checks = len(checks)
-        step(f"running {total_checks} checks, {workers} at a time")
+        total_checks = len([q for q in checks if q not in kept])  # kept results are not run again, so not counted
+        step(f"running {total_checks} checks, {workers} at a time" + (f"; {len(kept)} kept from before" if kept else ""))
         lock = threading.Lock()
         connect_lock = threading.Lock()
         done = [0]
@@ -1389,9 +1389,10 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                 if qid not in kept and not mask:
                     with open(work / PROGRESS_FILE, "a", encoding="utf-8") as fh:
                         fh.write(json.dumps({"qid": qid, "entry": entry}, default=str) + "\n")
-                done[0] += 1
-                if progress:
-                    progress(done[0], total_checks, qid, entry)
+                if qid not in kept:
+                    done[0] += 1
+                    if progress:
+                        progress(done[0], total_checks, qid, entry)
 
         try:
             if workers <= 1:
