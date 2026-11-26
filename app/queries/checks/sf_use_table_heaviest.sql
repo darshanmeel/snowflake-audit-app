@@ -19,6 +19,10 @@
 --   QUERY_HISTORY by statement shape and warehouse: each shape's spill per run times its runs on the table.
 --   exec_rank, scan_rank, full_scan_rank and spill_rank order the tables by each measure (1 = heaviest,
 --   NULL = none of it, or not in that measure's top_n).
+--   queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time,
+--   in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start
+--   (provisioning and repair), blocked by another transaction's lock, compiling, and running.
+--   For a table they are estimates: each shape's time per run on its warehouse, times its runs on the table.
 -- healthy: status is always OK: this ranks tables, it does not flag them.
 -- investigate_if: never flags. Start from a table high on full scans or spill and read its top shapes in
 --   sf_use_top_query_shapes; the cost of full scans is in sf_query_full_scans.
@@ -45,7 +49,12 @@ spill AS (
   -- spill per run of each statement shape on each warehouse
   SELECT query_parameterized_hash, TO_VARCHAR(warehouse_id) AS warehouse_id,
          SUM(COALESCE(bytes_spilled_to_local_storage, 0) + COALESCE(bytes_spilled_to_remote_storage, 0))
-           / COUNT(*) AS spill_per_run
+           / COUNT(*) AS spill_per_run,
+         SUM(COALESCE(queued_overload_time, 0)) / COUNT(*) AS per_run_queued_overload,
+         SUM((COALESCE(queued_provisioning_time, 0) + COALESCE(queued_repair_time, 0))) / COUNT(*) AS per_run_queued_provisioning,
+         SUM(COALESCE(transaction_blocked_time, 0)) / COUNT(*) AS per_run_blocked,
+         SUM(COALESCE(compilation_time, 0)) / COUNT(*) AS per_run_compilation,
+         SUM(COALESCE(execution_time, 0)) / COUNT(*) AS per_run_execution
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
     AND query_parameterized_hash IS NOT NULL AND warehouse_id IS NOT NULL
@@ -59,7 +68,12 @@ per AS (
          SUM(IFF(t.query_parameterized_hash IS NOT NULL
                    AND (t.ps + t.pp) / NULLIF(t.runs, 0) >= :min_partitions
                    AND 100 * t.ps / NULLIF(t.ps + t.pp, 0) >= :scan_pct, t.runs, 0)) AS full_scan_queries,
-         SUM(t.runs * s.spill_per_run) / POWER(1024, 3) AS spilled_gb
+         SUM(t.runs * s.spill_per_run) / POWER(1024, 3) AS spilled_gb,
+         ROUND(SUM(t.runs * s.per_run_queued_overload) / 1000, 1) AS queued_overload_s,
+         ROUND(SUM(t.runs * s.per_run_queued_provisioning) / 1000, 1) AS queued_provisioning_s,
+         ROUND(SUM(t.runs * s.per_run_blocked) / 1000, 1) AS blocked_s,
+         ROUND(SUM(t.runs * s.per_run_compilation) / 1000, 1) AS compilation_s,
+         ROUND(SUM(t.runs * s.per_run_execution) / 1000, 1) AS execution_s
   FROM tq t
   LEFT JOIN spill s ON s.query_parameterized_hash = t.query_parameterized_hash AND s.warehouse_id = t.warehouse_id
   GROUP BY t.table_id
@@ -78,7 +92,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        COALESCE(table_name, 'table (' || table_id || ')') AS table_name, table_id,
        COALESCE(database_name || '.' || schema_name || '.' || table_name, 'table (' || table_id || ')') AS table_fqn,
        queries, exec_s, exec_s / NULLIF(queries, 0) AS avg_exec_s,
-       partitions_scanned, rows_scanned, full_scan_queries, spilled_gb,
+       partitions_scanned, rows_scanned, full_scan_queries, spilled_gb, queued_overload_s, queued_provisioning_s, blocked_s, compilation_s, execution_s,
        -- a rank past top_n is blanked, so each ranking lists only its own top_n
        IFF(r_exec <= :top_n, r_exec, NULL) AS exec_rank, IFF(r_scan <= :top_n, r_scan, NULL) AS scan_rank,
        IFF(r_full <= :top_n, r_full, NULL) AS full_scan_rank, IFF(r_spill <= :top_n, r_spill, NULL) AS spill_rank,

@@ -5991,7 +5991,7 @@
     "ACCOUNT_USAGE.TABLES"
    ],
    "params": {
-    "top_n": 25,
+    "top_n": 50,
     "top_pairs": 10
    },
    "needs_enterprise": true
@@ -6993,5 +6993,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "77eb918807e9ef345aad4c5d790ba5b3e1753461d942f8b4b8be75a718f97e07"
+ "queries_sha256": "de387aec4d9801afa99b18f58cf85312015770c21626331075d05b3926a056b7"
 }

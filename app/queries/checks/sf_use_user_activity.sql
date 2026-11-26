@@ -16,6 +16,10 @@
 --   all users'; is_heavy marks users at heavy_share_pct or more. days_since_last_query looks back
 --   idle_days (NULL = no query in that time). granted_roles lists roles granted directly (PUBLIC
 --   excluded). avg_daily_active_users / avg_weekly_active_users are account-wide for the window.
+--   queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time,
+--   in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start
+--   (provisioning and repair), blocked by another transaction's lock, compiling, and running.
+--   They cover every query the user ran in the window.
 -- healthy: status = OK when the user ran queries in the last idle_days, or holds no role.
 -- investigate_if: WARN when a user older than idle_days ran no query in idle_days but still holds a
 --   role; CRITICAL when such a user holds crit_roles or more roles or an admin role.
@@ -28,7 +32,12 @@
 --   AS OWNER objects look idle. Query history lags up to 45 minutes.
 WITH __INCLUDE_sf_sec_users__,
 q AS (
-  SELECT user_name, DATE(start_time) AS d, COUNT(*) AS queries
+  SELECT user_name, DATE(start_time) AS d, COUNT(*) AS queries,
+         SUM(COALESCE(queued_overload_time, 0)) AS t_queued_overload,
+         SUM((COALESCE(queued_provisioning_time, 0) + COALESCE(queued_repair_time, 0))) AS t_queued_provisioning,
+         SUM(COALESCE(transaction_blocked_time, 0)) AS t_blocked,
+         SUM(COALESCE(compilation_time, 0)) AS t_compilation,
+         SUM(COALESCE(execution_time, 0)) AS t_execution
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -GREATEST(:idle_days, :period_days), __AS_OF_DATE__)
     AND start_time < __AS_OF_DATE__
@@ -37,6 +46,11 @@ q AS (
 qu AS (
   SELECT user_name,
          SUM(IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), queries, 0)) AS queries,
+         ROUND(SUM(IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), t_queued_overload, 0)) / 1000, 1) AS queued_overload_s,
+         ROUND(SUM(IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), t_queued_provisioning, 0)) / 1000, 1) AS queued_provisioning_s,
+         ROUND(SUM(IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), t_blocked, 0)) / 1000, 1) AS blocked_s,
+         ROUND(SUM(IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), t_compilation, 0)) / 1000, 1) AS compilation_s,
+         ROUND(SUM(IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), t_execution, 0)) / 1000, 1) AS execution_s,
          COUNT(DISTINCT IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), d, NULL)) AS active_days,
          COUNT(DISTINCT IFF(d >= DATEADD(day, -:period_days, __AS_OF_DATE__), DATE_TRUNC(week, d), NULL)) AS active_weeks,
          MAX(IFF(d >= DATEADD(day, -:idle_days, __AS_OF_DATE__), d, NULL)) AS last_query_day
@@ -67,6 +81,8 @@ gr AS (
 s AS (
   SELECT u.user_id, u.user_name, u.user_type, u.default_role, u.created_on, u.last_success_login,
          COALESCE(qu.queries, 0) AS queries, COALESCE(qu.active_days, 0) AS active_days,
+         COALESCE(qu.queued_overload_s, 0) AS queued_overload_s, COALESCE(qu.queued_provisioning_s, 0) AS queued_provisioning_s, COALESCE(qu.blocked_s, 0) AS blocked_s,
+         COALESCE(qu.compilation_s, 0) AS compilation_s, COALESCE(qu.execution_s, 0) AS execution_s,
          COALESCE(qu.active_weeks, 0) AS active_weeks, qu.last_query_day,
          DATEDIFF(day, qu.last_query_day, __AS_OF_DATE__) AS days_since_last_query,
          COALESCE(cr.credits, 0) AS credits,
@@ -83,7 +99,7 @@ s AS (
   WHERE NOT u.is_disabled
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, user_name, user_id, user_type,
-       default_role, created_on, last_success_login, queries, active_days, active_weeks,
+       default_role, created_on, last_success_login, queries, queued_overload_s, queued_provisioning_s, blocked_s, compilation_s, execution_s, active_days, active_weeks,
        last_query_day, days_since_last_query, credits AS attributed_credits, credit_share_pct,
        credit_share_pct >= :heavy_share_pct AS is_heavy,
        RANK() OVER (ORDER BY queries DESC) AS query_rank,

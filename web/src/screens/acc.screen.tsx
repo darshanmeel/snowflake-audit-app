@@ -4,6 +4,7 @@ import { CxBars } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
 import { missing } from "./headline";
 import { B, checksPart, idsOf, n1, pct, say, shortName, sumOf, tab } from "./topic_kit";
+import { TIME_COLS } from "./time_went";
 import type { Block, Col } from "./topic_kit";
 import { explorerPart } from "./obj_parts";
 import { bars, countFact, flagged, mainPart } from "./main_part";
@@ -91,7 +92,7 @@ const U_DRV: Block[] = [{ id: "sf_secx_login_client_versions", noun: ["version",
 const U_IDLE: Block[] = [
   { id: "sf_sec_stale_users", noun: ["user", "users"], sort: "days_since_login", cols: [U, UT, { k: "days_since_login", label: "Days since sign-in" }, { k: "never_logged_in", label: "Never signed in" }, { k: "admin_roles", label: "Admin roles" }, { k: "has_password", label: "Has a password" }, { k: "has_mfa", label: "Has MFA" }, { k: "created_on", label: "Made", kind: "day" }, WHY] },
   { id: "sf_acc_disabled_users_roles", noun: ["disabled user", "disabled users"], sort: "direct_roles", cols: [U, UT, { k: "direct_roles", label: "Roles still held" }, { k: "role_list", label: "Which", width: "minmax(160px, 1.6fr)" }, { k: "admin_roles", label: "Admin roles" }, { k: "last_success_login", label: "Last sign-in" }, WHY] },
-  { id: "sf_use_user_activity", noun: ["user", "users"], sort: "days_since_last_query", cols: [U, UT, { k: "queries", label: "Queries" }, { k: "active_days", label: "Days" }, { k: "days_since_last_query", label: "Days since a query" }, { k: "role_count", label: "Roles" }, { k: "has_admin_role", label: "Admin" }, { k: "est_attributed_usd_list", label: "Spend of queries" }] },
+  { id: "sf_use_user_activity", noun: ["user", "users"], sort: "days_since_last_query", cols: [U, UT, { k: "queries", label: "Queries" }, { k: "active_days", label: "Days" }, { k: "days_since_last_query", label: "Days since a query" }, { k: "role_count", label: "Roles" }, { k: "has_admin_role", label: "Admin" }, { k: "est_attributed_usd_list", label: "Spend of queries" }, ...TIME_COLS] },
 ];
 const U_IDS = idsOf(U_MFA, U_PROG, U_TRY, U_NEW, U_PW, U_DRV, U_IDLE);
 const users: Screen = {

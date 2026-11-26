@@ -263,7 +263,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
           <Btn small onClick={csv}>{`CSV, ${n1(list.length, "row")}`}</Btn>
         </div>
       )}
-      <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? 1080 : undefined)} empty={words ? "Nothing found." : undefined}
+      <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? Math.max(1080, have.length * 100) : undefined)} empty={words ? "Nothing found." : undefined}
         cols={have.map((c, i) => ({ num: isNum[i], width: c.width || (src.some((r) => namesIn(c.k, r[c.k])) ? "minmax(220px, 2fr)" : c.link ? "minmax(150px, 1.5fr)" : undefined), label: (
           <button type="button" className={order && order.k === c.k ? "k-tk-sort k-on" : "k-tk-sort"} title={c.help || columnMeta(c.k, null).help || undefined}
             onClick={() => { setTouched(true); setOrder({ k: c.k, down: order && order.k === c.k ? !order.down : isNum[i] }); }}>{labelOf(c)}{order && order.k === c.k ? (order.down ? " ↓" : " ↑") : ""}</button>) }))}

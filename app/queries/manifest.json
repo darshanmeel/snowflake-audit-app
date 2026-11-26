@@ -13326,7 +13326,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row = one distinct statement SHAPE (statement_fingerprint) run one or more times, OR one redacted statement that could not be grouped into a shape at all (is_redacted = true, keyed by its own statement_id). total_exec_ms (cumulative execution time across every run) is the column that matters - a cheap statement run 10,000 times can outweigh one heavy query. runs and avg_exec_ms tell you whether to fix the shape or its frequency. Only the top_n shapes by total execution time are kept, so \"N of 500\" means N of the 500 kept, not of every shape.",
+      "read_this": "One row = one distinct statement SHAPE (statement_fingerprint) run one or more times, OR one redacted statement that could not be grouped into a shape at all (is_redacted = true, keyed by its own statement_id). total_exec_ms (cumulative execution time across every run) is the column that matters - a cheap statement run 10,000 times can outweigh one heavy query. runs and avg_exec_ms tell you whether to fix the shape or its frequency. Only the top_n shapes by total execution time are kept, so \"N of 500\" means N of the 500 kept, not of every shape. queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running.",
       "healthy": "total_exec_ms below :warn_total_hours hours over the window (field heuristic - tune for your account).",
       "investigate_if": "total_exec_ms at/above :warn_total_hours (WARN) or :crit_total_hours (CRITICAL) cumulative hours - a hot repeated shape (field heuristic). High runs + low avg_exec_ms means fix the caller (frequency / caching); high avg_exec_ms means tune the statement. A CRITICAL is_redacted row is one statement, not a repeated shape - runs is always 1 for it.",
       "actions": [
@@ -13642,7 +13642,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "One row is one group of warehouse statements that cost about the same thing. group_kind says how they were grouped: the same statement text by hash when it is readable, otherwise one ad-hoc bucket, text hidden, per warehouse and user. runs and top_user say who ran it and how often; est_cost_usd_list is the group's credits from QUERY_ATTRIBUTION_HISTORY (compute plus query acceleration) x your price; share_of_warehouse_cost is that as a fraction of the warehouse's own billed credits in the window. Only the top_n groups by cost are kept. statement_shape names the group for charts: statement type plus the first 8 characters of its hash, or \"ad-hoc\" for the hidden-text bucket. from_result_cache_share close to 1 means most of the group's runs were already free (served from the result cache).",
+      "read_this": "One row is one group of warehouse statements that cost about the same thing. group_kind says how they were grouped: the same statement text by hash when it is readable, otherwise one ad-hoc bucket, text hidden, per warehouse and user. runs and top_user say who ran it and how often; est_cost_usd_list is the group's credits from QUERY_ATTRIBUTION_HISTORY (compute plus query acceleration) x your price; share_of_warehouse_cost is that as a fraction of the warehouse's own billed credits in the window. Only the top_n groups by cost are kept. statement_shape names the group for charts: statement type plus the first 8 characters of its hash, or \"ad-hoc\" for the hidden-text bucket. from_result_cache_share close to 1 means most of the group's runs were already free (served from the result cache). queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running.",
       "healthy": "status = OK - below :warn_cost_usd and below :warn_share_frac of its warehouse's window cost (field heuristic).",
       "investigate_if": "status = WARN or CRITICAL - the group's est_cost_usd_list is at/above :warn_cost_usd (WARN) or :crit_cost_usd (CRITICAL), or its share_of_warehouse_cost is at/above :warn_share_frac (WARN) or :crit_share_frac (CRITICAL) of its warehouse's own window cost, whichever band is worse.",
       "actions": [
@@ -15036,7 +15036,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one statement shape (query_parameterized_hash) on one warehouse with at least one run of warn_hours or more. max_hours = longest run; timed_out_runs = runs ended by a statement timeout (error 000630), which shows a timeout is set somewhere; runs past 24 h suggest none is.",
+      "read_this": "one row = one statement shape (query_parameterized_hash) on one warehouse with at least one run of warn_hours or more. max_hours = longest run; timed_out_runs = runs ended by a statement timeout (error 000630), which shows a timeout is set somewhere; runs past 24 h suggest none is. queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running.",
       "healthy": "status = OK never appears; a row exists only for statements past warn_hours",
       "investigate_if": "WARN for any run >= warn_hours; CRITICAL when a run >= crit_hours or the long runs used >= crit_credits",
       "actions": [
@@ -15139,7 +15139,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one statement shape (query_parameterized_hash: same text with literals ignored) run at least min_runs times. credits = attributed compute plus query acceleration credits of all its runs; cache_scan_pct = average share of bytes read from the warehouse cache; runs_per_day shows the cadence.",
+      "read_this": "one row = one statement shape (query_parameterized_hash: same text with literals ignored) run at least min_runs times. credits = attributed compute plus query acceleration credits of all its runs; cache_scan_pct = average share of bytes read from the warehouse cache; runs_per_day shows the cadence. queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running.",
       "healthy": "status = OK when a repeated statement costs under warn_credits in the window",
       "investigate_if": "WARN when credits >= warn_credits; CRITICAL when credits >= crit_credits",
       "actions": [
@@ -15464,7 +15464,7 @@
         },
         {
           "name": "top_n",
-          "default": 25,
+          "default": 50,
           "meaning": "tables and users: only the busiest of each by queries are listed"
         },
         {
@@ -15475,7 +15475,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one table, one user, or one pair of them; row_level says which. Tables and users are the :top_n busiest of each; table_user is the :top_pairs busiest users of a table and user_table the same the other way round. queries counts distinct queries that read or wrote the table (or that the user ran on tables); the time, scan and spill figures are those queries' own, from QUERY_HISTORY: avg_elapsed_s and p90_elapsed_s are seconds per query, avg_partitions_scanned is micro-partitions per query and scan_pct the share of the partitions they could have read, spill_pct the share of queries that spilled. timed_queries counts the queries found in QUERY_HISTORY; the figures cover those. entity_rank 1 = most queries; pair_rank orders the pairs inside their table or user.",
+      "read_this": "one row = one table, one user, or one pair of them; row_level says which. Tables and users are the :top_n busiest of each; table_user is the :top_pairs busiest users of a table and user_table the same the other way round. queries counts distinct queries that read or wrote the table (or that the user ran on tables); the time, scan and spill figures are those queries' own, from QUERY_HISTORY: avg_elapsed_s and p90_elapsed_s are seconds per query, avg_partitions_scanned is micro-partitions per query and scan_pct the share of the partitions they could have read, spill_pct the share of queries that spilled. timed_queries counts the queries found in QUERY_HISTORY; the figures cover those. entity_rank 1 = most queries; pair_rank orders the pairs inside their table or user. queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running.",
       "healthy": "status = OK on every listed row; this check describes how queries run, it does not judge them.",
       "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY has no rows in the window.",
       "actions": [
@@ -15598,7 +15598,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one table that ranks in the top_n by at least one measure. queries and exec_s are sums from TABLE_QUERY_PRUNING_HISTORY: the execution time of the queries that read the table. partitions_scanned and rows_scanned are the table's own. full_scan_queries counts runs of statement shapes that read at least min_partitions of the table per run and at least scan_pct of its partitions over the window. spilled_gb is local plus remote spill of the queries that read the table, from QUERY_HISTORY by statement shape and warehouse: each shape's spill per run times its runs on the table. exec_rank, scan_rank, full_scan_rank and spill_rank order the tables by each measure (1 = heaviest, NULL = none of it, or not in that measure's top_n).",
+      "read_this": "one row = one table that ranks in the top_n by at least one measure. queries and exec_s are sums from TABLE_QUERY_PRUNING_HISTORY: the execution time of the queries that read the table. partitions_scanned and rows_scanned are the table's own. full_scan_queries counts runs of statement shapes that read at least min_partitions of the table per run and at least scan_pct of its partitions over the window. spilled_gb is local plus remote spill of the queries that read the table, from QUERY_HISTORY by statement shape and warehouse: each shape's spill per run times its runs on the table. exec_rank, scan_rank, full_scan_rank and spill_rank order the tables by each measure (1 = heaviest, NULL = none of it, or not in that measure's top_n). queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running. For a table they are estimates: each shape's time per run on its warehouse, times its runs on the table.",
       "healthy": "status is always OK: this ranks tables, it does not flag them.",
       "investigate_if": "never flags. Start from a table high on full scans or spill and read its top shapes in sf_use_top_query_shapes; the cost of full scans is in sf_query_full_scans.",
       "actions": [
@@ -15739,7 +15739,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one query shape on a busy table (row_level = table) or of a busy user (row_level = user): the :top_n busiest of each. A shape is Snowflake's query_parameterized_hash: the same statement with different literals, so a dashboard query run 500 times is one row. A shape is kept when it is in the top :top_shapes of its table or user by runs (rank_runs), total time (rank_time), partitions scanned (rank_scanned) or bytes spilled (rank_spilled). Its lineage covers every run of the shape in the window: tables_read and tables_written (from ACCESS_HISTORY), and the columns it filtered (where_columns) and joined (join_columns) on, from COLUMN_QUERY_PRUNING_HISTORY. slowest_query_id is the slowest single run, to open in Snowsight's query profile. No query text is kept.",
+      "read_this": "one row = one query shape on a busy table (row_level = table) or of a busy user (row_level = user): the :top_n busiest of each. A shape is Snowflake's query_parameterized_hash: the same statement with different literals, so a dashboard query run 500 times is one row. A shape is kept when it is in the top :top_shapes of its table or user by runs (rank_runs), total time (rank_time), partitions scanned (rank_scanned) or bytes spilled (rank_spilled). Its lineage covers every run of the shape in the window: tables_read and tables_written (from ACCESS_HISTORY), and the columns it filtered (where_columns) and joined (join_columns) on, from COLUMN_QUERY_PRUNING_HISTORY. slowest_query_id is the slowest single run, to open in Snowsight's query profile. No query text is kept. queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running.",
       "healthy": "status = OK on every listed row; this check describes the heaviest shapes, it does not judge them.",
       "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY has no rows in the window.",
       "actions": [
@@ -15792,7 +15792,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one enabled user. queries, active_days and active_weeks count the window; attributed_credits are the user's exact query compute credits and credit_share_pct their part of all users'; is_heavy marks users at heavy_share_pct or more. days_since_last_query looks back idle_days (NULL = no query in that time). granted_roles lists roles granted directly (PUBLIC excluded). avg_daily_active_users / avg_weekly_active_users are account-wide for the window.",
+      "read_this": "one row = one enabled user. queries, active_days and active_weeks count the window; attributed_credits are the user's exact query compute credits and credit_share_pct their part of all users'; is_heavy marks users at heavy_share_pct or more. days_since_last_query looks back idle_days (NULL = no query in that time). granted_roles lists roles granted directly (PUBLIC excluded). avg_daily_active_users / avg_weekly_active_users are account-wide for the window. queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time, in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start (provisioning and repair), blocked by another transaction's lock, compiling, and running. They cover every query the user ran in the window.",
       "healthy": "status = OK when the user ran queries in the last idle_days, or holds no role.",
       "investigate_if": "WARN when a user older than idle_days ran no query in idle_days but still holds a role; CRITICAL when such a user holds crit_roles or more roles or an admin role.",
       "actions": [

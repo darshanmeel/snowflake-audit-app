@@ -20,6 +20,9 @@
 --   every run of the shape in the window: tables_read and tables_written (from ACCESS_HISTORY), and the
 --   columns it filtered (where_columns) and joined (join_columns) on, from COLUMN_QUERY_PRUNING_HISTORY.
 --   slowest_query_id is the slowest single run, to open in Snowsight's query profile. No query text is kept.
+--  queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time,
+--   in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start
+--   (provisioning and repair), blocked by another transaction's lock, compiling, and running.
 -- healthy: status = OK on every listed row; this check describes the heaviest shapes, it does not judge them.
 -- investigate_if: NOT_ASSESSED when ACCESS_HISTORY has no rows in the window.
 -- actions: 1) open slowest_query_id in Snowsight's query profile, and filter or cluster on the
@@ -92,7 +95,7 @@ sf_use_access_events AS (
   SELECT * FROM sf_use_events
 ),
 -- One row per query in ACCESS_HISTORY's window with how it ran, from QUERY_HISTORY: shape (parameterized
--- hash), type, warehouse, seconds, partitions, bytes scanned and spilled. Needs sf_use_ah. Never query text.
+-- hash), type, warehouse, seconds (and where they went), partitions, bytes scanned and spilled. Needs sf_use_ah. Never query text.
 sf_use_query_metrics AS (
   SELECT q.query_id, MAX(q.query_parameterized_hash) AS shape_hash, MAX(UPPER(q.query_type)) AS query_type,
          MAX(UPPER(q.warehouse_name)) AS warehouse_name,
@@ -100,7 +103,12 @@ sf_use_query_metrics AS (
          MAX(q.partitions_scanned) AS partitions_scanned, MAX(q.partitions_total) AS partitions_total,
          MAX(q.bytes_scanned) AS bytes_scanned,
          MAX(COALESCE(q.bytes_spilled_to_local_storage, 0) + COALESCE(q.bytes_spilled_to_remote_storage, 0)) AS bytes_spilled,
-         MAX(COALESCE(q.bytes_spilled_to_remote_storage, 0)) AS bytes_spilled_remote
+         MAX(COALESCE(q.bytes_spilled_to_remote_storage, 0)) AS bytes_spilled_remote,
+         MAX(COALESCE(q.queued_overload_time, 0)) / 1000 AS queued_overload_s,
+         MAX((COALESCE(q.queued_provisioning_time, 0) + COALESCE(q.queued_repair_time, 0))) / 1000 AS queued_provisioning_s,
+         MAX(COALESCE(q.transaction_blocked_time, 0)) / 1000 AS blocked_s,
+         MAX(COALESCE(q.compilation_time, 0)) / 1000 AS compilation_s,
+         MAX(COALESCE(q.execution_time, 0)) / 1000 AS execution_s
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY q
   WHERE q.start_time >= DATEADD(day, -(:period_days + 1), __AS_OF_DATE__)
     AND q.query_id IN (SELECT query_id FROM sf_use_ah)
@@ -176,7 +184,12 @@ g AS (
          SUM(qm.bytes_scanned) / POWER(1024, 3) AS gb_scanned,
          SUM(qm.bytes_spilled) / POWER(1024, 3) AS gb_spilled,
          SUM(qm.bytes_spilled_remote) / POWER(1024, 3) AS gb_spilled_remote,
-         COUNT(IFF(qm.bytes_spilled > 0, 1, NULL)) AS spill_runs
+         COUNT(IFF(qm.bytes_spilled > 0, 1, NULL)) AS spill_runs,
+         SUM(qm.queued_overload_s) AS queued_overload_s,
+         SUM(qm.queued_provisioning_s) AS queued_provisioning_s,
+         SUM(qm.blocked_s) AS blocked_s,
+         SUM(qm.compilation_s) AS compilation_s,
+         SUM(qm.execution_s) AS execution_s
   FROM p
   JOIN rk ON rk.row_level = p.row_level AND rk.pkey = p.pkey AND rk.entity_rank <= :top_n
   JOIN qm ON qm.query_id = p.query_id
@@ -236,6 +249,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, k.row_level,
        k.scan_pct, k.gb_scanned, k.gb_spilled, k.gb_spilled_remote, k.spill_runs,
        k.rank_runs, k.rank_time, k.rank_scanned, k.rank_spilled,
        sr.names AS tables_read, sw.names AS tables_written, cw.names AS where_columns, cj.names AS join_columns,
+       k.queued_overload_s, k.queued_provisioning_s, k.blocked_s, k.compilation_s, k.execution_s,
        CAST(NULL AS VARCHAR) AS not_assessed_reason, 'OK' AS status
 FROM kept k
 LEFT JOIN stl sr ON sr.shape = k.shape AND sr.kind = 'read'
@@ -250,6 +264,6 @@ SELECT :period_days, __ACCOUNT_ID__, CAST(NULL AS VARCHAR), CAST(NULL AS NUMBER)
        CAST(NULL AS VARCHAR), CAST(NULL AS INTEGER), CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR),
        CAST(NULL AS VARCHAR), NULL, NULL, NULL, NULL, NULL, CAST(NULL AS VARCHAR), NULL, NULL, NULL, NULL,
        NULL, NULL, NULL, NULL, NULL, NULL, NULL, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR),
-       CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), 'no_access_history', 'NOT_ASSESSED'
+       CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), NULL, NULL, NULL, NULL, NULL, 'no_access_history', 'NOT_ASSESSED'
 FROM seen WHERE access_rows = 0
 ORDER BY row_level, entity_rank, rank_runs

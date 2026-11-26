@@ -23,6 +23,7 @@ import type { CxBarRow, CxRankItem } from "./cx_e";
 import type { Row } from "../types";
 import { ShapeLabel, shapeNameOf, useShapeCache, useShapeNames } from "./shapes";
 import { openProfile } from "./profile";
+import { TimeSplit, TimeTable } from "../screens/time_went";
 
 // ═══════════════════════ shared helpers ═══════════════════════
 
@@ -587,6 +588,9 @@ export function ApActivityTables(p: ApPageProps) {
             );
           }}
         </Slot>
+        <Slot c={qp} title="Where the time went, busiest tables" subtitle="Their queries waiting for a slot, to start or for a lock, compiling and running · sort by any · select one for its days">
+          {(rows) => <TimeTable rows={rows.filter((r) => r.row_level === "table" && inDb(r.table_fqn))} name="table_fqn" onPick={(f) => pick(f)()} />}
+        </Slot>
       </>
       {focus && (
         <div id="act-table-one">
@@ -815,6 +819,7 @@ function QueryDetail({ p, level, name }: { p: ApPageProps; level: "table" | "use
         <SummaryTile label="Partitions per query" value={main.avg_partitions_scanned != null ? fmtInt(Math.round(numOrZero(main.avg_partitions_scanned))) : "–"} base={main.scan_pct != null ? `${fmtShare(numOrZero(main.scan_pct))} of the partitions they could read` : undefined} />
         <SummaryTile label="Queries that spill" value={main.spill_pct != null ? fmtShare(numOrZero(main.spill_pct)) : "–"} base={`${fmtSize(numOrZero(main.gb_spilled))} spilled · ${fmtSize(numOrZero(main.gb_scanned))} scanned`} />
       </CxStrip>
+      <TimeSplit rows={[main]} what={level === "table" ? "across all its queries" : "across all their queries"} />
       {pairs.length > 0 && (
         <div className="cx-block">
           <CxTable ariaLabel={level === "table" ? `Top users of ${name}` : `Top tables of ${name}`}

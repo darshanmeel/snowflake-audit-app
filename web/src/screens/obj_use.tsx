@@ -8,6 +8,7 @@ import { LoadingRows } from "../components/kit";
 import { Fact } from "./cost_kit";
 import { Rows, cash, n1, pct, secs, usd } from "./topic_kit";
 import type { Col } from "./topic_kit";
+import { TIME_COLS, TimeSplit } from "./time_went";
 import { DayBars, StackDays } from "../components/pics";
 import { datesOf, srcOf, windowDayList } from "./totals";
 import type { Src } from "./totals";
@@ -55,6 +56,7 @@ const U: Col = { k: "user_name", label: "Who", link: "user" };
 export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
   const act = useOf("sf_use_table_activity", "table_fqn", name, p), read = useOf("sf_use_table_readers", "table_fqn", name, p), q = useOf("sf_use_top_query_shapes", "table_fqn", name, p), pr = useOf("sf_use_table_procedures", "table_fqn", name, p),
     tk = useOf("sf_task_tables", "table_fqn", name, p), rel = useOf("sf_use_related_tables", "table_fqn", name, p), cost = useOf("sf_storage_table_compute_cost", "table_fqn", name, p), col = useOf("sf_use_table_columns", "table_fqn", name, p), calls = useOf("sf_use_procedure_calls", "procedure_name", name, p);
+  const prof = useOf("sf_use_query_profile", "table_fqn", name, p);
   const daily = useOf("sf_use_table_daily", "table_fqn", name, p), shR = useOf("sf_query_shape_objects", "main_read_object", name, p), shW = useOf("sf_query_shape_objects", "main_written_object", name, p);
   // Fewer tables have their top queries listed than are read: the patterns whose main table this is stand in.
   const seen = new Set<string>(), more = [...(shR.rows || []), ...(shW.rows || [])].filter((r) => { const h = String(r.query_parameterized_hash || ""); return h && !seen.has(h) && seen.add(h); });
@@ -76,7 +78,7 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
     { k: "nj", label: "Join columns", num: true, value: (r) => many(r.join_columns), render: (r) => <span title={String(r.join_columns || "")}>{r.join_columns ? fmtInt(many(r.join_columns)) : "–"}</span> },
     { k: "scan_pct", label: "Of the table read", help: "Share of the table's partitions it read. High means no filter helps." , num: true, value: (r) => num(r.scan_pct), render: (r) => (num(r.scan_pct) == null ? "–" : pct(num(r.scan_pct)!)) },
     { k: "spill_runs", label: "Runs that spill" }, { k: "tables_written", label: "Writes to", render: (r) => <span title={String(r.tables_written || "")}>{r.tables_written ? String(r.tables_written).split(", ").map((x: string) => x.split(".").pop()).slice(0, 2).join(", ") : "–"}</span> },
-    { k: "warehouse_name", label: "Warehouse", link: "warehouse" },
+    { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, ...TIME_COLS,
   ];
   return (
     <div>
@@ -89,13 +91,14 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
           {c && month != null && <Fact k="Storage" v={`${cash(month)} a month`} />}
         </div>
       )}
+      <TimeSplit rows={(prof.rows || []).filter((r) => r.row_level === "table")} what="across all its queries" />
       {daily.rows && daily.rows.length > 0 && <>
         <h3 className="k-tk-h3">What happened to it each day</h3>
         <StackDays days={days} fmt={fmtInt} height={120} partial={partial} label="Reads, writes and DDL a day" series={[{ key: "r", label: "reads", color: "var(--p4)", values: per("read_queries") }, { key: "w", label: "writes (DML)", color: "var(--p6)", values: per("write_queries") }, { key: "d", label: "DDL", color: "var(--p3)", values: per("ddl_queries") }]} />
         {all("dml_rows") > 0 && <><h3 className="k-tk-h3">Rows changed a day</h3><DayBars days={days.map((d, i) => ({ day: d, value: per("dml_rows")[i] }))} unit="rows" height={80} partial={partial} color="var(--p5)" label="Rows changed a day" /></>}
       </>}
       {q.rows && !q.rows.length && more.length > 0 ? <details className="k-fold" open><summary>Queries on it<small>{` ${fmtInt(more.length)}`}</small></summary><div><Rows p={p} s={{ ...shR, rows: more, why: null, empty: false }} rows={more} sort="cost" n={10} noun="queries" keyCol="query_parameterized_hash" cols={MORE} /></div></details>
-        : <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" minWidth={1300} cols={Q} keyCol="shape_hash" /></Part>}
+        : <Part title="Queries on it, how heavy and what they cost" s={q} open><Rows p={p} s={q} sort="runs" n={10} noun="queries" cols={Q} keyCol="shape_hash" /></Part>}
       <Part title="Tables queried with it" s={rel} open><Rows p={p} s={rel} sort="shared_queries" n={10} noun="tables" keyCol="related_fqn" cols={[{ k: "related_fqn", label: "Table", link: "table" }, { k: "shared_queries", label: "Queries with both" }, { k: "share_of_reads", label: "Of this table's reads", help: "Of all queries that read the table on this page, the share that also read the other one.", value: (r) => (r.share_of_reads == null ? null : Number(r.share_of_reads)), render: (r) => (r.share_of_reads == null ? "–" : pct(100 * Number(r.share_of_reads))) }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>
       <Part title="Who reads and writes it" s={read} open><Rows p={p} s={read} sort="read_queries" n={10} noun="users" cols={[U, { k: "user_type", label: "Kind" }, { k: "role_name", label: "With role", link: "role" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "ddl_queries", label: "DDL" }, { k: "active_days", label: "Days" }, { k: "last_at", label: "Last" }]} foot={users ? `${n1(users, "user")} ${users === 1 ? "reads" : "read"} it.` : undefined} /></Part>
       <Part title="Procedures that use it" s={pr}><Rows p={p} s={pr} sort="calls" n={10} noun="procedures" cols={[{ k: "procedure_name", label: "Procedure", link: "object" }, { k: "calls", label: "Calls" }, { k: "reads", label: "Reads" }, { k: "writes", label: "Writes" }, { k: "ddl_statements", label: "DDL" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }]} /></Part>

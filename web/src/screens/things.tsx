@@ -10,6 +10,7 @@ import { Fact, Gone, money } from "./cost_kit";
 import { datesOf, windowDayList } from "./totals";
 import type { Src } from "./totals";
 import { B, cash, changeParts, desc, gb, hrs, n1, pct, say, secs, sumOf, usd } from "./topic_kit";
+import { TIME_COLS } from "./time_went";
 import type { Col } from "./topic_kit";
 import { num } from "./today_data";
 import { task } from "./thing_task";
@@ -83,7 +84,7 @@ const warehouse: Thing = {
     { key: "shapes", label: "All patterns", blocks: [
       { id: "sf_query_shape_names", noun: ["pattern", "patterns"], sort: "est_usd_list", n: 25, cols: [Q, { k: "user_name", label: "Who", link: "user" }, { k: "est_usd_list", label: "Spend" }, { k: "runs", label: "Runs" }, { k: "task_full_name", label: "Task", link: "task" }, { k: "main_query_tag", label: "Query tag" }, { k: "last_seen", label: "Last run" }] },
       { id: "sf_query_remote_spill", noun: ["pattern", "patterns"], sort: "remote_spill_gb", cols: [Q, { k: "remote_spill_gb", label: "To slow disk" }, { k: "spilling_runs", label: "Runs" }, { k: "exec_hours", label: "Run time" }, { k: "est_usd_list", label: "Spend" }] },
-      { id: "sf_query_long_running", noun: ["pattern", "patterns"], sort: "max_hours", cols: [Q, { k: "max_hours", label: "Longest" }, { k: "long_runs", label: "Long runs" }, { k: "failed_runs", label: "Failed" }, { k: "est_usd_list", label: "Spend" }] },
+      { id: "sf_query_long_running", noun: ["pattern", "patterns"], sort: "max_hours", cols: [Q, { k: "max_hours", label: "Longest" }, { k: "long_runs", label: "Long runs" }, { k: "failed_runs", label: "Failed" }, { k: "est_usd_list", label: "Spend" }, ...TIME_COLS] },
     ] },
     { key: "dur", label: "How long queries ran", top: (c) => <Durations {...c.p} only={c.id} />, blocks: [] },
     { key: "users", label: "Users & who starts it", blocks: [
@@ -135,7 +136,7 @@ const shape: Thing = {
   back: { tab: "compute-queries", label: "Queries" },
   tabs: [
     { key: "time", label: "Run time", blocks: [
-      { id: "query_top_by_cost", noun: ["warehouse", "warehouses"], cols: [{ k: "warehouse_id", label: "Warehouse", link: "warehouse" }, { k: "top_user", label: "Who", link: "user" }, { k: "runs", label: "Runs" }, { k: "avg_exec_ms", label: "Each run" }, { k: "max_exec_ms", label: "Longest" }, { k: "total_exec_ms", label: "Run time" }, { k: "read_bytes", label: "Read" }, { k: "spilled_bytes", label: "Spilled" }, { k: "est_cost_usd_list", label: "Spend" }] },
+      { id: "query_top_by_cost", noun: ["warehouse", "warehouses"], cols: [{ k: "warehouse_id", label: "Warehouse", link: "warehouse" }, { k: "top_user", label: "Who", link: "user" }, { k: "runs", label: "Runs" }, { k: "avg_exec_ms", label: "Each run" }, { k: "max_exec_ms", label: "Longest" }, { k: "total_exec_ms", label: "Run time" }, { k: "read_bytes", label: "Read" }, { k: "spilled_bytes", label: "Spilled" }, { k: "est_cost_usd_list", label: "Spend" }, ...TIME_COLS] },
       { id: "sf_perf_query_shape_regression", cols: [{ k: "base_p50_s", label: "Typical run, before" }, { k: "recent_p50_s", label: "Now" }, { k: "growth_pct", label: "Change" }, { k: "likely_cause", label: "Likely cause" }, { k: "base_gb_per_run", label: "Read, before" }, { k: "recent_gb_per_run", label: "Read now" }] },
       { id: "sf_query_compilation_heavy", cols: [{ k: "runs", label: "Runs" }, { k: "avg_compile_s", label: "Compile each" }, { k: "compile_pct", label: "Of its time" }, { k: "compile_hours", label: "Compile" }] },
       { id: "sf_query_remote_spill", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "remote_spill_gb", label: "To slow disk" }, { k: "local_spill_gb", label: "To local disk" }, { k: "spilling_runs", label: "Runs" }] },
@@ -144,13 +145,13 @@ const shape: Thing = {
     { key: "who", label: "What it reads", blocks: [
       { id: "sf_query_io_by_shape", noun: ["warehouse", "warehouses"], title: () => "Read, written and returned", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "runs", label: "Runs" }, { k: "gb_read", label: "Read" }, { k: "gb_written", label: "Written" }, { k: "gb_result", label: "Result" }, { k: "rows_out", label: "Rows out" }, { k: "rows_inserted", label: "Inserted" }, { k: "rows_updated", label: "Changed" }, { k: "rows_deleted", label: "Deleted" }, { k: "gb_read_per_1k_rows", label: "GB read per 1,000 rows", kind: "int" }] },
       { id: "sf_query_shape_objects", cols: [{ k: "main_written_object", label: "Writes", link: "table" }, { k: "main_read_object", label: "Reads", link: "table" }, { k: "objects_written", label: "Objects written" }, { k: "objects_read", label: "Objects read" }] },
-      { id: "sf_use_top_query_shapes", noun: ["table or user", "tables and users"], sort: "total_elapsed_s", cols: [{ k: "table_fqn", label: "Table", link: "table" }, { k: "user_name", label: "Who", link: "user" }, { k: "runs", label: "Runs" }, { k: "total_elapsed_s", label: "Run time" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }] },
+      { id: "sf_use_top_query_shapes", noun: ["table or user", "tables and users"], sort: "total_elapsed_s", cols: [{ k: "table_fqn", label: "Table", link: "table" }, { k: "user_name", label: "Who", link: "user" }, { k: "runs", label: "Runs" }, { k: "total_elapsed_s", label: "Run time" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }, ...TIME_COLS] },
       { id: "sf_query_full_scans", noun: ["table", "tables"], cols: [{ k: "table_fqn", label: "Table", link: "table" }, { k: "runs", label: "Runs" }, { k: "avg_scan_pct", label: "Of the table read" }, { k: "exec_hours", label: "Run time" }, { k: "est_usd_list", label: "Spend" }] },
     ] },
     { key: "sib", label: "Runs again", blocks: [
-      { id: "sf_query_repeated_expensive", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "runs", label: "Runs" }, { k: "runs_per_day", label: "A day" }, { k: "avg_exec_s", label: "Each run" }, { k: "cache_scan_pct", label: "From cache" }, { k: "est_usd_list", label: "Spend" }] },
+      { id: "sf_query_repeated_expensive", cols: [{ k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "runs", label: "Runs" }, { k: "runs_per_day", label: "A day" }, { k: "avg_exec_s", label: "Each run" }, { k: "cache_scan_pct", label: "From cache" }, { k: "est_usd_list", label: "Spend" }, ...TIME_COLS] },
       { id: "sf_query_result_cache_misses", cols: [{ k: "repeats", label: "Same text again" }, { k: "missed_runs", label: "Missed the cache" }, { k: "miss_pct", label: "Share" }, { k: "est_usd_list", label: "Spend" }] },
-      { id: "sf_query_long_running", cols: [{ k: "long_runs", label: "Long runs" }, { k: "max_hours", label: "Longest" }, { k: "timed_out_runs", label: "Timed out" }, { k: "failed_runs", label: "Failed" }] },
+      { id: "sf_query_long_running", cols: [{ k: "long_runs", label: "Long runs" }, { k: "max_hours", label: "Longest" }, { k: "timed_out_runs", label: "Timed out" }, { k: "failed_runs", label: "Failed" }, ...TIME_COLS] },
     ] },
   ],
 };

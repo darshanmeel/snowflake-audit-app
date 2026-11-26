@@ -6,6 +6,7 @@ import { Linked, Spark, SparkDates } from "../components/pics";
 import { Fact, Gone, money } from "./cost_kit";
 import { datesOf, windowDayList } from "./totals";
 import { Section, B, cash, gb, n1, say, secs, shortName, sumOf, usd } from "./topic_kit";
+import { TIME_COLS, TimeSplit } from "./time_went";
 import { SIZE_PARTS, partGb } from "./table_size";
 import { LineageOf } from "./lin_look";
 import { openProfile } from "../components/profile";
@@ -48,7 +49,11 @@ const COST: Block[] = [
   { id: "sf_dt_refresh_profile", title: () => "Refreshes in this period", cols: [{ k: "target_lag_seconds", label: "May be late by" }, { k: "refresh_every_s", label: "Refreshed every" }, { k: "no_data_pct", label: "Found nothing new" }, { k: "run_p50_s", label: "Usual run" }, { k: "runs_5m", label: "5 min +" }, { k: "runs_15m", label: "15 min +" }, { k: "runs_30m", label: "30 min +" }, { k: "runs_60m", label: "1 hour +" }, { k: "rows_changed_per_run", label: "Rows a run" }] },
   { id: "sf_storage_table_rows_monthly", noun: ["month", "months"], sort: "month_start", title: () => "Rows a month", cols: [{ k: "month_start", label: "Month", kind: "day" }, { k: "rows_added", label: "Added" }, { k: "rows_removed", label: "Removed" }, { k: "rows_updated", label: "Changed" }, { k: "net_rows", label: "Net" }, { k: "is_partial_month", label: "Partial" }] },
   { id: "sf_storage_table_compute_cost", cols: [{ k: "est_compute_usd_list", label: "Query cost" }, { k: "est_read_usd_list", label: "Reading" }, { k: "est_write_usd_list", label: "Writing" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "est_storage_usd_month", label: "Storage a month" }] },
-  { id: "sf_use_top_query_shapes", noun: ["pattern", "patterns"], sort: "total_elapsed_s", cols: [{ k: "shape_hash", label: "Query pattern", link: "query", width: "minmax(220px, 2fr)" }, { k: "runs", label: "Runs" }, { k: "total_elapsed_s", label: "Run time" }, { k: "avg_elapsed_s", label: "Each" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }] },
+  { id: "sf_use_top_query_shapes", noun: ["pattern", "patterns"], sort: "total_elapsed_s", cols: [{ k: "shape_hash", label: "Query pattern", link: "query", width: "minmax(220px, 2fr)" }, { k: "runs", label: "Runs" }, { k: "total_elapsed_s", label: "Run time" }, { k: "avg_elapsed_s", label: "Each" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }, ...TIME_COLS] },
+  { id: "sf_use_query_profile", noun: ["user", "users"], sort: "queries", keep: (r) => r.row_level === "table" || r.row_level === "table_user",
+    title: () => "Its queries, and who sends them",
+    pic: (rows) => <TimeSplit rows={rows.filter((r) => r.row_level === "table")} what="across all its queries" />,
+    cols: [{ k: "user_name", label: "User", link: "user", value: (r) => (r.row_level === "table" ? "all users" : String(r.user_name ?? "")), render: (r) => (r.row_level === "table" ? "All users" : String(r.user_name ?? "")) }, { k: "queries", label: "Queries" }, { k: "avg_elapsed_s", label: "Each" }, { k: "p90_elapsed_s", label: "Slow (p90)" }, ...TIME_COLS] },
   { id: "sf_query_full_scans", noun: ["pattern", "patterns"], cols: [Q, { k: "runs", label: "Runs" }, { k: "avg_scan_pct", label: "Of the table read" }, { k: "exec_hours", label: "Run time" }, { k: "est_usd_list", label: "Spend" }] },
   { id: "sf_storage_clustering_value", cols: [{ k: "clustering_key", label: "Key" }, { k: "est_clustering_usd_list", label: "Clustering" }, { k: "read_queries", label: "Reads" }, { k: "waste_reason", label: "Why" }] },
   { id: "sf_storage_search_optimization_value", cols: [{ k: "est_search_optimization_usd_list", label: "Search optimization" }, { k: "scans_helped", label: "Scans it helped" }, { k: "waste_reason", label: "Why" }] },

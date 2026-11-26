@@ -25,6 +25,9 @@
 --   hash, or "ad-hoc" for the hidden-text bucket.
 --   from_result_cache_share close to 1 means most of the group's runs were already free (served
 --   from the result cache).
+--  queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time,
+--   in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start
+--   (provisioning and repair), blocked by another transaction's lock, compiling, and running.
 -- healthy: status = OK - below :warn_cost_usd and below :warn_share_frac of its warehouse's window cost
 --   (field heuristic).
 -- investigate_if: status = WARN or CRITICAL - the group's est_cost_usd_list is at/above :warn_cost_usd
@@ -58,6 +61,11 @@ stmts AS (
   SELECT q.query_id, TO_VARCHAR(q.warehouse_id) AS warehouse_id, q.query_type AS statement_type,
          q.user_name, q.start_time, q.query_parameterized_hash,
          COALESCE(q.execution_time, 0) AS execution_ms,
+         COALESCE(q.queued_overload_time, 0) AS t_queued_overload,
+         (COALESCE(q.queued_provisioning_time, 0) + COALESCE(q.queued_repair_time, 0)) AS t_queued_provisioning,
+         COALESCE(q.transaction_blocked_time, 0) AS t_blocked,
+         COALESCE(q.compilation_time, 0) AS t_compilation,
+         COALESCE(q.execution_time, 0) AS t_execution,
          COALESCE(q.bytes_scanned, 0) AS read_bytes,
          COALESCE(q.bytes_spilled_to_local_storage, 0) + COALESCE(q.bytes_spilled_to_remote_storage, 0) AS spilled_bytes,
          -- no result-cache flag in ACCOUNT_USAGE: a successful SELECT that touched no partitions is the proxy
@@ -97,6 +105,11 @@ agg AS (
          MAX(execution_ms) AS max_exec_ms,
          SUM(read_bytes) AS read_bytes,
          SUM(spilled_bytes) AS spilled_bytes,
+         ROUND(SUM(t_queued_overload) / 1000, 1) AS queued_overload_s,
+         ROUND(SUM(t_queued_provisioning) / 1000, 1) AS queued_provisioning_s,
+         ROUND(SUM(t_blocked) / 1000, 1) AS blocked_s,
+         ROUND(SUM(t_compilation) / 1000, 1) AS compilation_s,
+         ROUND(SUM(t_execution) / 1000, 1) AS execution_s,
          ROUND(SUM(cached) / COUNT(*), 3) AS from_result_cache_share,
          MIN(start_time) AS first_seen,
          MAX(start_time) AS last_seen,
@@ -122,6 +135,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, 
        ROUND(usd, 2) AS est_cost_usd_list,
        ROUND(share, 3) AS share_of_warehouse_cost,
        total_exec_ms, avg_exec_ms, max_exec_ms, read_bytes, spilled_bytes, from_result_cache_share,
+       queued_overload_s, queued_provisioning_s, blocked_s, compilation_s, execution_s,
        sample_statement_id, first_seen, last_seen,
        CASE
          WHEN usd >= :crit_cost_usd OR share >= :crit_share_frac THEN 'CRITICAL'

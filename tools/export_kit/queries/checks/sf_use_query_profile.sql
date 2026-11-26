@@ -7,7 +7,7 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS, SNOWFLAKE.ACCOUNT_USAGE.TABLES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise edition
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
---   date; :top_n (default 25) tables and users: only the busiest of each by queries are listed;
+--   date; :top_n (default 50) tables and users: only the busiest of each by queries are listed;
 --   :top_pairs (default 10) users kept per table and tables kept per user
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
@@ -20,6 +20,9 @@
 --   they could have read, spill_pct the share of queries that spilled. timed_queries counts the queries
 --   found in QUERY_HISTORY; the figures cover those. entity_rank 1 = most queries; pair_rank orders the
 --   pairs inside their table or user.
+--  queued_overload_s, queued_provisioning_s, blocked_s, compilation_s and execution_s split the time,
+--   in seconds: waiting for a free slot (the warehouse was full), waiting for the warehouse to start
+--   (provisioning and repair), blocked by another transaction's lock, compiling, and running.
 -- healthy: status = OK on every listed row; this check describes how queries run, it does not judge them.
 -- investigate_if: NOT_ASSESSED when ACCESS_HISTORY has no rows in the window.
 -- actions: 1) open the table's or user's top query shapes (sf_use_top_query_shapes) when the average time,
@@ -92,7 +95,7 @@ sf_use_access_events AS (
   SELECT * FROM sf_use_events
 ),
 -- One row per query in ACCESS_HISTORY's window with how it ran, from QUERY_HISTORY: shape (parameterized
--- hash), type, warehouse, seconds, partitions, bytes scanned and spilled. Needs sf_use_ah. Never query text.
+-- hash), type, warehouse, seconds (and where they went), partitions, bytes scanned and spilled. Needs sf_use_ah. Never query text.
 sf_use_query_metrics AS (
   SELECT q.query_id, MAX(q.query_parameterized_hash) AS shape_hash, MAX(UPPER(q.query_type)) AS query_type,
          MAX(UPPER(q.warehouse_name)) AS warehouse_name,
@@ -100,7 +103,12 @@ sf_use_query_metrics AS (
          MAX(q.partitions_scanned) AS partitions_scanned, MAX(q.partitions_total) AS partitions_total,
          MAX(q.bytes_scanned) AS bytes_scanned,
          MAX(COALESCE(q.bytes_spilled_to_local_storage, 0) + COALESCE(q.bytes_spilled_to_remote_storage, 0)) AS bytes_spilled,
-         MAX(COALESCE(q.bytes_spilled_to_remote_storage, 0)) AS bytes_spilled_remote
+         MAX(COALESCE(q.bytes_spilled_to_remote_storage, 0)) AS bytes_spilled_remote,
+         MAX(COALESCE(q.queued_overload_time, 0)) / 1000 AS queued_overload_s,
+         MAX((COALESCE(q.queued_provisioning_time, 0) + COALESCE(q.queued_repair_time, 0))) / 1000 AS queued_provisioning_s,
+         MAX(COALESCE(q.transaction_blocked_time, 0)) / 1000 AS blocked_s,
+         MAX(COALESCE(q.compilation_time, 0)) / 1000 AS compilation_s,
+         MAX(COALESCE(q.execution_time, 0)) / 1000 AS execution_s
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY q
   WHERE q.start_time >= DATEADD(day, -(:period_days + 1), __AS_OF_DATE__)
     AND q.query_id IN (SELECT query_id FROM sf_use_ah)
@@ -157,12 +165,12 @@ qq AS (
 p AS (
   SELECT 'table' AS row_level, TO_VARCHAR(qt.object_id) AS pkey, CAST(NULL AS VARCHAR) AS other,
          qt.query_id, qt.user_name, qt.is_read, qt.is_write, qt.usage_date, m.shape_hash, m.elapsed_s,
-         m.partitions_scanned, m.partitions_total, m.bytes_scanned, m.bytes_spilled
+         m.partitions_scanned, m.partitions_total, m.bytes_scanned, m.bytes_spilled, m.queued_overload_s, m.queued_provisioning_s, m.blocked_s, m.compilation_s, m.execution_s
   FROM qt LEFT JOIN sf_use_query_metrics m ON m.query_id = qt.query_id
   UNION ALL
   SELECT 'user', qq.user_name, CAST(NULL AS VARCHAR), qq.query_id, qq.user_name, qq.is_read, qq.is_write,
          qq.usage_date, m.shape_hash, m.elapsed_s, m.partitions_scanned, m.partitions_total, m.bytes_scanned,
-         m.bytes_spilled
+         m.bytes_spilled, m.queued_overload_s, m.queued_provisioning_s, m.blocked_s, m.compilation_s, m.execution_s
   FROM qq LEFT JOIN sf_use_query_metrics m ON m.query_id = qq.query_id
 ),
 rk AS (
@@ -173,14 +181,14 @@ rk AS (
 pr AS (
   SELECT 'table_user' AS row_level, TO_VARCHAR(qt.object_id) AS pkey, qt.user_name AS other,
          qt.query_id, qt.user_name, qt.is_read, qt.is_write, qt.usage_date, m.shape_hash, m.elapsed_s,
-         m.partitions_scanned, m.partitions_total, m.bytes_scanned, m.bytes_spilled
+         m.partitions_scanned, m.partitions_total, m.bytes_scanned, m.bytes_spilled, m.queued_overload_s, m.queued_provisioning_s, m.blocked_s, m.compilation_s, m.execution_s
   FROM qt
   JOIN rk ON rk.row_level = 'table' AND rk.pkey = TO_VARCHAR(qt.object_id) AND rk.entity_rank <= :top_n
   LEFT JOIN sf_use_query_metrics m ON m.query_id = qt.query_id
   UNION ALL
   SELECT 'user_table', qt.user_name, TO_VARCHAR(qt.object_id), qt.query_id, qt.user_name, qt.is_read,
          qt.is_write, qt.usage_date, m.shape_hash, m.elapsed_s, m.partitions_scanned, m.partitions_total,
-         m.bytes_scanned, m.bytes_spilled
+         m.bytes_scanned, m.bytes_spilled, m.queued_overload_s, m.queued_provisioning_s, m.blocked_s, m.compilation_s, m.execution_s
   FROM qt
   JOIN rk ON rk.row_level = 'user' AND rk.pkey = qt.user_name AND rk.entity_rank <= :top_n
   LEFT JOIN sf_use_query_metrics m ON m.query_id = qt.query_id
@@ -196,7 +204,12 @@ a AS (
          100 * SUM(partitions_scanned) / NULLIF(SUM(partitions_total), 0) AS scan_pct,
          SUM(bytes_scanned) / POWER(1024, 3) AS gb_scanned,
          100 * COUNT(IFF(bytes_spilled > 0, 1, NULL)) / NULLIF(COUNT(elapsed_s), 0) AS spill_pct,
-         SUM(bytes_spilled) / POWER(1024, 3) AS gb_spilled
+         SUM(bytes_spilled) / POWER(1024, 3) AS gb_spilled,
+         SUM(queued_overload_s) AS queued_overload_s,
+         SUM(queued_provisioning_s) AS queued_provisioning_s,
+         SUM(blocked_s) AS blocked_s,
+         SUM(compilation_s) AS compilation_s,
+         SUM(execution_s) AS execution_s
   FROM (SELECT * FROM p UNION ALL SELECT * FROM pr)
   GROUP BY row_level, pkey, other
 ),
@@ -221,6 +234,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, r.row_level,
        IFF(r.row_level = 'user', ut.tables, NULL) AS tables,
        r.shapes, r.timed_queries, r.avg_elapsed_s, r.p90_elapsed_s, r.max_elapsed_s, r.total_elapsed_h,
        r.avg_partitions_scanned, r.avg_partitions_total, r.scan_pct, r.gb_scanned, r.spill_pct, r.gb_spilled,
+       r.queued_overload_s, r.queued_provisioning_s, r.blocked_s, r.compilation_s, r.execution_s,
        CAST(NULL AS VARCHAR) AS not_assessed_reason, 'OK' AS status
 FROM r
 LEFT JOIN (SELECT object_id, MAX(object_name) AS object_name FROM qt GROUP BY object_id) o
@@ -231,7 +245,7 @@ WHERE r.pair_rank IS NULL OR r.pair_rank <= :top_pairs
 UNION ALL
 SELECT :period_days, __ACCOUNT_ID__, CAST(NULL AS VARCHAR), CAST(NULL AS NUMBER), CAST(NULL AS VARCHAR),
        CAST(NULL AS VARCHAR), CAST(NULL AS INTEGER), CAST(NULL AS INTEGER), NULL, NULL, NULL, NULL, NULL, NULL,
-       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
        'no_access_history', 'NOT_ASSESSED'
 FROM seen WHERE access_rows = 0
 ORDER BY row_level, entity_rank, pair_rank

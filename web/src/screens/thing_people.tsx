@@ -4,6 +4,7 @@ import { CxBars } from "../components/cx";
 import { openProfile } from "../components/profile";
 import { Fact, Gone, money } from "./cost_kit";
 import { B, cash, n1, say, shortName, sumOf, usd } from "./topic_kit";
+import { TIME_COLS, TimeSplit } from "./time_went";
 import type { Col } from "./topic_kit";
 import { isOn, kindOfUser, num } from "./today_data";
 import { WhatItOpens, WhoHolds } from "./thing_reach";
@@ -55,7 +56,8 @@ export const user: Thing = {
       { id: "sf_secx_key_pair_age", noun: ["key", "keys"], cols: [{ k: "key_status", label: "State" }, { k: "key_age_days", label: "Age, days" }, { k: "days_since_last_use", label: "Days not used" }, WHY] },
       { id: "sf_sec_stale_users", cols: [{ k: "days_since_login", label: "Days since sign-in" }, { k: "never_logged_in", label: "Never signed in" }, WHY] },
     ] },
-    { key: "act", label: "Activity", blocks: [
+    { key: "act", label: "Activity", top: (c) => <TimeSplit rows={c.src.sf_use_user_activity.rows || []} what="across all their queries" />, blocks: [
+      { id: "sf_use_top_query_shapes", noun: ["pattern", "patterns"], sort: "total_elapsed_s", keep: (r) => r.row_level === "user", cols: [{ k: "shape_hash", label: "Query pattern", link: "query", width: "minmax(200px, 2fr)" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "runs", label: "Runs" }, { k: "total_elapsed_s", label: "Run time" }, ...TIME_COLS] },
       { id: "sf_use_table_readers", noun: ["table", "tables"], sort: "read_queries", n: 25, cols: [T, { k: "role_name", label: "With role", link: "role" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "active_days", label: "Days" }, { k: "last_at", label: "Last" }] },
       { id: "sf_gov_sensitive_data_access", noun: ["table", "tables"], sort: "queries", cols: [T, { k: "queries", label: "Reads" }, { k: "unmasked_columns", label: "Not masked" }, { k: "last_read", label: "Last" }] },
       { id: "sf_gov_file_downloads", noun: ["unload or download", "unloads and downloads"], sort: "outbound_gb", n: 20, cols: [{ k: "usage_date", label: "Day" }, { k: "kind", label: "How" }, { k: "outbound_gb", label: "Out" }, { k: "sensitive_tables", label: "Sensitive tables" }, { k: "stage_name", label: "Into" }] },
