@@ -237,7 +237,7 @@ CREATE ROLE IF NOT EXISTS AUDIT_ROLE;
 
 -- The user the export signs in as, with its public key. AUDIT_ROLE is not an admin role: only this
 -- setup needs ACCOUNTADMIN, the runs do not. Its statements carry the audit's query tag (settings
--- query_source), so its own cost shows on Coverage & gaps (cost of running this audit) and in your own queries.
+-- query_source), so its own cost shows on Trust › Can I trust this (cost of running this audit) and in your own queries.
 CREATE USER IF NOT EXISTS AUDIT_USER DEFAULT_ROLE = AUDIT_ROLE DEFAULT_WAREHOUSE = AUDIT_WH
   TYPE = SERVICE RSA_PUBLIC_KEY = '<public key, without the BEGIN/END lines>';
 ALTER USER AUDIT_USER SET QUERY_TAG = 'crosshire-audit';
@@ -482,8 +482,8 @@ Stop the app before you run `first_run.py` again: on Windows the load cannot rep
 
 `--windows N` sets the days of history to pull (default 30). The app shows 7, 30 and 90 days, so
 anything over 90 pulls the same as 90, and a window longer than N shows only N days. Fewer days run
-faster on the big history views. A few checks always read their own period, such as Activity > Last
-active, which scans up to a year of `ACCESS_HISTORY`; on a busy account it can time out, and then reads
+faster on the big history views. A few checks always read their own period, such as Objects › Find ›
+Not used or new, which scans up to a year of `ACCESS_HISTORY`; on a busy account it can time out, and then reads
 as timed out.
 
 The export prints one line per check (`[12/316] check_id: ok, 34 rows, 1.2s`), so a long run never
@@ -528,7 +528,7 @@ database somewhere else.
 Weekly is enough. The usage views keep a year of history and lag by up to a few hours, so a run reads
 the same days whether it runs daily or weekly; a daily run only adds the last few days sooner, at the
 same cost each time. One weekly run with `--windows 30` (or 90, once a month) fills every page. Its own
-cost is on Coverage & gaps (cost of running this audit).
+cost is on Trust › Can I trust this (cost of running this audit).
 
 Between runs, any screen can be checked live. Each sub-tab and each check panel has a **Run in
 Snowflake** button with the SQL behind it (How it works has the same SQL per check). Pick where the
@@ -718,31 +718,22 @@ Node is only needed to change it.
 
 **Pages**
 
-| Page | What it answers |
+The left rail lists areas, and each area its topics. Each topic opens on an Overview, charts first,
+with its sub-tabs and a Checks tab beside it. Each check has one home; other topics link to it.
+
+| Area | Topics: what they answer |
 |---|---|
-| Overview | Spend, change against the period before, possible waste and the top findings, charts first. |
-| Object profile | Everything about one table, view, procedure, stage, pipe, task, app, query shape or query tag: who uses it and how (reads, writes, users and roles, WHERE and JOIN columns, top statement shapes, procedures), what feeds it and what it feeds, who can access it, what it costs, every check that names it and the fix, cheapest first. Search by name, or click a name anywhere. |
-| Fix these first (What to do in the CFO lens) | What to fix first: priced savings in the window, storage savings per month, and CRITICAL findings with no dollar figure (an admin without MFA), as three separate lists. |
-| Cost | Trend, by service, who spent it, chargeback and tags, before & after (with the fixes marked done), contract and rate, budgets and guardrails. |
-| Tags | Required-tag compliance per object type, and the spend no tag reaches. |
-| Waste & savings | Priced waste, flagged findings with no price yet, and how each figure is counted. |
-| Warehouses | Idle time and settings, sizing, load and scaling (with when each warehouse ran, start to stop, day by day). |
-| Serverless features | By feature, clustering, materialized views and search optimization. |
-| Queries | Trend (per warehouse and day, compile and lock-blocked time included), heavy, efficiency, failures, waiting, by source and team. |
-| Tasks & pipelines | Failures, cost and timing, hygiene, dynamic tables and streams. |
-| Data loading | Snowpipe and streaming; COPY, external and Iceberg. |
-| AI & apps | Cortex (functions, Search, Analyst, agents, Code, CoWork), containers, apps and notebooks, model serving. |
-| Access | Roles and grants, users and sign-ins, the account perimeter (network policies, private link, failover), and Explorer: pick a user, role or object and see each privilege and its paths through the roles. |
-| Audit | Admin sessions and sign-ins, changes to objects and grants. |
-| PII & policies | Sensitive data, masking and row policies, who reads it and where it goes, data quality coverage. |
-| Lineage | Dependencies and lineage, and Explorer: pick a table or view to see everything upstream and downstream. |
-| Activity | What is used and what is not: databases, schemas, tables (with one table day by day), last active (tables and other objects by time since last used, down to which ones), users & roles, stages and other objects. |
-| Access log | Who read, wrote or changed which table, view, stage, procedure, function and Streamlit app, with which role and client, and when. Look into first: admin roles used for data work or to open apps, apps shared with PUBLIC or owned by an admin role, a pipeline's login used in Snowsight, sensitive data changed off hours. Per object: owner, who can grant access, its flags. Per app: who it is shared with, who can open it, who opened it (role, grant path, IP) and what it ran as. Per user or role: what they touched. Off hours follow a UTC-offset slider. No query text is kept. |
-| Sharing & org | Shares and listings, accounts, spend across accounts, replication and transfer. |
-| Storage | Growth and stages, unused and sprawl, Time Travel and Fail-safe, backups. |
-| All findings | Every check in one table, with its status and dollars. |
-| Coverage & Gaps | Which checks ran, what the role could read, the edition, how fresh each source is, known limits. |
-| How it works | One page per check and topic (below). |
+| Today | **Now:** spend, change against the period before, possible waste and the top findings (Money in the CFO lens). **Fix first:** priced savings in the window, storage savings per month, and CRITICAL findings with no dollar figure (an admin without MFA), as separate lists. |
+| Cost | **Spend & change** (trend, by service), **Who pays** (chargeback, tags, required tags), **Contract & limits** (contract, rate, budgets and guardrails), **Waste & saving** (priced waste, flagged findings with no price yet, how each figure is counted), **Before & after** (the days before and after a fix marked done). |
+| Compute | **Warehouses** (idle time and settings, sizing, load and scaling, spill, with when each warehouse ran; warehouses that bill but are hidden from the role), **Serverless** (by feature, clustering, materialized views, search optimization), **AI** (Cortex functions, Search, Analyst, agents, Code, CoWork), **Containers** (apps, notebooks, model serving). |
+| Performance | **Queries** (heavy patterns, by source and team), **Waiting & load** (locks, no free slot, warehouse start; compile beside it, never added), **Slow queries** (spill, cache, scans, compile, patterns that got slower). |
+| Pipelines | **Broken now** (every failure: task graphs, query errors, COPY errors, failures nobody is told about), **Tasks** (cost and timing, hygiene), **Dynamic tables & streams**, **Loading** (Snowpipe and streaming; COPY, external and Iceberg). |
+| Objects | **Find:** look up one table, view, procedure, stage, pipe, task, app, query shape or query tag (who uses it and how, what feeds it and what it feeds, who can access it, what it costs, every check that names it and the fix, cheapest first); objects by kind and owner; every database by cost and every schema; objects not used or new. **Activity** (tables, one table day by day, users & roles), **Lineage** (dependencies, and Explorer: everything upstream and downstream of a table or view), **Cost** per object, **Storage** (what it is made of per database and schema, growth, Time Travel and Fail-safe, stages, backups), **Clean up** (what can be cleared a month, unused databases and schemas, objects not used for a year, unread tables, tables still filled, other tables & views). |
+| Access | **Roles & grants**, **Users & sign-ins**, **Perimeter** (network policies, private link, failover), **Who can access what** (pick a user, role or object and see each privilege and its paths through the roles). |
+| Governance | **Sensitive data & policies** (masking and row policies, who can read sensitive tables), **Reads & data leaving**, **Tags**, **Quality** (data quality coverage). |
+| Audit | **Events**, **Admins** (admin sessions and sign-ins), **Changes** (objects and grants), **Who did what**: who read, wrote or changed which table, view, stage, procedure, function and Streamlit app, with which role and client, and when. Look into first: admin roles used for data work or to open apps, apps shared with PUBLIC or owned by an admin role, a pipeline's login used in Snowsight, sensitive data changed off hours. Off hours follow a UTC-offset slider. No query text is kept. |
+| Organization | **Accounts**, **Spend** across accounts, **Shares** and listings, **Replication** and transfer. |
+| Trust | **Can I trust this:** which checks ran, what the role could read, the edition, how fresh each source is, the cost of running this audit, known limits. **All findings:** every check in one table, with its status and dollars. **How it works:** one page per check and topic (below). |
 
 **On every page**
 
@@ -750,7 +741,7 @@ Node is only needed to change it.
   organization billing view when your role can see it (see [Prices](#prices)); otherwise pass
   `--credit-price`. Spend, change and possible waste are shown apart and never added together.
 - **Filters:** last 7, 30 or 90 days; account; warehouse; database, schema and table; owner;
-  tag. Activity › Tables can set the table filter for the table it shows. A check that has no warehouse (or database) column says "not filtered by warehouse".
+  tag. Objects › Activity › Tables can set the table filter for the table it shows. A check that has no warehouse (or database) column says "not filtered by warehouse".
 - **Links:** the address bar holds the page, sub-tab, open check, role and filters (for example
   `#tab=cost&subtab=chargeback&role=cfo&w=30`), so a bookmark or a pasted link opens the same view.
   A check's details have a Copy link button.
@@ -776,18 +767,18 @@ Node is only needed to change it.
 - **Task panel:** click any task name to open its runs, failures, cost and what changed.
 - **Snowsight links:** the ↗ next to a warehouse, database, table, task, user, role or query opens it
   in Snowsight. The paths are a best guess and may change.
-- **View as** (the lens in the left rail) picks which pages show. It is not a permission: the data
-  is the same in every lens.
+- **View as** (the lens in the left rail) picks which sub-tabs show. It is not a permission: the data
+  is the same in every lens, and a link opens any page.
 
-| Lens | Pages |
+| Lens | What it shows |
 |---|---|
-| FinOps (default) | Overview, Fix these first; Cost, Tags, Budgets, Contract; Waste & savings, Warehouses, Serverless features, AI & apps, Storage, Sharing & org |
-| Data engineer | Every page: Overview, Fix these first; Object profile, Failures, Tasks & pipelines, Data loading, Activity, Lineage, Access log; Queries, Warehouses, Serverless features, AI & apps; Cost, Tags, Waste & savings, Storage, Money; Roles & grants, Users & sign-ins, Account perimeter, Who can access what, PII & policies, Audit, Sharing & org |
-| Governance | Overview, Fix these first; Roles & grants, Users & sign-ins, Account perimeter, Who can access what; Object profile, PII & policies, Lineage, Activity, Access log, Sharing & org, Storage; Audit |
-| CTO | Every page, grouped as Cost, Reliability, Performance and Security |
-| CFO | Money, What to do; Cost, Chargeback & tags, Contract & rate, Budgets & guardrails, Waste & savings |
+| FinOps (default) | Today, Cost, Compute, Performance, Objects, Organization and Trust. In Performance and Objects: Queries, Storage, Cost per object and Clean up in full, the other topics as their Overview. |
+| Data engineer | Every area, topic and sub-tab. |
+| Governance | Today, Objects, Access, Governance, Audit, Organization and Trust. In Objects and Organization: Lineage, Activity and Shares in full, the other topics as their Overview. |
+| CTO | Every area, most topics as their Overview or a few sub-tabs. |
+| CFO | Today, Cost, Organization and Trust, a few sub-tabs each. |
 
-Every lens also has Coverage & gaps, All findings and How it works.
+Every lens has Trust: Can I trust this, All findings and How it works.
 
 **How it works** has one page per check (what it checks, how it is computed, the views
 it reads, the grant it needs, its traps, links to docs.snowflake.com and the check's own SQL to
@@ -851,9 +842,9 @@ auto-suspend seconds. The export reads them, so after editing the file, export a
 Snapshot checks (settings, grants, policies) show the current state and do not follow the window.
 
 **Row cap.** Each check keeps at most 50,000 rows, worst first (`--max-rows`). A capped check's
-totals can be low; Coverage & Gaps lists it.
+totals can be low; Trust › Can I trust this lists it.
 
-**Visibility.** `SHOW` commands and several views list only what the role can see. Coverage & Gaps
+**Visibility.** `SHOW` commands and several views list only what the role can see. Trust › Can I trust this
 says how many billed warehouses `SHOW WAREHOUSES` left out, and which sources the role could not
 read.
 
