@@ -10,7 +10,7 @@ import { DrawerBus } from "../components/drawer";
 import { ObjectLink, Status } from "../components/kit";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
-import { datesOf, srcOf, useSrc, useWaste } from "./totals";
+import { datesOf, srcOf, useAgg, useSrc, useWaste } from "./totals";
 import { B, GoPart, MainTab, SubTab, cash, checksPart, idsOf, n1, noData, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
 import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
@@ -112,8 +112,41 @@ function Unused(p: ScreenProps) {
   );
 }
 
+const LAST = "sf_use_last_active", OLD = "over_360";
+/** Over 360 days without a read, write, run or change: by kind, then the databases and schemas whose every object is that quiet. */
+function Year(p: ScreenProps) {
+  const [lvl, setLvl] = React.useState<"database" | "schema">("database");
+  const n = useAgg(LAST, p.filters, p.findingsById, ["object_kind", "active_band"], "object_kind", undefined, "count"), z = useAgg(LAST, p.filters, p.findingsById, ["object_kind", "active_band"], "storage_gb");
+  const present = !!p.findingsById[LAST], st = useFindingData(present ? LAST : null, p.filters.window, p.filters.accountIds, 5000, null, true, [`row_level:${lvl}`]), s = srcOf(LAST, st, present);
+  const mid = "sf_storage_monthly_by_type", mp = !!p.findingsById[mid], ms = useFindingData(mp ? mid : null, p.filters.window, p.filters.accountIds, 5000, null, true, [`row_kind:${lvl}`]), mix = srcOf(mid, ms, mp);
+  if (n.loading || z.loading || s.loading) return <SubTab p={p} title="…"><span /></SubTab>;
+  if (!n.groups || !s.rows) return <SubTab p={p} title="Objects not used for a year are not shown"><Gone title="Not shown" why={n.why || s.why} /></SubTab>;
+  const gbOf = new Map((z.groups || []).filter((g) => g.key[1] === OLD).map((g) => [String(g.key[0]), Number(g.value) || 0]));
+  const kinds = n.groups.filter((g) => g.key[1] === OLD && g.key[0] != null).map((g) => ({ kind: String(g.key[0]).toLowerCase(), n: Number(g.value) || 0, gb: gbOf.get(String(g.key[0])) ?? 0 })).sort((a, b) => b.n - a.n);
+  const all = kinds.reduce((a, k) => a + k.n, 0), allGb = kinds.reduce((a, k) => a + k.gb, 0);
+  const m = mix.rows ? mixOf(mix.rows, mix.disc) : null, usdOf = new Map((m ? (lvl === "schema" ? m.schemas : m.dbs) : []).map((x) => [x.name, x.usd]));
+  const quiet = s.rows.filter((r) => r.row_level === lvl && (Number(r.days_since_active) > 360 || r.last_active_at == null)).sort((a, b) => (Number(b.storage_gb) || 0) - (Number(a.storage_gb) || 0));
+  const word = lvl === "schema" ? ["schema", "schemas"] : ["database", "databases"], nameOf = (r: Row) => (lvl === "schema" ? `${r.database_name}.${r.schema_name}` : String(r.database_name));
+  const $ = quiet.map((r) => usdOf.get(nameOf(r))).filter((v): v is number => v != null), sum$ = $.length ? $.reduce((a, b) => a + b, 0) : null;
+  return (
+    <SubTab p={p} title={all ? `${fmtInt(all)} objects not used for over 360 days: ${gbText(allGb)}` : "Every object was used in the last 360 days"}>
+      <section className="k-sec">
+        <p className="k-sm k-mut k-mb">Use goes back 365 days at most. Reads through shares and streams are not recorded: ask the owner before deleting.</p>
+        <CxBars ariaLabel="Objects not used for over 360 days, by kind" layout="grid" labelWidth={260} n={10} noun="kinds" emptyText={noData(p)} items={kinds.map((k) => ({ key: k.kind, label: k.kind, value: k.n, valueText: fmtInt(k.n), share: k.gb > 0 ? gbText(k.gb) : undefined }))} />
+      </section>
+      <section className="k-sec">
+        <div className="k-mb"><Seg label="Level" value={lvl} options={[["database", "Databases"], ["schema", "Schemas"]]} onPick={setLvl} /></div>
+        <h3 className="k-tk-h3">{quiet.length ? `${fmtInt(quiet.length)} of ${n1(s.rows.filter((r) => r.row_level === lvl).length, word[0], word[1])} with nothing used in over 360 days${sum$ != null ? `: ${cash(sum$)} a month` : ""}` : `Every ${word[0]} had something used in the last 360 days`}</h3>
+        <CxTable ariaLabel={`${word[1]} not used for a year`} noun={word[1]} n={25} empty={noData(p)}
+          cols={[{ label: lvl === "schema" ? "Schema" : "Database", width: "minmax(200px, 2fr)" }, { label: "Last used" }, { label: "Objects", num: true }, { label: "Size", num: true }, { label: "A month", num: true }]}
+          rows={quiet.map((r) => ({ key: nameOf(r), cells: [<ObjectLink key="o" kind={lvl} id={nameOf(r)} name={nameOf(r)} goTo={p.goTo} />, r.last_active_at ? fmtDayShort(String(r.last_active_at).slice(0, 10)) : "not in 365 days", fmtInt(Number(r.objects) || 0), gbText(Number(r.storage_gb) || 0), usdOf.has(nameOf(r)) && usdOf.get(nameOf(r)) != null ? cash(usdOf.get(nameOf(r))!) : "–"] }))} />
+      </section>
+    </SubTab>
+  );
+}
+
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "what", label: "What it is", View: What }, { key: "dbs", label: "Unused databases & schemas", View: Unused, ids: ["sf_use_database_activity", "sf_storage_monthly_by_type"] }, tab("unread", "Unread tables", UNREAD), tab("fill", "Still filled", FILL), tab("more", "Other tables", MORE), tab("vs", "Schemas and views", VS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "what", label: "What it is", View: What }, { key: "dbs", label: "Unused databases & schemas", View: Unused, ids: ["sf_use_database_activity", "sf_storage_monthly_by_type"] }, { key: "year", label: "Not used for a year", View: Year, ids: [LAST, "sf_storage_monthly_by_type"] }, tab("unread", "Unread tables", UNREAD), tab("fill", "Still filled", FILL), tab("more", "Other tables", MORE), tab("vs", "Schemas and views", VS), checksPart(TOPIC, IDS)],
   replaces: { "storage.unused": "main" },
 };
