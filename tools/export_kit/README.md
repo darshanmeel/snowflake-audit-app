@@ -215,7 +215,7 @@ roles per view, at 316 checks. A check can need more than one grant, so they ove
 | Application role `SNOWFLAKE.DATA_QUALITY_MONITORING_VIEWER` | `SNOWFLAKE.LOCAL` data quality expectation results | The expectations failing check (1); `IMPORTED PRIVILEGES` does not open it. |
 | `SNOWFLAKE.ORGANIZATION_BILLING_VIEWER` | The invoice, rate sheet, contract and balance (17 checks) | Dollars at your real rate (pass `--credit-price` instead), the contract and balance checks, overage. |
 | `SNOWFLAKE.ORGANIZATION_USAGE_VIEWER` | Spend, storage and sign-ins across all accounts (14 checks) | Sharing & org: spend and storage per account, org-wide users and sign-ins. |
-| Ownership or `USAGE` on integrations, shares, stages, Streamlit apps, notebooks, external and Iceberg tables | The SHOW commands that list them | Those checks still run, but list only what the role owns or can use. |
+| Ownership or `USAGE` on integrations, shares, stages, Streamlit apps, notebooks, external and Iceberg tables | The SHOW commands that list them | Those checks still run, but list only what the role owns or can use. When `SHOW ICEBERG TABLES` fails, the Iceberg check lists every table from `ACCOUNT_USAGE.TABLES`, without its catalog, external volume or auto-refresh. |
 
 **How a missing grant shows up**
 
