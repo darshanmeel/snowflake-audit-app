@@ -14,6 +14,7 @@ import type { Action } from "../components/kit";
 import { CxBars, CxTable } from "../components/cx";
 import type { CxBarItem } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
+import { windowShortLabel } from "../components/overview_tile";
 import { fixesOf, openProfile } from "../components/profile";
 import { useShapeNames, shapeNameOf } from "../components/shapes";
 import { TOPICS } from "../components/frame_nav";
@@ -177,6 +178,11 @@ const sortValue = (r: Row, c: Col): number | string | null => {
   const v = kindOfCol(c.k) === "usd" ? usd(r, c.k) : r[c.k];
   return v == null || v === "" ? null : num(v) ?? String(v);
 };
+/** An empty result: "No data for this in 16–22 Sep." */
+export function noData(p: Pick<ScreenProps, "meta" | "filters">): string {
+  const r = windowShortLabel(p.meta && p.meta.as_of_date, p.filters.window, p.meta && p.meta.snapshot_days);
+  return `No data for this in ${r ? r.replace(/, \d+ days of data$/, "") : `the last ${datesOf(p.meta, p.filters.window).days} days`}.`;
+}
 export const labelOf = (c: Col): string => c.label ?? columnMeta(c.k, null).label.replace(/^Est\. /, "").replace(/ List$/, "");
 
 // ─────────── Rows of one check as a table: sort by a click, find, CSV; the first rows, then the rest.
@@ -227,7 +233,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
   if (s.loading) return <LoadingRows rows={4} />;
   if (!s.rows) return <Gone title={`${getCheckLabel(s.id).title} is not shown`} why={s.why} />;
   const src = rows || s.rows;
-  if (!src.length) return <p className="k-sm k-mut k-none">{empty || "The check ran and found nothing here."}</p>;
+  if (!src.length) return <p className="k-sm k-mut k-none">{empty || noData(p)}</p>;
   // A column the check does not send at all is left out, never drawn as a column of dashes.
   const have = (extra.length ? [...given.slice(0, at + 1), ...extra, ...given.slice(at + 1)] : given).filter((c) => c.render || src.some((r) => c.k in r));
   const words = q.trim().toLowerCase();
@@ -283,7 +289,7 @@ export function BarsOf({ p, s, name, value, fmt = cash, n = 7, rows, label, sub,
   if (s.loading) return <LoadingRows rows={4} />;
   if (!s.rows) return <Gone title={`${label} is not shown`} why={s.why} />;
   const list = [...(rows || s.rows)].filter((r) => (value(r) ?? 0) > 0).sort(byValue(value));
-  if (!list.length) return <p className="k-sm k-mut k-none">The check ran and found nothing here.</p>;
+  if (!list.length) return <p className="k-sm k-mut k-none">{noData(p)}</p>;
   const key = keyCol || name.k;
   const text = (r: Row) => (name.link === "query" ? shapeNameOf(String(r[name.id || name.k] || ""), r, p.filters.window).name : short(name) ? shortName(r[name.k]) : nameOfCell(name.k, "id", r[name.k]));
   return <CxBars ariaLabel={label} layout="grid" n={n} max={max} noun="rows" items={list.map((r, i) => ({

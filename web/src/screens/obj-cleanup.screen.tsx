@@ -11,7 +11,7 @@ import { ObjectLink, Status } from "../components/kit";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, srcOf, useSrc, useWaste } from "./totals";
-import { B, GoPart, MainTab, SubTab, cash, checksPart, idsOf, n1, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
+import { B, GoPart, MainTab, SubTab, cash, checksPart, idsOf, n1, noData, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
 import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
 import { isOn } from "./today_data";
@@ -68,7 +68,7 @@ function Main(p: ScreenProps) {
       </>}
       title={top.length ? `${n1(top.length, "unread object")} cost ${cash(topUsd)} a month${loaded ? `; ${fmtInt(loaded)} of them ${loaded === 1 ? "is" : "are"} still being loaded` : ""}` : "No unread table or clone"} go={<GoPart p={p} topic={TOPIC} part="unread">{`All ${fmtInt(list.length)}`}</GoPart>}
       picture={!u.rows ? <Gone title="Unread tables are not shown" why={u.why} /> : (
-        <CxTable ariaLabel="Unread objects" noun="objects" minWidth={940} empty="The check ran and found none." cols={[{ label: "Object", width: "minmax(200px, 1.6fr)" }, { label: "Kind" }, { label: "A month", num: true }, { label: "", width: "minmax(160px, 1.4fr)" }, { label: "Owner role" }, { label: "Last write" }, { label: "Can it go?", width: "minmax(190px, 1fr)" }]}
+        <CxTable ariaLabel="Unread objects" noun="objects" minWidth={940} empty={noData(p)} cols={[{ label: "Object", width: "minmax(200px, 1.6fr)" }, { label: "Kind" }, { label: "A month", num: true }, { label: "", width: "minmax(160px, 1.4fr)" }, { label: "Owner role" }, { label: "Last write" }, { label: "Can it go?", width: "minmax(190px, 1fr)" }]}
           rows={top.map((o) => ({ key: o.fqn, onOpen: () => DrawerBus.open({ id: o.check, col: "table_fqn", val: o.fqn } as any), cells: [<ObjectLink key="o" kind="table" id={o.fqn} name={shortName(o.fqn)} goTo={p.goTo} />, o.kind, cash(o.usd), <span key="b" className="k-tk-segbar"><i style={{ width: `${(95 * o.usd) / max}%` }} /></span>, o.owner || "no owner", o.write ? fmtDayShort(o.write) : "not seen", <Status key="s" band={canGo(o).band} word={canGo(o).word} />] }))} />)} />
   );
 }

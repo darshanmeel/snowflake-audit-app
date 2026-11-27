@@ -7,7 +7,7 @@ import { shapeNameOf, useShapeNames } from "../components/shapes";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, useAgg, useSrc, windowDayList } from "./totals";
-import { B, GoPart, MainTab, Section, cash, checksPart, gb, hrs, idsOf, n1, pct, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
+import { B, GoPart, MainTab, Section, cash, checksPart, gb, hrs, idsOf, n1, noData, pct, say, shortName, sumOf, tab, totalOf, usd } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
 import { num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
@@ -72,7 +72,7 @@ function Main(p: ScreenProps) {
       </>}
       title={total && w0 ? `${pct((100 * w0[1]) / total)} of it is warehouse ${w0[0]}${topGb ? `, ${pct((100 * topGb) / total)} one pattern` : ""}` : "Nothing spilled to slow disk"} of="Remote spill: data that did not fit in memory or on the warehouse's own disk"
       go={<GoPart p={p} topic={TOPIC} part="spill">{`All ${fmtInt(rows.length)} patterns`}</GoPart>}
-      picture={!s.rows ? <Gone title="Spill is not shown" why={s.why} /> : links.length ? <Linked links={links} left="warehouse" right="query pattern" fmt={gb} unit="GB to slow disk" cut={rows.length > 7} /> : <p className="k-sm k-mut k-none">The check ran and found nothing here.</p>} />
+      picture={!s.rows ? <Gone title="Spill is not shown" why={s.why} /> : links.length ? <Linked links={links} left="warehouse" right="query pattern" fmt={gb} unit="GB to slow disk" cut={rows.length > 7} /> : <p className="k-sm k-mut k-none">{noData(p)}</p>} />
   );
 }
 
