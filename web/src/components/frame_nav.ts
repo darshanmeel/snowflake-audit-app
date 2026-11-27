@@ -172,7 +172,9 @@ export function partsOf(topic: Topic, role: string | null, findings?: Finding[] 
 // carry an area tab and its own sub-tab, and keep resolving.
 const PLAIN = ["money", "tags", "profile", "guide", "states", "findings-all", "findings-object", "findings-kinds"];
 export const isOldTab = (tab: string) => PLAIN.includes(tab) || tab in AREA_REGISTRY || tab in OLD_TAB_REDIRECTS;
-export const isKnownTab = (tab: string | null | undefined) => !!tab && (tab in AREA_OF_TOPIC || isOldTab(tab));
+// A topic that joined another: its saved links open the topic it joined, its parts keep their keys.
+const MOVED_TOPICS: Record<string, string> = { "obj-databases": "obj-find" };
+export const isKnownTab = (tab: string | null | undefined) => !!tab && (tab in AREA_OF_TOPIC || tab in MOVED_TOPICS || isOldTab(tab));
 
 function oldPage(tab0: string, subtab0: string | null): Page {
   if (tab0.startsWith(NEW)) return { tab: tab0, subtab: subtab0 };
@@ -190,8 +192,6 @@ function oldPage(tab0: string, subtab0: string | null): Page {
   return { tab, subtab };
 }
 
-// A topic that joined another: its saved links open the topic it joined, its parts keep their keys.
-const MOVED_TOPICS: Record<string, string> = { "obj-databases": "obj-find" };
 /** The page a link names, from its `tab` and `subtab`; null when the tab is unknown. */
 export function pageForLink(tab0: string | null | undefined, subtab: string | null, role: string, findings?: Finding[] | null, view?: string | null): Page | null {
   const tab = tab0 && MOVED_TOPICS[tab0] ? MOVED_TOPICS[tab0] : tab0;

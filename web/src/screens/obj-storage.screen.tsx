@@ -44,10 +44,10 @@ const CLN: Block[] = [
   { id: "sf_storage_clone_retained_bytes", foot: "Clones nobody uses: Clean up, Unread tables.", noun: ["table", "tables"], sort: "retained_for_clone_bytes", cols: [T, { k: "is_dropped", label: "Dropped" }, { k: "retained_for_clone_bytes", label: "Kept for a clone" }, { k: "live_tables_in_group", label: "Live tables sharing it" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const STAGES: Block[] = [
-  { id: "sf_storage_stage_bytes", foot: "Stages that keep old files: Clean up, Other tables.", noun: ["row", "rows"], cols: [{ k: "stage_scope", label: "Stages" }, { k: "start_stage_bytes", label: "Was" }, { k: "end_stage_bytes", label: "Is" }, { k: "growth_bytes", label: "Grew" }, { k: "stage_share_pct", label: "Of all storage" }, { k: "stale_named_stages", label: "Stages not touched" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
+  { id: "sf_storage_stage_bytes", foot: "Stages that keep old files: Clean up, Other tables & views.", noun: ["row", "rows"], cols: [{ k: "stage_scope", label: "Stages" }, { k: "start_stage_bytes", label: "Was" }, { k: "end_stage_bytes", label: "Is" }, { k: "growth_bytes", label: "Grew" }, { k: "stage_share_pct", label: "Of all storage" }, { k: "stale_named_stages", label: "Stages not touched" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const EXP: Block[] = [
-  { id: "sf_storage_lifecycle_policy_failures", foot: "Dropped tables still billed: Clean up, Other tables.", noun: ["rule", "rules"], keyCol: "policy_full_name", cols: [{ k: "policy_full_name", label: "Delete-after rule" }, { k: "table_full_name", label: "Table", link: "table" }, { k: "runs", label: "Runs" }, { k: "failed_runs", label: "Failed" }, { k: "failures_in_a_row", label: "In a row" }, { k: "last_success_time", label: "Last good" }, { k: "rows_expired", label: "Rows removed" }, { k: "finding", label: "Finding" }],
+  { id: "sf_storage_lifecycle_policy_failures", foot: "Dropped tables still billed: Clean up, Other tables & views.", noun: ["rule", "rules"], keyCol: "policy_full_name", cols: [{ k: "policy_full_name", label: "Delete-after rule" }, { k: "table_full_name", label: "Table", link: "table" }, { k: "runs", label: "Runs" }, { k: "failed_runs", label: "Failed" }, { k: "failures_in_a_row", label: "In a row" }, { k: "last_success_time", label: "Last good" }, { k: "rows_expired", label: "Rows removed" }, { k: "finding", label: "Finding" }],
     title: (rows) => { const f = rows.filter(bad); return f.length ? `${fmtInt(f.length)} of ${n1(rows.length, "delete-after rule")} do not run: data is kept past its date` : "Every delete-after rule runs"; } },
   { id: "sf_storage_archive_retrieval", noun: ["row", "rows"], keyCol: "row_label", cols: [{ k: "row_label", label: "Archive" }, { k: "archive_storage_tier", label: "Tier" }, { k: "gb_retrieved", label: "Taken back" }, { k: "archive_cool_gb_now", label: "Cool" }, { k: "archive_cold_gb_now", label: "Cold" }, { k: "est_current_usd_list", label: "Spend" }, { k: "reasons", label: "To know" }] },
 ];
@@ -103,7 +103,7 @@ function EverySplit({ p }: { p: ScreenProps }) {
   );
 }
 /** Every database and schema in its parts; schemas nobody reads are on Clean up. */
-const Made = (p: ScreenProps) => <SubTab p={p} title="What each database and schema costs a month"><p className="k-sm k-mut k-mb">Schemas full of tables nobody reads are on Clean up, Schemas and views.</p><EverySplit p={p} /></SubTab>;
+const Made = (p: ScreenProps) => <SubTab p={p} title="What each database and schema costs a month"><section className="k-sec"><p className="k-sm k-mut k-mb">Schemas full of tables nobody reads are on Clean up, Other tables & views.</p><EverySplit p={p} /></section></SubTab>;
 /** What the storage is made of: the account, the largest databases and schemas, each in its four parts. */
 const StorageMixBox = (p: ScreenProps) => <StorageMix {...({ filters: p.filters, findings: p.findings, findingsById: p.findingsById, meta: p.meta || {}, goTo: p.goTo, area: "storage", subtab: "summary", allFindingsIndex: p.findingsById, dims: {} } as any)} />;
 function Main(p: ScreenProps) {
