@@ -54,6 +54,8 @@ export interface ActionTemplate {
   how: string;
   /** A $ column of the main check's rows to rank and price the "Where" list by (spend, not waste). */
   rowMoney?: string;
+  /** Price the row as all its flagged checks together, each warehouse once: the checks are alternatives. */
+  sum?: boolean;
 }
 
 /** A template with at least one flagged check: its rows, count, impact and label. */
@@ -81,11 +83,10 @@ export const ACTION_TEMPLATES: ActionTemplate[] = [
     checks: ["sf_wh_idle_minutes", "sf_wh_auto_suspend_tuning"], noun: ["idle warehouse", "idle warehouses"],
     title: (n, w) => `Cut idle time on ${n} ${w}`, effort: "5 min each",
     how: "Where auto-suspend is above 60 s: ALTER WAREHOUSE <name> SET AUTO_SUSPEND = 60; where it is already 60 s, find what keeps waking it (Idle & settings) or merge it with another. (use 300 instead where the warehouse cache is reused: the Idle detail says which. Below 60 s each resume still bills 60 s.)" },
-  { key: "warehouse_resize", kind: "saving", team: "Platform", waste: "sf_wh_oversized",
-    checks: ["sf_wh_oversized", "sf_wh_consolidation_candidates"], noun: ["oversized warehouse", "oversized warehouses"],
-    title: (n, w) => `Resize ${n} ${w}`, effort: "10 min each",
-    byCheck: { sf_wh_consolidation_candidates: { noun: ["warehouse that could be shared", "warehouses that could be shared"], title: (n, w) => `Merge ${n} ${w}` } },
-    how: "ALTER WAREHOUSE <name> SET WAREHOUSE_SIZE = <one size down>; then watch queue time and spilling for a week. A resize is a saving, not waste." },
+  { key: "warehouse_resize", kind: "saving", team: "Platform", waste: "sf_wh_oversized", sum: true,
+    checks: ["sf_wh_oversized", "sf_wh_consolidation_candidates", "sf_wh_resize_left_upsized", "sf_wh_snowpark_optimized_fit"], noun: ["warehouse", "warehouses"],
+    title: () => "Resize, share or change the type of warehouses", effort: "10 min each",
+    how: "ALTER WAREHOUSE <name> SET WAREHOUSE_SIZE = <one size down> where it is oversized or was left upsized; move the work of lightly used warehouses onto one; use a standard type where a Snowpark-optimized one runs plain SQL. Watch queue time and spilling for a week. Each warehouse counts once, at its largest saving." },
   { key: "failed_statements", kind: "saving", team: "Data eng", waste: "cost_failed_statement_waste",
     checks: ["cost_failed_statement_waste", "sf_query_failed_by_error"], noun: ["warehouse with failing statements", "warehouses with failing statements"],
     title: (n, w) => `Fix statements that keep failing on ${n} ${w}`, effort: "30 min each",
@@ -163,7 +164,9 @@ export function buildActions(templates: ActionTemplate[], index: Record<string, 
     // The noun, the count and the $ all come from the check that flagged; a sibling with its own
     // waste entry prices the action, and one with none stays "not priced".
     const w = wasteById[main.query_id] || null;
-    const usd = w && w.ran && w.isFlagged && w.usd != null ? w.usd : null;
+    const own = (e: WasteEntry | null | undefined) => (e && e.ran && e.isFlagged && e.usd != null ? e.usd - e.overlapUsd : null);
+    const parts = t.sum ? flagged.map((row) => own(wasteById[row.query_id])).filter((v): v is number => v != null) : [];
+    const usd = t.sum ? (parts.length ? parts.reduce((a, v) => a + v, 0) : null) : w && w.ran && w.isFlagged && w.usd != null ? w.usd : null;
     const critical = flagged.some((row) => bandOf(row) === "CRITICAL");
     // An action with its own impact check shows that check's saving; the waste it overlaps is context.
     let impactUsd: number | null = null, contextUsd: number | null = null, evidence: Action["evidence"] = null;

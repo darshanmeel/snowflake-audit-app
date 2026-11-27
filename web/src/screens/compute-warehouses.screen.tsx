@@ -188,6 +188,8 @@ function Main(p: ScreenProps) {
   const isBad = (r: Row) => r.status === "CRITICAL" || r.status === "WARN";
   const idle = totalOf(w.idle, (r) => usd(r, "est_wasted_usd_list"), isBad);
   const idleW = (w.idle.rows || []).filter(isBad);
+  // Warehouses that bill but SHOW WAREHOUSES hides from this role: no size, load or limit check judges them.
+  const cov = useSrc("sf_cost_resource_monitor_coverage", p.filters, p.findingsById), hidden = (cov.rows || []).filter((r) => r.not_assessed_reason === "not_in_show_warehouses").length;
   const riser = cb.rows ? [...cb.rows].filter((r) => r.is_other !== true && r.warehouse_id != null).sort((a, b) => (usd(b, "change_usd_list") ?? 0) - (usd(a, "change_usd_list") ?? 0))[0] : null;
   const riserName = riser ? (w.list.find((x) => x.id === String(riser.warehouse_id)) || { name: String(riser.warehouse_id) }).name : null;
   const h = now == null ? missing("The cost of the warehouses", change.why || w.spend.why) : say("Warehouses cost ", B(cash(now)), svc ? changeParts(svc.cur, svc.prev) : [], ...(idle ? ["; ", B(cash(idle)), " of it ran no query"] : []), ".");
@@ -201,7 +203,7 @@ function Main(p: ScreenProps) {
       </>}
       title={!w.list.length ? "No warehouse to judge" : bad ? `${fmtInt(bad)} of ${n1(w.list.length, "warehouse")} ${bad === 1 ? "has" : "have"} a problem` : "No warehouse has a problem the checks see"} of="Metered compute, cloud services apart."
       go={<GoPart p={p} topic={TOPIC} part="all">{`All ${fmtInt(w.list.length)}, with settings`}</GoPart>}
-      picture={w.list.length ? <><h3 className="k-tk-h3">Paid for nothing</h3><PaidForNothing p={p} /><h3 className="k-tk-h3">Every problem</h3><Verdicts p={p} list={w.list} priced={w.priced} /></> : <Gone title="Warehouses are not shown" why={w.idle.why} />} />
+      picture={w.list.length ? <>{hidden > 0 && cov.rows && <p className="k-sm k-mut k-mb">{`${fmtInt(hidden)} of ${n1(cov.rows.length, "warehouse")} bill but are hidden from this role, so their size, load and limits are not judged. `}<GoPart p={p} topic="trust" part="hidden">Which ones</GoPart></p>}<h3 className="k-tk-h3">Paid for nothing</h3><PaidForNothing p={p} /><h3 className="k-tk-h3">Every problem</h3><Verdicts p={p} list={w.list} priced={w.priced} /></> : <Gone title="Warehouses are not shown" why={w.idle.why} />} />
   );
 }
 
