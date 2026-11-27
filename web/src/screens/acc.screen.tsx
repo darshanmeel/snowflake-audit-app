@@ -154,20 +154,19 @@ const perimeter: Screen = {
 };
 
 // ─────────── Who can access what
-const E_OBJ: Block[] = [{ id: "sf_acc_sensitive_reach", noun: ["table", "tables"], sort: "readers", n: 40, cols: [{ k: "table_fqn", label: "Sensitive table", link: "table", width: "minmax(180px, 2fr)" }, { k: "sensitive_columns", label: "Sensitive columns" }, { k: "masked_columns", label: "Masked" }, { k: "readers", label: "Can read it" }, { k: "people_readers", label: "People" }, { k: "dormant_readers", label: "Not seen lately" }, { k: "disabled_readers", label: "Disabled" }, { k: "people_writers", label: "People who can change it" }, WHY], title: (rows) => { const w = [...rows].sort((a, b) => (num(b.people_readers) ?? 0) - (num(a.people_readers) ?? 0))[0]; return `${fmtInt(num(w.people_readers) ?? 0)} people can read ${shortName(w.table_fqn)}`; } }];
 const E_RISK: Block[] = [R_WIDE[0], R_SCH[2], R_UNUSED[1], { id: "sf_sec_users_without_mfa", noun: ["user", "users"], keep: (r) => !!r.admin_roles, cols: [U, UT, { k: "admin_roles", label: "Admin roles" }, { k: "password_only_logins", label: "Password-only sign-ins" }, WHY], title: (rows) => `${n1(rows.length, "admin")} without a second step` }];
-const E_IDS = idsOf(E_OBJ, E_RISK).concat("sf_acc_grant_links", "sf_gov_unused_object_grants", "sf_acc_disabled_users_roles", "sf_gov_public_role_grants");
+const E_IDS = idsOf(E_RISK).concat("sf_acc_grant_links", "sf_gov_unused_object_grants", "sf_acc_disabled_users_roles", "sf_gov_public_role_grants");
 const explorer: Screen = {
   topic: "acc-explorer",
   parts: [mainPart("acc-explorer", ["sf_gov_unused_object_grants", "sf_acc_sensitive_reach", "sf_acc_disabled_users_roles", "access_broad_grants"], E_IDS, (rd) => {
     const un = rd("sf_gov_unused_object_grants"), re = rd("sf_acc_sensitive_reach"), di = rd("sf_acc_disabled_users_roles"), a = sumOf(un.rows, (r) => num(r.objects)), u = sumOf(un.rows, (r) => num(r.unused_objects)), top = [...(re.rows || [])].sort((x, y) => (num(y.people_readers) ?? 0) - (num(x.people_readers) ?? 0)), open = top.filter((r) => (num(r.sensitive_columns) ?? 0) > (num(r.masked_columns) ?? 0));
     return {
       h: a && u != null && !un.cut ? say("Roles used ", B(pct((100 * (a - u)) / a)), " of the objects they may use; ", B(fmtInt(u)), " role and object pairs were not touched.") : re.rows ? say(B(n1(top.length, "sensitive table")), ": the widest is open to ", B(n1(num(top[0] && top[0].people_readers) ?? 0, "person", "people")), ".") : missing("Who can access what", un.why || re.why),
-      facts: [{ k: "Sensitive tables with an open column", v: countFact(re, open.length), n: re.rows ? `of ${fmtInt(re.rows.length)}` : undefined, part: "object" }, { k: "Disabled users who still hold roles", v: countFact(di, (di.rows || []).length), part: "risky" }, { k: "Objects roles may use, not used", v: u != null ? fmtInt(u) : countFact(un, null), part: "unused", tab: "acc-roles" }],
+      facts: [{ k: "Sensitive tables with an open column", v: countFact(re, open.length), n: re.rows ? `of ${fmtInt(re.rows.length)}` : undefined, part: "tables", tab: "gov-sensitive" }, { k: "Disabled users who still hold roles", v: countFact(di, (di.rows || []).length), part: "risky" }, { k: "Objects roles may use, not used", v: u != null ? fmtInt(u) : countFact(un, null), part: "unused", tab: "acc-roles" }],
       title: top[0] ? `${n1(num(top[0].people_readers) ?? 0, "person", "people")} can read ${shortName(top[0].table_fqn)}, the most of any sensitive table` : "Who can read sensitive tables", go: ["look", "Look one up"],
       picture: bars(top.slice(0, 8).map((r) => ({ key: String(r.table_fqn), label: shortName(r.table_fqn), title: String(r.table_fqn), value: num(r.people_readers) ?? 0, valueText: n1(num(r.people_readers) ?? 0, "person", "people"), share: `${fmtInt((num(r.sensitive_columns) ?? 0) - (num(r.masked_columns) ?? 0))} of ${fmtInt(num(r.sensitive_columns) ?? 0)} columns open`, onClick: openTo("sf_acc_sensitive_reach", "table_fqn", r.table_fqn) })), "People who can read sensitive tables", re),
     };
-  }), explorerPart("look", "Look one up", "access", "explorer", "Pick a person, a role or an object: every path from one to the other"), tab("object", "From an object", E_OBJ), tab("risky", "Risky paths", E_RISK), tab("revoke", "If taken away", [R_TIDY[1], U_IDLE[1]]), checksPart("acc-explorer", E_IDS)],
+  }), explorerPart("look", "Look one up", "access", "explorer", "Pick a person, a role or an object: every path from one to the other"), tab("risky", "Risky paths", E_RISK), tab("revoke", "If taken away", [R_TIDY[1], U_IDLE[1]]), checksPart("acc-explorer", E_IDS)],
   replaces: { "access.explorer": "look" },
 };
 

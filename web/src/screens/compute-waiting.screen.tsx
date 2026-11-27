@@ -10,24 +10,17 @@ import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, useAgg, useSrc, windowDayList } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, checksPart, hrs, idsOf, n1, pct, say, shortName, sumOf, tab } from "./topic_kit";
-import type { Block, Col } from "./topic_kit";
+import type { Block } from "./topic_kit";
 import { num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
 const TOPIC = "compute-waiting";
-const Q: Col = { k: "query_parameterized_hash", label: "Query pattern", link: "query", width: "minmax(220px, 2fr)" };
-const W: Col = { k: "warehouse_name", label: "Warehouse", link: "warehouse" };
 const LOCKS: Block[] = [
   { id: "sf_query_blocked_lock_waits", noun: ["object", "objects"], sort: "blocked_minutes", cols: [{ k: "object_name", label: "Object", link: "object" }, { k: "blocked_minutes", label: "Waited" }, { k: "blocked_statements", label: "Statements" }, { k: "max_wait_minutes", label: "Longest", kind: "min" }, { k: "main_query_type", label: "What waits" }, { k: "top_blocker_type", label: "Behind" }, { k: "top_blocker_user_name", label: "Of", link: "user" }, { k: "warehouse_name", label: "Warehouse" }, { k: "last_seen", label: "Last seen" }],
     title: (rows) => { const w = [...rows].sort((a, b) => numOrZero(b.blocked_minutes) - numOrZero(a.blocked_minutes))[0], t = num(w.account_blocked_minutes) ?? sumOf(rows, (r) => num(r.blocked_minutes)); return t ? `${shortName(w.object_name)} holds ${hrs(numOrZero(w.blocked_minutes) / 60)} of the ${hrs(t / 60)} waited on locked tables` : null; } },
 ];
-const COMPILE: Block[] = [
-  { id: "sf_query_compilation_heavy", noun: ["pattern", "patterns"], sort: "compile_hours", cols: [Q, { k: "main_user_name", label: "Who", link: "user" }, W, { k: "runs", label: "Runs" }, { k: "avg_compile_s", label: "Compile each" }, { k: "compile_pct", label: "Of its time" }, { k: "compile_hours", label: "Compile" }, { k: "max_text_length", label: "Longest text" }, { k: "est_billed_cs_usd_list", label: "Cloud services billed" }],
-    title: (rows) => { const w = [...rows].sort((a, b) => numOrZero(b.compile_hours) - numOrZero(a.compile_hours))[0]; return numOrZero(w.compile_hours) > 0 ? `One query pattern spends ${hrs(numOrZero(w.compile_hours))} on planning before it runs` : null; } },
-  { id: "sf_perf_high_frequency_tail_latency", noun: ["pattern", "patterns"], sort: "calls", cols: [Q, { k: "warehouse", label: "Warehouse" }, { k: "calls", label: "Calls" }, { k: "avg_elapsed_ms", label: "Typical" }, { k: "p99_elapsed_ms", label: "Slowest 1%" }, { k: "queued_pct", label: "Queued" }, { k: "error_count", label: "Errors" }] },
-];
-const IDS = [...idsOf(LOCKS, COMPILE), "query_queuing_waits", "query_workload_mix_hours", "sf_qry_kind_by_warehouse_hour", "sf_qry_daily_by_warehouse", "query_warehouse_pressure"];
+const IDS = [...idsOf(LOCKS), "query_queuing_waits", "query_workload_mix_hours", "sf_qry_kind_by_warehouse_hour", "sf_qry_daily_by_warehouse", "query_warehouse_pressure"];
 const ALSO = ["queued_overload_s", "queued_provisioning_s", "compilation_s"];
 const hoursOf = (g: Row, k: string) => numOrZero(k === "blocked_s" ? g.value : g.also && g.also[k]) / 3600;
 interface WT { name: string; lock: number; full: number; start: number; compile: number }
@@ -66,7 +59,7 @@ function Main(p: ScreenProps) {
       facts={<>
         <Fact k={`Waited on locked tables, ${days} days`} v={a.groups ? hrs(lock) : money(null, a.why)} n={lw ? `most on ${shortName(lw.object_name)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "locks" })} />
         <Fact k="Waited for a free slot" v={a.groups ? hrs(full) : money(null, a.why)} n={hg[0] && hh > 0 ? `most at ${String(hg[0].key[0]).padStart(2, "0")}:00 UTC` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hour" })} />
-        <Fact k="Compile: work, not in the wait" v={a.groups ? hrs(total(l, "compile")) : money(null, a.why)} n={cw ? `${hrs(numOrZero(cw.compile_hours))} of it one query pattern` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "compile" })} />
+        <Fact k="Compile: work, not in the wait" v={a.groups ? hrs(total(l, "compile")) : money(null, a.why)} n={cw ? `${hrs(numOrZero(cw.compile_hours))} of it one query pattern` : undefined} onClick={() => p.goTo({ tab: "compute-slow", subtab: "compile" })} />
       </>}
       title={first && all > 0 ? `${first.name} holds ${pct((100 * wait(first)) / all)} of the waiting` : "No warehouse made queries wait"} of={`Lock ${hrs(lock)}, no free slot ${hrs(full)}, start ${hrs(start)}`}
       go={<GoPart p={p} topic="compute-warehouses" part="load">By warehouse</GoPart>}
@@ -145,6 +138,6 @@ function History(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "hour", label: "By hour", View: Hour }, tab("locks", "Locks", LOCKS), tab("compile", "Compile", COMPILE), { key: "history", label: "History", View: History }, checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "hour", label: "By hour", View: Hour }, tab("locks", "Locks", LOCKS), { key: "history", label: "History", View: History }, checksPart(TOPIC, IDS)],
   replaces: { "queries.waiting": "main", "queries.trend": "history" },
 };

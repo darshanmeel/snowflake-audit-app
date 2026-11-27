@@ -26,7 +26,6 @@ const OBJS: Block[] = [
   { id: "sf_use_procedure_calls", noun: ["call", "calls"], sort: "started_at", keyCol: "procedure_name", cols: [{ k: "procedure_name", label: "Procedure", link: "object", width: "minmax(180px, 2fr)" }, { k: "started_at", label: "When", kind: "text" }, { k: "user_name", label: "Who", link: "user" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "elapsed_s", label: "Took" }, { k: "est_usd_list", label: "Spend" }] },
 ];
 const CHG: Block[] = [
-  { id: "sf_use_table_churn", noun: ["table", "tables"], sort: "churn_x_per_day", keyCol: "table_name", cols: [{ k: "table_name", label: "Table", width: "minmax(180px, 2fr)", value: (r) => `${r.database_name}.${r.schema_name}.${r.table_name}`, render: (r) => `${r.database_name}.${r.schema_name}.${r.table_name}` }, { k: "rows_added", label: "Rows added" }, { k: "rows_removed", label: "Removed" }, { k: "rows_updated", label: "Changed" }, { k: "churn_x_per_day", label: "Rewritten a day", kind: "x" }, { k: "active_days", label: "Days" }, { k: "active_gb", label: "Size" }] },
   { id: "sf_use_table_procedures", noun: ["procedure and table", "procedures and tables"], sort: "writes", cols: [{ k: "procedure_name", label: "Procedure", link: "object", width: "minmax(180px, 2fr)" }, T, { k: "reads", label: "Reads" }, { k: "writes", label: "Writes" }, { k: "ddl_statements", label: "Changes its shape" }, { k: "calls", label: "Calls" }, { k: "last_at", label: "Last" }] },
 ];
 const PEOPLE: Block[] = [

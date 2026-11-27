@@ -22,16 +22,12 @@ const BREAKS: Block[] = [
   { id: "sf_lin_table_flows", noun: ["table", "tables"], sort: "feeds_tables", cols: [T, { k: "feeds_tables", label: "Feeds" }, { k: "fed_by_tables", label: "Fed by" }, { k: "writers", label: "Writers" }, { k: "sample_targets", label: "Into, for example", width: "minmax(160px, 1.6fr)" }, { k: "last_written", label: "Last filled" }, { k: "reasons", label: "To know" }] },
   { id: "sf_obj_broken_views", noun: ["view", "views"], sort: "dependents", cols: [{ k: "object_fqn", label: "View", link: "table", width: "minmax(180px, 2fr)" }, { k: "missing_refs", label: "Points at", width: "minmax(160px, 1.6fr)" }, { k: "missing_count", label: "Missing" }, { k: "unseen_count", label: "Not visible" }, { k: "dependents", label: "Built on it" }, { k: "reasons", label: "To know" }] },
 ];
-const SENS: Block[] = [
-  { id: "sf_acc_sensitive_reach", noun: ["table", "tables"], sort: "readers", cols: [T, { k: "sensitive_columns", label: "Sensitive columns" }, { k: "masked_columns", label: "Masked" }, { k: "readers", label: "Can read it" }, { k: "people_readers", label: "People" }, { k: "reasons", label: "To know" }] },
-];
 const LINKS: Block[] = [
   { id: "sf_lin_copied_links", noun: ["link", "links"], sort: "queries", n: 40, keyCol: "source_fqn", cols: [{ k: "source_fqn", label: "From", link: "table", width: "minmax(180px, 2fr)" }, { k: "target_fqn", label: "Into", link: "table", width: "minmax(180px, 2fr)" }, { k: "columns", label: "Columns" }, { k: "queries", label: "Queries" }, { k: "writers", label: "Writers" }, { k: "last_written", label: "Last filled" }], title: (rows, s) => `${fmtInt(s.total || rows.length)} links queries really made` },
   { id: "sf_lin_declared_links", noun: ["link", "links"], n: 40, keyCol: "source_fqn", cols: [{ k: "source_fqn", label: "From", link: "table", width: "minmax(180px, 2fr)" }, { k: "source_kind", label: "Kind" }, { k: "target_fqn", label: "Into", link: "table", width: "minmax(180px, 2fr)" }, { k: "target_kind", label: "Kind" }], title: (rows, s) => `${fmtInt(s.total || rows.length)} links a view or a dynamic table declares` },
   { id: "sf_use_related_tables", noun: ["pair", "pairs"], sort: "shared_queries", n: 20, cols: [T, { k: "related_fqn", label: "Read together with", link: "table" }, { k: "shared_queries", label: "Queries" }, { k: "users", label: "Users" }, { k: "last_at", label: "Last" }] },
 ];
-const VIEWS: Block[] = [{ id: "sf_lin_unused_views", noun: ["view", "views"], sort: "age_days", cols: [{ k: "view_fqn", label: "View", link: "table", width: "minmax(180px, 2fr)" }, { k: "view_owner", label: "Owner", link: "role" }, { k: "is_secure", label: "Secure" }, { k: "age_days", label: "Age, days" }, { k: "reasons", label: "Why" }] }, { id: "access_views_inventory", noun: ["view", "views"], keyCol: "view_name", cols: ["view_catalog", "view_schema", "view_name", "is_materialized", "definition_chars", "references_mask_or_filter"] }];
-const IDS = idsOf(BREAKS, LINKS, VIEWS).concat("sf_acc_sensitive_reach");
+const IDS = idsOf(BREAKS, LINKS);
 
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById, br = useSrc("sf_lin_blast_radius", f, by), fl = useSrc("sf_lin_table_flows", f, by), bv = useSrc("sf_obj_broken_views", f, by), cp = useSrc("sf_lin_copied_links", f, by, 5000);
@@ -55,6 +51,6 @@ function Main(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "explorer", label: "Look at one object", View: LineageLook }, tab("breaks", "What breaks", BREAKS), tab("sens", "Who can read sensitive tables", SENS), tab("links", "All links", LINKS), tab("how", "Views", VIEWS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "explorer", label: "Look at one object", View: LineageLook }, tab("breaks", "What breaks", BREAKS), tab("links", "All links", LINKS), checksPart(TOPIC, IDS)],
   replaces: { "lineage.summary": "main", "lineage.explorer": "explorer", "lineage.dependencies": "breaks" },
 };
