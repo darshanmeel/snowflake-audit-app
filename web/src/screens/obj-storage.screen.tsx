@@ -10,7 +10,6 @@ import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { srcOf, useSrc } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, byValue, cash, checksPart, idsOf, n1, pct, say, sumOf, tab, totalOf, usd } from "./topic_kit";
-import { GONE_BY } from "./obj_parts";
 import type { Block, Col } from "./topic_kit";
 import { tb } from "./obj_parts";
 import { isOn, num } from "./today_data";
@@ -39,27 +38,21 @@ const HIST: Block[] = [
 const FS: Block[] = [{ id: "sf_storage_failsafe_on_staging", noun: ["table", "tables"], sort: "failsafe_bytes", cols: [T, { k: "looks_staging", label: "Looks temporary" }, { k: "active_bytes", label: "Live" }, { k: "failsafe_bytes", label: "Safety copy" }, { k: "failsafe_to_active_ratio", label: "Times the live data", kind: "x" }, { k: "est_saving_usd_month", label: "Saving a month" }, { k: "waste_reason", label: "Why" }],
   title: (rows) => { const t = worth(rows.filter((r) => isOn(r.looks_staging)), "est_saving_usd_month"), m = worth(rows, "est_saving_usd_month"), rest = m ? m - (t || 0) : 0; return m ? `${cash(m)} a month for 7-day safety copies: ${t ? `${cash(t)} of tables that look temporary` : "none of tables that look temporary"}${rest > 0.5 ? `, ${cash(rest)} to check first` : ""}` : "No table pays for a safety copy it does not need"; } }];
 const REW: Block[] = [
-  { id: "sf_use_table_churn", noun: ["table", "tables"], sort: "churn_x_per_day", cols: [TN, { k: "rows_added", label: "Rows added" }, { k: "rows_removed", label: "Removed" }, { k: "rows_updated", label: "Changed" }, { k: "churn_x_per_day", label: "Rewritten a day", kind: "x" }, { k: "active_gb", label: "Live" }, { k: "time_travel_gb", label: "Old versions" }, { k: "est_history_usd_month", label: "Old versions a month" }] },
-  { id: "sf_storage_churn_unread", noun: ["table", "tables"], sort: "est_saving_usd_month", cols: [TN, { k: "rows_changed", label: "Rows changed" }, { k: "read_queries", label: "Reads" }, { k: "churn_gb", label: "Old versions made" }, { k: "active_gb", label: "Live" }, { k: "est_saving_usd_month", label: "Saving a month" }, { k: "waste_reason", label: "Why" }] },
+  { id: "sf_use_table_churn", foot: "Tables rewritten often that nobody reads: Clean up, Still filled.", noun: ["table", "tables"], sort: "churn_x_per_day", cols: [TN, { k: "rows_added", label: "Rows added" }, { k: "rows_removed", label: "Removed" }, { k: "rows_updated", label: "Changed" }, { k: "churn_x_per_day", label: "Rewritten a day", kind: "x" }, { k: "active_gb", label: "Live" }, { k: "time_travel_gb", label: "Old versions" }, { k: "est_history_usd_month", label: "Old versions a month" }] },
 ];
 const CLN: Block[] = [
-  { id: "sf_storage_clone_retained_bytes", noun: ["table", "tables"], sort: "retained_for_clone_bytes", cols: [T, { k: "is_dropped", label: "Dropped" }, { k: "retained_for_clone_bytes", label: "Kept for a clone" }, { k: "live_tables_in_group", label: "Live tables sharing it" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
-  { id: "sf_use_unused_clones", noun: ["clone", "clones"], sort: "est_saving_usd_month", cols: [T, { k: "source_table", label: "Clone of" }, { k: "clone_age_days", label: "Age, days" }, { k: "still_written", label: "Still written" }, { k: "own_gb", label: "Its own" }, { k: "est_saving_usd_month", label: "Saving a month" }] },
+  { id: "sf_storage_clone_retained_bytes", foot: "Clones nobody uses: Clean up, Unread tables.", noun: ["table", "tables"], sort: "retained_for_clone_bytes", cols: [T, { k: "is_dropped", label: "Dropped" }, { k: "retained_for_clone_bytes", label: "Kept for a clone" }, { k: "live_tables_in_group", label: "Live tables sharing it" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const STAGES: Block[] = [
-  { id: "sf_storage_stale_stage_files", noun: ["stage", "stages"], sort: "bytes", cols: [{ k: "stage_full_name", label: "Stage (file area)", link: "object", width: "minmax(180px, 2fr)" }, { k: "stage_type", label: "Kind" }, { k: "bytes", label: "Size" }, { k: "file_count", label: "Files" }, { k: "newest_file_age_days", label: "Newest file, days old" }, { k: "owner_state", label: "Owner" }, { k: "finding", label: "Finding" }, { k: "est_saving_usd_month", label: "Saving a month" }],
-    title: (rows) => { const f = rows.filter(bad), m = worth(rows, "est_saving_usd_month"); return f.length && m ? `${n1(f.length, "stage")} keep old files: ${cash(m)} a month` : "No stage keeps old files worth removing"; } },
-  { id: "sf_storage_stage_bytes", noun: ["row", "rows"], cols: [{ k: "stage_scope", label: "Stages" }, { k: "start_stage_bytes", label: "Was" }, { k: "end_stage_bytes", label: "Is" }, { k: "growth_bytes", label: "Grew" }, { k: "stage_share_pct", label: "Of all storage" }, { k: "stale_named_stages", label: "Stages not touched" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
+  { id: "sf_storage_stage_bytes", foot: "Stages that keep old files: Clean up, Other tables.", noun: ["row", "rows"], cols: [{ k: "stage_scope", label: "Stages" }, { k: "start_stage_bytes", label: "Was" }, { k: "end_stage_bytes", label: "Is" }, { k: "growth_bytes", label: "Grew" }, { k: "stage_share_pct", label: "Of all storage" }, { k: "stale_named_stages", label: "Stages not touched" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const EXP: Block[] = [
-  { id: "sf_storage_lifecycle_policy_failures", noun: ["rule", "rules"], keyCol: "policy_full_name", cols: [{ k: "policy_full_name", label: "Delete-after rule" }, { k: "table_full_name", label: "Table", link: "table" }, { k: "runs", label: "Runs" }, { k: "failed_runs", label: "Failed" }, { k: "failures_in_a_row", label: "In a row" }, { k: "last_success_time", label: "Last good" }, { k: "rows_expired", label: "Rows removed" }, { k: "finding", label: "Finding" }],
+  { id: "sf_storage_lifecycle_policy_failures", foot: "Dropped tables still billed: Clean up, Other tables.", noun: ["rule", "rules"], keyCol: "policy_full_name", cols: [{ k: "policy_full_name", label: "Delete-after rule" }, { k: "table_full_name", label: "Table", link: "table" }, { k: "runs", label: "Runs" }, { k: "failed_runs", label: "Failed" }, { k: "failures_in_a_row", label: "In a row" }, { k: "last_success_time", label: "Last good" }, { k: "rows_expired", label: "Rows removed" }, { k: "finding", label: "Finding" }],
     title: (rows) => { const f = rows.filter(bad); return f.length ? `${fmtInt(f.length)} of ${n1(rows.length, "delete-after rule")} do not run: data is kept past its date` : "Every delete-after rule runs"; } },
   { id: "sf_storage_archive_retrieval", noun: ["row", "rows"], keyCol: "row_label", cols: [{ k: "row_label", label: "Archive" }, { k: "archive_storage_tier", label: "Tier" }, { k: "gb_retrieved", label: "Taken back" }, { k: "archive_cool_gb_now", label: "Cool" }, { k: "archive_cold_gb_now", label: "Cold" }, { k: "est_current_usd_list", label: "Spend" }, { k: "reasons", label: "To know" }] },
-  { id: "sf_storage_dropped_not_purged", noun: ["dropped table", "dropped tables"], sort: "est_saving_usd_month", cols: [T, { k: "last_dropped_at", label: "Dropped" }, GONE_BY, { k: "billed_bytes", label: "Still paid" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] },
 ];
 const BAK: Block[] = [{ id: "sf_storage_backup_snapshot", noun: ["backup set", "backup sets"], sort: "est_upper_usd_month", cols: [{ k: "set_name", label: "Backup set" }, { k: "object_name", label: "Of" }, { k: "policy_name", label: "Rule" }, { k: "backups", label: "Backups" }, { k: "own_bytes", label: "Its own" }, { k: "retained_bytes_upper", label: "Kept, at most" }, { k: "est_storage_usd_month", label: "A month" }, { k: "est_upper_usd_month", label: "At most a month" }, { k: "reasons", label: "To know" }] }];
-const OLD: Block[] = [{ id: "sf_storage_schema_sprawl", pic: (_r, _s, p) => <EverySplit p={p} />, noun: ["schema", "schemas"], sort: "total_bytes", cols: [{ k: "schema_fqn", label: "Schema", width: "minmax(180px, 2fr)" }, { k: "schema_owner", label: "Owner", link: "role" }, { k: "base_tables", label: "Tables" }, { k: "empty_tables", label: "Empty" }, { k: "unread_tables", label: "Not read" }, { k: "total_bytes", label: "Size" }, { k: "unread_bytes", label: "Not read" }, { k: "idle_days", label: "Idle days" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }] }];
-const IDS = idsOf(WHY, HIST, FS, REW, CLN, STAGES, EXP, BAK, OLD).concat("sf_storage_monthly_by_type");
+const IDS = idsOf(WHY, HIST, FS, REW, CLN, STAGES, EXP, BAK).concat("sf_storage_monthly_by_type");
 
 /** A net growth has databases that shrank in it, so one database is never "of" it. */
 export function growthTitle(name: string, most: number, net: number, shrank: number): string {
@@ -109,6 +102,8 @@ function EverySplit({ p }: { p: ScreenProps }) {
     </div>
   );
 }
+/** Every database and schema in its parts; schemas nobody reads are on Clean up. */
+const Made = (p: ScreenProps) => <SubTab p={p} title="What each database and schema costs a month"><p className="k-sm k-mut k-mb">Schemas full of tables nobody reads are on Clean up, Schemas and views.</p><EverySplit p={p} /></SubTab>;
 /** What the storage is made of: the account, the largest databases and schemas, each in its four parts. */
 const StorageMixBox = (p: ScreenProps) => <StorageMix {...({ filters: p.filters, findings: p.findings, findingsById: p.findingsById, meta: p.meta || {}, goTo: p.goTo, area: "storage", subtab: "summary", allFindingsIndex: p.findingsById, dims: {} } as any)} />;
 function Main(p: ScreenProps) {
@@ -154,6 +149,6 @@ function Months(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, tab("why", "Why it grew", WHY), { key: "months", label: "13 months", View: Months }, tab("made", "By database & schema", OLD), tab("hist", "Old versions", HIST), tab("fs", "Fail-safe", FS), tab("rew", "Rewritten", REW), tab("cln", "Clones", CLN), tab("stages", "Stages", STAGES), tab("exp", "Expiry", EXP), tab("bak", "Backups", BAK), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, tab("why", "Why it grew", WHY), { key: "months", label: "13 months", View: Months }, { key: "made", label: "By database & schema", View: Made }, tab("hist", "Old versions", HIST), tab("fs", "Fail-safe", FS), tab("rew", "Rewritten", REW), tab("cln", "Clones", CLN), tab("stages", "Stages", STAGES), tab("exp", "Expiry", EXP), tab("bak", "Backups", BAK), checksPart(TOPIC, IDS)],
   replaces: { "storage.summary": "main", "storage.growth": "why", "storage.retention": "hist", "storage.backups": "bak" },
 };

@@ -400,6 +400,8 @@ export interface Block {
   keep?: (r: Row) => boolean;
   /** What the table shows in plain words, when the check's own text is too technical. */
   about?: string;
+  /** One line under the table, e.g. where a related list lives. */
+  foot?: string;
   /** A picture over the table. */
   pic?: (rows: Row[], s: Src, p: ScreenProps) => React.ReactNode;
 }
@@ -418,7 +420,7 @@ export function blockTitle(b: Block, s: Src): string {
 }
 export function BlockBody({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
   const rows = s.rows ? (b.keep ? s.rows.filter(b.keep) : s.rows) : undefined;
-  return <>{b.pic && rows && rows.length ? b.pic(rows, s, p) : null}<Rows p={p} s={s} cols={b.cols} rows={rows} sort={b.sort} n={b.n} noun={b.noun ? b.noun[1] : undefined} empty={b.empty} keyCol={b.keyCol} about={b.about} /></>;
+  return <>{b.pic && rows && rows.length ? b.pic(rows, s, p) : null}<Rows p={p} s={s} cols={b.cols} rows={rows} sort={b.sort} n={b.n} noun={b.noun ? b.noun[1] : undefined} empty={b.empty} keyCol={b.keyCol} about={b.about} foot={b.foot} /></>;
 }
 /** The picture of a table: its largest rows by the figure it is sorted by, else the rows by status and by their first kind. */
 export function AutoPic({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
