@@ -57,8 +57,7 @@ export const AREAS: Area[] = [
     T("pipe-loading", "Loading", ...of("loading", "summary", "pipes", "copy")),
   ] },
   { id: "objects", label: "Objects", topics: [
-    T("obj-find", "Find", P("profile", null, "Look one up"), ...of("activity", "lastactive", "objects")),
-    T("obj-databases", "Databases & schemas", ...of("activity", "databases", "schemas")),
+    T("obj-find", "Find", P("profile", null, "Look one up"), ...of("activity", "lastactive", "objects", "databases", "schemas")),
     T("obj-activity", "Activity", ...of("activity", "summary", "tables", "users")),
     T("obj-lineage", "Lineage", ...of("lineage", "summary", "explorer", "dependencies")),
     T("obj-cost", "Cost", ...of("cost", "objects")),
@@ -111,7 +110,7 @@ const ROLE_PAGES: Record<string, Record<string, string[] | typeof EVERY>> = {
   cto: {
     "fix-first": MAIN, "cost-change": ["main", "why"], "cost-who": MAIN, "cost-contract": MAIN, "cost-waste": ["main", "idle", "storage"],
     "compute-overview": MAIN, "compute-warehouses": MAIN, "perf-overview": MAIN, "compute-queries": ["main", "dur", "trend"], "compute-waiting": ["main", "hour"],
-    "pipe-broken": MAIN, "obj-databases": MAIN, "obj-storage": ["main", "why"], "acc-roles": MAIN, "acc-users": MAIN, "gov-sensitive": MAIN,
+    "pipe-broken": MAIN, "obj-find": MAIN, "obj-storage": ["main", "why"], "acc-roles": MAIN, "acc-users": MAIN, "gov-sensitive": MAIN,
     "audit-events": MAIN, "audit-admins": MAIN, "org-accounts": MAIN, "org-spend": MAIN, "org-replication": MAIN, trust: ["main", "bill"], guide: EVERY, today: EVERY,
   },
   cfo: {
@@ -191,8 +190,11 @@ function oldPage(tab0: string, subtab0: string | null): Page {
   return { tab, subtab };
 }
 
+// A topic that joined another: its saved links open the topic it joined, its parts keep their keys.
+const MOVED_TOPICS: Record<string, string> = { "obj-databases": "obj-find" };
 /** The page a link names, from its `tab` and `subtab`; null when the tab is unknown. */
-export function pageForLink(tab: string | null | undefined, subtab: string | null, role: string, findings?: Finding[] | null, view?: string | null): Page | null {
+export function pageForLink(tab0: string | null | undefined, subtab: string | null, role: string, findings?: Finding[] | null, view?: string | null): Page | null {
+  const tab = tab0 && MOVED_TOPICS[tab0] ? MOVED_TOPICS[tab0] : tab0;
   if (!tab || !isKnownTab(tab)) return null;
   const topic = TOPICS.find((t) => t.id === tab);
   const part = topic && subtab ? allParts(topic).find((p) => partKey(p) === subtab) || topic.parts.find((p) => partKey(p) === subtab) : undefined;

@@ -80,7 +80,7 @@ describe("saved links", () => {
   it("keeps the older redirects", () => {
     Object.keys(OLD_TAB_REDIRECTS).forEach((t) => { const p = place(t)!; if (!SCREENS[p.topic.id]) expect(p.part.tab).toBe(OLD_TAB_REDIRECTS[t]); });
     expect(place("access", "admins")!.topic.id).toBe("audit-admins");
-    expect(place("lineage", "usage")!.topic.id).toBe("obj-databases");
+    expect(place("lineage", "usage")!.topic.id).toBe("obj-find");
     expect(place("activity", "accesslog")!.topic.id).toBe("audit-who");
     expect(place("compute", "config")!.topic.id).toBe("compute-warehouses");
     expect(partKey(place("warehouses", "idle")!.part)).toBe("idle");

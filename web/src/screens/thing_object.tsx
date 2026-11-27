@@ -192,7 +192,7 @@ export const database: Thing = {
     if (rows.length < 2) return null;
     return { title: `From ${gb((num(rows[0].total_tb) ?? 0) * 1024)} to ${gb((num(rows[rows.length - 1].total_tb) ?? 0) * 1024)} in ${fmtInt(rows.length)} months`, body: <div className="k-tk-strip"><b>Stored, a month</b><Spark days={rows.map((r) => ({ day: String(r.month_start).slice(0, 10), value: num(r.total_tb) }))} color="var(--p4)" fmt={(v) => gb(v * 1024)} /><span className="k-num k-r">{gb((num(rows[rows.length - 1].total_tb) ?? 0) * 1024)}</span><span /><SparkDates days={rows.map((r) => String(r.month_start).slice(0, 10))} /><span /></div> };
   },
-  back: { tab: "obj-databases", label: "Databases & schemas" },
+  back: { tab: "obj-find", label: "Find" },
   tabs: [
     { key: "sch", label: "Schemas & tables", blocks: [
       { id: "sf_use_database_activity", noun: ["schema", "schemas"], sort: "read_queries", n: 40, keep: (r) => r.row_level === "schema", cols: [{ k: "schema_name", label: "Schema" }, { k: "live_tables", label: "Tables" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "readers", label: "Readers" }, { k: "storage_gb", label: "Size" }] },

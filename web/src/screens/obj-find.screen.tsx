@@ -10,6 +10,7 @@ import { useAgg, useSrc } from "./totals";
 import { B, GoPart, MainTab, Section, SubTab, checksPart, gb, idsOf, n1, pct, say, sumOf, tab } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
 import { ObjectLook } from "./obj_look";
+import { DB_IDS, DB_PARTS, INVENTORY } from "./obj_databases";
 import { isOn, num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
@@ -25,8 +26,9 @@ const QUIET: Block[] = [
 const HOW: Block[] = [
   { id: "sf_use_object_activity", noun: ["kind", "kinds"], sort: "objects", n: 40, keyCol: "object_domain", keep: (r) => r.row_level === "domain" || isOn(r.is_total_row), cols: [{ k: "object_domain", label: "Kind" }, { k: "objects", label: "Objects" }, { k: "active_objects", label: "Used" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "executions", label: "Runs" }, { k: "users", label: "Users" }], title: () => "Use of every kind in this period, as the access history counts it" },
   { id: "sf_acct_object_counts", noun: ["kind", "kinds"], sort: "object_count", n: 40, keyCol: "object_type", cols: [{ k: "object_type", label: "Kind" }, { k: "object_subtype", label: "Of" }, { k: "object_count", label: "How many" }, { k: "database_count", label: "Databases" }, { k: "source", label: "Read from" }], title: () => "How many of each kind exist, and the view that says so" },
+  INVENTORY,
 ];
-const IDS = idsOf(QUIET, HOW).concat("sf_obj_broken_views", "sf_lin_unused_views", "sf_storage_unused_tables", "sf_stream_stale", "sf_pipe_inactive");
+const IDS = idsOf(QUIET, HOW).concat(DB_IDS, "sf_obj_broken_views", "sf_lin_unused_views", "sf_storage_unused_tables", "sf_stream_stale", "sf_pipe_inactive");
 
 interface Kind { kind: string; n: number; used: number; quiet: number; none: number; gb: number; noUse?: boolean; /** The log is too short to say "not for 180 days". */ noQuiet?: boolean; of?: string }
 const QUIET_BANDS = ["d180_360", "over_360"];
@@ -136,7 +138,7 @@ function Owner(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "db", label: "By database", View: ByDb, ids: [LAST] }, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "Use by kind", HOW), checksPart(TOPIC, IDS)],
-  replaces: { "activity.lastactive": "quiet", "activity.objects": "kinds" },
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "one", label: "Look at one object", View: ObjectLook }, { key: "kinds", label: "By kind", View: All }, { key: "db", label: "By database", View: ByDb, ids: [LAST] }, ...DB_PARTS, { key: "owner", label: "By owner", View: Owner }, tab("quiet", "Not used or new", QUIET), tab("how", "Use by kind", HOW), checksPart(TOPIC, IDS)],
+  replaces: { "activity.lastactive": "quiet", "activity.objects": "kinds", "activity.databases": "all", "activity.schemas": "sch" },
   keeps: ["profile"],
 };

@@ -1,31 +1,27 @@
-// web/src/screens/obj-databases.screen.tsx -- Objects > Databases & schemas: one row per database with its cost, size, growth, use, open
+// web/src/screens/obj_databases.tsx -- Objects > Find, by database and schema: one row per database with its cost, size, growth, use, open
 // sensitive columns and failed loads, each from its own check, then the same by schema.
 import { fmtInt } from "../format";
 import { CxTable } from "../components/cx";
 import { DrawerBus } from "../components/drawer";
 import { LoadingRows, ObjectLink } from "../components/kit";
-import { Fact, Gone, money } from "./cost_kit";
-import { missing } from "./headline";
 import { useSrc } from "./totals";
-import { B, GoPart, MainTab, SubTab, cash, checksPart, gb, idsOf, n1, pct, say, tab, totalOf, usd } from "./topic_kit";
+import { SubTab, cash, gb, idsOf, n1, pct, tab, totalOf, usd } from "./topic_kit";
 import { SIZE_PARTS, partGb, sizeKey, useGroupSizes } from "./table_size";
 import type { Block } from "./topic_kit";
 import { Split, tb } from "./obj_parts";
 import { isOn, num } from "./today_data";
-import type { Screen, ScreenProps } from "./registry";
+import type { ScreenPart, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
-const TOPIC = "obj-databases", COST = "sf_chg_by_database_schema", USE = "sf_use_database_activity", GROW = "sf_storage_growth_by_database", OPEN = "sf_gov_sensitive_columns_unprotected";
+const COST = "sf_chg_by_database_schema", USE = "sf_use_database_activity", GROW = "sf_storage_growth_by_database", OPEN = "sf_gov_sensitive_columns_unprotected";
 const SCH: Block[] = [
   { id: USE, noun: ["schema", "schemas"], sort: "read_queries", n: 40, keyCol: "schema_name", keep: (r) => r.row_level === "schema" && !isOn(r.is_total_row), cols: [{ k: "schema_name", label: "Schema", width: "minmax(200px, 2fr)", value: (r) => `${r.database_name}.${r.schema_name}`, render: (r) => `${r.database_name}.${r.schema_name}` }, { k: "schema_owner", label: "Owner", link: "role" }, { k: "live_tables", label: "Tables" }, { k: "tables_read", label: "Read" }, { k: "tables_written", label: "Written" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "readers", label: "Readers" }, { k: "storage_gb", label: "Size" }, { k: "est_storage_usd_month", label: "Storage a month" }, { k: "never_used", label: "Never used" }],
     title: (rows) => `${n1(rows.filter((r) => isOn(r.never_used)).length, "schema")} of ${fmtInt(rows.length)} were not used in this period` },
   { id: COST, noun: ["schema", "schemas"], sort: "est_total_usd_list", n: 40, keyCol: "schema_name", keep: (r) => r.row_kind === "schema", cols: [{ k: "schema_name", label: "Schema", width: "minmax(200px, 2fr)", value: (r) => `${r.database_name}.${r.schema_name}`, render: (r) => `${r.database_name}.${r.schema_name}` }, { k: "queries", label: "Queries" }, { k: "distinct_users", label: "Users" }, { k: "est_query_usd_list", label: "Queries" }, { k: "est_serverless_usd_list", label: "Serverless" }, { k: "est_storage_usd_window", label: "Storage" }, { k: "est_total_usd_list", label: "All" }], title: () => "Cost by schema, where the query ran" },
 ];
-const WHAT: Block[] = [
-  { id: "sf_acct_object_counts", noun: ["kind", "kinds"], sort: "object_count", n: 40, keyCol: "object_type", cols: [{ k: "object_type", label: "Kind" }, { k: "object_subtype", label: "Of" }, { k: "object_count", label: "How many" }, { k: "database_count", label: "Databases" }, { k: "source", label: "Read from" }], title: (rows) => `${n1(rows.length, "kind of object", "kinds of object")} in this account` },
-  { id: "table_inventory_type", noun: ["row", "rows"], sort: "table_bytes", keyCol: "table_type", cols: [{ k: "table_catalog", label: "Database", link: "database" }, { k: "table_schema", label: "Schema" }, { k: "table_type", label: "Kind" }, { k: "data_source_format", label: "Format" }, { k: "table_count", label: "Tables" }, { k: "table_bytes", label: "Size" }] },
-];
-const IDS = [...idsOf(SCH, WHAT), GROW];
+/** Tables by kind and database; the object counts are on Find, Use by kind. */
+export const INVENTORY: Block = { id: "table_inventory_type", noun: ["row", "rows"], sort: "table_bytes", keyCol: "table_type", cols: [{ k: "table_catalog", label: "Database", link: "database" }, { k: "table_schema", label: "Schema" }, { k: "table_type", label: "Kind" }, { k: "data_source_format", label: "Format" }, { k: "table_count", label: "Tables" }, { k: "table_bytes", label: "Size" }] };
+export const DB_IDS = [...idsOf(SCH, [INVENTORY]), GROW];
 
 interface Db { name: string; q: number | null; s: number | null; st: number | null; all: number | null; size: number | null; grow: number | null; reads: number | null; writes: number | null; readers: number | null; open: number | null; failed: number | null; never: boolean }
 function useDbs(p: ScreenProps) {
@@ -55,27 +51,10 @@ function Table({ p, list, n }: { p: ScreenProps; list: Db[]; n: number }) {
           sizeOf(sizes.get(sizeKey(d.name)), d.size), ...SIZE_PARTS.map((x) => { const v = partGb(sizes.get(sizeKey(d.name)), x); return v == null ? "–" : v ? gb(v) : "0"; }), d.grow == null ? "–" : `${d.grow >= 0 ? "+" : "−"}${pct(Math.abs(d.grow))}`, i(d.reads), i(d.writes), i(d.readers), i(d.open), i(d.failed)] }))} foot="Cost: queries that ran in the database. Cost of tables is another measure, under Objects, Cost." /></>
   );
 }
-function Main(p: ScreenProps) {
-  const w = useDbs(p), top = w.list[0], grow = [...w.list].filter((d) => (d.grow ?? 0) >= 25 && (d.size ?? 0) >= 0.5).sort((a, b) => (b.grow! * b.size!) - (a.grow! * a.size!))[0], open = [...w.list].sort((a, b) => (b.open ?? -1) - (a.open ?? -1))[0], openAll = w.list.reduce((a, d) => a + (d.open ?? 0), 0), never = w.list.filter((d) => d.never), four = w.list.slice(0, 4), fourUsd = four.reduce((a, d) => a + (d.all ?? 0), 0);
-  const h = !top || top.all == null ? missing("The cost of databases", w.c.why) : say("Database ", B(top.name), " costs ", B(cash(top.all)), ...(grow ? ["; ", B(grow.name), " grew ", B(pct(grow.grow!))] : []), ".");
-  return (
-    <MainTab p={p} topic={TOPIC} ids={IDS.concat(OPEN, "sf_storage_retention_policy")} loading={w.loading} h={h} rule="money first, then open data and what nobody uses. Not added up."
-      facts={<>
-        <Fact k="Largest cost" v={top && top.all != null ? cash(top.all) : money(null, w.c.why)} n={top && top.all != null && w.total ? `${pct((100 * top.all) / w.total)} of ${cash(w.total)} of all databases` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "all" })} />
-        <Fact k="Sensitive columns without a mask" v={w.o.rows && !w.o.cut ? n1(openAll, "column") : money(null, w.o.why || "the list is cut")} n={open && (open.open ?? 0) > 0 ? `${fmtInt(open.open!)} in ${open.name}, the most` : undefined} onClick={() => p.goTo({ tab: "gov-sensitive" })} />
-        <Fact k="Not used in this period" v={w.u.rows ? n1(never.length, "database") : money(null, w.u.why)} n={never.length ? never.slice(0, 3).map((d) => d.name).join(", ") : undefined} />
-      </>}
-      title={w.total && four.length ? `${n1(four.length, "database")} make ${pct((100 * fourUsd) / w.total)} of the cost` : "Databases by cost"} go={<GoPart p={p} topic={TOPIC} part="all">{`All ${fmtInt(w.list.length)}`}</GoPart>}
-      picture={w.list.length ? <Table p={p} list={w.list.slice(0, 8)} n={8} /> : <Gone title="Databases are not shown" why={w.c.why || w.u.why} />} />
-  );
-}
 function All(p: ScreenProps) {
   const w = useDbs(p);
   return <SubTab p={p} title={w.loading ? "…" : `${n1(w.list.length, "database")}, the dearest first`}><section className="k-sec">{w.loading ? <LoadingRows rows={6} /> : <Table p={p} list={w.list} n={100} />}</section></SubTab>;
 }
 
-export const screen: Screen = {
-  topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "all", label: "Databases", View: All }, tab("sch", "Schemas", SCH), tab("what", "What each level tells", WHAT), checksPart(TOPIC, IDS)],
-  replaces: { "activity.databases": "main", "activity.schemas": "sch" },
-};
+/** Find's database parts: every database by cost, then every schema. */
+export const DB_PARTS: ScreenPart[] = [{ key: "all", label: "Databases by cost", View: All, ids: [COST, USE, GROW, OPEN] }, tab("sch", "Schemas", SCH)];
