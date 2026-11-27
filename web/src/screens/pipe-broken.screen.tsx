@@ -20,24 +20,20 @@ import type { Row } from "../types";
 const TOPIC = "pipe-broken";
 const TASK: Col = { k: "task_full_name", label: "Task", link: "task", width: "minmax(180px, 2fr)" };
 const PIPE: Col = { k: "pipe_full_name", label: "Pipe", link: "object", width: "minmax(160px, 1.6fr)" };
-const TABLE: Col = { k: "table_full_name", label: "Table", link: "table" };
+// Off, stale or frozen objects live on their own page; this page shows what fails.
+const ELSEWHERE = "Tasks switched off: Tasks, Not running. Stale streams, frozen dynamic tables and pipes that stopped: Dynamic tables & streams, and Loading.";
 const most = (rows: Row[], k: string) => [...rows].sort((a, b) => (num(b[k]) ?? 0) - (num(a[k]) ?? 0))[0];
 
 const TASKS: Block[] = [
   { id: "sf_task_failures", noun: ["task", "tasks"], sort: "failed_runs", cols: [TASK, { k: "failed_runs", label: "Failed runs" }, { k: "runs", label: "Runs" }, { k: "failure_rate_pct", label: "Share" }, { k: "consecutive_failures", label: "In a row" }, { k: "last_error_code", label: "Error", kind: "text" }, { k: "last_success_time", label: "Last good" }, { k: "failure_reason", label: "What happened", width: "minmax(200px, 2fr)" }],
     title: (rows) => { const t = sumOf(rows, (r) => num(r.failed_runs)), w = most(rows, "failed_runs"); return t ? `${fmtInt(t)} task runs failed; ${fmtInt(num(w.failed_runs) ?? 0)} of them ${w.task_name}` : "No task run failed"; } },
-  { id: "sf_task_graph_health", noun: ["task tree", "task trees"], sort: "failed_runs", keyCol: "root_task_full_name", cols: [{ k: "root_task_full_name", label: "Root task", link: "task", width: "minmax(180px, 2fr)" }, { k: "failed_runs", label: "Failed runs" }, { k: "runs", label: "Runs" }, { k: "consecutive_failures", label: "In a row" }, { k: "last_first_error_task_name", label: "Fails first in" }, { k: "last_first_error_code", label: "Error", kind: "text" }, { k: "last_failure_time", label: "Last failure" }, { k: "graph_reason", label: "To know" }] },
-];
-const STREAMS: Block[] = [
-  { id: "sf_stream_stale", noun: ["stream", "streams"], sort: undefined, cols: [{ k: "stream_fqn", label: "Stream", link: "object", width: "minmax(160px, 1.6fr)" }, { k: "source_fqn", label: "Of table", link: "table" }, { k: "is_stale", label: "Lost" }, { k: "stale_after", label: "Kept until" }, { k: "days_to_stale", label: "Days left" }, { k: "last_read_at", label: "Last read" }, { k: "reasons", label: "To know", width: "minmax(160px, 1.6fr)" }] },
-  { id: "sf_stream_consumers", noun: ["stream", "streams"], cols: [{ k: "stream_fqn", label: "Stream", link: "object" }, { k: "consumer_tasks", label: "Read by tasks" }, { k: "started_consumers", label: "Running" }, { k: "suspended_consumers", label: "Switched off" }, { k: "failed_runs", label: "Failed runs" }, { k: "last_success_time", label: "Last good" }, { k: "reasons", label: "To know" }] },
+  { id: "sf_task_graph_health", foot: ELSEWHERE, noun: ["task tree", "task trees"], sort: "failed_runs", keyCol: "root_task_full_name", cols: [{ k: "root_task_full_name", label: "Root task", link: "task", width: "minmax(180px, 2fr)" }, { k: "failed_runs", label: "Failed runs" }, { k: "runs", label: "Runs" }, { k: "consecutive_failures", label: "In a row" }, { k: "last_first_error_task_name", label: "Fails first in" }, { k: "last_first_error_code", label: "Error", kind: "text" }, { k: "last_failure_time", label: "Last failure" }, { k: "graph_reason", label: "To know" }] },
 ];
 const ERRORS: Block[] = [
   { id: "sf_task_run_errors", noun: ["task and error", "tasks and errors"], sort: "error_runs", n: 20, cols: [TASK, { k: "error_code", label: "Error", kind: "text" }, { k: "error_runs", label: "Failed runs" }, { k: "share_of_failures_pct", label: "Of its failures" }, { k: "days_seen", label: "On days" }, { k: "first_seen", label: "First" }, { k: "last_seen", label: "Last" }, { k: "still_failing", label: "Still failing" }],
     title: (rows) => { const t = sumOf(rows, (r) => num(r.error_runs)), w = most(rows, "error_runs"); return t ? `Error ${w.error_code} of ${w.task_name} is ${fmtInt(num(w.error_runs) ?? 0)} of the ${fmtInt(t)} failed runs` : null; } },
   { id: "sf_task_failure_attributes", noun: ["shared trait", "shared traits"], keep: (r) => (num(r.failed_runs) ?? 0) >= 3 && (num(r.pct_of_failed) ?? 0) - (num(r.pct_of_runs) ?? 0) >= 20, empty: "No trait sets the failed runs apart from the others.", sort: "pct_of_failed", keyCol: "task_full_name", cols: [TASK, { k: "attribute", label: "What they share" }, { k: "attr_value", label: "Value" }, { k: "failed_runs", label: "Failed runs" }, { k: "pct_of_failed", label: "Of failed", kind: "pct" }, { k: "pct_of_runs", label: "Of all runs", kind: "pct" }] },
   { id: "sf_query_failed_by_error", noun: ["error", "errors"], sort: "failures", keyCol: "error_pattern", cols: [{ k: "error_pattern", label: "Error", width: "minmax(220px, 2fr)" }, { k: "error_code", label: "Code", kind: "text" }, { k: "failures", label: "Failures" }, { k: "days_seen", label: "On days" }, { k: "main_user_name", label: "Who", link: "user" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "last_seen", label: "Last seen" }] },
-  { id: "sf_load_copy_errors", noun: ["load", "loads"], sort: "error_rows", keyCol: "table_full_name", cols: [PIPE, TABLE, { k: "last_error_message", label: "Error", width: "minmax(220px, 2fr)" }, { k: "last_error_column", label: "Column" }, { k: "failed_files", label: "Files failed" }, { k: "partial_files", label: "In part" }, { k: "error_rows", label: "Rows missing" }, { k: "last_error_time", label: "Last seen" }] },
 ];
 const ALERT: Block[] = [
   { id: "sf_task_silent_failures", noun: ["task", "tasks"], sort: "failed_runs_in_graph", cols: [TASK, { k: "failed_runs_in_graph", label: "Failed runs" }, { k: "has_error_integration", label: "Sends alerts" }, { k: "has_finalizer", label: "Has a finalizer" }, { k: "state", label: "State" }, { k: "task_owner", label: "Owner", link: "role" }, { k: "finding", label: "Finding" }, { k: "reasons", label: "To know", width: "minmax(160px, 1.6fr)" }],
@@ -46,19 +42,12 @@ const ALERT: Block[] = [
   { id: "sf_task_alerts", noun: ["alert", "alerts"], sort: "failed_runs", cols: [{ k: "alert_full_name", label: "Alert", link: "object" }, { k: "evaluations", label: "Looked" }, { k: "triggered", label: "Fired" }, { k: "failed_runs", label: "Failed" }, { k: "last_state", label: "Last state" }, { k: "last_run_time", label: "Last run" }, { k: "est_alert_usd_list", label: "Spend" }, { k: "alert_reason", label: "To know" }] },
   { id: "sf_task_alerts_silenced", noun: ["alert", "alerts"], cols: [{ k: "alert_full_name", label: "Alert", link: "object" }, { k: "state", label: "State" }, { k: "alert_schedule", label: "Schedule" }, { k: "last_evaluation", label: "Last look" }, { k: "finding", label: "Finding" }, { k: "reasons", label: "To know" }] },
 ];
-const LATE: Block[] = [
-  { id: "sf_task_suspended_or_stale", noun: ["task", "tasks"], sort: "days_suspended", keep: (r) => r.finding !== "ok", cols: [TASK, { k: "finding", label: "What happened" }, { k: "state", label: "State" }, { k: "last_suspended_on", label: "Off since" }, { k: "days_suspended", label: "Days off" }, { k: "last_run_time", label: "Last run" }, { k: "last_state", label: "It ended" }, { k: "stale_reason", label: "To know", width: "minmax(160px, 1.6fr)" }],
-    title: (rows) => `${n1(rows.length, "task")} ${rows.length === 1 ? "does" : "do"} not run` },
-  { id: "sf_pipe_inactive", noun: ["pipe", "pipes"], sort: "days_since_load", cols: [PIPE, { k: "target_table", label: "Into", link: "table" }, { k: "last_load_time", label: "Last load" }, { k: "days_since_load", label: "Days since" }, { k: "last_copy_status", label: "Last copy" }, { k: "last_copy_error", label: "Error" }, { k: "inactive_reason", label: "To know" }] },
-  { id: "sf_dt_refresh_failures_and_lag", noun: ["dynamic table", "dynamic tables"], sort: "lag_breach_pct", cols: [{ k: "dt_full_name", label: "Dynamic table", link: "table" }, { k: "failed_refreshes", label: "Failed" }, { k: "upstream_failed_refreshes", label: "Failed before it" }, { k: "target_lag_seconds", label: "May be late by" }, { k: "p90_observed_lag_seconds", label: "Was late by (p90)" }, { k: "lag_breach_pct", label: "Too late" }, { k: "last_refresh_time", label: "Last refresh" }, { k: "dt_reason", label: "To know" }] },
-  { id: "sf_dt_suspended_still_read", noun: ["dynamic table", "dynamic tables"], sort: "read_queries", cols: [{ k: "dt_full_name", label: "Dynamic table", link: "table" }, { k: "scheduling_state", label: "State" }, { k: "suspended_since", label: "Frozen since", kind: "day" }, { k: "read_queries", label: "Reads since" }, { k: "reasons", label: "To know" }] },
-];
 const MORE: Block[] = [
   { id: "query_failed_queries_daily", noun: ["row", "rows"], sort: "query_count", keyCol: "warehouse_id", cols: [{ k: "day", label: "Day" }, { k: "warehouse_id", label: "Warehouse", link: "warehouse" }, { k: "executed_by", label: "Who", link: "user" }, { k: "statement_type", label: "Statement" }, { k: "execution_status", label: "Ended" }, { k: "query_count", label: "Failed or cancelled" }, { k: "execution_duration_ms_sum", label: "Run time" }] },
   { id: "cost_failed_statement_waste", noun: ["warehouse", "warehouses"], sort: "est_wasted_usd_list", cols: [{ k: "warehouse_id", label: "Warehouse", link: "warehouse" }, { k: "failed_statements", label: "Failed" }, { k: "canceled_statements", label: "Cancelled" }, { k: "failed_cost_share_pct", label: "Of its query spend" }, { k: "est_wasted_usd_list", label: "Paid for failed runs" }] },
   { id: "sf_perf_query_retries", noun: ["warehouse", "warehouses"], sort: "retry_hours", cols: [{ k: "warehouse", label: "Warehouse" }, { k: "retry_queries", label: "Run again by Snowflake" }, { k: "memory_retry_queries", label: "For memory" }, { k: "retry_hours", label: "Time" }, { k: "retry_pct", label: "Share" }, { k: "est_wasted_usd_list", label: "Paid twice" }] },
 ];
-const IDS = idsOf(TASKS, STREAMS, ERRORS, ALERT, LATE, MORE);
+const IDS = idsOf(TASKS, ERRORS, ALERT, MORE);
 
 interface Hit { table: string | null; readers: number | null; reads: number | null }
 /** The table behind a broken thing, and how many users read it: a pipe's own table; a task's, when the export names what its query writes. */
@@ -125,7 +114,7 @@ function Main(p: ScreenProps) {
     <MainTab p={p} topic={TOPIC} ids={[]} h={h} loading={t.loading} rule="the date, what is lost, then broken work, the worst first, then missing alerts."
       first={pickFive([dates, gone, broken.filter((a) => a.key !== "silent"), broken.filter((a) => a.key === "silent")])}
       facts={<>
-        <Fact k="Stream that loses data next" v={next ? `${next.days!.toFixed(1)} d` : t.streams.rows ? "none" : money(null, t.streams.why)} n={next ? `${next.name}${next.when ? `, gone ${fmtDayShort(next.when)}` : ""}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "streams" })} />
+        <Fact k="Stream that loses data next" v={next ? `${next.days!.toFixed(1)} d` : t.streams.rows ? "none" : money(null, t.streams.why)} n={next ? `${next.name}${next.when ? `, gone ${fmtDayShort(next.when)}` : ""}` : undefined} onClick={() => p.goTo({ tab: "pipe-dynamic", subtab: "streams" })} />
         <Fact k={`Failed task runs, ${d.days} days`} v={failed != null ? fmtInt(failed) : money(null, t.tasks.why || "the list is cut")} onClick={() => p.goTo({ tab: TOPIC, subtab: "tasks" })} />
         <Fact k="Failed task runs, nobody told" v={s ? fmtInt(s.runs) : money(null, "not in this export")} n={s && s.worst ? `${fmtInt(num(s.worst.failed_runs_in_graph) ?? 0)} under ${shortName(s.worst.task_full_name)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "alert" })} />
       </>}
@@ -150,6 +139,6 @@ function Chain(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Who is hit", View: Chain }, { key: "queue", label: "Every failure", View: Queue }, tab("tasks", "Tasks", TASKS), tab("streams", "Streams", STREAMS), tab("errors", "Why they fail", ERRORS), tab("alert", "No alert", ALERT), tab("late", "Late or frozen", LATE), tab("more", "Also failing", MORE), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Who is hit", View: Chain }, { key: "queue", label: "Every failure", View: Queue }, tab("tasks", "Tasks", TASKS), tab("errors", "Why they fail", ERRORS), tab("alert", "No alert", ALERT), tab("more", "Also failing", MORE), checksPart(TOPIC, IDS)],
   replaces: { failures: "main", "tasks.failures": "tasks", "queries.failures": "errors" },
 };

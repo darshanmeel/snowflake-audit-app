@@ -9,10 +9,10 @@ export const InJoin = React.createContext(false);
 
 /** topic -> [label, the keys it joins]; the first key stays the sub-tab's own. */
 export const MERGE: Record<string, [string, string[]][]> = {
-  "compute-queries": [["How long they ran", ["dur", "long"]], ["Run again, read & written", ["rep", "io"]], ["Failures & flagged", ["fail", "flags"]], ["Change & kind", ["trend", "kind"]], ["Who, tool & tags", ["who", "tags"]]],
+  "compute-queries": [["How long they ran", ["dur", "long"]], ["Run again, read & written", ["rep", "io"]], ["Change & kind", ["trend", "kind"]], ["Who, tool & tags", ["who", "tags"]]],
   "obj-find": [["By kind & database", ["kinds", "db"]]],
   "obj-storage": [["Why it grew", ["why", "months"]], ["Old versions & Fail-safe", ["hist", "fs"]], ["Rewritten & clones", ["rew", "cln"]], ["Stages & expiry", ["stages", "exp"]]],
-  "compute-warehouses": [["Idle & savings", ["idle", "save"]], ["Who starts it, what raised it", ["starts", "rise"]], ["Waits, spill & failures", ["load", "mem"]], ["Size, adaptive & settings", ["size", "set"]]],
+  "compute-warehouses": [["Idle & savings", ["idle", "save"]], ["Who starts it, what raised it", ["starts", "rise"]], ["Waits & spill", ["load", "mem"]], ["Size, adaptive & settings", ["size", "set"]]],
   "compute-ai": [["By feature & model", ["feature", "model"]], ["Who", ["who", "rows"]]],
   "pipe-broken": [["Who is hit", ["chain", "queue"]], ["Tasks & why they fail", ["tasks", "errors"]]],
   "pipe-loading": [["From file to table", ["chain", "tables"]], ["Pipes & time to land", ["pipes", "time"]]],

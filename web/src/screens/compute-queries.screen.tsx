@@ -43,11 +43,6 @@ const LONG: Block[] = [
 const IO: Block[] = [{ id: "sf_query_io_by_shape", noun: ["pattern", "patterns"], sort: "gb_read", n: 25, cols: [Q, W, { k: "user_name", label: "Who", link: "user" }, { k: "runs", label: "Runs" }, { k: "gb_read", label: "Read" }, { k: "gb_written", label: "Written" }, { k: "gb_result", label: "Result" }, { k: "rows_out", label: "Rows out" }, { k: "rows_inserted", label: "Inserted" }, { k: "rows_updated", label: "Changed" }, { k: "rows_deleted", label: "Deleted" }, { k: "gb_read_per_1k_rows", label: "GB read per 1,000 rows", kind: "int" }],
   title: (rows, s) => { const r = totalOf(s, (x) => num(x.gb_read)), w = totalOf(s, (x) => num(x.gb_written)), f = rows.filter((x) => x.status === "WARN"); return r != null && w != null ? `The listed patterns read ${gb(r)} and wrote ${gb(w)}${f.length ? `; ${n1(f.length, "pattern")} ${f.length === 1 ? "reads" : "read"} much for few rows` : ""}` : null; },
   pic: (rows) => <div className="k-tk-cols">{([["Most read", "gb_read"], ["Most written", "gb_written"]] as const).map(([t, k]) => { const l = [...rows].filter((r) => (num(r[k]) ?? 0) > 0).sort((a, b) => num(b[k])! - num(a[k])!).slice(0, 6); return <div key={k}><h3 className="k-tk-h3">{t}</h3><CxBars ariaLabel={t} layout="above" emptyText="None." items={l.map((r, i) => ({ key: `${r.query_parameterized_hash}${i}`, label: shapeNameOf(String(r.query_parameterized_hash), r).name, value: num(r[k])!, valueText: gb(num(r[k])!), share: `${fmtInt(num(r.rows_out) ?? 0)} rows out`, onClick: () => DrawerBus.open({ id: "sf_query_io_by_shape", col: "query_parameterized_hash", val: String(r.query_parameterized_hash) } as any) }))} /></div>; })}</div> }];
-const FAIL: Block[] = [
-  { id: "sf_query_failed_by_error", noun: ["error", "errors"], sort: "failures", keyCol: "error_pattern", cols: [{ k: "error_pattern", label: "Error", width: "minmax(220px, 2fr)" }, { k: "error_code", label: "Code", kind: "text" }, { k: "failures", label: "Failures" }, { k: "days_seen", label: "On days" }, W, U, { k: "main_query_type", label: "Statement" }, { k: "last_seen", label: "Last seen" }, { k: "est_usd_list", label: "Spend of failed runs" }],
-    title: (rows) => { const t = sumOf(rows, (r) => num(r.failures)), w = most(rows, "failures"); return t ? `${fmtInt(numOrZero(w.failures))} of the ${fmtInt(t)} failures are one error` : null; } },
-  { id: "cost_failed_statement_waste", noun: ["warehouse", "warehouses"], sort: "est_wasted_usd_list", cols: [{ k: "warehouse_id", label: "Warehouse", link: "warehouse" }, { k: "statements", label: "Statements" }, { k: "failed_statements", label: "Failed" }, { k: "canceled_statements", label: "Cancelled" }, { k: "failed_cost_share_pct", label: "Of its query spend" }, { k: "est_wasted_usd_list", label: "Paid for failed runs" }, { k: "waste_reason", label: "Why" }] },
-];
 const KIND: Block[] = [
   { id: "sf_query_cost_by_statement_type", noun: ["statement type", "statement types"], sort: "est_attributed_usd_list", cols: [{ k: "statement_type", label: "Statement" }, { k: "statement_kind", label: "Kind" }, { k: "queries", label: "Queries" }, { k: "est_attributed_usd_list", label: "Spend of queries" }, { k: "share_of_attributed_pct", label: "Share" }, { k: "elapsed_hours", label: "Run time" }, { k: "est_billed_cloud_services_usd_list", label: "Cloud services" }],
     title: (rows) => { const w = [...rows].sort((a, b) => (usd(b, "est_attributed_usd_list") ?? 0) - (usd(a, "est_attributed_usd_list") ?? 0))[0]; const s = num(w.share_of_attributed_pct); return s != null ? `${w.statement_type} takes ${pct(s)} of the query spend` : null; } },
@@ -62,7 +57,7 @@ const FLAGS: Block[] = [
   { id: "sf_perf_query_insights_by_warehouse", noun: ["warehouse", "warehouses"], sort: "est_within_usd_list", cols: [W, { k: "flagged_queries", label: "Queries" }, { k: "dominant_insight", label: "Mostly" }, { k: "flagged_share_pct", label: "Of its spend" }, { k: "est_within_usd_list", label: "Spend" }] },
   { id: "sf_use_query_profile", noun: ["table or user", "tables and users"], sort: "total_elapsed_h", keyCol: "table_fqn", cols: [{ k: "table_fqn", label: "Table", link: "table" }, { k: "user_name", label: "User", link: "user" }, { k: "queries", label: "Queries" }, { k: "avg_elapsed_s", label: "Each" }, { k: "p90_elapsed_s", label: "Slow (p90)" }, { k: "total_elapsed_h", label: "Run time" }, { k: "scan_pct", label: "Scanned" }, { k: "gb_scanned", label: "Read" }, { k: "gb_spilled", label: "Spilled" }, ...TIME_COLS] },
 ];
-const IDS = [...idsOf(ALL, IO, REP, LONG, FAIL, KIND, WHO, FLAGS), "sf_query_shape_daily", "sf_use_top_query_shapes", DUR, DUR_WHO, LIST];
+const IDS = [...idsOf(ALL, IO, REP, LONG, KIND, WHO, FLAGS), "sf_query_shape_daily", "sf_use_top_query_shapes", DUR, DUR_WHO, LIST];
 
 /** A pattern that ran on one day only: its whole spend is spent once. */
 const oneDay = (r: Row) => !!r.first_seen && String(r.first_seen).slice(0, 10) === String(r.last_seen || "").slice(0, 10);
@@ -92,7 +87,7 @@ function Main(p: ScreenProps) {
     <MainTab p={p} topic={TOPIC} ids={IDS} loading={s.loading || kind.loading} h={h}
       facts={<>
         <Fact k={`All query spend, ${datesOf(p.meta, p.filters.window).days} days`} v={money(total, kind.why)} n={topUsd != null && s.rows ? `${cash(topUsd)} of it in ${fmtInt(top.length)} patterns; idle time is not in it` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "all" })} />
-        <Fact k="Failed or cancelled" v={failed == null ? money(null, day.why) : fmtInt(failed)} n="queries" onClick={() => p.goTo({ tab: TOPIC, subtab: "fail" })} />
+        <Fact k="Failed or cancelled" v={failed == null ? money(null, day.why) : fmtInt(failed)} n="queries" onClick={() => p.goTo({ tab: "pipe-broken", subtab: "errors" })} />
         <Fact k="Longest run" v={longest ? hrs(num(longest.max_hours) ?? 0) : long.rows ? "none" : money(null, long.why)} n={longest ? `on warehouse ${longest.warehouse_name}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "long" })} />
       </>}
       title={once ? `${top.filter(oneDay).length === 1 ? "One of them" : `${fmtInt(top.filter(oneDay).length)} of them`} ran on a single day; the others come back` : `The ${fmtInt(top.length)} costliest patterns all come back`} of="A pattern is the same SQL with other values. Spend of the queries, idle time not in it."
@@ -134,7 +129,7 @@ function Tags(p: ScreenProps) {
 export const screen: Screen = {
   topic: TOPIC,
   parts: [
-    { key: "main", label: "Overview", View: Main }, { key: "dur", label: "How long", View: Durations, ids: [DUR, DUR_WHO, LIST] }, tab("all", "All patterns", ALL), tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO), tab("fail", "Failures", FAIL),
+    { key: "main", label: "Overview", View: Main }, { key: "dur", label: "How long", View: Durations, ids: [DUR, DUR_WHO, LIST] }, tab("all", "All patterns", ALL), tab("rep", "Run again", REP), tab("long", "Long runs", LONG), tab("io", "Read & written", IO),
     { key: "trend", label: "Change", View: Trend }, tab("kind", "What it does", KIND), tab("who", "Who & tool", WHO), { key: "tags", label: "Tags", View: Tags }, tab("flags", "Flagged", FLAGS), checksPart(TOPIC, IDS),
   ],
   replaces: { "queries.summary": "main", "queries.heavy": "all", "queries.team": "who" },
