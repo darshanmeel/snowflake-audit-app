@@ -30,6 +30,7 @@ export function cadenceText(r: Row): string {
 }
 /** What went wrong this week, in one line. */
 export function signalText(r: Row): string {
+  if (r.status === "NOT_ASSESSED") return r.not_assessed_reason === "too_new" ? `not judged: changes in ${n1(num(r.weeks_seen) ?? 0, "week")} of the usual 4` : "not judged: no hour changes most weeks";
   const m = num(r.missed_hours) ?? 0, l = num(r.late_hours) ?? 0, s = num(r.silent_h), g = num(r.max_gap_h);
   switch (r.signal) {
     case "stopped": return `nothing for ${fmtInt(s ?? 0)} h; before, never more than ${fmtInt(g ?? 0)} h`;
@@ -76,25 +77,27 @@ export function WeekStrip({ slots }: { slots: Row[] }) {
   );
 }
 
-/** Pipelines > Broken now: tables late or stopped against their own rhythm, and the week of the one picked. */
+/** Pipelines > Broken now: every table's write pattern, the ones late or stopped against it first, and the week of the one picked. */
 function Rhythm(p: ScreenProps) {
   const present = !!p.findingsById[RHYTHM];
   const st = useFindingData(present ? RHYTHM : null, p.filters.window, p.filters.accountIds, 5000, null, true, ["row_level:table"]), s = srcOf(RHYTHM, st, present);
   const tables = (s.rows || []).filter((r) => r.row_level === "table");
-  const bad = tables.filter((r) => r.status === "CRITICAL" || r.status === "WARN"), judged = tables.filter((r) => r.status !== "NOT_ASSESSED" && !r.table_dropped);
+  const live = tables.filter((r) => !r.table_dropped), rank = (r: Row) => (r.status === "CRITICAL" ? 0 : r.status === "WARN" ? 1 : r.status === "OK" ? 2 : 3);
+  const bad = live.filter((r) => rank(r) < 2), judged = live.filter((r) => r.status !== "NOT_ASSESSED"), young = live.filter((r) => r.not_assessed_reason === "too_new");
+  const list = [...live].sort((a, b) => rank(a) - rank(b));
   const [pick, setPick] = React.useState<string | null>(null);
-  const one = pick || (bad[0] ? String(bad[0].table_fqn) : null);
+  const one = pick || (list[0] ? String(list[0].table_fqn) : null);
   const ws = useFindingData(present && one ? RHYTHM : null, p.filters.window, p.filters.accountIds, 500, null, true, one ? [`table_fqn:${one}`] : null);
   const slots = ((srcOf(RHYTHM, ws, present).rows || []) as Row[]).filter((r) => r.row_level === "slot" && r.table_fqn === one);
   if (s.loading) return <SubTab p={p} title="…"><span /></SubTab>;
   if (!s.rows) return <SubTab p={p} title="Late or stopped data is not shown"><Gone title="Not shown" why={s.why} /></SubTab>;
   return (
-    <SubTab p={p} title={bad.length ? `${fmtInt(bad.length)} of ${n1(judged.length, "table")} with a rhythm are late, short or stopped` : judged.length ? `All ${n1(judged.length, "table")} with a rhythm changed on time` : "No table changes on a rhythm"}>
+    <SubTab p={p} title={bad.length ? `${fmtInt(bad.length)} of ${n1(judged.length, "table")} with a rhythm are late, short or stopped` : judged.length ? `All ${n1(judged.length, "table")} with a rhythm changed on time` : live.length ? `${n1(live.length, "table")} written; none has a rhythm yet` : "No table was written in the last 5 weeks"}>
       <section className="k-sec">
-        <p className="k-sm k-mut k-mb">Each table's last 7 days{tables[0] && tables[0].week_end_at ? `, up to ${fmtTimeShort(String(tables[0].week_end_at).replace("T", " "))} UTC (the newest hour Snowflake's history holds)` : ""}, against its usual week, the 4 weeks before.</p>
-        <CxTable ariaLabel="Tables late or stopped" noun="tables" n={25} minWidth={900} empty="No table missed its usual hours this week."
+        <p className="k-sm k-mut k-mb">Each table's last 7 days{tables[0] && tables[0].week_end_at ? `, up to ${fmtTimeShort(String(tables[0].week_end_at).replace("T", " "))} UTC (the newest hour Snowflake's history holds)` : ""}, against its usual week, the 4 weeks before. Only a table with a rhythm is judged{live.length ? `: ${fmtInt(judged.length)} of ${n1(live.length, "table")} have one, ${fmtInt(young.length)} are too new to tell (changes in under 3 of the 4 weeks), ${fmtInt(live.length - judged.length - young.length)} have no fixed hours` : ""}.</p>
+        <CxTable ariaLabel="Tables and their write pattern" noun="tables" n={25} minWidth={900} empty="No table was written in the last 5 weeks."
           cols={[{ label: "Table", width: "minmax(200px, 2fr)" }, { label: "Usually" }, { label: "This week", width: "minmax(240px, 2fr)" }, { label: "Last change" }]}
-          rows={bad.map((r) => ({ key: String(r.table_fqn), status: r.status === "CRITICAL" ? "critical" : "warn", onOpen: () => setPick(String(r.table_fqn)),
+          rows={list.map((r) => ({ key: String(r.table_fqn), status: r.status === "CRITICAL" ? "critical" : r.status === "WARN" ? "warn" : r.status === "NOT_ASSESSED" ? "not_assessed" : null, onOpen: () => setPick(String(r.table_fqn)),
             cells: [<ObjectLink key="t" kind="table" id={String(r.table_fqn)} name={shortName(r.table_fqn)} goTo={p.goTo} />, cadenceText(r), signalText(r), r.last_change_at ? `${fmtTimeShort(String(r.last_change_at).replace("T", " "))} UTC` : "–"] }))} />
       </section>
       {one && <Section title={`The week of ${shortName(one)}`} of="a cell is one hour of the week; open a row above to see its table">{ws.phase === "loading" ? <span className="k-mut">…</span> : <WeekStrip slots={slots} />}</Section>}

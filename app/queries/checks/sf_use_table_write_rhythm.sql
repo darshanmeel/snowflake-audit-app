@@ -205,13 +205,13 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, 'table' AS row_level, FAL
        END AS status
 FROM f
 UNION ALL
--- the heat strip: every slot with changes of a table that has a rhythm, with its state now
+-- the heat strip: every slot with changes of every live table, rhythm or not, with its state now
 SELECT 0, __ACCOUNT_ID__, 'slot', TRUE, f.week_end_at, s.table_fqn, f.database_name, f.schema_name, f.table_name, f.table_id,
        f.table_dropped, f.cadence, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, s.rows_recent,
        NULL, NULL, NULL, s.slot_no, FLOOR(s.slot_no / 24) + 1, MOD(s.slot_no, 24), s.weeks_active, s.rows_usual,
        COALESCE(ev.slot_state, IFF(s.seen_recent = 1, 'extra', 'occasional')), NULL, 'OK'
 FROM sl s
-JOIN f ON f.table_fqn = s.table_fqn AND f.cadence IS NOT NULL AND NOT f.table_dropped
+JOIN f ON f.table_fqn = s.table_fqn AND NOT f.table_dropped
 LEFT JOIN ev ON ev.table_fqn = s.table_fqn AND ev.slot_no = s.slot_no
 ) x
 ORDER BY is_total_row, CASE status WHEN 'CRITICAL' THEN 0 WHEN 'WARN' THEN 1 WHEN 'NOT_ASSESSED' THEN 3 ELSE 2 END,

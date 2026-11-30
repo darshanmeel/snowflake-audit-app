@@ -28,16 +28,16 @@ flowchart LR
 | Missed / late | WARN at `warn_at` = the larger of `warn_hours` (1) and `warn_pct` (10%) of the usual hours, so one bad daily load flags but one quiet hour of a busy table does not | `sql:182-183` |
 | Dropped | The typical (median) rows of an hour with changes fell under `drop_pct` (30%) of the usual typical. A median, so one big load does not set the usual | `sql:184-185` |
 | Not assessed | `too_new` (changes in fewer than `min_weeks` usual weeks) or `no_regular_pattern`. Dropped tables never flag | `sql:190-206` |
-| Slot rows | One row per table and slot with changes, for the heat strip: `is_total_row`, so counts and totals leave them out | `sql:209-215` |
+| Slot rows | One row per live table and slot with changes, rhythm or not, for the heat strip: `is_total_row`, so counts and totals leave them out | `sql:209-215` |
 
 `sql` = `app/queries/checks/sf_use_table_write_rhythm.sql`.
 
 ## On screen
 
-- Pipelines › Broken now › **Late or stopped data**: the flagged tables, with their rhythm, what went wrong this week and their last change. Picking a row shows its week strip (`web/src/screens/pipe_rhythm.tsx:80-104`, `web/src/screens/pipe-broken.screen.tsx:145`).
+- Pipelines › Broken now › **Late or stopped data**: every table written in the last 5 weeks, with its rhythm, its week and its last change; late, missed and stopped first, then on time, then not judged (too new, or no fixed hours) with the reason. Only the first two kinds are flagged. Picking any row shows its week strip (`web/src/screens/pipe_rhythm.tsx:81-107`, `web/src/screens/pipe-broken.screen.tsx:145`).
 - Broken now's Overview has a fact, "Tables late or stopped, last 7 days" (`web/src/screens/pipe-broken.screen.tsx:121`).
 - A table's profile › Use opens with the rhythm and the 7 × 24 strip (`web/src/screens/thing_object.tsx:25`).
-- Words: `cadenceText`, `signalText`. Strip: `WeekStrip`, colours by slot state (`web/src/screens/pipe_rhythm.tsx:20`, `web/src/screens/pipe_rhythm.tsx:32`, `web/src/screens/pipe_rhythm.tsx:53`).
+- Words: `cadenceText`, `signalText`. Strip: `WeekStrip`, colours by slot state (`web/src/screens/pipe_rhythm.tsx:20`, `web/src/screens/pipe_rhythm.tsx:32`, `web/src/screens/pipe_rhythm.tsx:54`).
 
 ## Test data
 
