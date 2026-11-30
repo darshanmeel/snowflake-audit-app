@@ -2,7 +2,7 @@
 
 307 read-only SQL checks over `SNOWFLAKE.ACCOUNT_USAGE` / `ORGANIZATION_USAGE`, each one file with a comment header that drives the export, the manifest and every number the app shows.
 
-Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:61-298, 758-886, 1039-1262`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1181-1349`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-526`, `tools/check_registry_ids.py:1-72`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
+Sources opened: `app/queries/README.md:1-74`, `tools/header_schema.py:1-276`, `tools/build_manifest.py:20-102`, `tools/export_results.py:61-321, 758-886, 1039-1262`, `tools/common.py:20-90`, `app/core/registry.py:1-60, 100-130, 239-302`, `app/core/finding_columns.py:1-1`, `app/core/data.py:1234-1411`, `tools/check_queries.py:1-72`, `tools/sql_smoke.py:1-526`, `tools/check_registry_ids.py:1-72`, every `app/queries/common/*.sql`, samples of `checks/`, `fallback/`, `shims/`, `verify/`.
 
 ## Folder layout
 
@@ -26,10 +26,10 @@ flowchart LR
 
 | Folder | What it holds | Evidence |
 |---|---|---|
-| `checks/<query_id>.sql` | One check; file name = `query_id` (export refuses a mismatch). `sf_*` = Snowflake-only; other names are ports of the Databricks app's checks with the same columns. | `README.md:9-10`, `tools/export_results.py:103-112` |
+| `checks/<query_id>.sql` | One check; file name = `query_id` (export refuses a mismatch). `sf_*` = Snowflake-only; other names are ports of the Databricks app's checks with the same columns. | `README.md:9-10`, `tools/export_results.py:126-135` |
 | `dims/` | `dim_account`, `dim_database`, `dim_task`, `dim_user`, `dim_warehouse` name lookups | `README.md:11`, `ls app/queries/dims` |
 | `common/<name>.sql` | Shared CTE fragments pasted in with `__INCLUDE_<name>__` | `README.md:12` |
-| `fallback/<query_id>.sql` | Same check from INFORMATION_SCHEMA, same columns; run when the role cannot read AU (or `--use-fallbacks`). 80 are `-- shim: yes` stubs, 5 are hand-written (`access_login_concentration`, `query_failed_queries_daily`, `query_queuing_waits`, `sf_qry_daily_by_warehouse`, `sf_storage_growth_by_database`). | `README.md:13-17`, `tools/export_results.py:115-123` |
+| `fallback/<query_id>.sql` | Same check from INFORMATION_SCHEMA, same columns; run when the role cannot read AU (or `--use-fallbacks`). 80 are `-- shim: yes` stubs, 5 are hand-written (`access_login_concentration`, `query_failed_queries_daily`, `query_queuing_waits`, `sf_qry_daily_by_warehouse`, `sf_storage_growth_by_database`). | `README.md:13-17`, `tools/export_results.py:138-146` |
 | `shims/<VIEW>.sql` | An AU view rebuilt from IS table functions / views / SHOW, with the view's columns (NULL where missing). Header: `reads`, `needs`, `note`, optional `each`, `show`, `columns`. | `README.md:18-24`, `shims/WAREHOUSE_METERING_HISTORY.sql:1-9`, `shims/TABLES.sql:1-5` |
 | `tag_sources/` | 5 aggregates written to `tags_src/` for the tag filters | `README.md:84-89` |
 | `verify/<section>.sql` | Paste-into-worksheet queries that recompute app figures by hand (ai, cost, governance, pipelines, queries, storage, warehouses) | `verify/cost.sql:1-5`, `STATUS.md:55` |
@@ -55,9 +55,9 @@ flowchart TD
   DB -->|app/core/data.py money + entity| UI[tiles, N of M counts]
 ```
 
-- Edition gate, role gate, fallback branch: `tools/export_results.py:1203-1278`.
-- Probe: `tools/export_results.py:720-765`.
-- Run per window and overwrite `window_days` with the label: `tools/export_results.py:844-860`.
+- Edition gate, role gate, fallback branch: `tools/export_results.py:1290-1306`.
+- Probe: `tools/export_results.py:769-832`.
+- Run per window and overwrite `window_days` with the label: `tools/export_results.py:911-927`.
 
 ## Header format
 
@@ -86,7 +86,7 @@ wh AS ( ... )
 ```
 
 Field rules:
-- `params:` grammar is `:name (default X) meaning; ...` (`tools/header_schema.py:77, 118-139`). A chunk that does not match is skipped silently (`tools/header_schema.py:127-129`); `render` then fails on the unresolved `:name` (`tools/export_results.py:274-276`).
+- `params:` grammar is `:name (default X) meaning; ...` (`tools/header_schema.py:77, 118-139`). A chunk that does not match is skipped silently (`tools/header_schema.py:127-129`); `render` then fails on the unresolved `:name` (`tools/export_results.py:297-299`).
 - `empty_if:` vocabulary: `edition_too_low, role_cannot_see, org_account_only, view_missing, retention_window, no_activity, ingestion_lag` (`tools/header_schema.py:52-61`).
 - `entity:` is `<noun> = <col>[, <col>]`; malformed raises (`tools/header_schema.py:169-179`).
 - `reads:` is validated against `SOURCE_CONTRACT` at load; unknown source = `RegistryError` (`app/core/registry.py:11-13, 33-60`).
@@ -105,21 +105,21 @@ flowchart LR
   L -- no --> S["apply_sources (settings sources:)"]
 ```
 
-- Implementation: `tools/export_results.py:232-277` (`render`).
+- Implementation: `tools/export_results.py:255-300` (`render`).
 - **Includes** are CTE fragments (`name AS (...)`), pasted once, not recursive; no `common/*.sql` file contains another include. A check writes `WITH __INCLUDE_a__, __INCLUDE_b__, own AS (...)` (`checks/cost_daily_by_resource.sql:34`). Order matters: `sf_use_query_metrics` and `sf_use_query_roles` read `sf_use_ah`, which only `sf_use_access_events` defines (`common/sf_use_query_metrics.sql:2, 13`, `common/sf_use_access_events.sql:4-10`).
 - Include use across checks (grep of `checks/*.sql`, 133 checks use one): `sf_sec_users` 23, `warehouse_config` 22, `sf_storage_live_tables` 22, `sf_gov_sensitive_columns` 14, `sf_sec_admin_user_roles` 13, `sf_cs_billed_ratio` 12, `sf_task_dim` 10, `sf_sec_user_roles` 10, `sf_use_access_events` 9, `cost_lines` 9, `sf_chg_query_credits` 7, `sf_storage_table_use` 5, `sf_dt_dim` 5, `sf_wh_size_rate` / `sf_chg_cost_tags` 3 each, `sf_use_query_roles` / `sf_use_query_metrics` / `sf_use_object_inventory` / `sf_use_access_rows` / `sf_cs_window_ratio` 2 each, `sf_cost_object_reads` 1. `is_query_history*` are fallback-only.
 - Role walks: `sf_sec_user_roles` holds one row per (role, inherited role), built by squaring the reach 5 times with one row kept per pair (`depth` shortest, `max_depth` longest, `path` one shortest chain), never a recursive walk that lists every path (`common/sf_sec_user_roles.sql:1-7`). Checks that only ask which admin roles a user reaches read `sf_sec_admin_user_roles`, the walk up from the 5 admin roles (`common/sf_sec_admin_user_roles.sql:1-3`); `tests/test_export_more.py` keeps them off the full walk.
-- **Params**: values = header defaults overridden by `config/thresholds.yml` per check or `_all` (`tools/export_results.py:205-212`); `period_days` comes from the window, not the header (`tools/export_results.py:238`). The lookbehind `(?<![:\w])` keeps `::NUMBER` casts and `o:COL` variant paths untouched (`tools/export_results.py:65`).
+- **Params**: values = header defaults overridden by `config/thresholds.yml` per check or `_all` (`tools/export_results.py:228-235`); `period_days` comes from the window, not the header (`tools/export_results.py:261`). The lookbehind `(?<![:\w])` keeps `::NUMBER` casts and `o:COL` variant paths untouched (`tools/export_results.py:65`).
   - Example: `:top_n` in `cost_daily_by_resource` -> `100`; `:period_days` -> `7`, `30` or `30` again for the 90 label when the export has 30 days.
 - Literal rules: `None` -> `CAST(NULL AS DOUBLE)`, bool -> `TRUE/FALSE`, string quoted (`tools/export_shared.py:90-97`). So an unpriced export renders `__CREDIT_PRICE__` as `CAST(NULL AS DOUBLE)` and every `credits * price` is NULL, never 0.
-- Read-only guard: one `SELECT`/`WITH`/`SHOW`, no `;` outside quotes (`tools/export_results.py:280-286`).
-- `pre:` SHOW lines run first on the same cursor; the check reads them with `RESULT_SCAN(LAST_QUERY_ID())`, pinned to the SHOW's id (`tools/export_results.py:850-851, 411-429`; `common/warehouse_config.sql:8-10`).
+- Read-only guard: one `SELECT`/`WITH`/`SHOW`, no `;` outside quotes (`tools/export_results.py:303-309`).
+- `pre:` SHOW lines run first on the same cursor; the check reads them with `RESULT_SCAN(LAST_QUERY_ID())`, pinned to the SHOW's id (`tools/export_results.py:917-918, 411-429`; `common/warehouse_config.sql:8-10`).
 
 ## Windows
 
 - `WINDOW_LABELS = (7, 30, 90)`; `window_plan(30)` -> `[(7,7),(30,30),(90,30)]`; `window_sources` runs each distinct day count once at its smallest label (`tools/common.py:19, 22-38`).
-- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1544-1548`, `tools/common.py:27-30`). Deep-tier checks run by default; with `--standard` they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1095-1097, 1209-1217`; `app/core/data.py:1971`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1205`).
-- Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:53-54`). The export overwrites `window_days` with the label (`tools/export_results.py:856-858`).
+- Export default `--windows 30`, one window (`single_window_plan`; `--all-windows` for 7/30/90) (`tools/export_results.py:1634-1640`, `tools/common.py:27-30`). Deep-tier checks run by default; with `--standard` they are `not_assessed` with reason `deep_check`, "a deep check, not in a standard export" (`tools/export_results.py:1171-1177`; `app/core/data.py:2033`). Windowed checks run per source; others once with label 0 (`tools/export_results.py:1292`).
+- Body rule: first column `:period_days AS window_days` (or `0`), window filter `col >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND col < __AS_OF_DATE__` (`README.md:53-54`). The export overwrites `window_days` with the label (`tools/export_results.py:923-925`).
 - 220 of 313 checks are `windowed: yes` (manifest.json).
 
 ## Money and entity fields drive the app
@@ -134,12 +134,12 @@ flowchart LR
   EH["-- entity: noun = cols"] --> ES["entity_spec()"] --> NM["N of M noun"]
 ```
 
-- `money:` names the one headline column (59 of 313 checks declare one); others fall back to name maps (`app/core/finding_columns.py:25-51, 139-156`).
-- Kinds are never added together; waste/saving/gap count flagged rows only (`app/core/finding_columns.py:15-24, 55`; `app/core/data.py:1195-1205`).
-- Unpriced: no non-null amount -> `reason: unpriced`, `usd: None`, never $0 (`app/core/data.py:1233-1248`).
-- Export blanks `est_wasted_*`, `est_saving_*`, `est_idle_usd*` on rows that are not WARN/CRITICAL (`tools/common.py:72-89`, called at `tools/export_results.py:859`).
-- `is_total_row` rows are left out of sums and entity counts; `is_alt_basis` rows are left out of the money sum only (`app/core/finding_columns.py:60-67`; `app/core/data.py:1200-1204, 1215-1216`). 10 checks set `is_total_row`, 3 set `is_alt_basis` (grep).
-- `entity:` gives the "N of M" count; with no header the most specific id column wins (task before warehouse, table before schema) (`app/core/finding_columns.py:71-99, 173-194`). Rows named `(...)` (remainders such as `(unallocated idle)`) stay in money but are not entities (`app/core/data.py:1280-1286`). When a check lists only flagged rows, M comes from the dim table (`app/core/data.py:1299-1328`).
+- `money:` names the one headline column (59 of 313 checks declare one); others fall back to name maps (`app/core/finding_columns.py:25-55, 139-156`).
+- Kinds are never added together; waste/saving/gap count flagged rows only (`app/core/finding_columns.py:15-24, 55`; `app/core/data.py:1248-1258`).
+- Unpriced: no non-null amount -> `reason: unpriced`, `usd: None`, never $0 (`app/core/data.py:1288-1303`).
+- Export blanks `est_wasted_*`, `est_saving_*`, `est_idle_usd*` on rows that are not WARN/CRITICAL (`tools/common.py:72-89`, called at `tools/export_results.py:926`).
+- `is_total_row` rows are left out of sums and entity counts; `is_alt_basis` rows are left out of the money sum only (`app/core/finding_columns.py:64-71`; `app/core/data.py:1253-1257, 1215-1216`). 10 checks set `is_total_row`, 3 set `is_alt_basis` (grep).
+- `entity:` gives the "N of M" count; with no header the most specific id column wins (task before warehouse, table before schema) (`app/core/finding_columns.py:75-103, 173-194`). Rows named `(...)` (remainders such as `(unallocated idle)`) stay in money but are not entities (`app/core/data.py:1335-1341`). When a check lists only flagged rows, M comes from the dim table (`app/core/data.py:1354-1390`).
   - Example: `sf_secx_password_policy_posture` declares `entity: password policies = policy_name` (`checks/sf_secx_password_policy_posture.sql:4`).
 - `status` in OK / WARN / CRITICAL / NOT_ASSESSED, with `not_assessed_reason` (`README.md:62`).
 
@@ -168,18 +168,20 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 
 <!-- generated below -->
 
-### compute (22 checks, 6 with a `money:` column)
+### compute (27 checks, 6 with a `money:` column)
 
 | query_id | title | money | windowed | main views read |
 |---|---|---|---|---|
 | `sf_org_warehouse_spend_across_accounts` | Top warehouses across the organization | `est_cost` | yes | OU.WAREHOUSE_METERING_HISTORY, OU.METERING_DAILY_HISTORY, OU.USAGE_IN_CURRENCY_DAILY |
 | `sf_wh_adaptive_attribution` | Adaptive warehouse spend by user, from the per-query hourly meter | `est_usd_list` | yes | AU.QUERY_METERING_HISTORY, AU.WAREHOUSE_METERING_HISTORY, AU.METERING_DAILY_HISTORY |
+| `sf_wh_adaptive_fit` | Which warehouses are worth testing as adaptive | - | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_auto_suspend_tuning` | Auto-suspend options, idle gaps, resume wait and cache per warehouse | `est_saving_usd_list` | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_EVENTS_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
+| `sf_wh_cache_tables` | Tables a warehouse reads again and again, and whether its cache helps | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.WAREHOUSE_EVENTS_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_wh_config_current` | Warehouse configuration (current) | - | no | SHOW WAREHOUSES, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_wh_config_posture` | Warehouse setup risk - auto-suspend off or too high, no resource monitor, auto-resume off, Snowpark-optimized size | - | no | SHOW WAREHOUSES, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_wh_consolidation_candidates` | Same-size warehouses lightly loaded at the same hours | - | yes | AU.WAREHOUSE_METERING_HISTORY, AU.WAREHOUSE_LOAD_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_gen2_fit` | Gen1 or Gen2: which warehouses to test, and whether a conversion paid off | - | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_EVENTS_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
-| `sf_wh_idle_minutes` | warehouse idle minutes - compute credits that ran no query (possible waste) | - | yes | AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
+| `sf_wh_idle_minutes` | warehouse idle minutes - compute credits that ran no query (possible waste) | - | yes | AU.WAREHOUSE_METERING_HISTORY, AU.QUERY_HISTORY, AU.WAREHOUSE_EVENTS_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_keepalive_pollers` | Warehouses kept awake by tiny repeated polls | `est_idle_context_usd_list` | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_last_activity` | Warehouses with no recent activity | - | no | SHOW WAREHOUSES, AU.QUERY_HISTORY, AU.WAREHOUSE_EVENTS_HISTORY, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_wh_load_utilization` | Warehouse load per billed hour (running, queued, blocked) | - | yes | AU.WAREHOUSE_LOAD_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
@@ -190,7 +192,10 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_wh_query_acceleration_spend` | Query Acceleration spend per warehouse | - | yes | AU.QUERY_ACCELERATION_HISTORY, AU.WAREHOUSE_METERING_HISTORY, AU.QUERY_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_resize_left_upsized` | Warehouses resized up and left at the bigger size | - | yes | AU.WAREHOUSE_EVENTS_HISTORY, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_wh_resume_churn` | Warehouse runs shorter than the 60-second billing minimum | `est_idle_context_usd_list` | yes | AU.WAREHOUSE_EVENTS_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
+| `sf_wh_run_intervals` | When each warehouse ran: every start and stop in the window | - | yes | AU.WAREHOUSE_EVENTS_HISTORY |
+| `sf_wh_short_cycles` | Warehouses that work in short bursts and pay for the time between | - | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_LOAD_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_snowpark_optimized_fit` | Snowpark-optimized warehouses that run plain SQL | `est_saving_usd_list` | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
+| `sf_wh_started_by` | Who and which query starts each warehouse | - | yes | AU.WAREHOUSE_EVENTS_HISTORY, AU.QUERY_HISTORY |
 | `sf_wh_starts_resumes` | Warehouse resumes, suspends and cluster starts | - | yes | AU.WAREHOUSE_EVENTS_HISTORY, AU.QUERY_HISTORY |
 | `sf_wh_state_daily` | Warehouse hours per day: busy, idle and queued | - | yes | AU.WAREHOUSE_METERING_HISTORY, AU.WAREHOUSE_LOAD_HISTORY, SHOW WAREHOUSES |
 | `sf_wh_undersized` | Warehouses too small for their queries (remote spill, long runs) | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, SHOW WAREHOUSES, AU.WAREHOUSE_METERING_HISTORY |
@@ -214,7 +219,7 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `overview_daily_credits_trend` | Daily net-credit trend by account | - | yes | AU.METERING_DAILY_HISTORY |
 | `overview_spend_estimate` | Estimated net spend - net credits x credit price by account | - | yes | AU.METERING_DAILY_HISTORY, AU.STORAGE_USAGE, AU.DATA_TRANSFER_HISTORY |
 | `overview_warehouse_vs_serverless` | Warehouse vs serverless split - net credits and shares by account | - | yes | AU.METERING_DAILY_HISTORY |
-| `sf_acct_budgets` | Budgets covering serverless and non-warehouse spend | - | yes | SHOW SNOWFLAKE.CORE.BUDGET INSTANCES IN ACCOUNT, AU.METERING_HISTORY |
+| `sf_acct_budgets` | Budgets covering serverless and non-warehouse spend | - | yes | SHOW SNOWFLAKE.CORE.BUDGET INSTANCES IN ACCOUNT, AU.METERING_DAILY_HISTORY, AU.STORAGE_USAGE, AU.DATA_TRANSFER_HISTORY |
 | `sf_acct_observability_cost` | Data quality monitoring and event table spend | - | yes | AU.DATA_QUALITY_MONITORING_USAGE_HISTORY, AU.METERING_HISTORY |
 | `sf_chg_allocation_reconciliation` | How much of the bill can be charged back, per service | - | yes | AU.METERING_DAILY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.QUERY_HISTORY, AU.AUTOMATIC_CLUSTERING_HISTORY, AU.MATERIALIZED_VIEW_REFRESH_HISTORY, AU.SEARCH_OPTIMIZATION_HISTORY, AU.SERVERLESS_TASK_HISTORY, AU.PIPE_USAGE_HISTORY, AU.SERVERLESS_ALERT_HISTORY, AU.SNOWPARK_CONTAINER_SERVICES_HISTORY, AU.DATA_QUALITY_MONITORING_USAGE_HISTORY, AU.REPLICATION_GROUP_USAGE_HISTORY, AU.DATABASE_REPLICATION_USAGE_HISTORY |
 | `sf_chg_bi_dashboards` | BI tool spend per tool and per dashboard | - | yes | AU.SESSIONS, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
@@ -240,7 +245,7 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_cost_query_attribution_by_query_tag` | Warehouse spend by query tag, untagged and idle | - | yes | AU.QUERY_ATTRIBUTION_HISTORY, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_cost_query_attribution_by_user` | Warehouse spend by user, with the idle remainder | - | yes | AU.QUERY_ATTRIBUTION_HISTORY, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_cost_rate_sheet` | Contract rates by usage type and rate changes | - | yes | OU.RATE_SHEET_DAILY |
-| `sf_cost_resource_monitor_coverage` | Warehouse spend without a resource monitor cap | - | yes | SHOW WAREHOUSES, SHOW RESOURCE MONITORS, AU.WAREHOUSE_METERING_HISTORY, AU.METERING_DAILY_HISTORY |
+| `sf_cost_resource_monitor_coverage` | Warehouses nothing stops, and warehouses near or over their limit | - | yes | SHOW WAREHOUSES, SHOW RESOURCE MONITORS, AU.WAREHOUSE_METERING_HISTORY, AU.METERING_DAILY_HISTORY |
 | `sf_cost_resource_monitor_projection` | Resource monitors on track to hit their quota before the cycle resets | - | no | SHOW RESOURCE MONITORS |
 | `sf_cost_serverless_features` | Serverless feature spend by object, period over period | - | yes | AU.AUTOMATIC_CLUSTERING_HISTORY, AU.MATERIALIZED_VIEW_REFRESH_HISTORY, AU.SEARCH_OPTIMIZATION_HISTORY, AU.PIPE_USAGE_HISTORY, AU.SERVERLESS_TASK_HISTORY, AU.REPLICATION_GROUP_USAGE_HISTORY, AU.QUERY_ACCELERATION_HISTORY |
 | `sf_cost_source_freshness` | How fresh the usage views are: newest row and days missing before the cut-off | - | no | AU.WAREHOUSE_METERING_HISTORY, AU.METERING_HISTORY, AU.METERING_DAILY_HISTORY, AU.STORAGE_USAGE, AU.DATABASE_STORAGE_USAGE_HISTORY, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.LOGIN_HISTORY, AU.SESSIONS, AU.TASK_HISTORY, AU.COPY_HISTORY |
@@ -262,7 +267,7 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_share_reader_accounts` | Reader accounts: spend, caps and use | - | yes | SHOW MANAGED ACCOUNTS, RAU.WAREHOUSE_METERING_HISTORY, RAU.LOGIN_HISTORY, RAU.RESOURCE_MONITORS |
 | `sf_wh_spend_monthly` | Warehouse spend per calendar month | - | no | AU.WAREHOUSE_METERING_HISTORY, AU.METERING_DAILY_HISTORY |
 
-### governance_access (94 checks, 2 with a `money:` column)
+### governance_access (108 checks, 2 with a `money:` column)
 
 | query_id | title | money | windowed | main views read |
 |---|---|---|---|---|
@@ -273,12 +278,17 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `access_row_filters_inventory` | Row filters inventory | - | no | AU.POLICY_REFERENCES |
 | `access_tags_inventory` | Manual governance tags inventory | - | no | AU.TAG_REFERENCES |
 | `access_views_inventory` | View inventory (lineage completeness and materialized views) | - | no | AU.VIEWS, AU.TABLES, AU.POLICY_REFERENCES |
+| `sf_acc_address_by_object` | From how many addresses each object was used (hashed) | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.SESSIONS, AU.LOGIN_HISTORY |
 | `sf_acc_disabled_users_roles` | Disabled users that still hold roles | - | no | AU.USERS, AU.GRANTS_TO_USERS, AU.GRANTS_TO_ROLES, AU.ROLES |
+| `sf_acc_future_grants` | Future grants: rights every new object gets by itself | - | no | SHOW FUTURE GRANTS |
 | `sf_acc_grant_links` | Every live grant link: users to roles, roles to roles, roles to objects | - | no | AU.USERS, AU.GRANTS_TO_USERS, AU.GRANTS_TO_ROLES |
+| `sf_acc_object_grant_log` | Grants and revokes on each object, with the date and the role that gave them | - | yes | AU.GRANTS_TO_ROLES |
 | `sf_acc_readonly_roles_write` | Read-only roles that can change data | - | no | AU.ROLES, AU.GRANTS_TO_ROLES, AU.GRANTS_TO_USERS |
 | `sf_acc_redundant_role_grants` | Role grants a user or role already gets through another role | - | no | AU.ROLES, AU.GRANTS_TO_ROLES, AU.GRANTS_TO_USERS |
+| `sf_acc_roles_held_unused` | Roles a user holds and did not use | - | yes | AU.GRANTS_TO_USERS, AU.USERS, AU.QUERY_HISTORY |
 | `sf_acc_roles_used_both_ways` | Access roles handed straight to users | - | no | AU.ROLES, AU.GRANTS_TO_ROLES, AU.GRANTS_TO_USERS |
 | `sf_acc_sensitive_reach` | Who can read or change each table with sensitive columns | - | no | AU.TAG_REFERENCES, AU.POLICY_REFERENCES, AU.USERS, AU.GRANTS_TO_USERS, AU.GRANTS_TO_ROLES, AU.ROLES |
+| `sf_acc_streamlit_shares` | Who each Streamlit app was shared with, by whom and when | - | no | AU.GRANTS_TO_ROLES |
 | `sf_acct_object_counts` | Inventory of account objects by type | - | no | AU.DATABASES, AU.SCHEMATA, AU.TABLES, AU.STAGES, AU.PIPES, AU.FUNCTIONS, AU.PROCEDURES, AU.SEQUENCES, AU.FILE_FORMATS, AU.USERS, AU.ROLES, SHOW STREAMS IN ACCOUNT, SHOW TASKS IN ACCOUNT, AU.TASK_HISTORY |
 | `sf_acct_parameters_posture` | Account parameters that guard cost, reliability and data recovery | - | no | SHOW PARAMETERS IN ACCOUNT |
 | `sf_audit_admin_sessions` | Sessions of admin-capable users, by how they signed in and how long they stay open | - | yes | AU.SESSIONS, AU.GRANTS_TO_USERS, AU.GRANTS_TO_ROLES, AU.ROLES |
@@ -292,18 +302,22 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_gov_dmf_coverage` | Tables watched by a data metric function, per database | - | no | AU.DATA_METRIC_FUNCTION_REFERENCES, AU.TABLES, AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
 | `sf_gov_dmf_expectation_failures` | Data quality expectations that fail, or are never checked | - | yes | LOCAL.DATA_QUALITY_MONITORING_EXPECTATION_STATUS, AU.DATA_METRIC_FUNCTION_EXPECTATIONS, AU.DATA_METRIC_FUNCTION_REFERENCES |
 | `sf_gov_dmf_static_table_schedules` | Data metric functions billed on tables that did not change | `est_wasted_usd_list` | yes | AU.DATA_QUALITY_MONITORING_USAGE_HISTORY, AU.TABLE_DML_HISTORY, AU.DATA_METRIC_FUNCTION_REFERENCES, AU.TABLES |
+| `sf_gov_file_downloads` | Files taken out: GET from stages and unloads, by user, stage and source table | - | yes | AU.QUERY_HISTORY, AU.ACCESS_HISTORY, AU.SESSIONS, AU.USERS, AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
 | `sf_gov_integrations_exposure` | Integrations that open paths in or out of the account | - | no | SHOW INTEGRATIONS, AU.GRANTS_TO_ROLES |
 | `sf_gov_ownership_concentration` | Objects owned by admin roles or personal roles | - | no | AU.GRANTS_TO_ROLES, AU.GRANTS_TO_USERS, AU.ROLES |
+| `sf_gov_policy_hits` | Which queries each masking and row access policy fired on, by user and role | - | no | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.MASKING_POLICIES, AU.ROW_ACCESS_POLICIES |
 | `sf_gov_policy_separation_of_duties` | Masking and row access policies owned by the same role as the data they protect | - | no | AU.POLICY_REFERENCES, AU.MASKING_POLICIES, AU.ROW_ACCESS_POLICIES, AU.TAGS, AU.TAG_REFERENCES, AU.TABLES |
 | `sf_gov_privacy_policies_unattached` | Aggregation and projection policies attached nowhere, or attached in a broken state | - | no | AU.AGGREGATION_POLICIES, AU.PROJECTION_POLICIES, AU.POLICY_REFERENCES |
 | `sf_gov_public_role_grants` | Privileges granted to PUBLIC | - | no | AU.GRANTS_TO_ROLES |
 | `sf_gov_role_hygiene` | Unused, empty, deep and over-powered custom roles | - | no | AU.ROLES, AU.GRANTS_TO_ROLES, AU.GRANTS_TO_USERS |
 | `sf_gov_sensitive_columns_unprotected` | Sensitive columns with no masking policy | - | no | AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
 | `sf_gov_sensitive_data_access` | Who read sensitive columns | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
+| `sf_gov_sensitive_suggestions` | Columns whose names look sensitive but carry no sensitive tag | - | no | AU.COLUMNS, AU.TABLES, AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
 | `sf_gov_shares_and_listings` | Data shared out of the account and who reads it | - | yes | SHOW SHARES, AU.SHARES, DSU.LISTING_ACCESS_HISTORY |
 | `sf_gov_shares_sensitive_columns` | Outbound shares that carry columns tagged sensitive | - | no | AU.GRANTS_TO_SHARES, AU.OBJECT_DEPENDENCIES, AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
 | `sf_gov_tag_hygiene` | Tags nobody uses, look-alike tags and values that differ only in spelling | - | no | AU.TAGS, AU.TAG_REFERENCES |
-| `sf_gov_unused_object_grants` | Table grants that roles in use did not use | - | yes | AU.GRANTS_TO_ROLES, AU.ACCESS_HISTORY, AU.QUERY_HISTORY |
+| `sf_gov_tag_objects` | Which databases, schemas, tables and columns carry each tag | - | no | AU.TAG_REFERENCES |
+| `sf_gov_unused_object_grants` | Table grants that roles in use did not use | - | yes | AU.GRANTS_TO_ROLES, AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.ROLES, AU.GRANTS_TO_USERS |
 | `sf_govx_admin_role_daily_use` | Everyday data work run under admin roles | - | yes | AU.QUERY_HISTORY, AU.USERS |
 | `sf_govx_external_stage_credentials` | Stages with embedded cloud keys, no storage integration, or open to PUBLIC | - | no | SHOW STAGES IN ACCOUNT, AU.GRANTS_TO_ROLES |
 | `sf_govx_schema_grant_control` | Schemas where object owners hand out access instead of the schema owner | - | no | AU.SCHEMATA, AU.GRANTS_TO_ROLES, AU.TAG_REFERENCES, AU.POLICY_REFERENCES |
@@ -356,19 +370,26 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_secx_unused_policies` | Masking and row access policies that are unattached, broken or never evaluated | - | yes | AU.MASKING_POLICIES, AU.ROW_ACCESS_POLICIES, AU.POLICY_REFERENCES, AU.ACCESS_HISTORY |
 | `sf_secx_user_auth_state` | Users with MFA bypass active, locked, or past expiry but still enabled | - | no | AU.USERS, AU.GRANTS_TO_USERS, AU.GRANTS_TO_ROLES, AU.ROLES |
 | `sf_share_inbound_databases` | Databases from inbound shares and installed apps: who reads them | - | yes | SHOW DATABASES, AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.GRANTS_TO_ROLES |
+| `sf_share_table_consumers` | Which table or view goes to which outside account | - | yes | AU.GRANTS_TO_SHARES, AU.SHARES, DSU.LISTING_ACCESS_HISTORY |
+| `sf_use_access_hours` | When people use each table, view and stage, hour by hour, and what falls outside business hours | - | no | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.SESSIONS, AU.USERS |
+| `sf_use_access_log` | Who read or changed each table, view and stage, when and how often | - | no | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.SESSIONS, AU.USERS |
 | `sf_use_last_active` | When each table and object was last active | - | no | AU.ACCESS_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES, AU.TABLE_DML_HISTORY, AU.OBJECT_DEPENDENCIES, AU.VIEWS, AU.STAGES, AU.FUNCTIONS, AU.PROCEDURES, AU.PIPES, AU.TASKS, AU.TASK_HISTORY, AU.PIPE_USAGE_HISTORY |
 | `sf_use_object_activity` | Which stages, views, functions, procedures, pipes, tasks and streams are in use | - | yes | AU.ACCESS_HISTORY, AU.VIEWS, AU.STAGES, AU.FUNCTIONS, AU.PROCEDURES, AU.PIPES, AU.TASKS, AU.TASK_HISTORY, AU.PIPE_USAGE_HISTORY |
+| `sf_use_related_tables` | Tables read together in the same query, and how often | - | yes | AU.ACCESS_HISTORY |
+| `sf_use_streamlit_access` | Who opened each Streamlit app, when and from where, and what the app ran as | - | no | AU.QUERY_HISTORY, AU.SESSIONS, AU.LOGIN_HISTORY, AU.USERS |
 | `sf_use_table_readers` | Who reads and writes the busiest tables, by user and role | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.USERS, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_use_user_data_io` | Which users and roles read, write and change the most data objects | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.USERS, AU.ROLES |
 
-### jobs_pipelines (35 checks, 6 with a `money:` column)
+### jobs_pipelines (41 checks, 7 with a `money:` column)
 
 | query_id | title | money | windowed | main views read |
 |---|---|---|---|---|
 | `sf_dt_cost` | What each dynamic table's refreshes cost | `est_dt_usd_list` | yes | AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TABLES |
+| `sf_dt_daily` | Dynamic tables, day by day: refreshes, time, rows and cost | `est_dt_usd_list` | yes | AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
 | `sf_dt_downstream_orphans` | DOWNSTREAM-lag dynamic tables that never refresh | - | yes | SHOW DYNAMIC TABLES IN ACCOUNT, AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.TABLES |
 | `sf_dt_lag_keeps_warehouse_awake` | Dynamic tables whose refreshes keep a warehouse from suspending | `est_idle_context_usd_list` | yes | AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.QUERY_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
 | `sf_dt_refresh_failures_and_lag` | Dynamic tables that fail, fall behind or refresh in full | - | yes | AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.TABLES |
+| `sf_dt_refresh_profile` | Dynamic tables: how often, how long and how much data | - | yes | AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.TABLES |
 | `sf_dt_suspended_still_read` | Suspended dynamic tables that are still read | - | yes | SHOW DYNAMIC TABLES IN ACCOUNT, AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.ACCESS_HISTORY, AU.TABLES |
 | `sf_dt_unread_refresh_cost` | Dynamic tables refreshed for nobody | - | yes | AU.DYNAMIC_TABLE_REFRESH_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.ACCESS_HISTORY, AU.TABLES |
 | `sf_load_bulk_copy_vs_snowpipe` | Frequent small COPY loads that Snowpipe could run for less (estimate) | `est_saving_usd_list` | yes | AU.QUERY_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
@@ -392,16 +413,20 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_task_failures` | Tasks that fail | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS |
 | `sf_task_graph_health` | Task graph runs that fail or slow down | - | yes | AU.COMPLETE_TASK_GRAPHS |
 | `sf_task_noop_runs` | Task runs that wake a warehouse and change nothing | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS, AU.QUERY_ATTRIBUTION_HISTORY, AU.QUERY_HISTORY |
+| `sf_task_owner_missing` | Tasks whose owner role is missing or not recorded, by name | - | no | SHOW TASKS IN ACCOUNT, AU.ROLES |
 | `sf_task_ownership_orphans` | Tasks whose owner role no longer exists | - | no | SHOW TASKS IN ACCOUNT, AU.ROLES |
+| `sf_task_run_errors` | Error codes of failed task runs, counted per task | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS |
 | `sf_task_run_times` | How long each task runs, and what its failed runs cost | `est_failed_usd_list` | yes | AU.TASK_HISTORY, AU.SERVERLESS_TASK_HISTORY, AU.TASK_VERSIONS |
 | `sf_task_runs_daily` | Task runs per day, by state | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS |
 | `sf_task_silent_failures` | Failing tasks with no one notified, and tasks set up to fail quietly | - | yes | AU.TASKS, AU.TASK_HISTORY, AU.USERS |
 | `sf_task_skipped_overlaps` | Task runs skipped because the last run was still going | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS |
 | `sf_task_start_delay` | Tasks that start late, and what held them back | - | yes | AU.TASK_HISTORY, AU.QUERY_HISTORY, AU.TASK_VERSIONS |
 | `sf_task_suspended_or_stale` | Tasks that are suspended or no longer run | - | no | SHOW TASKS, AU.TASK_HISTORY |
+| `sf_task_tables` | Which tables each task writes and reads, and who reads what it writes | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS, AU.ACCESS_HISTORY, AU.USERS |
 | `sf_task_warehouse_vs_serverless` | Short warehouse tasks that keep a warehouse awake | - | yes | AU.TASK_HISTORY, AU.TASK_VERSIONS, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.WAREHOUSE_METERING_HISTORY, SHOW WAREHOUSES |
+| `sf_use_table_write_rhythm` | Tables whose writes stopped, came late or skipped their usual hours | - | no | AU.TABLE_DML_HISTORY, AU.TABLES |
 
-### performance (35 checks, 3 with a `money:` column)
+### performance (44 checks, 3 with a `money:` column)
 
 | query_id | title | money | windowed | main views read |
 |---|---|---|---|---|
@@ -423,23 +448,26 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_perf_table_pruning_regression` | Tables whose partition pruning got worse in the last week | - | no | AU.TABLE_PRUNING_HISTORY, AU.TABLES |
 | `sf_perf_table_scan_selectivity` | Table scans that read far more rows than they keep | - | yes | AU.TABLE_QUERY_PRUNING_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TABLES |
 | `sf_qry_daily_by_warehouse` | Query load per warehouse per day | - | yes | AU.QUERY_HISTORY |
+| `sf_qry_kind_by_warehouse_hour` | What each warehouse runs at each hour of the day: reads, writes, DDL | - | yes | AU.QUERY_HISTORY |
 | `sf_query_blocked_lock_waits` | Statements blocked waiting on table locks | - | yes | AU.QUERY_HISTORY, AU.LOCK_WAIT_HISTORY |
 | `sf_query_by_client_application` | Warehouse spend by client tool and driver | - | yes | AU.SESSIONS, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
 | `sf_query_compilation_heavy` | Statements dominated by compilation time | - | yes | AU.QUERY_HISTORY, AU.METERING_DAILY_HISTORY |
 | `sf_query_cost_by_statement_type` | Cost by statement type | `est_attributed_usd_list` | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.METERING_DAILY_HISTORY |
+| `sf_query_duration_by_warehouse` | How long queries ran, by day, warehouse and kind | - | yes | AU.QUERY_HISTORY, AU.DYNAMIC_TABLE_REFRESH_HISTORY |
+| `sf_query_duration_daily` | How long queries ran, by day, warehouse, user, role and kind | - | yes | AU.QUERY_HISTORY, AU.DYNAMIC_TABLE_REFRESH_HISTORY |
 | `sf_query_failed_by_error` | Failed statements grouped by error | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
 | `sf_query_full_scans` | Statement shapes that scan most partitions of a large table | - | yes | AU.TABLE_QUERY_PRUNING_HISTORY, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
+| `sf_query_io_by_shape` | What each query pattern reads, writes and returns | - | yes | AU.QUERY_HISTORY |
 | `sf_query_large_result_sets` | Statements returning very large results to clients | - | yes | AU.QUERY_HISTORY, AU.SESSIONS |
+| `sf_query_long_list` | Every long query, one by one | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.DYNAMIC_TABLE_REFRESH_HISTORY |
 | `sf_query_long_running` | Long-running statements and missing statement timeouts | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
 | `sf_query_remote_spill` | Statements spilling to remote storage | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
 | `sf_query_repeated_expensive` | Expensive statements run over and over | - | yes | AU.QUERY_ATTRIBUTION_HISTORY, AU.QUERY_HISTORY |
-| `sf_query_shape_daily` | Spend and runs per day for the costliest query shapes (deep; top 500) | - | yes | AU.QUERY_ATTRIBUTION_HISTORY |
-| `sf_query_shape_names` | What each query shape is: main query tag, task, type, warehouse, user (deep) | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TASK_HISTORY |
-| `sf_query_shape_objects` | The table each query shape writes and reads most (deep) | - | yes | AU.ACCESS_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
-| `sf_use_related_tables` | Tables read together in the same query (deep; pairs from both sides) | - | yes | AU.ACCESS_HISTORY |
-| `sf_use_procedure_calls` | Every stored procedure call: user, role, warehouse, time and attributed cost (deep) | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
-| `sf_wh_run_intervals` | Every warehouse run, resume to suspend (deep) | - | yes | AU.WAREHOUSE_EVENTS_HISTORY |
 | `sf_query_result_cache_misses` | Identical queries re-run instead of served from the result cache | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
+| `sf_query_shape_daily` | Spend and runs per day for the costliest query shapes | - | yes | AU.QUERY_ATTRIBUTION_HISTORY |
+| `sf_query_shape_names` | What each query shape is: its query tag, the task that runs it, its type, warehouse and user | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TASK_HISTORY |
+| `sf_query_shape_objects` | The table each query shape writes and reads most | - | yes | AU.ACCESS_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
+| `sf_use_procedure_calls` | Every stored procedure call: who ran it, when, how long and what it cost | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY |
 | `sf_use_query_profile` | How the queries on each busy table and of each busy user run: count, time, scan and spill | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_use_query_type_mix` | What each warehouse is used for, by statement type | - | yes | AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.METERING_DAILY_HISTORY |
 | `sf_use_table_heaviest` | Heaviest tables: the most query time, partitions read, full scans and spill | - | yes | AU.TABLE_QUERY_PRUNING_HISTORY, AU.QUERY_HISTORY |
@@ -459,7 +487,7 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_ai_cortex_search_spend` | Cortex Search service spend by service | - | yes | AU.CORTEX_SEARCH_DAILY_USAGE_HISTORY |
 | `sf_ai_cortex_search_stale_index_serving` | Cortex Search services that bill serving while their index takes no new rows | `est_serving_usd_list` | yes | AU.CORTEX_SEARCH_DAILY_USAGE_HISTORY |
 | `sf_ai_cowork_spend` | Snowflake CoWork spend per CoWork and user, against the window before | `est_current_usd_list` | yes | AU.SNOWFLAKE_COWORK_USAGE_HISTORY |
-| `sf_ai_credits_on_failed_queries` | Cortex AI credits spent on queries that failed, timed out or were cancelled | `est_wasted_usd_list` | yes | AU.CORTEX_AI_FUNCTIONS_USAGE_HISTORY, AU.QUERY_HISTORY, AU.USERS, AU.WAREHOUSE_METERING_HISTORY |
+| `sf_ai_credits_on_failed_queries` | Cortex AI credits spent on queries that failed or timed out | `est_wasted_usd_list` | yes | AU.CORTEX_AI_FUNCTIONS_USAGE_HISTORY, AU.QUERY_HISTORY, AU.USERS, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_ai_functions_spend_by_user` | Cortex AI function spend by user, role, warehouse and function | - | yes | AU.CORTEX_AI_FUNCTIONS_USAGE_HISTORY, AU.USERS, AU.WAREHOUSE_METERING_HISTORY |
 | `sf_ai_model_serving_spend` | Model Registry inference spend by model version, and always-on model services | `est_within_usd_list` | yes | AU.MODEL_SERVING_USAGE_HISTORY |
 | `sf_ai_notebook_runtime_by_notebook` | Notebook container runtime spend by notebook and user, and sessions left running | `est_within_usd_list` | yes | AU.NOTEBOOKS_CONTAINER_RUNTIME_HISTORY |
@@ -471,7 +499,7 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_ai_spcs_public_endpoints` | Container services that can take internet traffic (owner holds BIND SERVICE ENDPOINT) | - | no | AU.SERVICES, AU.GRANTS_TO_ROLES, AU.GRANTS_TO_USERS, AU.ROLES |
 | `sf_ai_spend_by_feature_reconciled` | AI spend by Cortex feature, reconciled to the billed AI total (provisioned throughput on its own line) | - | yes | AU.METERING_DAILY_HISTORY, AU.CORTEX_AI_FUNCTIONS_USAGE_HISTORY, AU.CORTEX_ANALYST_USAGE_HISTORY, AU.CORTEX_SEARCH_DAILY_USAGE_HISTORY, AU.CORTEX_DOCUMENT_PROCESSING_USAGE_HISTORY, AU.CORTEX_FINE_TUNING_USAGE_HISTORY, AU.CORTEX_AGENT_USAGE_HISTORY, AU.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY |
 
-### storage (31 checks, 5 with a `money:` column)
+### storage (37 checks, 8 with a `money:` column)
 
 | query_id | title | money | windowed | main views read |
 |---|---|---|---|---|
@@ -482,8 +510,6 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_storage_archive_retrieval` | Archive tiers: data pulled back from COOL/COLD and what archiving costs | `est_current_usd_list` | yes | AU.ARCHIVE_STORAGE_DATA_RETRIEVAL_USAGE_HISTORY, AU.METERING_HISTORY, AU.STORAGE_USAGE |
 | `sf_storage_backup_snapshot` | Backup and snapshot storage by backup set | - | no | AU.BACKUP_STORAGE_USAGE, AU.BACKUP_SETS, AU.SNAPSHOT_STORAGE_USAGE, AU.SNAPSHOT_SETS |
 | `sf_storage_churn_unread` | Tables that are rewritten often but never read | `est_saving_usd_month` | yes | AU.TABLE_DML_HISTORY, AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
-| `sf_storage_unread_table_writes` | What writes the tables nobody reads, and what the writing costs | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TASK_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
-| `sf_storage_table_compute_cost` | What each table, schema and database costs: read compute, write compute and storage | - | yes | AU.ACCESS_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_clone_retained_bytes` | Storage kept alive only by clones | - | no | AU.TABLE_STORAGE_METRICS |
 | `sf_storage_clustering_candidates` | Large tables that scan most partitions and have no clustering key | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.COLUMN_QUERY_PRUNING_HISTORY, AU.SEARCH_OPTIMIZATION_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_clustering_key_mismatch` | Clustered tables filtered on columns that are not the clustering key | - | yes | AU.AUTOMATIC_CLUSTERING_HISTORY, AU.COLUMN_QUERY_PRUNING_HISTORY, AU.TABLE_QUERY_PRUNING_HISTORY, AU.TABLES |
@@ -491,8 +517,8 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_storage_dropped_not_purged` | Dropped tables still billed | - | no | AU.TABLE_STORAGE_METRICS, AU.DATABASES, AU.SCHEMATA |
 | `sf_storage_failsafe_on_staging` | Permanent staging-like tables paying for Fail-safe | - | no | AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_growth_by_database` | Database storage growth | - | yes | AU.DATABASE_STORAGE_USAGE_HISTORY |
-| `sf_storage_monthly_by_type` | Storage per month by type, for the account and each database; today's split per schema | databases | no | AU.STORAGE_USAGE, AU.DATABASE_STORAGE_USAGE_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_lifecycle_policy_failures` | Storage lifecycle policies that fail or stopped running (data kept past expiry, or not archived) | - | yes | AU.STORAGE_LIFECYCLE_POLICY_HISTORY, AU.STORAGE_LIFECYCLE_POLICIES, AU.POLICY_REFERENCES |
+| `sf_storage_monthly_by_type` | Storage per month by type, for the account and each database; today's split per schema | - | no | AU.STORAGE_USAGE, AU.DATABASE_STORAGE_USAGE_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_mv_value` | Materialized views refreshed more than they are read | `est_refresh_usd_list` | yes | AU.MATERIALIZED_VIEW_REFRESH_HISTORY, AU.ACCESS_HISTORY, AU.TABLE_STORAGE_METRICS |
 | `sf_storage_oldest_untouched_tables` | Tables nothing has changed for the longest | - | no | AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_retention_policy` | Time Travel retention above policy | - | no | AU.TABLES, AU.TABLE_STORAGE_METRICS, AU.DATABASES |
@@ -500,12 +526,17 @@ Generated by `snowflake-audit-app-knowledge-graph/_scripts/gen_queries_tables.py
 | `sf_storage_search_optimization_value` | Search optimization that may not pay | - | yes | AU.SEARCH_OPTIMIZATION_HISTORY, AU.SEARCH_OPTIMIZATION_BENEFITS, AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_stage_bytes` | Files left in internal stages | - | yes | AU.STAGE_STORAGE_USAGE_HISTORY, AU.STORAGE_USAGE, AU.STAGES |
 | `sf_storage_stale_stage_files` | Internal stage files nobody cleaned up, per stage | `est_saving_usd_month` | no | AU.STAGE_STORAGE_USAGE_DETAILS, AU.USERS |
+| `sf_storage_table_compute_cost` | What each table, schema and database costs: read compute, write compute and storage | `est_compute_usd_list` | yes | AU.ACCESS_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
+| `sf_storage_table_rows_monthly` | Rows added and removed per table and month | - | no | AU.TABLE_DML_HISTORY |
 | `sf_storage_time_travel_heavy` | Tables paying for a lot of Time Travel | - | no | AU.TABLE_STORAGE_METRICS, AU.TABLES |
+| `sf_storage_unread_table_writes` | What writes the tables nobody reads, and what the writing costs | `est_write_usd_list` | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.TASK_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_storage_unused_tables` | Tables nobody has read | - | no | AU.ACCESS_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_use_database_activity` | Most and least used databases and schemas | - | yes | AU.ACCESS_HISTORY, AU.TABLES, AU.SCHEMATA, AU.DATABASES, AU.TABLE_STORAGE_METRICS, AU.TABLE_DML_HISTORY |
 | `sf_use_table_activity` | How each table is used: active, cooling, written but never read, idle | - | yes | AU.ACCESS_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES, AU.TABLE_DML_HISTORY |
 | `sf_use_table_churn` | Write-heavy tables where Time Travel and Fail-safe grow | - | yes | AU.TABLE_DML_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_use_table_columns` | The columns queries filter and join on, per table | - | yes | AU.COLUMN_QUERY_PRUNING_HISTORY |
+| `sf_use_table_cost_daily` | What each table costs a day, and how fast it is read and written | `est_compute_usd_list` | yes | AU.ACCESS_HISTORY, AU.QUERY_ATTRIBUTION_HISTORY, AU.QUERY_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
 | `sf_use_table_daily` | Each busy table, day by day: reads, writes, DDL and rows changed | - | yes | AU.TABLE_DML_HISTORY, AU.ACCESS_HISTORY, AU.TABLE_STORAGE_METRICS, AU.TABLES |
+| `sf_use_table_procedures` | Tables that stored procedures read, write or truncate, and which procedures | - | yes | AU.ACCESS_HISTORY, AU.QUERY_HISTORY |
 | `sf_use_unused_clones` | Zero-copy clones nobody reads | - | no | AU.TABLE_STORAGE_METRICS, AU.TABLES, AU.ACCESS_HISTORY |
 | `table_inventory_type` | Table and view inventory by type and format | - | no | AU.TABLES |

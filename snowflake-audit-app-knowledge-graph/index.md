@@ -19,26 +19,26 @@ flowchart LR
   API -. "same API + build + DB file" .-> ST["Streamlit in Snowflake<br/>tools/streamlit_deploy"]
 ```
 
-- Read-only guard on every statement: tools/export_results.py:280-285, applied in run_sql at 429-442.
+- Read-only guard on every statement: tools/export_results.py:303-308, applied in run_sql at 429-442.
 - Load is atomic (`<db>.tmp` then `os.replace`): tools/load_results.py:503-508, 681-689.
-- The app opens `AUDIT_DB`, else the `current_db.txt` pointer, else `audit.duckdb`: app/core/data.py:103-112.
+- The app opens `AUDIT_DB`, else the `current_db.txt` pointer, else `audit.duckdb`: app/core/data.py:104-113.
 
 ## Entry points
 
 | What | Where |
 |---|---|
 | One command: venv, sign-in, 7-day export, load, open app | start.py:351 (`main`), args start.py:52-66 |
-| First run (export + load, 30 days) | tools/first_run.py:210 |
-| Export CLI | tools/export_results.py:1541 (`build_parser`), 1463 (`main`) |
+| First run (export + load, 30 days) | tools/first_run.py:228 |
+| Export CLI | tools/export_results.py:1631 (`build_parser`), 1463 (`main`) |
 | Load CLI | tools/load_results.py:718 (`build_parser`), 727 (`main`) |
 | API server (`python -m app.api`) | app/api/__main__.py:38 (`uvicorn.run`) |
 | FastAPI app object and routers | app/api/app.py:141, 751-753 |
-| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1495-1502 |
-| React root | web/src/main.tsx:52 |
+| Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1509-1516 |
+| React root | web/src/main.tsx:55 |
 | Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:477-509 |
 | Check catalog generator | tools/build_manifest.py:107 |
-| Export kit generator / kit runner | tools/make_export_kit.py:261 / tools/export_kit/run_export.py:1734 |
-| Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:171 / tools/streamlit_deploy/streamlit_app.py:1-221 |
+| Export kit generator / kit runner | tools/make_export_kit.py:262 / tools/export_kit/run_export.py:1964 |
+| Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:180 / tools/streamlit_deploy/streamlit_app.py:1-221 |
 | Pre-commit check runner | tools/gate.py:52 |
 | Demo database builder | tools/build_demo_db.py:121 |
 
@@ -63,6 +63,7 @@ flowchart LR
 | Who touched an object, off-hours use, tag explorer, suggested tags, downloads, who saw clear text, policy bypass and changes | [logic/access-log.md](logic/access-log.md) |
 | Status, outcomes, NOT_ASSESSED reasons | [logic/status-and-reasons.md](logic/status-and-reasons.md) |
 | "–", "…", units, today partial, empty text | [logic/ui-number-rules.md](logic/ui-number-rules.md) |
+| Which tables stopped, came late or skipped their usual hours (write rhythm) | [logic/write-rhythm.md](logic/write-rhythm.md) |
 | Object profile, query-shape names, checks opened in place, fixes marked done | [modules/web.md](modules/web.md) (profile.tsx, shapes.tsx, check_inline.tsx, fixes.tsx), routes in [modules/api.md](modules/api.md) |
 | Every HTTP route | [modules/api.md](modules/api.md) |
 | app/core modules | [modules/core.md](modules/core.md) |

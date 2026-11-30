@@ -22,9 +22,9 @@ flowchart LR
 
 ## Settings and API
 
-- `privacy.mask_user_identities: false` and `privacy.mask_fields: []` (config/settings.yml:43-48). Never on by default (CLAUDE.md rule; identity.py:3-6).
+- `privacy.mask_user_identities: false` and `privacy.mask_fields: []` (config/settings.yml:48-53). Never on by default (CLAUDE.md rule; identity.py:3-6).
 - GET/PUT `/api/settings/privacy` (app.py:383-424): PUT accepts a bool and a kinds list (validated by `masking.parse_kinds`), writes `config/settings.local.yml`; the body also says what the loaded export masked (`loaded_masked`, from `direct_export_meta.masked`, app.py:396-397; data.py:1676-1677).
-- `mask_user_identities` applies on the next page refresh; `mask_fields` on the next export or Refresh (config/settings.yml:42-48).
+- `mask_user_identities` applies on the next page refresh; `mask_fields` on the next export or Refresh (config/settings.yml:47-53).
 
 ## On-screen rule (identity.py)
 
@@ -58,9 +58,9 @@ flowchart LR
   - `table_fqn 'SALES.RAW."Orders.2024"'` -> three tokens; `SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY` stays.
   - `warehouse_id "1"` and `credits 1.5` stay (ids and numbers are never masked).
   - manifest `{"account": {"id": "AB12345"}}` -> `acct_...`.
-- A masked export has the same statuses, row counts, columns and numbers as the plain one and loads; `direct_export_meta.masked` lists the kinds (tests/test_masking.py:135-147).
-- Refresh uses `privacy.mask_fields` (tests/test_masking.py:172-176).
-- Object kinds also cover `app_name`, `source_tables` and `sensitive_tables`, and the access log's `via` keeps its `procedure` / `streamlit` word and masks the name after it (app/core/masking.py:82-85, 199-200).
+- A masked export has the same statuses, row counts, columns and numbers as the plain one and loads; `direct_export_meta.masked` lists the kinds (tests/test_masking.py:136-148).
+- Refresh uses `privacy.mask_fields` (tests/test_masking.py:173-177).
+- Object kinds also cover `app_name`, `source_tables` and `sensitive_tables`, and the access log's `via` keeps its `procedure` / `streamlit` word and masks the name after it (app/core/masking.py:93-142, 199-200).
 
 ## Notes
 

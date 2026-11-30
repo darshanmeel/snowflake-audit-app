@@ -28,7 +28,7 @@ flowchart LR
 
 - **App object**: `FastAPI(title="Crosshire API")` app.py:133. Routers included at app.py:750-743.
 - **Response cache**: GETs under `/api/finding/`, `/api/rollup`, `/api/tags/` (not `.csv`) are cached by `(data_stamp, path, query)`; bounded by bytes (`load.response_cache_mb`, 0 = off); one oversized body is served, not kept; over the cap the whole cache is cleared. app.py:142-187, service.py:602-614.
-  - Example: `response_cache_mb: 64` (config/settings.yml:71) -> cap 67,108,864 bytes (app.py:151).
+  - Example: `response_cache_mb: 64` (config/settings.yml:80) -> cap 67,108,864 bytes (app.py:151).
   - Note: `/api/tags` itself is not under `/api/tags/`, so only `/api/tags/compliance` is cached (inferred from the prefix tuple, app.py:144).
 - **Broken settings.yml**: any `ConfigError` becomes a 503 `{detail, state:"settings_invalid", key, line}` (app.py:193-203); `/api/status` reports it instead of failing (app.py:463-490).
 - **Window**: `window` must be 7, 30 or 90 (`service.WINDOW_CHOICES`, service.py:72); missing -> `settings.default_window`; anything else is a 422 (app.py:206-216).

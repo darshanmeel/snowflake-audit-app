@@ -1,6 +1,6 @@
 # tags_src.* (temporary) and tags.* (built)
 
-One-line summary: the export runs five `app/queries/tag_sources/*.sql` into `tags_src/*.parquet`; the loader loads them into a temporary `tags_src` schema, `tools/build_tags.build` derives eight `tags.*` tables, the account tag is copied onto `dims.dim_account`, and `tags_src` is dropped (tools/export_results.py:1323-1337; tools/load_results.py:387-428; tools/build_tags.py:1-14).
+One-line summary: the export runs five `app/queries/tag_sources/*.sql` into `tags_src/*.parquet`; the loader loads them into a temporary `tags_src` schema, `tools/build_tags.build` derives eight `tags.*` tables, the account tag is copied onto `dims.dim_account`, and `tags_src` is dropped (tools/export_results.py:1413-1427; tools/load_results.py:387-428; tools/build_tags.py:1-14).
 
 ```mermaid
 flowchart LR
@@ -39,5 +39,5 @@ flowchart LR
 
 ## Issues
 
-- `app/core/tag_spend.py:18-21` is a stub: `available()` always False, `origins()` None; `data.tag_spend_ready()` docstring refers to `tags.cost_day`, which nothing builds (app/core/data.py:1681-1687; tools/build_tags.py:378-379).
+- `app/core/tag_spend.py:18-21` is a stub: `available()` always False, `origins()` None; `data.tag_spend_ready()` docstring refers to `tags.cost_day`, which nothing builds (app/core/data.py:1743-1749; tools/build_tags.py:378-379).
 - `warehouse_cost.sql` cuts attribution by `CURRENT_TIMESTAMP() - 8 h` while the window ends at `__AS_OF_DATE__` (app/queries/tag_sources/warehouse_cost.sql:10-16). Fine for the lag (real now), but a second "today" in one query; inferred, not a bug.

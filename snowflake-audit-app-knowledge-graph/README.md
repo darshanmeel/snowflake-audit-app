@@ -21,43 +21,43 @@ python snowflake-audit-app-knowledge-graph/_scripts/merge_extras.py   # + graph/
 
 - `nodes.jsonl`, `edges.jsonl` and `meta.json` are not in git; run both scripts after a clone or pull.
 - Always run both, in that order: the merge appends to what `extract.py` just wrote, so it is repeatable.
-- The merge dedupes nodes by id and edges by (from, to, type) and drops edges whose endpoints don't exist. Last run dropped 0.
+- The merge dedupes nodes by id and edges by (from, to, type) and drops edges whose endpoints don't exist. Last run dropped 10.
 - `_scripts/gen_queries_tables.py` and `_scripts/gen_extra_queries.py` rebuild the tables in `modules/queries.md` / `data/snowflake-views.md` and `graph/extra_queries.jsonl`.
 
 ## Built at
 
-- Commit `5ad444cdb79abe4a7480baf41c199802914d59c8` (`meta.json` `git_commit`).
+- Commit `e3c81fc1f05ce9b79222d1478b60503f17989ee5` (`meta.json` `git_commit`).
 - `meta.json` `file_hashes` lets an update find changed files.
 
 ## Counts (recomputed from graph/*.jsonl)
 
-5,309 nodes, 10,532 edges.
+6,488 nodes, 13,476 edges.
 
 | Node type | n | Node type | n |
 |---|---|---|---|
-| function | 2552 | cli_command | 31 |
-| file | 726 | folder | 29 |
-| table | 470 | example_data | 28 |
-| test_case | 423 | endpoint | 27 |
-| query | 388 | sql_include | 21 |
-| module | 168 | role | 19 |
-| ui_screen | 102 | config | 17 |
+| function | 3230 | endpoint | 50 |
+| file | 906 | example_data | 32 |
+| table | 511 | cli_command | 31 |
+| test_case | 506 | folder | 30 |
+| query | 429 | sql_include | 23 |
+| module | 288 | role | 19 |
+| ui_screen | 103 | config | 17 |
 | business_rule | 99 | process | 17 |
-| class | 68 | flow | 8 |
-| document | 55 | secret_ref | 8 |
-| view | 52 | external_system | 1 |
+| class | 71 | flow | 8 |
+| document | 56 | secret_ref | 8 |
+| view | 53 | external_system | 1 |
 
 | Edge type | n | Edge type | n |
 |---|---|---|---|
-| contains | 3986 | documents | 98 |
-| calls | 2211 | triggers | 43 |
-| reads | 1269 | configures | 30 |
-| imports | 893 | exposes | 27 |
-| illustrates | 593 | grants | 15 |
-| implements | 544 | derived_from | 15 |
-| writes | 321 | fk | 6 |
-| part_of | 306 | deploys | 4 |
-| depends_on | 171 |  |  |
+| contains | 5009 | documents | 98 |
+| calls | 2707 | exposes | 50 |
+| imports | 1981 | triggers | 43 |
+| reads | 1389 | configures | 30 |
+| illustrates | 712 | grants | 15 |
+| implements | 559 | derived_from | 15 |
+| writes | 361 | fk | 6 |
+| part_of | 307 | deploys | 4 |
+| depends_on | 190 |  |  |
 
 ## Coverage
 

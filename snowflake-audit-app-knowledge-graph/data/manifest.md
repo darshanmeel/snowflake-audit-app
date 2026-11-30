@@ -1,6 +1,6 @@
 # manifest.json — two different files with one name
 
-One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (313 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1357-1389; tools/load_results.py:462-468).
+One-line summary: `app/queries/manifest.json` is the check catalog generated from the SQL headers (313 checks in 7 domains) and read by `app/core/registry.py`; the export's `manifest.json` (in each results folder) is the run record read by the loader — do not confuse them (tools/build_manifest.py:1-10; app/core/registry.py:1-17; tools/export_results.py:1447-1479; tools/load_results.py:462-468).
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
 
 ### Registry rules (app/core/registry.py)
 
-- Every `reads` entry must be in `SOURCE_CONTRACT`, else `RegistryError` at load (app/core/registry.py:37-101, 170-199). Example: `SHOW PARAMETERS LIKE 'X' IN ACCOUNT` -> `("SHOW","PARAMETERS")` (tests/test_registry.py:59-65).
+- Every `reads` entry must be in `SOURCE_CONTRACT`, else `RegistryError` at load (app/core/registry.py:37-101, 170-199). Example: `SHOW PARAMETERS LIKE 'X' IN ACCOUNT` -> `("SHOW","PARAMETERS")` (tests/test_registry.py:61-67).
 - Every `next` target must be a real check (app/core/registry.py:309-316).
 - `is_finding` = `healthy` not starting "n/a -" AND body has `AS status` (app/core/registry.py:202-204, 266-269).
 - `body` = SQL without header and trailing `;` (app/core/registry.py:154-163).
@@ -35,7 +35,7 @@ flowchart LR
 
 ## B. Export run manifest: results/<stamp>/manifest.json
 
-- Written once per export (tools/export_results.py:1357-1389). Keys the loader uses:
+- Written once per export (tools/export_results.py:1447-1479). Keys the loader uses:
 
 | Key | Loader use | Evidence |
 |---|---|---|
@@ -48,4 +48,4 @@ flowchart LR
 | `pricing.credit_price_usd` | tag cost tables priced or empty | tools/load_results.py:419-424 |
 
 - No manifest -> import mode; nothing is truncated or failed (tools/load_results.py:492-501).
-- Export also writes `sources`, `monitor_usage`, `manage_grants`, `days`, `mode`, `export_date`, `statement_timeout_s`, `include_snowflake_tasks`, `timings` (workers, wall_s, phases, worker_sign_ins_s, resumed_checks; read only by report.md), `run_cost` (statements, sessions, no_warehouse, cloud_services_credits, warehouses[] with type, rate_multiplier, rate_basis, busy_s and est_credits, or `error`; read only by report.md) that the loader does not store (tools/export_results.py:1357-1389 vs tools/load_results.py:643-667).
+- Export also writes `sources`, `monitor_usage`, `manage_grants`, `days`, `mode`, `export_date`, `statement_timeout_s`, `include_snowflake_tasks`, `timings` (workers, wall_s, phases, worker_sign_ins_s, resumed_checks; read only by report.md), `run_cost` (statements, sessions, no_warehouse, cloud_services_credits, warehouses[] with type, rate_multiplier, rate_basis, busy_s and est_credits, or `error`; read only by report.md) that the loader does not store (tools/export_results.py:1447-1479 vs tools/load_results.py:643-667).

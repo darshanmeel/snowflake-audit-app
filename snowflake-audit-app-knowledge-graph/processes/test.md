@@ -43,7 +43,7 @@ flowchart TD
 
 - Code, not a file: `tests/fake_snowflake/schema.py` defines fake `SNOWFLAKE.*` views and SHOW outputs as DuckDB tables (tests/fake_snowflake/schema.py docstring; README.md:1022-1023).
 - Base account used by tests: `data.py` (deterministic, fixed seed and as-of), `gap_*.py`, `new_checks_data.py`, `batch3_data.py`; do not change them, tests depend on them (STATUS.md:60).
-  - Fake identity: locator `FAKE01`, name `FAKE_ACCOUNT`, org `FAKE_ORG` (tests/fake_snowflake/data.py:25-28). The Streamlit deploy refuses any DB carrying `FAKE%` (tools/streamlit_deploy/deploy.py:51-65).
+  - Fake identity: locator `FAKE01`, name `FAKE_ACCOUNT`, org `FAKE_ORG` (tests/fake_snowflake/data.py:25-28). The Streamlit deploy refuses any DB carrying `FAKE%` (tools/streamlit_deploy/deploy.py:58-72).
 - Demo layers `demo_*.py`: 57 warehouses across 8 teams, ~120 users, tasks, pipes, AI, policies, partial tags, 90 days (README.md:1023-1025). One module per area: billing, compute, entities, gov_fit, lifecycle, pipe_fit, pipelines, platform, queries, review_fit, security, storage, tags, wh_fit, ai_perf, worst_case (module docstrings in tests/fake_snowflake/).
 - `live_catalog.json` holds live column names and types; refresh it with `python tools/dump_live_catalog.py` against a live account. It reads names and types only (`INFORMATION_SCHEMA.COLUMNS`, `DESCRIBE RESULT` of each SHOW); views the role can't see keep their old entry (tools/dump_live_catalog.py:1-8).
 
@@ -78,7 +78,7 @@ flowchart TD
 - **No check exports statement text** (tests/test_sql_smoke.py:52-57).
 - **Same dollars on every screen**: total spend is one number across cost pages; a 90-day window over a 30-day export says so; one money cut-off, today excluded (tests/test_totals_agree.py:50-90).
 - **Waste is never spend**: waste columns come from `finding_columns.MONEY_COLUMN_KIND == "waste"`; idle dollars of `sf_cost_warehouse_idle_credits_daily` and `sf_task_warehouse_vs_serverless` are context, not waste (tests/test_waste_contract.py:1-30).
-- **first_run chains two steps from the repo root** and never forwards a token-shaped flag (tests/test_first_run.py:76-98, 192-217).
+- **first_run chains two steps from the repo root** and never forwards a token-shaped flag (tests/test_first_run.py:77-99, 192-217).
 - **Refresh keeps two results folders** and switches `AUDIT_DB` and the pointer (tests/test_refresh.py:21-55).
 - **The export kit is up to date** with a fresh build of it (tests/test_export_kit.py:38-42).
 - **The UI build matches the source** (tests/test_build_web.py:33-38).

@@ -67,11 +67,11 @@ flowchart TD
 
 ## How the app reads the result
 
-- DB path: `AUDIT_DB`, else `current_db.txt` pointer, else `<data dir>/audit.duckdb` (app/core/data.py:103-112).
-- Read-only connections; the API shares one per file and swaps it when the file identity changes (app/core/data.py:120-164).
-- `db_state()`: `no_database` / `build_incomplete` (no `dims.dim_account`) / `ready` (app/core/data.py:201-219).
-- Missing `findings.f_<qid>` -> `FindingNotBuiltError`, rendered NOT_ASSESSED (app/core/data.py:76-79, 239-250).
-- Sidecar read by `run_results()`; a check absent from it is `not_built` (app/core/data.py:1933-1950, 2114-2134).
+- DB path: `AUDIT_DB`, else `current_db.txt` pointer, else `<data dir>/audit.duckdb` (app/core/data.py:104-113).
+- Read-only connections; the API shares one per file and swaps it when the file identity changes (app/core/data.py:121-165).
+- `db_state()`: `no_database` / `build_incomplete` (no `dims.dim_account`) / `ready` (app/core/data.py:202-220).
+- Missing `findings.f_<qid>` -> `FindingNotBuiltError`, rendered NOT_ASSESSED (app/core/data.py:77-80, 239-250).
+- Sidecar read by `run_results()`; a check absent from it is `not_built` (app/core/data.py:1995-2012, 2114-2134).
 
 ## CLI
 

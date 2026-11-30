@@ -18,14 +18,14 @@ flowchart TD
   O -->|ok_rows| C[draw chart / figure]
 ```
 
-Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the same through `chkOf` (`web/src/components/area_ai_storage.tsx:67-84`), and tiles through `tileFromFinding` (`web/src/components/overview_tile.tsx:235-272`).
+Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the same through `chkOf` (`web/src/components/area_ai_storage.tsx:68-85`), and tiles through `tileFromFinding` (`web/src/components/overview_tile.tsx:235-272`).
 
 ### Rule 1: a check that did not run reads "–" and why, never $0
 
 - `ApPanel` writes `– ` plus the reason for a missing finding, a fetch error, `not_assessed` and `error` (`area_pages.tsx:72-77`).
-- The reason text comes from `notAssessedText`, in this order: not built → the API's `not_assessed.label` (+ `Needs: requires`) → a blocking source ("not readable by the audit role" / "not in this export") → failed or edition/role messages → unpriced aggregate → "Not in this export." (`web/src/components/scope.tsx:21-61`).
+- The reason text comes from `notAssessedText`, in this order: not built → the API's `not_assessed.label` (+ `Needs: requires`) → a blocking source ("not readable by the audit role" / "not in this export") → failed or edition/role messages → unpriced aggregate → "Not in this export." (`web/src/components/scope.tsx:21-62`).
 - Tiles: a `NOT_ASSESSED`/`ERROR` band gives value `"-"`, reading `"Not assessed: <why>"` and a Why fact (`overview_tile.tsx:238-247`). `SummaryTile` turns `"-"` into an en dash and hides the unit (`overview_tile.tsx:140-142`, `156`).
-- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/drawer.tsx:74-82`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:690-712`).
+- The drawer's figure boxes show "–" when the figure is missing (`web/src/components/blocks.tsx:5`). `NotAssessedCard` says "Unknown for now: not a clean result, and not $0." and lists the GRANTs (`web/src/components/finding_detail.tsx:212-234`).
 - Tests (`web/src/test/honesty.test.tsx:27-49`):
 
 | Input fetch body | Screen text |
@@ -36,9 +36,9 @@ Code: `ApPanel` (`web/src/components/area_pages.tsx:60-93`). Page helpers do the
 | finding missing from `findings` | `– Not in this export yet: run the export again.` |
 
   In every case the chart's `build` is never called (`honesty.test.tsx:34-35`).
-- Bands: `bandOf` maps the outcome and `status_counts` to a band. Rows that are all unjudged (`NOT_ASSESSED > 0` and `OK = 0`) are NOT_ASSESSED, never OK (`web/src/components/primitives.tsx:206-227`).
+- Bands: `bandOf` maps the outcome and `status_counts` to a band. Rows that are all unjudged (`NOT_ASSESSED > 0` and `OK = 0`) are NOT_ASSESSED, never OK (`web/src/components/primitives.tsx:207-228`).
   - Example: `{outcome:"ok_rows", status_counts:{NOT_ASSESSED:3}}` → `NOT_ASSESSED`. `{outcome:"ok_rows", status_counts:{OK:5}}` → `OK`. `{outcome:"ok_rows"}` with no `status_counts` → `INVENTORY`.
-- Sub-tab badge: "–" when no check on the tab ran (`primitives.tsx:402-419`). A rail entry for Waste reads "–" when there is no waste figure (`web/src/App.tsx:561-564`).
+- Sub-tab badge: "–" when no check on the tab ran (`primitives.tsx:402-419`).
 - Waste totals are `null`, never 0, when none of their checks ran, or when the checks that ran have no price (`web/src/components/waste_total.tsx:147-152`).
   - Example: every waste-kind check is NOT_ASSESSED → `waste.usd = null` → the UI shows "–".
 

@@ -110,7 +110,7 @@ flowchart TD
 
 ## identity.py (on-screen user masking)
 
-- `masking_enabled` identity.py:38-40 (`privacy.mask_user_identities`, default false config/settings.yml:44).
+- `masking_enabled` identity.py:38-40 (`privacy.mask_user_identities`, default false config/settings.yml:49).
 - `format_identity` identity.py:43-60 -> `"<8 hex of sha256(lower(trim))> <first 2 chars>***"`; idempotent; placeholders `(…)` kept.
 - `mask_dataframe` identity.py:78-93, `mask_group_key` identity.py:96-100, `is_person_column` identity.py:63-65.
 - Called by: service.records / rows_csv / aggregate_group_json, app._group_json, explorer.py, tag_compliance.py.
@@ -119,7 +119,7 @@ flowchart TD
 
 - Purpose: replace chosen kinds of names with salted tokens in every parquet file and the manifest before anything is written (masking.py:1-22).
 - `parse_kinds` masking.py:118-129; `Masker.token` masking.py:177-187; `Masker.column_rule` masking.py:190-211; `Masker.cell` masking.py:217-240; `freeze`/`text` masking.py:251-271; `mask_folder` masking.py:342-361.
-- Called by: app.py `put_privacy_settings` (validation only, app.py:417) and `_privacy_body` (`MASK_KINDS`, app.py:395); the export (`tools/export_results.py`, tests/test_masking.py:172-176).
+- Called by: app.py `put_privacy_settings` (validation only, app.py:417) and `_privacy_body` (`MASK_KINDS`, app.py:395); the export (`tools/export_results.py`, tests/test_masking.py:173-177).
 
 ## tags.py (tag filter and tag index)
 
@@ -150,7 +150,7 @@ flowchart TD
 ## envmap.py (account name -> env)
 
 - `classify_env` envmap.py:31-42: lower-case, collapse `-_./` to a space, whole-word match in order prod, uat, dev; else `unknown`.
-  - Example (config/settings.yml:54-57): `"ACME-PRD-EU"` -> "acme prd eu" -> `prod`; `"FAKE_ACCOUNT"` -> `unknown` (tests/test_api.py:324-328 asserts env "unknown" for the fake account).
+  - Example (config/settings.yml:63-66): `"ACME-PRD-EU"` -> "acme prd eu" -> `prod`; `"FAKE_ACCOUNT"` -> `unknown` (tests/test_api.py:324-328 asserts env "unknown" for the fake account).
 - Called by: tools/load_results.py only (grep); the app reads the stored `env` column.
 
 ## snowflake_docs.py (docs links)

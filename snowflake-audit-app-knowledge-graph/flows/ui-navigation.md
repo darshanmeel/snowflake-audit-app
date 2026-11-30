@@ -26,13 +26,13 @@ flowchart TD
   SUB -->|task name Ref| TP[TaskPanel<br/>task_panel.tsx:400]
 ```
 
-- Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:856-861`).
-- Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:1068`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:1069`).
-- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:1061-1066`, `web/src/components/tab_registry.tsx:589-603`).
-- A focused check opens the drawer. Closing it clears `focus` (`web/src/components/primitives.tsx:740-744`). Changing area or sub-tab closes the drawer (`primitives.tsx:733-738`).
-- AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:688-690`).
+- Initial nav: the hash, after old-key redirects and the role clamp. With no hash it is the role's home (`web/src/App.tsx:459-464`).
+- Rail click → `setNav({tab, subtab})`, with focus cleared (`web/src/App.tsx:707`). A sub-tab click keeps the tab and clears focus (`web/src/App.tsx:708`).
+- A cross-area jump (`onExternalJump`) looks up the check's home in `QUERY_HOME`. Unknown ids fall back to All findings (`web/src/App.tsx:661-705`, `web/src/components/tab_registry.tsx:589-603`).
+- A focused check opens the drawer. Closing it clears `focus` (`web/src/App.tsx:654`). Changing area or sub-tab closes the drawer (`primitives.tsx:733-738`).
+- AreaPage opens on the hash sub-tab when it is visible, else on the first visible sub-tab (`web/src/components/primitives.tsx:628-630`).
 - An area whose checks sit on two or more sub-tabs gets a **Summary** sub-tab first (`web/src/components/tab_registry.tsx:515-518`), so it opens there: `AreaSummary` draws one card per sub-tab with its critical and warning counts (the same tally as the badges) and its worst three flagged checks, each opening that check on its sub-tab (`web/src/components/area_summary.tsx:29-194`, registered at `web/src/tabs/tab_area.tsx:503`). Waste, Coverage and Access log have no Summary.
-- Warehouses' Summary adds `WarehouseHealth` under the cards: one row per warehouse with spend and idle % (sf_wh_idle_minutes), queued and spill % (query_warehouse_pressure), failed % (sf_qry_daily_by_warehouse) and auto-suspend (sf_wh_auto_suspend_tuning) (`web/src/components/area_compute.tsx:2142`, `web/src/tabs/tab_area.tsx:506`).
+- Warehouses' Summary adds `WarehouseHealth` under the cards: one row per warehouse with spend and idle % (sf_wh_idle_minutes), queued and spill % (query_warehouse_pressure), failed % (sf_qry_daily_by_warehouse) and auto-suspend (sf_wh_auto_suspend_tuning) (`web/src/components/area_compute.tsx:2143`, `web/src/tabs/tab_area.tsx:506`).
 - **Failures** (`tab=failures`, data engineer and CTO lenses) lists task runs, queries, Snowpipe, COPY loads and dynamic table refreshes, one card per source; each row opens the check on its own sub-tab, so no check gets a second home (`FailuresPage`, `web/src/components/area_summary.tsx:194`).
 - Activity › Tables takes a database, schema and table-name filter that narrows every list; Activity › Schemas a database and schema filter. A row on Storage › Unused, or in the unread-table writes card, opens Activity › Tables on that table (`openTableActivity`, web/src/components/area_activity.tsx), with a "This table" card from sf_use_table_activity.
 - Activity › Databases ends with unused databases and schemas: no read in the window, with compute from sf_chg_by_database_schema and storage a month. Storage › Growth splits today's live table storage into active, Time Travel, Fail-safe and clone bytes under the monthly chart; Time Travel & Fail-safe names the clones keeping storage alive (sf_storage_clone_retained_bytes).
@@ -165,9 +165,9 @@ flowchart LR
   FD -->|Download| CSV[GET /api/finding/id/rows.csv<br/>finding_detail.tsx:637-642]
 ```
 
-- `ocol`/`oval` narrow the drawer to one object. Then the drawer pages through every row (`allPages`) (`web/src/components/drawer.tsx:28-31`, `92`).
+- `ocol`/`oval` narrow the drawer to one object. Then the drawer pages through every row (`allPages`) (`web/src/components/hooks.tsx:105`).
 - The drawer floats over the page's right side (440px at 1100px and wider; a bottom sheet below), so the page keeps its own layout (`web/src/styles/css/c_redesign.css`, `.dr`).
-- Rows never render inside the drawer: "All N rows →" and "Rows →" in a checks list (`rows: true`, `web/src/components/checks_list.tsx:207`) open `FindingDetail` in a full-width sheet over the page, summary on top, the table below, CSV in its header. Back, ×, Escape or a click outside closes the sheet, then Escape closes the drawer (`web/src/components/drawer.tsx:104-110`, `214-228`).
+- Rows never render inside the drawer: "All N rows →" and "Rows →" in a checks list (`rows: true`, `web/src/components/checks_list.tsx:210`) open `FindingDetail` in a full-width sheet over the page, summary on top, the table below, CSV in its header. Back, ×, Escape or a click outside closes the sheet, then Escape closes the drawer (`web/src/components/drawer.tsx:11` (not verified: the sheet moved out of drawer.tsx)).
 
 ## Issues
 

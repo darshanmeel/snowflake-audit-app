@@ -102,7 +102,9 @@ def sub(t):
 manifest = json.loads((REPO / "app/queries/manifest.json").read_text(encoding="utf-8"))
 DOMAINS = {k: len(v) for k, v in manifest.items()}
 TOTAL = sum(DOMAINS.values())
-assert TOTAL == 307, TOTAL
+FALLBACK_SQL = sorted((REPO / "app/queries/fallback").glob("*.sql"))
+FALLBACKS = len(FALLBACK_SQL)
+SHIMS = sum(1 for f in FALLBACK_SQL if "-- shim: yes" in f.read_text(encoding="utf-8"))
 
 # ================================================================= 1. architecture
 def l0():
@@ -338,7 +340,7 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
         [c("checks/QID.sql"), "one check; file name = <code>query_id</code> (export refuses a mismatch). <code>sf_*</code> = Snowflake-only", "306"],
         [c("common/"), "shared CTEs pasted in with <code>__INCLUDE_name__</code> (e.g. <code>cost_lines</code>, <code>sf_cs_billed_ratio</code>)", "21"],
         [c("dims/"), "name lookups: account, warehouse, task, user, database", "5"],
-        [c("fallback/QID.sql"), "same check from INFORMATION_SCHEMA; 80 are <code>-- shim: yes</code> stubs, 5 hand-written", "85"],
+        [c("fallback/QID.sql"), f"same check from INFORMATION_SCHEMA; {SHIMS} are <code>-- shim: yes</code> stubs, {FALLBACKS - SHIMS} hand-written", str(FALLBACKS)],
         [c("shims/VIEW.sql"), "an ACCOUNT_USAGE view rebuilt from table functions, views or SHOW (15 with <code>each:</code>)", "52"],
         [c("tag_sources/"), "aggregates written to <code>tags_src/</code> for the tag filters", "5"],
         [c("verify/*.sql"), "paste-into-worksheet queries that recompute app figures by hand", "7 files"],
@@ -390,7 +392,7 @@ WITH __INCLUDE_sf_cs_billed_ratio__,
         "Gates keep a partial answer honest: <code>MONITOR USAGE</code>, <code>MANAGE GRANTS</code>, <code>APPLY ... POLICY</code>; missing one reads <code>not_assessed</code> " + cite("tools/export_shared.py:45-87"),
         "Query feed: 28 six-hour slices of <code>INFORMATION_SCHEMA.QUERY_HISTORY</code>, read once for all query fallbacks; a slice at the 10,000-row limit is not flagged " + cite("tools/export_shared.py:333-365; README.md:452-453"),
         "Not covered by a fallback: 22 coverable checks left out on purpose, plus views with no equivalent (access history, tag references, org views) " + cite("README.md:426-442"),
-        "Result: 85 of 307 checks have a fallback, built on 52 rebuilt views " + cite("STATUS.md:40"),
+        f"Result: {FALLBACKS} of {TOTAL} checks have a fallback " + cite("app/queries/fallback/"),
     ])
     b += exset(
         card("ok", "Shim per database", [("view", "<code>COPY_HISTORY</code>, <code>each: database</code>"), ("databases", "3")],
@@ -1028,7 +1030,7 @@ def main():
     "Pipeline: export, results folder, loader, DuckDB file, FastAPI, React. The app itself never connects to Snowflake.",
     "Runs on the user's machine; an optional Streamlit in Snowflake build ships the same API and UI.",
 ])}
-<div class="facts"><div class="fact"><b>{TOTAL}</b><span>checks, 7 domains</span></div><div class="fact"><b>85</b><span>INFORMATION_SCHEMA fallbacks</span></div>
+<div class="facts"><div class="fact"><b>{TOTAL}</b><span>checks, 7 domains</span></div><div class="fact"><b>{FALLBACKS}</b><span>INFORMATION_SCHEMA fallbacks</span></div>
 <div class="fact"><b>46</b><span>HTTP routes</span></div><div class="fact"><b>{len(TABS)} / {sum(len(x) for _, x in TABS)}</b><span>tabs / sub-tabs</span></div><div class="fact"><b>300</b><span>findings tables (test DB)</span></div></div>
 <p class="key">Built from the knowledge graph, last updated with the access log redesign (Nov 2026), key steps checked in the code. Examples marked &quot;run&quot; were executed on this repo; the rest cite a test or a code line.</p>
 <ul class="toc">{"".join(f'<li><a href="#{i}">{n}</a></li>' for i, n in SECTIONS)}</ul></section>
