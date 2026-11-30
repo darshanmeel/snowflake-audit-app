@@ -187,7 +187,7 @@ f AS (
   FROM r
 )
 SELECT * FROM (
-SELECT __ACCOUNT_ID__ AS account_id, 'table' AS row_level, FALSE AS is_total_row, f.week_end_at, f.table_fqn, f.database_name,
+SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, 'table' AS row_level, FALSE AS is_total_row, f.week_end_at, f.table_fqn, f.database_name,
        f.schema_name, f.table_name, f.table_id, f.table_dropped, f.cadence, f.usual_hours, f.usual_hour_utc,
        f.weeks_seen, f.last_change_at, f.silent_h, f.max_gap_h, f.missed_hours, f.late_hours,
        f.warn_at, f.hours_week_usual, f.hours_recent, f.rows_week_usual, f.rows_recent, f.rows_hour_usual, f.rows_hour_recent, f.signal,
@@ -206,7 +206,7 @@ SELECT __ACCOUNT_ID__ AS account_id, 'table' AS row_level, FALSE AS is_total_row
 FROM f
 UNION ALL
 -- the heat strip: every slot with changes of a table that has a rhythm, with its state now
-SELECT __ACCOUNT_ID__, 'slot', TRUE, f.week_end_at, s.table_fqn, f.database_name, f.schema_name, f.table_name, f.table_id,
+SELECT 0, __ACCOUNT_ID__, 'slot', TRUE, f.week_end_at, s.table_fqn, f.database_name, f.schema_name, f.table_name, f.table_id,
        f.table_dropped, f.cadence, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, s.rows_recent,
        NULL, NULL, NULL, s.slot_no, FLOOR(s.slot_no / 24) + 1, MOD(s.slot_no, 24), s.weeks_active, s.rows_usual,
        COALESCE(ev.slot_state, IFF(s.seen_recent = 1, 'extra', 'occasional')), NULL, 'OK'
