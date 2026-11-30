@@ -125,11 +125,11 @@ html:root[data-brand="crosshire"] .k-logo svg *{stroke:#B8901F}
 .k-acts{display:flex;gap:8px;align-items:center}
 .k-band .k-btn{color:var(--band-ink)!important;border-color:var(--band-line)}
 .k-band .k-btn:hover{background:var(--band-2)}
-.k-band h1{font:300 44px/54px var(--fd);letter-spacing:-.01em;color:var(--band-word);margin:14px 0 0;text-wrap:pretty}
+.k-band h1{font:300 32px/40px var(--fd);letter-spacing:-.01em;color:var(--band-word);margin:14px 0 0;text-wrap:pretty}
 .k-band h1 b{font-weight:600;color:var(--band-mark)}
 .k-band h1 a{font-weight:600;color:var(--band-ink);text-decoration-thickness:1px;text-underline-offset:8px;text-decoration-color:var(--band-mark)}
 .k-band h1 a:hover{text-decoration-color:var(--band-ink)}
-.k-band h1.k-m{font-size:36px;line-height:46px}
+.k-band h1.k-m{font-size:28px;line-height:36px}
 .k-band .k-sub{margin-top:8px;font-size:14px;line-height:20px}
 .k-band .k-sub b,.k-band .k-sub a{color:var(--band-ink);font-weight:600}
 .k-band .k-term{border-color:var(--band-mark)}
@@ -142,7 +142,7 @@ html:root[data-brand="crosshire"] .k-logo svg *{stroke:#B8901F}
 .k-fact .k-k{display:block;font-size:13px;line-height:18px;color:var(--ink-2)}
 .k-fact .k-v{display:block;font:600 26px/34px var(--fd);white-space:nowrap}
 .k-fact .k-v small{font:400 13px/18px var(--fb);color:var(--ink-2)}
-.k-fact .k-n{display:block;font-size:12px;line-height:17px;color:var(--ink-2)}
+.k-fact .k-n{display:block;font-size:12px;line-height:17px;color:var(--ink-2);overflow-wrap:anywhere}
 a.k-fact:hover .k-v{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .k-band .k-facts{margin-top:18px;padding-top:14px;border-top:1px solid var(--band-line)}
 .k-band .k-fact{border-color:var(--band-line);color:var(--band-ink)!important}

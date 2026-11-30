@@ -133,6 +133,7 @@ const big = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)} B` : v >= 1e6 ? 
 
 const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   word, name: (id) => shortName(id),
+  where: (id) => { const s = id.split("."); return s.length >= 3 ? `Database ${s[0]} · schema ${s[1]}` : null; },
   reads: ["sf_use_table_activity", "sf_use_table_daily", "sf_acc_sensitive_reach", "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_lin_copied_links", "sf_use_last_active", "sf_use_table_cost_daily", "sf_dt_daily"],
   headline: (c) => {
     const reach = r0(c, "sf_acc_sensitive_reach"), open = (c.src.sf_gov_sensitive_columns_unprotected.rows || []).filter((r) => !isOn(r.is_masked)), read = new Set((c.src.sf_gov_sensitive_data_access.rows || []).filter((r) => !!r.unmasked_columns).map((r) => r.user_name)).size, a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active");

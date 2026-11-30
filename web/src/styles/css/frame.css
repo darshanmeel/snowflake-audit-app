@@ -130,7 +130,7 @@ body { background: var(--bg); }
   .k-grid4 { grid-template-columns: minmax(0, 1fr); }
   .k-top .k-find input { width: 100%; min-width: 0; }
   .k-bar1 { flex-wrap: wrap; }
-  .k-band h1, .k-band h1.k-m { font-size: 28px; line-height: 36px; }
+  .k-band h1, .k-band h1.k-m { font-size: 24px; line-height: 32px; }
   .k-wins.k-w7 { --c: 22px minmax(0, 1fr) 92px; }
   .k-w7 .k-win > summary > :is(.k-wy, .k-ga, .k-ki, .k-ef) { grid-column: 2; text-align: left; }
   .k-w7 .k-wh { display: none; }

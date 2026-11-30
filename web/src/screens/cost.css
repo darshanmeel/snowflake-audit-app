@@ -21,3 +21,12 @@
 .k-mainp .k-sec{padding:10px 0 12px}
 .k-mainp .k-take{margin:6px 0 8px}
 .k-mainp .k-basisfoot{padding-top:4px}
+/* the headline's other clauses, as bullets under its lead; a rise and a fall in their own colour */
+.k-hlist{margin:6px 0 0;padding-left:1.1em;font:300 20px/28px var(--fd);color:var(--band-word)}
+.k-hlist b{font-weight:600;color:var(--band-mark)}
+.k-take .k-hlist{font:inherit;color:inherit;margin-top:4px}
+.k-take .k-hlist b{color:inherit}
+.k-hlist b.k-tone-up,.k-band h1 b.k-tone-up{color:var(--band-warn)}
+.k-take .k-hlist b.k-tone-up{color:var(--warn)}
+.k-hlist b.k-tone-down{color:var(--ok)}
+@media (max-width:700px){.k-hlist{font-size:17px;line-height:24px}}

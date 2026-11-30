@@ -32,6 +32,8 @@ export interface Thing {
   /** The id the checks know, when a link carries another one. */
   resolve?: (id: string) => string;
   name?: (id: string, p: ScreenProps) => string;
+  /** Where it lives, said under the headline: "Database X · schema Y". */
+  where?: (id: string) => string | null;
   /** The checks the headline, the facts and the picture read. */
   reads: string[];
   headline: (c: ThingCtx) => Headline;
@@ -116,7 +118,7 @@ function Body({ thing, id, p, named, match, tab }: { thing: Thing; id: string; p
   const h = loading ? null : thing.headline(c), pic = loading ? null : thing.picture(c), cur = thing.tabs.find((t) => t.key === tab), d = datesOf(p.meta, p.filters.window);
   return (
     <div className="k k-page">
-      {loading ? <Band text="…" /> : <Band h={h} facts={tab === "main" ? thing.facts(c) : undefined} />}
+      {loading ? <Band text="…" /> : <Band h={h} sub={thing.where ? thing.where(id) : null} facts={tab === "main" ? thing.facts(c) : undefined} />}
       {tab === "main" && (
         <div className="k-mainp">
           {loading ? <LoadingRows rows={5} /> : pic && <Section title={pic.title}>{pic.body}</Section>}

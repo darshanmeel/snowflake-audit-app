@@ -16,17 +16,36 @@ import type { ScreenProps } from "./registry";
 import type { Finding } from "../types";
 import "./cost.css";
 
-export const HeadlineText = ({ h }: { h: Headline }) => <>{h.parts.map((x, i) => (x.b ? <b key={i}>{x.t}</b> : <React.Fragment key={i}>{x.t}</React.Fragment>))}</>;
+type HPart = Headline["parts"][number];
+/** The headline cut at each "; ": the first clause is the lead, the others its bullets. */
+export function headlineLines(h: Headline): HPart[][] {
+  const lines: HPart[][] = [[]];
+  for (const x of h.parts) {
+    x.t.split("; ").forEach((t, i) => { if (i) lines.push([]); if (t) lines[lines.length - 1].push({ ...x, t }); });
+  }
+  // A bullet starts with a capital and drops the sentence's closing full stop.
+  const tidy = (l: HPart[]) => l.map((x, i) => ({ ...x, t: i ? x.t : x.t[0].toUpperCase() + x.t.slice(1) }))
+    .map((x, i, a) => (i === a.length - 1 ? { ...x, t: x.t.replace(/\.$/, "") } : x)).filter((x) => x.t);
+  return [lines[0], ...lines.slice(1).filter((l) => l.length).map(tidy)];
+}
+const Parts = ({ ps }: { ps: HPart[] }) => <>{ps.map((x, i) => (x.b ? <b key={i} className={x.tone ? `k-tone-${x.tone}` : undefined}>{x.t}</b> : <React.Fragment key={i}>{x.t}</React.Fragment>))}</>;
+/** The lead clause; `list` gives the bullets under it, and both together fit where a block may go. */
+export const HeadlineText = ({ h, show = "all" }: { h: Headline; show?: "lead" | "list" | "all" }) => {
+  const [lead, ...rest] = headlineLines(h);
+  const list = rest.length ? <ul className="k-hlist">{rest.map((l, i) => <li key={i}><Parts ps={l} /></li>)}</ul> : null;
+  return <>{show !== "list" && <Parts ps={lead} />}{show !== "lead" && list}</>;
+};
 
-/** The band: the headline (44 px where it fits in two lines) or, on a sub-tab, its takeaway, and on the main tab at most three facts. */
+/** The band: the headline (32 px where it fits in two lines) or, on a sub-tab, its takeaway, and on the main tab at most three facts. */
 export function Band({ h, text, facts, sub }: { h?: Headline | null; text?: React.ReactNode; facts?: React.ReactNode; sub?: string | null }) {
   const slot = React.useContext(BandSlot), inJoin = React.useContext(InJoin);
-  if (inJoin) return <div className="k-take"><div><h2>{h ? <HeadlineText h={h} /> : text}</h2></div></div>;
-  const len = h ? h.parts.reduce((a, x) => a + x.t.length, 0) : typeof text === "string" ? text.length : 0;
+  if (inJoin) return <div className="k-take"><div><h2>{h ? <HeadlineText h={h} show="lead" /> : text}</h2>{h && <HeadlineText h={h} show="list" />}</div></div>;
+  const len = h ? headlineLines(h)[0].reduce((a, x) => a + x.t.length, 0) : typeof text === "string" ? text.length : 0;
   if (!slot) return <PageIntro verdict={h ? <HeadlineText h={h} /> : text} snapshot={sub || undefined} action={facts ? <div className="k-facts k-bandx">{facts}</div> : undefined} />;
   return createPortal(
     <>
-      <h1 className={!h || len > 84 ? "k-m" : undefined}>{h ? <HeadlineText h={h} /> : text}</h1>
+      <h1 className={!h || len > 84 ? "k-m" : undefined}>{h ? <HeadlineText h={h} show="lead" /> : text}</h1>
+      {h && <HeadlineText h={h} show="list" />}
       {sub && <p className="k-sub">{sub}</p>}
       {facts && <div className="k-facts k-bandx">{facts}</div>}
     </>, slot);

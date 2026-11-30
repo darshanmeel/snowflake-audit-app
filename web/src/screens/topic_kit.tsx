@@ -56,13 +56,14 @@ export const n1 = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)} ${
 
 // ─────────── Headline
 export const B = (t: string): Part => ({ t, b: true });
-/** ", up 25%" from now and before; nothing when there is nothing before. */
+/** "; up 25% on the period before" from now and before, its own bullet in the band; nothing when there is nothing before. */
 export function changeParts(now: number | null, before: number | null): Part[] {
   const c = changePct(now, before);
   if (c == null) return [];
-  if (Math.abs(c) < 5) return [{ t: ", about the same as before" }];
-  if (c >= 100) return [{ t: ", " }, B(`${(now! / before!).toFixed(1)} times`), { t: " the period before" }];
-  return [{ t: c > 0 ? ", up " : ", down " }, B(pct(Math.abs(c)))];
+  if (Math.abs(c) < 5) return [{ t: "; about the same as the period before" }];
+  // Past double, the amount before reads better than a multiple of a small base.
+  if (c >= 100) return [{ t: "; " }, { t: `up from ${cash(before!)}`, b: true, tone: "up" }, { t: " the period before" }];
+  return [{ t: "; " }, { t: `${c > 0 ? "up" : "down"} ${pct(Math.abs(c))}`, b: true, tone: c > 0 ? "up" : "down" }, { t: " on the period before" }];
 }
 export const say = (...parts: (Part | Part[] | string)[]): Headline => ({ variant: "problem", subject: "money", parts: parts.flatMap((x) => (typeof x === "string" ? [{ t: x }] : x)) });
 

@@ -47,7 +47,9 @@ describe("cells and totals", () => {
   it("no earlier period gives no change", () => {
     expect(changeParts(10, null)).toEqual([]);
     expect(changeParts(10, 0)).toEqual([]);
-    expect(changeParts(150, 100).map((x) => x.t).join("")).toBe(", up 50%");
+    expect(changeParts(150, 100).map((x) => x.t).join("")).toBe("; up 50% on the period before");
+    expect(changeParts(95, 0.38).map((x) => x.t).join("")).toBe("; up from $0.38 the period before");
+    expect(changeParts(50, 100).find((x) => x.b)!.tone).toBe("down");
   });
 });
 

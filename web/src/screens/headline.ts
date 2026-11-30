@@ -4,7 +4,7 @@
 import { fmtDayShort, fmtInt, fmtMoney } from "../format";
 
 export type Variant = "problem" | "good" | "none_before" | "not_run" | "no_access";
-export interface Part { t: string; b?: boolean }
+export interface Part { t: string; b?: boolean; tone?: "up" | "down" }
 export interface Headline { variant: Variant; subject: string; parts: Part[] }
 
 /** What a headline can be about, most urgent first. */
