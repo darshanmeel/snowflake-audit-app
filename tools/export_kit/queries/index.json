@@ -6218,6 +6218,31 @@
    },
    "needs_enterprise": true
   },
+  "sf_use_table_write_rhythm": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "lite": false,
+   "windowed": false,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.TABLE_DML_HISTORY",
+    "ACCOUNT_USAGE.TABLES"
+   ],
+   "params": {
+    "baseline_weeks": 4,
+    "grace_h": 1,
+    "min_weeks": 3,
+    "stop_factor": 2,
+    "min_silent_h": 6,
+    "late_window_h": 12,
+    "drop_pct": 30,
+    "min_rows": 1000,
+    "warn_hours": 1,
+    "warn_pct": 10,
+    "row_cap": 1000000
+   },
+   "needs_enterprise": false
+  },
   "sf_use_top_query_shapes": {
    "domain": "performance",
    "tier": "standard",
@@ -7001,5 +7026,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "c397cd86cfd2a82e8171eb5365401bff1bd04451918b7eed6bce0f9926d3a497"
+ "queries_sha256": "ab99dc83ef915eab125d537f82bbba0a4151e2551bb3ca6f2a6f0ccf8a4e8659"
 }

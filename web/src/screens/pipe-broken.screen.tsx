@@ -14,6 +14,7 @@ import type { Block, Col } from "./topic_kit";
 import { brokenActions, dateAction, pickFive } from "./today_actions";
 import { useToday } from "./today_hooks";
 import { num } from "./today_data";
+import { RHYTHM, RHYTHM_PART } from "./pipe_rhythm";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -47,7 +48,7 @@ const MORE: Block[] = [
   { id: "cost_failed_statement_waste", noun: ["warehouse", "warehouses"], sort: "est_wasted_usd_list", cols: [{ k: "warehouse_id", label: "Warehouse", link: "warehouse" }, { k: "failed_statements", label: "Failed" }, { k: "canceled_statements", label: "Cancelled" }, { k: "failed_cost_share_pct", label: "Of its query spend" }, { k: "est_wasted_usd_list", label: "Paid for failed runs" }] },
   { id: "sf_perf_query_retries", noun: ["warehouse", "warehouses"], sort: "retry_hours", cols: [{ k: "warehouse", label: "Warehouse" }, { k: "retry_queries", label: "Run again by Snowflake" }, { k: "memory_retry_queries", label: "For memory" }, { k: "retry_hours", label: "Time" }, { k: "retry_pct", label: "Share" }, { k: "est_wasted_usd_list", label: "Paid twice" }] },
 ];
-const IDS = idsOf(TASKS, ERRORS, ALERT, MORE);
+const IDS = [...idsOf(TASKS, ERRORS, ALERT, MORE), RHYTHM];
 
 interface Hit { table: string | null; readers: number | null; reads: number | null }
 /** The table behind a broken thing, and how many users read it: a pipe's own table; a task's, when the export names what its query writes. */
@@ -109,13 +110,15 @@ function Main(p: ScreenProps) {
     : !say3.length && !lost.length ? say("Nothing is broken now", lines.length ? `: ${n1(lines.length, "thing")} fail in part` : "", ".")
       : say(...say3.flatMap((x, i) => [...(i ? [i === say3.length - 1 ? " and " : ", "] : []), B(x)]), ...(say3.length ? [cut ? " in the listed rows fail" : say3.length === 1 && /^1 /.test(say3[0]) ? " fails" : " fail"] : []), ...(lost.length ? [say3.length ? "; " : "", B(n1(lost.length, "stream")), " lost data"] : []), ".");
   const contract = t.ct, dates: Action[] = t.stream.filter((x) => !x.lost).sort((a, b) => (a.days ?? 99) - (b.days ?? 99)).slice(0, 1).map((x) => dateAction(x, contract, p.goTo)), gone = lost.slice(0, 1).map((x) => dateAction(x, contract, p.goTo));
-  const broken = brokenActions(t, p.goTo);
+  const broken = brokenActions(t, p.goTo), rh = useAgg(RHYTHM, p.filters, p.findingsById, ["status"], "table_fqn", undefined, "count");
+  const rhN = (k: string) => Number(((rh.groups || []).find((g) => g.key[0] === k) || { value: 0 }).value) || 0;
   return (
     <MainTab p={p} topic={TOPIC} ids={[]} h={h} loading={t.loading} rule="the date, what is lost, then broken work, the worst first, then missing alerts."
       first={pickFive([dates, gone, broken.filter((a) => a.key !== "silent"), broken.filter((a) => a.key === "silent")])}
       facts={<>
         <Fact k="Stream that loses data next" v={next ? `${next.days!.toFixed(1)} d` : t.streams.rows ? "none" : money(null, t.streams.why)} n={next ? `${next.name}${next.when ? `, gone ${fmtDayShort(next.when)}` : ""}` : undefined} onClick={() => p.goTo({ tab: "pipe-dynamic", subtab: "streams" })} />
         <Fact k={`Failed task runs, ${d.days} days`} v={failed != null ? fmtInt(failed) : money(null, t.tasks.why || "the list is cut")} onClick={() => p.goTo({ tab: TOPIC, subtab: "tasks" })} />
+        <Fact k="Tables late or stopped, last 7 days" v={rh.loading ? "…" : rh.groups ? fmtInt(rhN("CRITICAL") + rhN("WARN")) : money(null, rh.why)} n={rh.groups && rhN("CRITICAL") ? `${fmtInt(rhN("CRITICAL"))} stopped` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "rhythm" })} />
         <Fact k="Failed task runs, nobody told" v={s ? fmtInt(s.runs) : money(null, "not in this export")} n={s && s.worst ? `${fmtInt(num(s.worst.failed_runs_in_graph) ?? 0)} under ${shortName(s.worst.task_full_name)}` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "alert" })} />
       </>}
       title={lines.length ? `${n1(lines.filter((l) => l.crit).length, "thing")} stopped or lost, ${fmtInt(lines.filter((l) => !l.crit).length)} more in part` : "Nothing fails"} go={<GoPart p={p} topic={TOPIC} part="queue">Every failure</GoPart>}
@@ -139,6 +142,6 @@ function Chain(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Who is hit", View: Chain }, { key: "queue", label: "Every failure", View: Queue }, tab("tasks", "Tasks", TASKS), tab("errors", "Why they fail", ERRORS), tab("alert", "No alert", ALERT), tab("more", "Also failing", MORE), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "chain", label: "Who is hit", View: Chain }, { key: "queue", label: "Every failure", View: Queue }, RHYTHM_PART, tab("tasks", "Tasks", TASKS), tab("errors", "Why they fail", ERRORS), tab("alert", "No alert", ALERT), tab("more", "Also failing", MORE), checksPart(TOPIC, IDS)],
   replaces: { failures: "main", "tasks.failures": "tasks", "queries.failures": "errors" },
 };

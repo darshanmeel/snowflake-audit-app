@@ -10,6 +10,7 @@ import { TIME_COLS, TimeSplit } from "./time_went";
 import { SIZE_PARTS, partGb } from "./table_size";
 import { LineageOf } from "./lin_look";
 import { openProfile } from "../components/profile";
+import { RHYTHM, WeekStrip, cadenceText, signalText } from "./pipe_rhythm";
 import type { Block, Col } from "./topic_kit";
 import { isOn, num } from "./today_data";
 import type { Thing, ThingCtx } from "./thing_page";
@@ -21,6 +22,9 @@ const Q: Col = { k: "query_parameterized_hash", label: "Query pattern", link: "q
 const r0 = (c: ThingCtx, id: string): Row | null => (c.src[id] && c.src[id].rows && c.src[id].rows![0]) || null;
 
 const USE: Block[] = [
+  { id: RHYTHM, keep: (r) => r.row_level === "table", title: (rows) => (rows[0] ? `Changed ${cadenceText(rows[0])}; this week ${signalText(rows[0])}` : null),
+    pic: (_rows, s) => { const sl = (s.rows || []).filter((r) => r.row_level === "slot"); return sl.length ? <WeekStrip slots={sl} /> : null; },
+    cols: [{ k: "cadence", label: "Rhythm" }, { k: "usual_hours", label: "Usual hours a week" }, { k: "missed_hours", label: "Missed" }, { k: "late_hours", label: "Late" }, { k: "silent_h", label: "Quiet now, h" }, { k: "max_gap_h", label: "Longest quiet before, h" }, { k: "last_change_at", label: "Last change" }, { k: "signal", label: "Signal" }] },
   { id: "sf_use_table_readers", noun: ["user", "users"], sort: "read_queries", n: 25, cols: [U, { k: "user_type", label: "Kind" }, { k: "role_name", label: "With role", link: "role" }, { k: "read_queries", label: "Reads" }, { k: "write_queries", label: "Writes" }, { k: "active_days", label: "Days" }, { k: "last_at", label: "Last" }] },
   { id: "sf_use_table_columns", noun: ["column", "columns"], sort: "queries", cols: [{ k: "column_name", label: "Column" }, { k: "access_type", label: "Used in" }, { k: "queries", label: "Queries" }, { k: "prune_pct", label: "Partitions skipped" }, { k: "exec_s", label: "Run time" }, { k: "last_used", label: "Last" }] },
   { id: "sf_use_table_procedures", noun: ["procedure", "procedures"], sort: "calls", cols: [{ k: "procedure_name", label: "Procedure", link: "object" }, { k: "reads", label: "Reads" }, { k: "writes", label: "Writes" }, { k: "calls", label: "Calls" }, { k: "last_at", label: "Last" }] },

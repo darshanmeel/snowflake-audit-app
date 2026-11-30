@@ -7,7 +7,7 @@ Query text, secrets and policy bodies are never read.
 What is in this folder:
 
 - `run_export.py`: the export. The only Python file.
-- `queries/`: every statement it runs (337 checks, plus the dims and tag sources), as plain `.sql`.
+- `queries/`: every statement it runs (338 checks, plus the dims and tag sources), as plain `.sql`.
   `queries/index.json` holds each check's parameters. Read them before running if you like.
 - `grants.sql`: the role and the grants it needs (see "Roles and privileges" below).
 - `verify/`: test queries, one file per app section, to paste into a worksheet and compare with what
@@ -119,7 +119,7 @@ CREATE ROLE IF NOT EXISTS AUDIT_ROLE;
 
 -- The user the export signs in as, with its public key. AUDIT_ROLE is not an admin role: only this
 -- setup needs ACCOUNTADMIN, the runs do not. Its statements carry the audit's query tag (settings
--- query_source), so its own cost shows on Coverage & gaps (cost of running this audit) and in your own queries.
+-- query_source), so its own cost shows on Trust › Can I trust this (cost of running this audit) and in your own queries.
 CREATE USER IF NOT EXISTS AUDIT_USER DEFAULT_ROLE = AUDIT_ROLE DEFAULT_WAREHOUSE = AUDIT_WH
   TYPE = SERVICE RSA_PUBLIC_KEY = '<public key, without the BEGIN/END lines>';
 ALTER USER AUDIT_USER SET QUERY_TAG = 'crosshire-audit';

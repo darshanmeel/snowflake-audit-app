@@ -902,8 +902,109 @@ def access_extras(b: _B) -> None:
              granted_by=by, granted_by_role_type="ROLE", object_instance=None)
 
 
+def write_rhythm(b: _B) -> None:
+    """Tables loaded on a rhythm, one per signal of sf_use_table_write_rhythm: the last 7 days against the 4 weeks before."""
+    w = b.w
+
+    def table(tid, name):
+        b.au("TABLES", table_id=tid, table_name=name, table_schema_id=w.schema_id[("RAW_DB", "LANDING")], table_schema="LANDING",
+             table_catalog_id=w.dbs["RAW_DB"], table_catalog="RAW_DB", table_owner="LOADER_ROLE", table_type="BASE TABLE",
+             is_transient="NO", clustering_key=None, auto_clustering_on="NO", row_count=1000, bytes=1024 ** 2, retention_time=1,
+             created=_ts(b.back(60), 9), last_altered=_ts(b.back(1), 9), last_ddl=_ts(b.back(60), 9), last_ddl_by="LOADER_ROLE",
+             is_iceberg="NO", is_dynamic="NO", is_hybrid="NO", deleted=None)
+
+    def dml(tid, name, back, hour, rows=500):
+        at = _ts(b.back(back), hour)
+        b.au("TABLE_DML_HISTORY", start_time=at, end_time=at + dt.timedelta(hours=1), table_id=tid, table_name=name,
+             schema_id=w.schema_id[("RAW_DB", "LANDING")], schema_name="LANDING", database_id=w.dbs["RAW_DB"], database_name="RAW_DB",
+             rows_added=rows, rows_removed=0, rows_updated=0)
+
+    feeds = {"FEED_EVENTS": 97001, "FEED_CLICKS": 97002, "FEED_ORDERS": 97003, "FEED_RATES": 97004, "FEED_HR": 97005,
+             "FEED_STOCK": 97006, "FEED_NEW": 97007, "FEED_ADHOC": 97008, "FEED_NIGHT": 97009, "FEED_RENAMED": 97010}
+    for name, tid in feeds.items():
+        table(tid, name)
+    for back in range(1, 36):
+        day = b.back(back)
+        for hour in range(24):
+            dml(feeds["FEED_EVENTS"], "FEED_EVENTS", back, hour, 100)            # every hour: OK
+            if back > 1 or hour < 12:
+                dml(feeds["FEED_CLICKS"], "FEED_CLICKS", back, hour, 100)        # every hour, nothing for the last 12: stopped
+        # daily at 06, two of the last 7 days at 09: late
+        dml(feeds["FEED_ORDERS"], "FEED_ORDERS", back, 9 if back in (2, 5) else 6)
+        if back != 3:
+            dml(feeds["FEED_RATES"], "FEED_RATES", back, 6)                     # daily at 06, the 3rd day back none: missed
+        if day.isoweekday() <= 5:
+            dml(feeds["FEED_HR"], "FEED_HR", back, 6 if back <= 7 else 5)    # weekdays at 05, an hour later this week: within grace, OK
+        dml(feeds["FEED_STOCK"], "FEED_STOCK", back, 4, 50_000 if back > 7 else 1_000)  # far fewer rows this week: dropped
+        if back <= 10:
+            dml(feeds["FEED_NEW"], "FEED_NEW", back, 7)                         # two weeks old: too new
+        if day.isoweekday() == 1:
+            dml(feeds["FEED_ADHOC"], "FEED_ADHOC", back, (3 + 5 * (back // 7)) % 24)  # Mondays at a different hour: no rhythm
+        if back != 4:
+            dml(feeds["FEED_NIGHT"], "FEED_NIGHT", back, 23)                    # daily at 23; the 4th day back after midnight: late
+        if back == 3:
+            dml(feeds["FEED_NIGHT"], "FEED_NIGHT", back, 1)
+        dml(feeds["FEED_RENAMED"], "FEED_OLD_NAME" if back > 10 else "FEED_RENAMED", back, 8)  # renamed 10 days ago: one rhythm
+    if w.demo:
+        demo_rhythm(b, table, dml)
+
+
+def demo_rhythm(b: _B, table, dml) -> None:
+    """The demo's loads in the mix a real account showed: most tables written once (one-off loads and rebuilds),
+    about a third every day, a few on some days, very few on weekdays only; rows a load around 1.5 k with a long tail."""
+    import random
+    rng = random.Random(7)
+    topics = ["ORDERS", "INVOICES", "PAYMENTS", "CUSTOMERS", "PRODUCTS", "STOCK", "SHIPMENTS", "RETURNS", "LEADS", "CAMPAIGNS",
+              "SESSIONS", "EVENTS", "PRICES", "SUPPLIERS", "CONTRACTS", "TICKETS", "LEDGER", "FX_RATES", "BUDGET", "PAYROLL"]
+    size = lambda: rng.lognormvariate(7.3, 2.8)                       # a table's usual load: median ~1.5 k, p90 in the millions
+    rows = lambda base: max(1, int(base * rng.lognormvariate(0, 0.3)))  # a load varies a little around it
+    tid = 97100
+
+    def new(prefix, i):
+        nonlocal tid
+        tid += 1
+        name = f"{prefix}_{topics[i % len(topics)]}_{i // len(topics) + 1:02d}"
+        table(tid, name)
+        return tid, name
+
+    for i in range(40):                                                # daily, mostly overnight UTC
+        t, n = new("STG", i)
+        base = size()
+        hour = rng.choice([0, 1, 2, 2, 3, 4, 5, 5, 6, 7, 8, 12, 18, 22])
+        late = {rng.randint(1, 7)} if i % 9 == 4 else set()            # a few came late one day
+        miss = rng.randint(1, 7) if i % 13 == 6 else None              # a few missed one day
+        stop = 3 if i == 11 else None                                  # one stopped three days ago
+        for back in range(1, 36):
+            if back == miss or (stop and back <= stop):
+                continue
+            dml(t, n, back, (hour + 4) % 24 if back in late else hour, rows(base))
+    for i in range(6):                                                 # all day long
+        t, n = new("RAW", i)
+        base = size() / 20
+        for back in range(1, 36):
+            for h in range(24):
+                if rng.random() < 0.95:
+                    dml(t, n, back, h, rows(base))
+    for i in range(2):                                                 # weekdays only
+        t, n = new("FIN", i)
+        base = size()
+        for back in range(1, 36):
+            if b.back(back).isoweekday() <= 5:
+                dml(t, n, back, 6, rows(base))
+    for i in range(7):                                                 # some days a week
+        t, n = new("RPT", i)
+        days, base = set(rng.sample(range(1, 8), 2)), size()
+        for back in range(1, 36):
+            if b.back(back).isoweekday() in days:
+                dml(t, n, back, rng.choice([1, 3, 5]) if i % 2 else 4, rows(base))
+    for i in range(75):                                                # written once: one-off loads and rebuilds
+        t, n = new("TMP", i)
+        dml(t, n, rng.randint(1, 35), rng.randint(0, 23), rows(size()))
+
+
 def add(w) -> None:
     b = _B(w)
+    write_rhythm(b)
     ai(b)
     billing(b)
     security(b)

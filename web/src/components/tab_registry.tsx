@@ -242,7 +242,7 @@ export const QUERY_SUBTABS: SubtabDef[] = [
 export const TASK_SUBTABS: SubtabDef[] = [
   {
     key: "failures", label: "Failures",
-    ids: ["sf_task_failures", "sf_task_run_errors", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts", "sf_task_alerts_silenced"],
+    ids: ["sf_task_failures", "sf_task_run_errors", "sf_task_silent_failures", "sf_task_graph_health", "sf_task_alerts", "sf_task_alerts_silenced", "sf_use_table_write_rhythm"],
     refIds: ["sf_task_runs_daily", "sf_task_failure_attributes", "sf_task_tables"],
   },
   {
