@@ -93,7 +93,7 @@ export function getStoredRole() {
     const v = localStorage.getItem("role");
     return ROLES.includes(v as string) ? v : null;
   } catch (e) {
-    return null; // localStorage unavailable -- FinOps stays the default
+    return null; // localStorage unavailable -- Data engineer stays the default
   }
 }
 
@@ -457,7 +457,7 @@ export function App() {
   const initialRole = React.useMemo(() => {
     const fromHash = initHash.get("role");
     if (ROLES.includes(fromHash as string)) return fromHash as string;
-    return getStoredRole() || "finops";
+    return getStoredRole() || "data_engineer";
   }, [initHash]);
   const [role, setRoleState] = React.useState(initialRole);
   const [nav, setNav] = React.useState<NavState>(() => {
@@ -475,7 +475,7 @@ export function App() {
     DrawerBus.close();
     setNav({ tab: homeForRole(next), subtab: null, domain: null, focusQueryId: null });
   };
-  React.useEffect(() => { HashState.set({ role: role === "finops" ? null : role }); }, [role]);
+  React.useEffect(() => { HashState.set({ role: role === "data_engineer" ? null : role }); }, [role]);
   React.useEffect(() => {
     const onHash = () => {
       const hashRole = HashState.get().get("role");

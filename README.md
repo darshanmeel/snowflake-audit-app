@@ -772,8 +772,8 @@ with its sub-tabs and a Checks tab beside it. Each check has one home; other top
 
 | Lens | What it shows |
 |---|---|
-| FinOps (default) | Today, Cost, Compute, Performance, Objects, Organization and Trust. In Performance and Objects: Queries, Storage, Cost per object and Clean up in full, the other topics as their Overview. |
-| Data engineer | Every area, topic and sub-tab. |
+| FinOps | Today, Cost, Compute, Performance, Objects, Organization and Trust. In Performance and Objects: Queries, Storage, Cost per object and Clean up in full, the other topics as their Overview. |
+| Data engineer (default) | Every area, topic and sub-tab. |
 | Governance | Today, Objects, Access, Governance, Audit, Organization and Trust. In Objects and Organization: Lineage, Activity and Shares in full, the other topics as their Overview. |
 | CTO | Every area, most topics as their Overview or a few sub-tabs. |
 | CFO | Today, Cost, Organization and Trust, a few sub-tabs each. |

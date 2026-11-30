@@ -35,7 +35,7 @@ flowchart LR
 | Run | `first_run.py` (default 30 days), Refresh behaviour, `--validate`, export options, prices, INFORMATION_SCHEMA fallbacks (85 checks), today partial, own copies of views (`sources:`), data folder per OS | 373-612 |
 | Run inside Snowflake | deploy role, `deploy.py --run`, no Refresh, access = all data, settings read-only, ~15 min warehouse cost, network allowlist; "Not yet run in Snowflake" | 614-651 |
 | Update to a new version | zip or pull, keep `.env` and `settings.local.yml`, reinstall, re-export | 653-665 |
-| What the app shows | 21 pages, global filters, URL hash state, "–" for not run, downloads, lenses (FinOps default, Data engineer, Governance, CTO, CFO), How it works | 667-738 |
+| What the app shows | 21 pages, global filters, URL hash state, "–" for not run, downloads, lenses (FinOps, Data engineer default, Governance, CTO, CFO), How it works | 667-738 |
 | What the numbers mean | dollars = credits × effective price, cloud services after 10% adjustment, 8 statuses, possible waste vs savings never added, query attribution is not a total, materiality floors, thresholds, windows, 50,000 row cap, visibility | 740-792 |
 | What it checks | 313 checks by area (62 cost, 102 access/security, 34 queries, 35 pipelines, 32 storage, 19 AI, 22 warehouses); ~170 sources; what no view holds | 794-811 |
 | Settings | every `config/settings.yml` key; `settings.local.yml` overrides top-level keys, nested blocks replaced whole | 813-843 |

@@ -6,7 +6,7 @@ A role ("View as") picks which areas and sub-tabs the menu lists and where the a
 
 ```mermaid
 flowchart LR
-  R{role<br/>hash role= > localStorage > finops<br/>App.tsx:89-93} --> A[ROLE_AREA_IDS<br/>frame_nav.ts:99-104]
+  R{role<br/>hash role= > localStorage > data_engineer<br/>App.tsx:457-461} --> A[ROLE_AREA_IDS<br/>frame_nav.ts:99-104]
   A --> P[ROLE_PAGES<br/>frame_nav.ts:109-122]
   P --> M[areasForRole: the menu<br/>frame_nav.ts:246]
   R --> H[homeForRole<br/>cfo -> money, others -> overview<br/>frame_nav.ts:242]
