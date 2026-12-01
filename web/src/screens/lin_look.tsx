@@ -37,13 +37,18 @@ interface Box { name: string; sub: string; more?: boolean }
 
 function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; onPick: (n: string) => void }) {
   const cols = new Map<number, Box[]>([[0, [{ name, sub: "this object" }]]]);
-  const put = (list: Near[], sign: number) => [1, 2].forEach((d) => {
+  const put = (list: Near[], sign: number) => { let prev = [name]; [1, 2].forEach((d) => {
     const all = list.filter((x) => x.d === d).sort((a, b) => Number(broken.has(b.name)) - Number(broken.has(a.name)));
     if (!all.length) return;
-    const top: Box[] = all.slice(0, PER).map((x) => ({ name: x.name, sub: `${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
+    // Each box sits level with the boxes it links to in the column nearer this object, so links run straight.
+    const pos = new Map(prev.map((n, i) => [n, i]));
+    const mid = (x: Near) => { const ks = links.map((l) => (sign < 0 ? (l.from === x.name ? l.to : null) : (l.to === x.name ? l.from : null))).filter((n): n is string => n != null && pos.has(n)).map((n) => pos.get(n)!); return ks.length ? ks.reduce((t, k) => t + k, 0) / ks.length : 1e9; };
+    const kept = all.slice(0, PER).sort((a, b) => mid(a) - mid(b) || a.name.localeCompare(b.name));
+    prev = kept.map((x) => x.name);
+    const top: Box[] = kept.map((x) => ({ name: x.name, sub: `${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
     if (all.length > PER) top.push({ name: `other ${fmtInt(all.length - PER)}`, sub: "in the list below", more: true });
     cols.set(sign * d, top);
-  });
+  }); };
   put(up, -1); put(down, 1);
   const lanes = [...cols.keys()].sort((a, b) => a - b), rows = Math.max(...[...cols.values()].map((c) => c.length));
   const yOf = (n: number, j: number) => TOP + ((rows - n) * (BH + GAP)) / 2 + j * (BH + GAP);
