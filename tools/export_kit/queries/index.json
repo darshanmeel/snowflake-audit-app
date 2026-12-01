@@ -5575,6 +5575,20 @@
    },
    "needs_enterprise": false
   },
+  "sf_task_dbt_project_runs": {
+   "domain": "jobs_pipelines",
+   "tier": "standard",
+   "lite": false,
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.DBT_PROJECT_EXECUTION_HISTORY"
+   ],
+   "params": {
+    "warn_fail_pct": 10
+   },
+   "needs_enterprise": false
+  },
   "sf_task_duration_regression": {
    "domain": "jobs_pipelines",
    "tier": "standard",
@@ -7054,5 +7068,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "69cca61ec977810ba852af09cf6ec97e79ca249f9203459b9b28580aa6c66da2"
+ "queries_sha256": "377fd3313b284734b3853b00e80cf204831de38d8db823398aa40faf701232b6"
 }

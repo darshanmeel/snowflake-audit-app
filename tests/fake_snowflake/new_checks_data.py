@@ -216,6 +216,28 @@ def copies(b: _B) -> None:
              table_created=_ts(b.back(back), 9))
 
 
+def dbt_runs(b: _B) -> None:
+    """DBT_PROJECT_EXECUTION_HISTORY for sf_task_dbt_project_runs: FINANCE_DBT runs daily and its newest run
+    failed (CRITICAL), MARKETING_DBT fails one run in five (WARN), and a workspace always works (OK)."""
+    n = 0
+    def run(back, obj, otype, state, cmd="build"):
+        nonlocal n
+        n += 1
+        start = _ts(b.back(back), 6)
+        b.au("DBT_PROJECT_EXECUTION_HISTORY", query_id=f"01dbt-{n:05d}", query_start_time=start,
+             query_end_time=start + dt.timedelta(minutes=12), user_id="", user_name="SYSTEM", object_name=obj,
+             object_type=otype, database_id="102", database_name="ANALYTICS_DB", schema_id="205", schema_name="DBT",
+             warehouse_id=1002, warehouse_name="TRANSFORM_WH", command=f"{cmd} --target prod", args="--target prod",
+             error_code=None if state == "SUCCESS" else "100132", error_message=None, state=state,
+             dbt_version="1.10.15", dbt_snowflake_version="1.10.3", environment=None, writeback=False,
+             target_path=None, log_path=None, last_deployed_from=None)
+    for k in range(1, 15):
+        run(k, "FINANCE_DBT", "DBT_PROJECT", "HANDLED_ERROR" if k == 1 else "SUCCESS")
+        run(k, "MARKETING_DBT", "DBT_PROJECT", "HANDLED_ERROR" if k % 5 == 0 else "SUCCESS", "run")
+    for k in (2, 9):
+        run(k, "SANDBOX_WS", "WORKSPACE", "SUCCESS", "test")
+
+
 def billing(b: _B) -> None:
     apps = [  # id, name, cur per day, prev per day, breakdown, storage
         (8801, "DATA_APP_A", 0.2, 0.2, True, 5e11),
@@ -1057,6 +1079,7 @@ def add(w) -> None:
     ai_by_user(b)
     org_anomalies(b)
     copies(b)
+    dbt_runs(b)
     billing(b)
     security(b)
     performance(b)

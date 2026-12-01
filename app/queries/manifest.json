@@ -12351,6 +12351,61 @@
       "sql_url": "app/queries/checks/sf_task_cost.sql"
     },
     {
+      "query_id": "sf_task_dbt_project_runs",
+      "title": "dbt Projects on Snowflake: runs and failures per project",
+      "domain": "jobs_pipelines",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "dbt projects",
+        "columns": [
+          "project_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.DBT_PROJECT_EXECUTION_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "warn_fail_pct",
+          "default": 10,
+          "meaning": "pct: a project whose runs fail this often reads WARN"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. Built from the documented and live column lists.",
+      "read_this": "one row = one dbt project object or workspace that ran in the window. runs counts its executions and failed_runs those whose state is not SUCCESS (HANDLED_ERROR and the like); fail_pct is their share. last_state, last_run_at and last_error_code are of its newest run, last_failed_at of its newest failure. main_command is the commonest dbt command (build, run, test ...), users the distinct users who ran it (SYSTEM for a scheduled run) and warehouse_name the warehouse it ran on most. dbt_version is the newest dbt Core version it used. The error message is not kept.",
+      "healthy": "status = OK when no run failed, or failures are rare and the last run worked.",
+      "investigate_if": "WARN when fail_pct >= warn_fail_pct; CRITICAL when the newest run failed.",
+      "actions": [
+        "open the failed run by its query id in Snowsight and read its dbt log (free)",
+        "fix the model or test that fails, or the grant or warehouse it needs (engineering)",
+        "add a task alert on failure so a failed scheduled run is seen the same day (config)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_chg_dbt_models",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_task_dbt_project_runs.sql"
+    },
+    {
       "query_id": "sf_task_duration_regression",
       "title": "Tasks that got slower",
       "domain": "jobs_pipelines",

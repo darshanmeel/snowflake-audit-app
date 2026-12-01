@@ -161,6 +161,7 @@ flowchart LR
 | AU.DATA_METRIC_FUNCTION_EXPECTATIONS | 1 | 1 | not in catalog | - | - |
 | AU.DATA_MOVEMENT_POLICIES | 1 | 1 | Enterprise+ | Role-filtered | up to 2h |
 | AU.DATA_MOVEMENT_VIOLATIONS | 1 | 1 | Enterprise+ | Role-filtered | up to 3h |
+| AU.DBT_PROJECT_EXECUTION_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.FILE_FORMATS | 1 | 1 | All | Role-filtered; ignores MANAGE GRANTS | 2h |
 | AU.HYBRID_TABLE_USAGE_HISTORY | 1 | 1 | All (AWS, Azure commercial) | USAGE_VIEWER | 3h |
 | AU.ICEBERG_STORAGE_OPTIMIZATION_HISTORY | 1 | 1 | All | USAGE_VIEWER | 2h |
@@ -216,7 +217,7 @@ flowchart LR
 | RAU.WAREHOUSE_METERING_HISTORY | 1 | 1 | not in catalog | - | - |
 | TC.FINDINGS | 1 | 1 | not in catalog | - | - |
 
-149 SNOWFLAKE.* views in total.
+150 SNOWFLAKE.* views in total.
 
 ### SHOW commands and functions named in `reads:`
 
