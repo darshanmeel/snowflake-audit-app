@@ -818,7 +818,7 @@ def _list_findings_uncached(
 # Storage checks priced per month whose flagged rows can name the same table: dropping an unused
 # table also frees its Time Travel and Fail-safe, so a monthly total keeps each table's largest $ once.
 _STORAGE_TABLE_CHECKS = (
-    "sf_storage_unused_tables", "sf_use_unused_clones", "sf_storage_dropped_not_purged",
+    "sf_storage_unused_tables", "sf_use_unused_clones", "sf_storage_dropped_not_purged", "sf_storage_duplicate_copies",
     "sf_storage_failsafe_on_staging", "sf_storage_retention_policy",
 )
 # Resizing savings on one warehouse are alternatives (a size down, sharing it, a standard type):

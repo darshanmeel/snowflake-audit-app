@@ -68,15 +68,15 @@ flowchart LR
 |---|---|---|---|---|---|
 | AU.QUERY_HISTORY | 98 | 98 | All | GOVERNANCE_VIEWER; whole account | 45 min |
 | AU.ACCESS_HISTORY | 49 | 49 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
+| AU.TABLES | 47 | 47 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
 | AU.WAREHOUSE_METERING_HISTORY | 47 | 47 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |
-| AU.TABLES | 46 | 46 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
 | AU.QUERY_ATTRIBUTION_HISTORY | 45 | 45 | All | USAGE_VIEWER or GOVERNANCE_VIEWER | up to 8h |
 | AU.GRANTS_TO_ROLES | 43 | 43 | All | SECURITY_VIEWER | 2h |
 | AU.USERS | 40 | 40 | All | SECURITY_VIEWER | 2h |
 | AU.METERING_DAILY_HISTORY | 37 | 37 | All | USAGE_VIEWER; whole account | 3h |
 | AU.GRANTS_TO_USERS | 32 | 32 | All | SECURITY_VIEWER | 2h |
 | AU.ROLES | 29 | 30 | All | SECURITY_VIEWER | 2h |
-| AU.TABLE_STORAGE_METRICS | 27 | 27 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
+| AU.TABLE_STORAGE_METRICS | 28 | 28 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
 | AU.POLICY_REFERENCES | 24 | 24 | All (policies Enterprise+) | GOVERNANCE_VIEWER, SECURITY_VIEWER; role-filtered | 2h |
 | AU.TASK_HISTORY | 23 | 23 | All | Whole account (not stated otherwise) | 45 min |
 | AU.TAG_REFERENCES | 20 | 20 | Enterprise+ | GOVERNANCE_VIEWER; role-filtered | 2h |

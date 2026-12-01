@@ -17991,6 +17991,71 @@
       "sql_url": "app/queries/checks/sf_storage_dropped_not_purged.sql"
     },
     {
+      "query_id": "sf_storage_duplicate_copies",
+      "title": "Data stored twice: full copies of a table that a zero-copy clone could replace",
+      "domain": "storage",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": false,
+      "pre": [],
+      "empty_if": [
+        "no_activity",
+        "role_cannot_see"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tables",
+        "columns": [
+          "table_id"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "min_gb",
+          "default": 1,
+          "meaning": "gb: least a copy needs before it is listed"
+        },
+        {
+          "name": "size_pct",
+          "default": 10,
+          "meaning": "pct: two tables whose active bytes differ by more than this are not copies"
+        },
+        {
+          "name": "warn_usd",
+          "default": 25,
+          "meaning": "usd a month: a copy whose storage costs this much reads WARN"
+        },
+        {
+          "name": "crit_usd",
+          "default": 250,
+          "meaning": "usd a month: CRITICAL"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. A copy is told by its name, row count and size, an estimate.",
+      "read_this": "one row = one live table that looks like a full copy of an older one: the same table name and row count, active bytes within size_pct, in another schema or database, and not a clone of it (a clone shares its bytes and is not stored twice). copy_of names the oldest of the group, the one kept; copies counts the others. est_storage_usd_month is the copy's own active storage a month, and est_saving_usd_month what cloning it from copy_of would save while the two stay the same.",
+      "healthy": "status = OK when the copy costs under warn_usd a month.",
+      "investigate_if": "WARN at warn_usd a month or more; CRITICAL at crit_usd.",
+      "actions": [
+        "ask the owner why the copy is kept, e.g. a test or dev copy of production (free)",
+        "make it with CREATE TABLE ... CLONE instead of CREATE TABLE AS SELECT or INSERT, so unchanged data is stored once (config)",
+        "drop a copy nobody needs (free)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_storage_unused_tables",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_storage_duplicate_copies.sql"
+    },
+    {
       "query_id": "sf_storage_failsafe_on_staging",
       "title": "Permanent staging-like tables paying for Fail-safe",
       "domain": "storage",

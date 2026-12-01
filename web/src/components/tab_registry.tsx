@@ -126,6 +126,7 @@ export const WASTE_ITEMS = [
   { id: "sf_wh_consolidation_candidates", area: "warehouses", dollarCol: null, creditCol: null, savingCol: "est_saving_usd_list", monthCol: null, why: "Same-size warehouses lightly loaded at the same hours: the credits one shared warehouse would save. Possible saving, not waste." },
   { id: "sf_wh_snowpark_optimized_fit", area: "warehouses", dollarCol: null, creditCol: null, savingCol: "est_saving_usd_list", monthCol: null, why: "Snowpark-optimized warehouses that run plain SQL: the premium a standard warehouse of the same size would not charge. Possible saving, not waste." },
   // storage, priced per month (its own figure)
+  { id: "sf_storage_duplicate_copies", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Full copies of a table a zero-copy clone could replace: their storage a month." },
   { id: "sf_storage_unused_tables", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Tables nobody has read: what their storage costs each month." },
   { id: "sf_use_unused_clones", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Zero-copy clones nobody reads: what the storage they keep alive costs each month." },
   { id: "sf_storage_dropped_not_purged", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Dropped tables still billed: what can be removed (clone-held bytes, or the whole bill of a CREATE OR REPLACE loop), per month." },
@@ -452,7 +453,7 @@ export const STORAGE_SUBTABS: SubtabDef[] = [
   },
   {
     key: "unused", label: "Unused & sprawl",
-    ids: ["sf_storage_oldest_untouched_tables", "sf_storage_unused_tables", "sf_storage_schema_sprawl", "sf_use_unused_clones", "sf_storage_dropped_not_purged"],
+    ids: ["sf_storage_oldest_untouched_tables", "sf_storage_unused_tables", "sf_storage_duplicate_copies", "sf_storage_schema_sprawl", "sf_use_unused_clones", "sf_storage_dropped_not_purged"],
     refIds: [],
   },
   {

@@ -197,6 +197,25 @@ def org_anomalies(b: _B) -> None:
              lower_bound=0.0, forecasted_value=actual * 0.35 if flag else actual)
 
 
+def copies(b: _B) -> None:
+    """Full copies for sf_storage_duplicate_copies: SALES_HISTORY copied whole from ANALYTICS_DB.MARTS into
+    SANDBOX_DB.SCRATCH (2 TB, WARN), and a small LOOKUP_CODES copy (OK)."""
+    TB = 1024 ** 4
+    for tid, name, db, dbid, sch, sid, rows, size, back in (
+            (9301, "SALES_HISTORY", "ANALYTICS_DB", 9300, "MARTS", 9310, 4_000_000_000, 2 * TB, 200),
+            (9302, "SALES_HISTORY", "SANDBOX_DB", 9099, "SCRATCH", 9100, 4_000_000_000, int(2.05 * TB), 20),
+            (9303, "LOOKUP_CODES", "ANALYTICS_DB", 9300, "MARTS", 9310, 9_000_000, 2 * 1024 ** 3, 200),
+            (9304, "LOOKUP_CODES", "SANDBOX_DB", 9099, "SCRATCH", 9100, 9_000_000, 2 * 1024 ** 3, 20)):
+        b.au("TABLES", table_id=tid, table_name=name, table_schema_id=sid, table_schema=sch, table_catalog_id=dbid,
+             table_catalog=db, table_owner="DATA_ADMIN", table_type="BASE TABLE", is_transient="NO", row_count=rows,
+             bytes=size, retention_time=1, created=_ts(b.back(back), 9), last_altered=_ts(b.back(back), 9),
+             last_ddl=_ts(b.back(back), 9), last_ddl_by="DATA_ADMIN", is_iceberg="NO", is_dynamic="NO", is_hybrid="NO")
+        b.au("TABLE_STORAGE_METRICS", id=tid, table_name=name, table_schema_id=sid, table_schema=sch,
+             table_catalog_id=dbid, table_catalog=db, clone_group_id=tid, is_transient="NO", active_bytes=size,
+             time_travel_bytes=0, failsafe_bytes=0, retained_for_clone_bytes=0, deleted=False,
+             table_created=_ts(b.back(back), 9))
+
+
 def billing(b: _B) -> None:
     apps = [  # id, name, cur per day, prev per day, breakdown, storage
         (8801, "DATA_APP_A", 0.2, 0.2, True, 5e11),
@@ -1037,6 +1056,7 @@ def add(w) -> None:
     ai(b)
     ai_by_user(b)
     org_anomalies(b)
+    copies(b)
     billing(b)
     security(b)
     performance(b)
