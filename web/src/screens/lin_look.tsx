@@ -37,7 +37,8 @@ interface Box { name: string; sub: string; more?: boolean }
 
 function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; onPick: (n: string) => void }) {
   const cols = new Map<number, Box[]>([[0, [{ name, sub: "this object" }]]]);
-  const put = (list: Near[], sign: number) => { let prev = [name]; [1, 2].forEach((d) => {
+  // every step asked for gets its own column; the page scrolls sideways when there are many
+  const put = (list: Near[], sign: number) => { let prev = [name]; Array.from({ length: Math.max(0, ...list.map((x) => x.d)) }, (_, i) => i + 1).forEach((d) => {
     const all = list.filter((x) => x.d === d).sort((a, b) => Number(broken.has(b.name)) - Number(broken.has(a.name)));
     if (!all.length) return;
     // Each box sits level with the boxes it links to in the column nearer this object, so links run straight.
@@ -129,7 +130,6 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
       </div>
       {(!ran(DEC) || !ran(COP)) && <p className="k-xs k-mut">{!ran(DEC) && !ran(COP) ? "No lineage check is in this export." : `${ran(DEC) ? "Declared" : "Copied"} links only: the other check is not in this export.`}</p>}
       {rows.length ? <Graph name={name} up={u} down={d} links={links} broken={broken} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in this period. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
-      {rows.some((x) => x.d > 2) && <p className="k-xs k-mut">The picture shows two steps each way; the list has every step.</p>}
       {q.cut && <p className="k-xs k-mut">{`Very connected: only the first ${fmtInt(MOST)} objects or links are read.`}</p>}
       {rows.length > 0 && (
         <details className="k-fold" open><summary>Every object up and down <small>{`${fmtInt(u.length)} up, ${fmtInt(d.length)} down`}</small></summary><div>

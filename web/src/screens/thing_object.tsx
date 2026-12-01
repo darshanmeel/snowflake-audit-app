@@ -75,10 +75,23 @@ interface Strip { label: string; help: string; values: Map<string, number | null
 const byDay = (rows: Row[] | null, v: (r: Row) => number | null) => new Map((rows || []).map((r) => [String(r.usage_date).slice(0, 10), v(r)]));
 const peak = (m: Map<string, number | null>, f: (v: number) => string) => { const l = [...m.values()].filter((x): x is number => x != null); return l.length ? `up to ${f(Math.max(...l))} a day` : "not recorded"; };
 const typical = (m: Map<string, number | null>) => { const l = [...m.values()].filter((x): x is number => x != null).sort((a, b) => a - b); return l.length ? `${secs(l[Math.floor(l.length / 2)])} on a usual day` : "not recorded"; };
+/** A view, stage or other object is not in the table checks: its days come from the access log, one row a day. */
+const logDays = (rows: Row[] | null): Row[] => {
+  const by = new Map<string, { r: number; w: number; u: Set<string> }>();
+  (rows || []).forEach((x) => {
+    if (!x.bucket_start) return;
+    const d = String(x.bucket_start).slice(0, 10), o = by.get(d) || { r: 0, w: 0, u: new Set<string>() };
+    o.r += num(x.read_queries) || 0; o.w += num(x.write_queries) || 0;
+    if ((num(x.read_queries) || 0) > 0 && x.user_name) o.u.add(String(x.user_name));
+    by.set(d, o);
+  });
+  return [...by.entries()].map(([d, o]) => ({ usage_date: d, read_queries: o.r, write_queries: o.w, readers: o.u.size }));
+};
+const useRowsOf = (c: ThingCtx): Row[] => { const t = c.src.sf_use_table_daily.rows; return t && t.length ? t : logDays(c.src.sf_use_access_log.rows); };
 const allOf = (m: Map<string, number | null>) => [...m.values()].reduce((a: number, v) => a + (v || 0), 0);
 /** What it costs a day, how fast it is, and how it is used, each group with what its bars are. A strip with nothing recorded is left out. */
 function dayGroups(c: ThingCtx, days: string[]) {
-  const use = c.src.sf_use_table_daily, cost = c.src.sf_use_table_cost_daily, dt = c.src.sf_dt_daily, isDt = !!(dt.rows || []).length;
+  const use = { rows: useRowsOf(c) }, cost = c.src.sf_use_table_cost_daily, dt = c.src.sf_dt_daily, isDt = !!(dt.rows || []).length;
   const strip = (label: string, help: string, rows: Row[] | null, v: (r: Row) => number | null, color: string, end: (m: Map<string, number | null>) => string, fmt: (x: number) => string = fmtInt): Strip | null => {
     const values = byDay(rows, v);
     return [...values.values()].some((x) => x) ? { label, help, values, end: end(values), fmt, color } : null;
@@ -134,7 +147,7 @@ const big = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)} B` : v >= 1e6 ? 
 const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   word, name: (id) => shortName(id),
   where: (id) => { const s = id.split("."); return s.length >= 3 ? `Database ${s[0]} · schema ${s[1]}` : null; },
-  reads: ["sf_use_table_activity", "sf_use_table_daily", "sf_acc_sensitive_reach", "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_lin_copied_links", "sf_use_last_active", "sf_use_table_cost_daily", "sf_dt_daily"],
+  reads: ["sf_use_table_activity", "sf_use_table_daily", "sf_acc_sensitive_reach", "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_lin_copied_links", "sf_use_last_active", "sf_use_table_cost_daily", "sf_dt_daily", "sf_use_access_log"],
   headline: (c) => {
     const reach = r0(c, "sf_acc_sensitive_reach"), open = (c.src.sf_gov_sensitive_columns_unprotected.rows || []).filter((r) => !isOn(r.is_masked)), read = new Set((c.src.sf_gov_sensitive_data_access.rows || []).filter((r) => !!r.unmasked_columns).map((r) => r.user_name)).size, a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active");
     const name = shortName(c.id), kind = l && l.object_kind ? String(l.object_kind).charAt(0) + String(l.object_kind).slice(1).toLowerCase() : word, can = reach ? num(reach.people_readers) ?? num(reach.readers) : null;
@@ -145,20 +158,24 @@ const common = (word: string): Omit<Thing, "match" | "tabs"> => ({
   },
   facts: (c) => {
     const a = r0(c, "sf_use_table_activity"), l = r0(c, "sf_use_last_active"), reach = r0(c, "sf_acc_sensitive_reach"), owner = (a && a.table_owner) || (l && l.object_owner);
+    // Not a table: who read it and its last write come from the access log; a view is never written.
+    const log = c.src.sf_use_access_log.rows || [], isView = !!l && /VIEW/i.test(String(l.object_kind || ""));
+    const logReaders = new Set(log.filter((r) => (num(r.read_queries) || 0) > 0).map((r) => String(r.user_name))).size;
+    const logWrite = log.filter((r) => (num(r.write_queries) || 0) > 0).map((r) => String(r.last_at || "")).sort().pop();
     return <>
       <Fact k="What it is" v={a && num(a.row_count) != null ? `${num(a.row_count)! >= 1e6 ? `${(num(a.row_count)! / 1e6).toFixed(0)} M` : fmtInt(num(a.row_count)!)} rows` : l ? String(l.object_kind || "object").toLowerCase() : "not recorded"} n={[owner ? `owner role ${owner}` : null].filter(Boolean).join(", ") || undefined} />
       {a && num(a.storage_gb) ? <Fact k="Its size" v={gb(num(a.storage_gb)!)} n={SIZE_PARTS.map((x) => [x.label, partGb(a, x)] as const).filter(([, v]) => v != null).map(([l, v]) => `${l} ${v ? gb(v) : "0"}`).join(", ")} /> : null}
       {costOf(c) != null && <Fact k="It costs" v={cash(costOf(c)!)} n={`compute in this period${days$(c) ? `, ${cash(costOf(c)! / days$(c))} a day` : ""}`} />}
-      <Fact k="Last filled" v={a && a.last_write_at ? fmtDayShort(String(a.last_write_at).slice(0, 10)) : l && l.last_write_at ? fmtDayShort(String(l.last_write_at).slice(0, 10)) : money(null, "no write recorded")} n={a ? `${fmtInt(num(a.write_queries) ?? 0)} writes in this period` : undefined} />
-      <Fact k="Who uses it" v={a && num(a.readers) != null ? n1(num(a.readers)!, "reader") : money(null, "not recorded")} n={reach && num(reach.readers) != null ? `${fmtInt(num(reach.readers)!)} may read it` : undefined} />
+      <Fact k="Last filled" v={a && a.last_write_at ? fmtDayShort(String(a.last_write_at).slice(0, 10)) : l && l.last_write_at ? fmtDayShort(String(l.last_write_at).slice(0, 10)) : logWrite ? fmtDayShort(logWrite.slice(0, 10)) : isView ? "not written" : money(null, "no write recorded")} n={a ? `${fmtInt(num(a.write_queries) ?? 0)} writes in this period` : isView ? "a view holds no data of its own" : undefined} />
+      <Fact k="Who uses it" v={a && num(a.readers) != null ? n1(num(a.readers)!, "reader") : log.length ? n1(logReaders, "reader") : money(null, "not recorded")} n={reach && num(reach.readers) != null ? `${fmtInt(num(reach.readers)!)} may read it` : undefined} />
     </>;
   },
   picture: (c) => {
-    const s = c.src.sf_use_table_daily, days = windowDayList(c.p.meta, c.p.filters.window, (s.rows || []).map((r) => String(r.usage_date).slice(0, 10)));
+    const s = c.src.sf_use_table_daily, ur = useRowsOf(c), days = windowDayList(c.p.meta, c.p.filters.window, ur.map((r) => String(r.usage_date).slice(0, 10)));
     const links = (c.src.sf_lin_copied_links.rows || []).slice(0, 14).map((r) => ({ from: shortName(r.source_fqn), to: shortName(r.target_fqn), value: num(r.queries) || 1 }));
-    const rd = sumOf(s.rows, (r) => num(r.read_queries)), wr = sumOf(s.rows, (r) => num(r.write_queries));
+    const rd = sumOf(ur, (r) => num(r.read_queries)), wr = sumOf(ur, (r) => num(r.write_queries));
     const body = <>{dayGroups(c, days)}{links.length > 0 && <Section title="Copied from and into" of="the tables queries filled it from, and filled from it"><Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" cut={links.length === 14} /></Section>}</>;
-    if (s.rows && s.rows.length) return { title: `Read ${fmtInt(rd ?? 0)} times, written ${fmtInt(wr ?? 0)} times`, body };
+    if (ur.length) return { title: `Read ${fmtInt(rd ?? 0)} times, written ${fmtInt(wr ?? 0)} times`, body };
     if ((c.src.sf_dt_daily.rows || []).length || (c.src.sf_use_table_cost_daily.rows || []).length) return { title: "Day by day", body };
     if (links.length) return { title: "What it is copied from and into", body: <Linked links={links} left="from" right="into" fmt={fmtInt} unit="queries" /> };
     return { title: "Its use by day is not recorded", body: s.rows ? null : <Gone title="Use by day" why={s.why} /> };
