@@ -1,11 +1,19 @@
 # Status
 
-Last updated 30 Nov 2026.
+Last updated 1 Dec 2026.
 
 ## Where it stands
 The POC is feature-complete and on `main`. It has run on one small live trial account (3 days of use) and on the fake and demo accounts.
 
-- **Checks:** 338 in `app/queries/checks` (58 deep checks, run by default; `--standard` leaves them out), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
+- **Checks:** 338 in `app/queries/checks` (65 deep checks, run by default; `--standard` leaves them out), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
+- **Checks reworked (1 Dec 2026):** from a review of every check against the docs and each other. Not yet run live; every changed check ran on the fake and demo accounts.
+  - **Shared tables:** `common/sf_shared_out.sql` (shares, a share's database role, replicating databases). Unread tables, views and dynamic tables that other accounts get read OK, with no saving.
+  - **One idle figure:** `common/sf_wh_idle_hours.sql`, per settled hour; the 8 checks that price idle read it.
+  - **Needs Enterprise:** also from the views a check reads (`reasons.ENTERPRISE_VIEWS`); a mixed check still runs.
+  - **New checks:** backup coverage (`sf_storage_backup_coverage`), AI spend per user across every AI service (`sf_ai_spend_by_user_service`), data stored twice (`sf_storage_duplicate_copies`, in Waste), dbt Projects on Snowflake runs (`sf_task_dbt_project_runs`), Snowflake Postgres (`sf_cost_postgres_daily`), Iceberg requests from outside engines (`sf_storage_external_requests`), internal stage network access (`sf_gov_stage_network_access`, addresses counted, never kept).
+  - **Merged:** the unread-table checks into `sf_storage_unused_tables` (storage and writing cost side by side); the warehouse duration grain into `sf_query_duration_daily` (total rows; the aggregate API's `totals_only`); resume churn and short bursts into `sf_wh_auto_suspend_tuning` (status is the worst of the three); org spend by service into `sf_org_spend_by_account` (service rows); task errors into `sf_task_failures` (columns).
+  - **Fixed:** org spikes on a date spine with Snowflake's own anomaly flag; the backup check off the deprecated SNAPSHOT views; both Trust Center checks on `ACCOUNT_USAGE.TRUST_CENTER_FINDINGS` (no TRUST_CENTER_VIEWER grant; no advice text); the Overview credits trend has every day.
+  - **Not done:** one priced daily cost feed for the 7 cost checks, derived in DuckDB (see Next, 30 Nov).
 - **Redesign, first pass (23 Nov 2026):** from a design handoff, kept in the app's own look:
   - **Object profile** (`web/src/components/profile.tsx`, tab `profile`, hash `pk`/`pid`): one table, view, procedure, stage, pipe, task, app, query shape or query tag, from `/api/profile/checks` (every check's rows for it, server-side `match=column:value`) and `/api/profile/search`. In the Data engineer and Governance sidebars; any lens opens it from a name.
   - **Query shapes by name** (`shapes.tsx`): tag, then task, then table, then a description; hash in grey. Three deep checks feed it: `sf_query_shape_names`, `sf_query_shape_objects`, `sf_query_shape_daily`.
@@ -140,6 +148,8 @@ The POC is feature-complete and on `main`. It has run on one small live trial ac
   - **Resume (17 Nov 2026):** `python start.py --resume` lists stopped exports and carries on the picked one (`--resume <stamp>` names it): finished checks are kept, failed or timed-out ones rerun, with the run's own cut-off, window and deep setting. `start.py` moves an unreadable database aside instead of reporting the app as open. Tested with a stopped-then-resumed export (tests/test_export_more.py); not yet used live.
 - **Late or stopped data (30 Nov 2026):** lists every table written in the last 5 weeks with its pattern, flagged first, then on time, then the ones too new or with no fixed hours. `sf_use_table_write_rhythm` learns each table's usual week (168 weekday-hour slots from 4 weeks of `TABLE_DML_HISTORY`) and flags stopped, missed, late (1 h grace, up to 12 h after, past midnight too) and dropped (median rows a load). The week ends at the newest hour the view holds. It shows on Pipelines › Broken now › Late or stopped data, with a fact on its Overview, and as a week strip on a table's profile. How it decides: `snowflake-audit-app-knowledge-graph/logic/write-rhythm.md`.
 - **Next (30 Nov 2026):**
+  - **One cost feed:** run `cost_lines` once as a priced daily feed and derive Overview, monthly, by service, by account, period over period and spikes from it in DuckDB at load time (exporter, kit and loader). The 7 checks already price through one include, so the numbers agree today; the gain is fewer scans and one place to fix.
+  - **Run the reworked checks live** (the 1 Dec list above) and check the org spikes against Snowflake's anomaly view.
   - run `sf_use_table_write_rhythm` on the live account: the counts-only worksheet and its prompt are in `tasks/write_rhythm/`; confirm which loads TABLE_DML_HISTORY leaves out, then tune `warn_hours`, `min_weeks` and `drop_pct` on the counts;
   - the full test suite: the last run was stopped for low memory; the registry, export kit and export tests pass, and the check runs on the fake and demo accounts;
   - re-export with `python start.py --refresh`: the per-call procedure cost and the unused-views fix (newest row per view name) have not run on Snowflake yet;

@@ -95,6 +95,11 @@ flowchart TD
 - `not_built` in run results alone is not treated as bad; the missing table is the evidence (service.py:326-329).
 - Fixture examples: `sf_org_dormant_accounts` (no_access) and `sf_obj_iceberg_tables` (view missing) are `not_assessed` at every window (tests/fixtures/build_fixtures.py:46-51; tests/test_api.py:477-488).
 
+## Savings that are not counted
+
+- A table, view or dynamic table that other accounts get (a share, a share's database role, or a database that replicates) is read where ACCESS_HISTORY cannot see: its row reads OK with `est_saving_usd_month = 0` (`app/queries/common/sf_shared_out.sql:1-19`, used by `sf_storage_unused_tables`, `sf_dt_unread_refresh_cost` and `sf_lin_unused_views`).
+- `sf_storage_duplicate_copies` joins the storage checks that name the same table, so a table both unread and a copy keeps its largest $ once (`app/api/service.py:820-823`).
+
 ## Issues seen
 
 - Rollup tree discount differs from its total: `_build_tree` reads the configured `discount_pct` itself (rollup.py:874-874) while `rollup()` uses `effective_discount_pct` for `total` (rollup.py:545-551, 605). With an invoice-derived price and a non-zero what-if, every tree node's `usd_disc` applies the what-if on top of an already-discounted rate; `total.usd_disc` does not, so the tree and its total disagree.
