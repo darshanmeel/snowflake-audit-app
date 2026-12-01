@@ -66,11 +66,11 @@ flowchart LR
 
 | view | checks reading it (SQL) | in `reads:` | edition | visibility | latency |
 |---|---|---|---|---|---|
-| AU.QUERY_HISTORY | 97 | 97 | All | GOVERNANCE_VIEWER; whole account | 45 min |
+| AU.QUERY_HISTORY | 96 | 96 | All | GOVERNANCE_VIEWER; whole account | 45 min |
 | AU.ACCESS_HISTORY | 49 | 49 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
 | AU.TABLES | 47 | 47 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
-| AU.WAREHOUSE_METERING_HISTORY | 47 | 47 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |
 | AU.QUERY_ATTRIBUTION_HISTORY | 45 | 45 | All | USAGE_VIEWER or GOVERNANCE_VIEWER | up to 8h |
+| AU.WAREHOUSE_METERING_HISTORY | 45 | 45 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |
 | AU.GRANTS_TO_ROLES | 43 | 43 | All | SECURITY_VIEWER | 2h |
 | AU.USERS | 40 | 40 | All | SECURITY_VIEWER | 2h |
 | AU.METERING_DAILY_HISTORY | 37 | 37 | All | USAGE_VIEWER; whole account | 3h |
@@ -84,8 +84,8 @@ flowchart LR
 | AU.STORAGE_USAGE | 13 | 13 | All | USAGE_VIEWER | 2h |
 | AU.DATA_TRANSFER_HISTORY | 12 | 12 | All | USAGE_VIEWER | 2h |
 | AU.TASK_VERSIONS | 12 | 12 | All | Not stated | 3h |
-| AU.WAREHOUSE_EVENTS_HISTORY | 12 | 12 | All | USAGE_VIEWER; whole account | 3h |
 | AU.SESSIONS | 11 | 11 | All | SECURITY_VIEWER | 3h |
+| AU.WAREHOUSE_EVENTS_HISTORY | 11 | 11 | All | USAGE_VIEWER; whole account | 3h |
 | AU.DYNAMIC_TABLE_REFRESH_HISTORY | 10 | 10 | All | USAGE_VIEWER | 3h |
 | AU.TABLE_DML_HISTORY | 10 | 10 | All | USAGE_VIEWER | 6h |
 | AU.PIPES | 8 | 8 | All | Role-filtered; ignores MANAGE GRANTS | 3h |
@@ -228,7 +228,7 @@ flowchart LR
 
 | source | checks |
 |---|---|
-| SHOW WAREHOUSES | 25 |
+| SHOW WAREHOUSES | 23 |
 | SHOW PARAMETERS IN ACCOUNT | 6 |
 | SHOW TASKS IN ACCOUNT | 4 |
 | SHOW STREAMS IN ACCOUNT | 3 |

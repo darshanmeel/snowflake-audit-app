@@ -238,7 +238,7 @@
     },
     {
       "query_id": "sf_wh_auto_suspend_tuning",
-      "title": "Auto-suspend options, idle gaps, resume wait and cache per warehouse",
+      "title": "Auto-suspend per warehouse: the best setting, runs that bill the 60 s minimum, and short bursts",
       "domain": "compute",
       "tier": "standard",
       "runnable": true,
@@ -258,6 +258,7 @@
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
         "SHOW WAREHOUSES"
       ],
@@ -322,13 +323,63 @@
           "name": "low_cache_pct",
           "default": 10,
           "meaning": "percent read from cache after a pause under which the cache is not used"
+        },
+        {
+          "name": "min_short_runs",
+          "default": 20,
+          "meaning": "runs under 60 s a warehouse needs before it can flag"
+        },
+        {
+          "name": "warn_short_pct",
+          "default": 25,
+          "meaning": "percent of its runs under 60 s at or above which the row reads WARN"
+        },
+        {
+          "name": "crit_credits",
+          "default": 50,
+          "meaning": "credits billed for the minimum at or above which a WARN row reads CRITICAL"
+        },
+        {
+          "name": "min_bursts_day",
+          "default": 10,
+          "meaning": "bursts a day a warehouse needs to be judged"
+        },
+        {
+          "name": "idle_pct",
+          "default": 30,
+          "meaning": "percent of its billed time between bursts at or above which it is worth a change"
+        },
+        {
+          "name": "min_idle_credits",
+          "default": 1,
+          "meaning": "idle credits in the window it needs, too"
+        },
+        {
+          "name": "host_pct",
+          "default": 60,
+          "meaning": "percent of its bursts during which one other warehouse ran queries with room, to name it"
+        },
+        {
+          "name": "max_host_load",
+          "default": 1,
+          "meaning": "queries that warehouse runs at once, on average, to have room"
+        },
+        {
+          "name": "regular_pct",
+          "default": 60,
+          "meaning": "percent of cycles within a fifth of the typical one, to be regular"
+        },
+        {
+          "name": "opener_pct",
+          "default": 50,
+          "meaning": "percent of the bursts one query pattern opens, to name it"
         }
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse. Gaps between its queries are replayed against the current auto_suspend and against 60 s, 2, 5 and 10 min. idle_min_* = billed idle minutes (a gap is billed up to the suspend time), suspends_* = resumes that setting would cause. est_saving_* = possible saving versus now (an estimate capped at the metered idle credits, part of the idle waste, never added to it). gaps, median_gap_s and longest_gap_min describe the gaps between queries. resume_p50_s / p95_s = how long a resume took, from its STARTED event to the COMPLETED or WAREHOUSE_CONSISTENT event (WAREHOUSE_EVENTS_HISTORY); resume_wait_p50_s / p95_s = time queries waited for the warehouse to resume or provision (queued_provisioning_time). manual_resizes = RESIZE_WAREHOUSE events; dml_exec_pct = share of execution time in DELETE, UPDATE and MERGE. cache_pct_weighted = share of scanned bytes read from the warehouse cache, which a suspend empties; repeat_share_pct = queries that repeat an earlier statement shape; result_cache_pct = queries answered with no scan (result cache, kept through a suspend). What the cache is worth after a pause: the first first_n scanning queries after each pause, as queries and percent of bytes read from cache, where the warehouse stayed on (on_*, by length of the pause) and where it suspended (off_*). The same query pattern is compared right after a suspend (cold_runs) and otherwise (warm_runs): extra_s_per_cold_run and extra_gb_per_cold_run are what a cold run takes and reads more. The re-read cost is that extra time once per pause longer than the setting. cache_verdict: not_used (after pauses over a minute little comes from cache), idle_costs_more (keeping it costs more than reading again), worth_keeping, used_cost_unknown (used, but no cold run to compare), or too_little_data, where the older rule on cache_pct_weighted, repeat_share_pct and median_gap_s decides. keep_warm = keep_warm when a longer setting is worth it, else suspend_sooner. target_auto_suspend_s = the setting that costs least; recommended_auto_suspend_s is the same, empty when the current setting is already that short or the row is NOT_ASSESSED. est_saving_usd_list is the saving at that setting, less the extra reading it causes.",
+      "read_this": "one row = one warehouse. Gaps between its queries are replayed against the current auto_suspend and against 60 s, 2, 5 and 10 min. idle_min_* = billed idle minutes (a gap is billed up to the suspend time), suspends_* = resumes that setting would cause. est_saving_* = possible saving versus now (an estimate capped at the metered idle credits, part of the idle waste, never added to it). gaps, median_gap_s and longest_gap_min describe the gaps between queries. resume_p50_s / p95_s = how long a resume took, from its STARTED event to the COMPLETED or WAREHOUSE_CONSISTENT event (WAREHOUSE_EVENTS_HISTORY); resume_wait_p50_s / p95_s = time queries waited for the warehouse to resume or provision (queued_provisioning_time). manual_resizes = RESIZE_WAREHOUSE events; dml_exec_pct = share of execution time in DELETE, UPDATE and MERGE. cache_pct_weighted = share of scanned bytes read from the warehouse cache, which a suspend empties; repeat_share_pct = queries that repeat an earlier statement shape; result_cache_pct = queries answered with no scan (result cache, kept through a suspend). What the cache is worth after a pause: the first first_n scanning queries after each pause, as queries and percent of bytes read from cache, where the warehouse stayed on (on_*, by length of the pause) and where it suspended (off_*). The same query pattern is compared right after a suspend (cold_runs) and otherwise (warm_runs): extra_s_per_cold_run and extra_gb_per_cold_run are what a cold run takes and reads more. The re-read cost is that extra time once per pause longer than the setting. cache_verdict: not_used (after pauses over a minute little comes from cache), idle_costs_more (keeping it costs more than reading again), worth_keeping, used_cost_unknown (used, but no cold run to compare), or too_little_data, where the older rule on cache_pct_weighted, repeat_share_pct and median_gap_s decides. keep_warm = keep_warm when a longer setting is worth it, else suspend_sooner. target_auto_suspend_s = the setting that costs least; recommended_auto_suspend_s is the same, empty when the current setting is already that short or the row is NOT_ASSESSED. est_saving_usd_list is the saving at that setting, less the extra reading it causes. The columns of the two checks this one holds now: runs to top_suspend_user_runs, minimum_credits and est_minimum_usd_list as sf_wh_resume_churn had them (runs under 60 s billed to the minimum, churn_status); cycle_verdict to est_cycle_idle_usd_list as sf_wh_short_cycles had them (short bursts, opener_* the query pattern that opens most, host_* the warehouse they could run on, cycle_status). status is the worst of the setting (suspend_status), the churn and the bursts; a saving counts in Waste when the row is flagged for any of the three.",
       "healthy": "status = OK when the recommended setting saves under warn_saving_credits",
-      "investigate_if": "WARN when the saving at the recommended setting >= warn_saving_credits; CRITICAL when >= crit_saving_credits; auto_suspend 0 or NULL (never suspends) bills every gap in full",
+      "investigate_if": "WARN when the saving at the recommended setting >= warn_saving_credits; CRITICAL when >= crit_saving_credits; auto_suspend 0 or NULL (never suspends) bills every gap in full The row also reads WARN or CRITICAL when its runs under 60 s (churn_status) or its short bursts (cycle_status) do.",
       "actions": [
         "set the auto-suspend of the warehouse to the recommended seconds; where it is off and the warehouse was still suspended, find what stops it first (config)",
         "keep 300 s or more where keep_warm says the warehouse cache is reused (config)",
@@ -1337,78 +1388,6 @@
       "sql_url": "app/queries/checks/sf_wh_resize_left_upsized.sql"
     },
     {
-      "query_id": "sf_wh_resume_churn",
-      "title": "Warehouse runs shorter than the 60-second billing minimum",
-      "domain": "compute",
-      "tier": "standard",
-      "runnable": true,
-      "windowed": true,
-      "pre": [
-        "SHOW WAREHOUSES"
-      ],
-      "empty_if": [
-        "role_cannot_see",
-        "no_activity"
-      ],
-      "money": "est_idle_context_usd_list",
-      "entity": {
-        "noun": "warehouses",
-        "columns": [
-          "warehouse_id"
-        ]
-      },
-      "fix_sql": null,
-      "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
-        "SHOW WAREHOUSES"
-      ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see)",
-      "params": [
-        {
-          "name": "period_days",
-          "default": 30,
-          "meaning": "days of history the check looks at, counted back from the export date"
-        },
-        {
-          "name": "min_short_runs",
-          "default": 20,
-          "meaning": "runs under 60 s a warehouse needs before it can flag"
-        },
-        {
-          "name": "warn_short_pct",
-          "default": 25,
-          "meaning": "percent of its runs under 60 s at or above which the row reads WARN"
-        },
-        {
-          "name": "crit_credits",
-          "default": 50,
-          "meaning": "credits billed for the minimum at or above which a WARN row reads CRITICAL"
-        }
-      ],
-      "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse. A run is a resume to the next suspend in WAREHOUSE_EVENTS_HISTORY: the warehouse's own RESUME_WAREHOUSE and SUSPEND_WAREHOUSE events, and RESUME_CLUSTER and SUSPEND_CLUSTER for clusters 2 and up. Each run bills at least 60 s, so a run of 15 s bills 45 s for nothing. short_runs counts runs under 60 s; minimum_billed_min adds up those top-ups. by_manual, by_auto, by_monitor and by_cluster split the short runs by what ended them: an ALTER WAREHOUSE ... SUSPEND, the auto-suspend, a resource monitor, or an extra cluster stopping. top_suspend_user_name is the user whose suspends ended the most short runs. minimum_credits prices the top-ups at the warehouse's credits per hour (the same rate as sf_wh_auto_suspend_tuning) and is capped at its idle credits. est_idle_context_usd_list is part of the idle $ of sf_wh_idle_minutes, never added to it or to any waste total.",
-      "healthy": "status = OK when fewer than min_short_runs runs, or under warn_short_pct percent of runs, end before 60 s",
-      "investigate_if": "WARN when short_runs >= min_short_runs and short_run_pct >= warn_short_pct; CRITICAL when minimum_credits is also >= crit_credits",
-      "actions": [
-        "stop suspending the warehouse from scripts after each job: let auto-suspend do it, so back-to-back jobs share one run (free)",
-        "set AUTO_SUSPEND to 60 s or more (config)",
-        "batch small jobs into one run, or move them to serverless tasks billed per second with no minimum (config)"
-      ],
-      "next": [
-        {
-          "query_id": "sf_wh_auto_suspend_tuning",
-          "if": ""
-        },
-        {
-          "query_id": "sf_wh_idle_minutes",
-          "if": ""
-        }
-      ],
-      "sql_url": "app/queries/checks/sf_wh_resume_churn.sql"
-    },
-    {
       "query_id": "sf_wh_run_intervals",
       "title": "When each warehouse ran: every start and stop in the window",
       "domain": "compute",
@@ -1461,108 +1440,6 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_wh_run_intervals.sql"
-    },
-    {
-      "query_id": "sf_wh_short_cycles",
-      "title": "Warehouses that work in short bursts and pay for the time between",
-      "domain": "compute",
-      "tier": "standard",
-      "runnable": true,
-      "windowed": true,
-      "pre": [
-        "SHOW WAREHOUSES"
-      ],
-      "empty_if": [
-        "role_cannot_see",
-        "no_activity"
-      ],
-      "money": null,
-      "entity": {
-        "noun": "warehouses",
-        "columns": [
-          "warehouse_id"
-        ]
-      },
-      "fix_sql": null,
-      "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
-        "SHOW WAREHOUSES"
-      ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see)",
-      "params": [
-        {
-          "name": "period_days",
-          "default": 30,
-          "meaning": "days of history the check looks at, counted back from the export date"
-        },
-        {
-          "name": "min_pause_s",
-          "default": 10,
-          "meaning": "seconds without a query that end a burst"
-        },
-        {
-          "name": "min_bursts_day",
-          "default": 10,
-          "meaning": "bursts a day a warehouse needs to be judged"
-        },
-        {
-          "name": "idle_pct",
-          "default": 30,
-          "meaning": "percent of its billed time between bursts at or above which it is worth a change"
-        },
-        {
-          "name": "min_idle_credits",
-          "default": 1,
-          "meaning": "idle credits in the window it needs, too"
-        },
-        {
-          "name": "host_pct",
-          "default": 60,
-          "meaning": "percent of its bursts during which one other warehouse ran queries with room, to name it"
-        },
-        {
-          "name": "max_host_load",
-          "default": 1,
-          "meaning": "queries that warehouse runs at once, on average, to have room"
-        },
-        {
-          "name": "regular_pct",
-          "default": 60,
-          "meaning": "percent of cycles within a fifth of the typical one, to be regular"
-        },
-        {
-          "name": "opener_pct",
-          "default": 50,
-          "meaning": "percent of the bursts one query pattern opens, to name it"
-        }
-      ],
-      "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one warehouse. A burst is work without a pause of min_pause_s; the pause after it is billed up to the auto-suspend. median_cycle_s = typical time from one burst to the next, median_busy_s = its length, median_pause_s = the pause after it. stops = pauses longer than the auto-suspend (it stopped and started again); the rest were billed in full. billed_pause_min and busy_min add up to the time it was up; pause_pct = the share that was pauses. regular_pct = share of cycles close to the typical one. opener_* = the query pattern that opens most bursts. host_name = the warehouse that most often ran queries, with room, in the same five minutes. verdict: use_other (host_pct of bursts or more could run there), combine_runs (one regular pattern opens them: run it less often or several jobs together), test_adaptive (billed per query, so a pause costs nothing), fits (too few bursts, or little paid between them), or not_judged. ways lists every way that applies.",
-      "healthy": "n/a - inventory: candidates, never a saving by itself.",
-      "investigate_if": "n/a - inventory. Start with the highest est_idle_context_usd_list.",
-      "actions": [
-        "run the pattern that opens the bursts less often, or chain the jobs into one run (free)",
-        "point it at the named warehouse, when its owner agrees (config)",
-        "test ADAPTIVE, or a serverless task for small jobs (config)"
-      ],
-      "next": [
-        {
-          "query_id": "sf_wh_started_by",
-          "if": ""
-        },
-        {
-          "query_id": "sf_wh_consolidation_candidates",
-          "if": ""
-        },
-        {
-          "query_id": "sf_wh_adaptive_fit",
-          "if": ""
-        }
-      ],
-      "sql_url": "app/queries/checks/sf_wh_short_cycles.sql"
     },
     {
       "query_id": "sf_wh_snowpark_optimized_fit",
@@ -1699,7 +1576,7 @@
           "if": ""
         },
         {
-          "query_id": "sf_wh_resume_churn",
+          "query_id": "sf_wh_auto_suspend_tuning",
           "if": ""
         },
         {
@@ -1757,10 +1634,6 @@
         "move tiny, frequent jobs onto serverless tasks billed per second (config)"
       ],
       "next": [
-        {
-          "query_id": "sf_wh_resume_churn",
-          "if": ""
-        },
         {
           "query_id": "sf_wh_auto_suspend_tuning",
           "if": ""

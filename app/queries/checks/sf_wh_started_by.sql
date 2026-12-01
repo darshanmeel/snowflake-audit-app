@@ -22,7 +22,7 @@
 -- investigate_if: n/a - inventory. One pattern that starts a warehouse hundreds of times is the one to batch,
 --   move to another warehouse or run on a schedule.
 -- actions: n/a - inventory, nothing to act on
--- next: sf_wh_starts_resumes, sf_wh_resume_churn, sf_wh_keepalive_pollers
+-- next: sf_wh_starts_resumes, sf_wh_auto_suspend_tuning, sf_wh_keepalive_pollers
 -- caveats: the query named is the one whose submission triggered the resume; queries that arrived with it are
 --   not named, and what keeps a warehouse up afterwards is in sf_wh_keepalive_pollers. A person's resume shows
 --   the ALTER WAREHOUSE statement. Repeated rows of one resume count once. Adaptive warehouses may log no

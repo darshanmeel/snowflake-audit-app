@@ -218,7 +218,8 @@ function WhIdle(p: ApPageProps) {
   const cfg = useRows(p, "sf_wh_config_current");
   const mon = useRows(p, "sf_cost_resource_monitor_coverage");
   const keep = useRows(p, "sf_wh_keepalive_pollers");
-  const churn = useRows(p, "sf_wh_resume_churn");
+  // runs under the 60 s minimum are columns of the auto-suspend check
+  const churn = tune;
   const last = useRows(p, "sf_wh_last_activity");
   const over = useRows(p, "sf_wh_oversized");
   const under = useRows(p, "sf_wh_undersized");
@@ -305,11 +306,11 @@ function WhIdle(p: ApPageProps) {
   });
   const cDisc = discOf(churn);
   const churnItems: StatusBarItem[] = (rowsOf(churn) || []).filter((r) => numOrZero(r.short_runs) > 0).map((r) => {
-    const usd = r.est_idle_context_usd_list != null ? numOrZero(r.est_idle_context_usd_list) * (1 - cDisc) : null;
+    const usd = r.est_minimum_usd_list != null ? numOrZero(r.est_minimum_usd_list) * (1 - cDisc) : null;
     const ender = numOrZero(r.by_manual) >= numOrZero(r.short_runs) / 2 ? `suspended by ${r.top_suspend_user_name || "a script"}`
       : numOrZero(r.by_cluster) >= numOrZero(r.short_runs) / 2 ? "extra clusters" : numOrZero(r.by_monitor) >= numOrZero(r.short_runs) / 2 ? "resource monitor" : "auto-suspend";
     return {
-      key: whKey(r), name: whLabel(r, p), value: numOrZero(r.short_runs), status: r.status,
+      key: whKey(r), name: whLabel(r, p), value: numOrZero(r.short_runs), status: r.churn_status,
       valueText: [`${fmtInt(r.short_runs)} of ${fmtInt(r.runs)} runs`, usd != null ? `${fmtMoney(usd, 0)} minimum` : null, ender].filter(Boolean).join(" · "),
     };
   });
@@ -442,10 +443,10 @@ function WhIdle(p: ApPageProps) {
               cols={[{ label: "Warehouse · ended by", width: "minmax(170px, 1fr)" }, { label: "Short runs", width: "120px", num: true }, { label: "Minimum $", width: "84px", num: true }]}
               rows={churnItems.map((it) => {
                 const r = (rowsOf(churn) || []).find((x) => whKey(x) === it.key) || {};
-                const usd = r.est_idle_context_usd_list != null ? numOrZero(r.est_idle_context_usd_list) * (1 - cDisc) : null;
+                const usd = r.est_minimum_usd_list != null ? numOrZero(r.est_minimum_usd_list) * (1 - cDisc) : null;
                 return {
                   key: String(it.key),
-                  onOpen: r.warehouse_id != null ? () => DrawerBus.open({ id: "sf_wh_resume_churn", col: "warehouse_id", val: String(r.warehouse_id), label: it.name }) : null,
+                  onOpen: r.warehouse_id != null ? () => DrawerBus.open({ id: "sf_wh_auto_suspend_tuning", col: "warehouse_id", val: String(r.warehouse_id), label: it.name }) : null,
                   cells: [<span key="n"><span className="cx-dotname"><span className="blk-dot" style={{ background: statusBarColor(it.status) }} aria-hidden="true" /><span><NameIdText text={it.name} /></span></span><span className="cx-sub">{endedBy(r)}</span></span>,
                     `${fmtInt(r.short_runs)} of ${fmtInt(r.runs)} runs`, <b key="u">{usd != null ? fmtMoney(usd, 0) : "–"}</b>],
                 };

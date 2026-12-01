@@ -6445,6 +6445,7 @@
    "sources": [
     "ACCOUNT_USAGE.QUERY_HISTORY",
     "ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
+    "ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
     "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
     "SHOW.WAREHOUSES"
    ],
@@ -6459,7 +6460,17 @@
     "first_n": 3,
     "min_side": 5,
     "min_runs": 20,
-    "low_cache_pct": 10
+    "low_cache_pct": 10,
+    "min_short_runs": 20,
+    "warn_short_pct": 25,
+    "crit_credits": 50,
+    "min_bursts_day": 10,
+    "idle_pct": 30,
+    "min_idle_credits": 1,
+    "host_pct": 60,
+    "max_host_load": 1,
+    "regular_pct": 60,
+    "opener_pct": 50
    },
    "needs_enterprise": false
   },
@@ -6874,26 +6885,6 @@
    },
    "needs_enterprise": false
   },
-  "sf_wh_resume_churn": {
-   "domain": "compute",
-   "tier": "standard",
-   "lite": true,
-   "windowed": true,
-   "pre": [
-    "SHOW WAREHOUSES"
-   ],
-   "sources": [
-    "ACCOUNT_USAGE.WAREHOUSE_EVENTS_HISTORY",
-    "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
-    "SHOW.WAREHOUSES"
-   ],
-   "params": {
-    "min_short_runs": 20,
-    "warn_short_pct": 25,
-    "crit_credits": 50
-   },
-   "needs_enterprise": false
-  },
   "sf_wh_run_intervals": {
    "domain": "compute",
    "tier": "deep",
@@ -6905,32 +6896,6 @@
    ],
    "params": {
     "row_cap": 500000
-   },
-   "needs_enterprise": false
-  },
-  "sf_wh_short_cycles": {
-   "domain": "compute",
-   "tier": "standard",
-   "lite": true,
-   "windowed": true,
-   "pre": [
-    "SHOW WAREHOUSES"
-   ],
-   "sources": [
-    "ACCOUNT_USAGE.QUERY_HISTORY",
-    "ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY",
-    "ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY",
-    "SHOW.WAREHOUSES"
-   ],
-   "params": {
-    "min_pause_s": 10,
-    "min_bursts_day": 10,
-    "idle_pct": 30,
-    "min_idle_credits": 1,
-    "host_pct": 60,
-    "max_host_load": 1,
-    "regular_pct": 60,
-    "opener_pct": 50
    },
    "needs_enterprise": false
   },
@@ -7100,5 +7065,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "03efe545145f8c60ff366348a6ae957bad8dd6ac946e98ed7a1cd71f87717efd"
+ "queries_sha256": "b4523e9924d47ce5e998616e652013c19eae3aea23dae6969317116b673dc308"
 }

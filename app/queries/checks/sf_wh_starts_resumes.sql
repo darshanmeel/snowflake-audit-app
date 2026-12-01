@@ -24,7 +24,7 @@
 -- actions: 1) find what wakes it (polls, BI refreshes, task schedules) and batch them (free); 2) raise
 --   AUTO_SUSPEND so close-together bursts share one run (config); 3) move tiny, frequent jobs onto
 --   serverless tasks billed per second (config)
--- next: sf_wh_resume_churn, sf_wh_auto_suspend_tuning
+-- next: sf_wh_auto_suspend_tuning
 -- caveats: the view logs a STARTED row and then a WAREHOUSE_CONSISTENT row (not a COMPLETED row of the same
 --   event), and several STARTED rows can merge into one, so resume durations cannot be paired reliably and
 --   are not shown; provisioning waits stand in for them. Adaptive warehouses may log no resume events

@@ -140,7 +140,6 @@ export const WASTE_ITEMS = [
   { id: "sf_wh_keepalive_pollers", area: "warehouses", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Repeated tiny polls that keep a warehouse from suspending: part of the idle $, so not counted twice." },
   { id: "sf_dt_lag_keeps_warehouse_awake", area: "tasks", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Dynamic tables that refresh sooner than their warehouse can suspend: part of the idle $, so not counted twice." },
   { id: "sf_load_bulk_copy_vs_snowpipe", area: "loading", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Frequent small COPY loads Snowpipe could run for less: an estimate on weak signals, shown on its own and not added to savings." },
-  { id: "sf_wh_resume_churn", area: "warehouses", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Runs shorter than the 60-second billing minimum: the top-ups are part of the idle $, so not counted twice." },
   { id: "sf_wh_load_utilization", area: "warehouses", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Warehouses billed for hours with little load. Overlaps the idle check, so not priced here." },
   { id: "sf_storage_clustering_value", area: "serverless", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Automatic clustering that may cost more than the reads it speeds up. Worth reviewing; not priced as waste." },
   { id: "sf_storage_mv_value", area: "serverless", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Materialized views refreshed more than they are read. Worth reviewing; not priced as waste." },
@@ -165,7 +164,7 @@ export const WAREHOUSE_SUBTABS: SubtabDef[] = [
     // `lead`: the check whose figure is this sub-tab's impact tile (the auto-suspend saving), shown
     // first; the idle waste it overlaps keeps its own tile and is never added to it.
     key: "idle", label: "Idle & settings", lead: "sf_wh_auto_suspend_tuning",
-    ids: ["sf_wh_last_activity", "sf_wh_idle_minutes", "sf_cost_warehouse_idle_credits_daily", "sf_wh_auto_suspend_tuning", "sf_wh_cache_tables", "sf_wh_keepalive_pollers", "sf_wh_resume_churn", "sf_wh_short_cycles", "sf_wh_config_posture"],
+    ids: ["sf_wh_last_activity", "sf_wh_idle_minutes", "sf_cost_warehouse_idle_credits_daily", "sf_wh_auto_suspend_tuning", "sf_wh_cache_tables", "sf_wh_keepalive_pollers", "sf_wh_config_posture"],
     refIds: ["sf_wh_config_current"],
   },
   {

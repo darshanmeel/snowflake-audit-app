@@ -47,7 +47,7 @@ sf_cost_warehouse_idle_credits_daily
 sf_share_reader_accounts
 sf_wh_spend_monthly
 
-# Warehouses: idle, sizing, waste and savings (24)
+# Warehouses: idle, sizing, waste and savings (22)
 sf_wh_adaptive_attribution
 sf_wh_adaptive_fit
 sf_wh_auto_suspend_tuning
@@ -65,8 +65,6 @@ sf_wh_oversized
 sf_wh_query_acceleration_eligible
 sf_wh_query_acceleration_spend
 sf_wh_resize_left_upsized
-sf_wh_resume_churn
-sf_wh_short_cycles
 sf_wh_snowpark_optimized_fit
 sf_wh_started_by
 sf_wh_starts_resumes

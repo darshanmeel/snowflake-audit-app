@@ -49,7 +49,7 @@ _ATTRIBUTION_VIEWS = {"QUERY_ATTRIBUTION_HISTORY"}
 _CLOUD_VIEWS = {"METERING_HISTORY", "WAREHOUSE_METERING_HISTORY", "METERING_DAILY_HISTORY", "USAGE_IN_CURRENCY_DAILY"}
 _STORAGE_VIEWS = {"TABLE_STORAGE_METRICS", "DATABASE_STORAGE_USAGE_HISTORY", "STAGE_STORAGE_USAGE_HISTORY", "STORAGE_USAGE"}
 _ADAPTIVE_IDS = {"sf_wh_adaptive_attribution"}
-_IDLE_IDS = {"sf_wh_idle_minutes", "sf_wh_auto_suspend_tuning", "sf_wh_keepalive_pollers", "sf_wh_resume_churn",
+_IDLE_IDS = {"sf_wh_idle_minutes", "sf_wh_auto_suspend_tuning", "sf_wh_keepalive_pollers",
              "sf_dt_lag_keeps_warehouse_awake"}
 _BACKUP_IDS = {"sf_storage_backup_snapshot"}
 
