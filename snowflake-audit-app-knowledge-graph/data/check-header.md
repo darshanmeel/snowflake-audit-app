@@ -48,4 +48,4 @@ flowchart LR
 
 ## Duplicate parser (by design)
 
-- `app/core/registry.py` re-implements a small part (field list, `not_assessed_reasons`) so `app/` never imports `tools/`; it drops a malformed reason silently where the lint fails loudly (app/core/registry.py:15-17, 109-151). The two field lists must stay in step by hand (app/core/registry.py:109-115 vs tools/header_schema.py:15-46).
+- `app/core/registry.py` re-implements a small part (field list, `not_assessed_reasons`) so `app/` never imports `tools/`; it drops a malformed reason silently where the lint fails loudly (app/core/registry.py:15-17, 109-151). The two field lists must stay in step by hand (app/core/registry.py:113-119 vs tools/header_schema.py:15-46).

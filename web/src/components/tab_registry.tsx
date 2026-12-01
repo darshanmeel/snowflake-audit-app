@@ -462,7 +462,7 @@ export const STORAGE_SUBTABS: SubtabDef[] = [
   },
   {
     key: "backups", label: "Backups",
-    ids: ["sf_storage_backup_snapshot"],
+    ids: ["sf_storage_backup_coverage", "sf_storage_backup_snapshot"],
     refIds: [],
   },
 ];

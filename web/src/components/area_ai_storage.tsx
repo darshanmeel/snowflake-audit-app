@@ -1412,9 +1412,8 @@ export function ApStorageRetention(p: ApPageProps) {
 const BACKUP_KINDS = [
   { key: "none", label: "No policy, never expires", color: "var(--c2)" },
   { key: "policy", label: "Expires by policy", color: "var(--c3)" },
-  { key: "snapshot", label: "Snapshot, deprecated", color: "var(--c5)" },
 ];
-const backupKind = (r: Row) => (String(r.set_kind || "").toLowerCase() === "snapshot" ? "snapshot" : r.policy_name ? "policy" : "none");
+const backupKind = (r: Row) => (r.policy_name ? "policy" : "none");
 const kindColor = (k: string) => (BACKUP_KINDS.find((x) => x.key === k) || BACKUP_KINDS[0]).color;
 /** "GOV_DB.BACKUPS.SET_BIG (9503)", or "Set 9505 · name not in this export" when the role could not list it. */
 function setName(r: Row): string {
@@ -1425,6 +1424,7 @@ function setName(r: Row): string {
 
 export function ApStorageBackups(p: ApPageProps) {
   const bk = useCheck(p, "sf_storage_backup_snapshot");
+  const cov = useCheck(p, "sf_storage_backup_coverage");
   const bkRows = bk.rows || [];
   // A deleted set cannot grow, so it is not one that "never expires".
   const neverExpires = (r: Row) => backupKind(r) === "none" && !r.set_deleted;
@@ -1455,12 +1455,12 @@ export function ApStorageBackups(p: ApPageProps) {
             cause: gone.length ? `${plural(gone.length, "more set")} with no policy ${gone.length === 1 ? "is" : "are"} deleted but still listed.` : undefined,
           };
         }} />
-        <CheckTile c={bk} label="Deprecated snapshots" build={(rows) => {
-          const snaps = rows.filter((r) => backupKind(r) === "snapshot");
+        <CheckTile c={cov} label="Databases with no backup" badge build={(rows) => {
+          const none = rows.filter((r) => r.protection === "none"), big = none.filter(isFlagged), stopped = rows.filter((r) => r.status === "CRITICAL");
           return {
-            headline: fmtInt(snaps.length), unit: `of ${plural(rows.length, "set")}`,
-            base: snaps.length ? `Up to ${fmtSize(gbOf(sumCol(snaps, "retained_bytes_upper")))}.` : "No snapshot sets.",
-            cause: snaps.length ? "Move them to backup sets." : undefined,
+            headline: `${fmtInt(none.length)} of ${fmtInt(rows.length)}`, unit: "databases",
+            base: big.length ? `${plural(big.length, "large one")} · ${fmtSize(sumCol(big, "total_gb"))} with nothing to restore from.` : "No large database without a backup.",
+            cause: stopped.length ? `${plural(stopped.length, "database")} with backup sets but no recent backup.` : undefined,
           };
         }} />
       </SummaryTileRow>
@@ -1487,6 +1487,17 @@ export function ApStorageBackups(p: ApPageProps) {
           );
         }}
       </CxSlot>
+      <CxSlot c={cov} title="Which databases have a backup" subtitle="Largest first · a database, part of it (some schemas or tables) or none · newest backup">
+        {(rows, c) => (
+          <CxTable aria="Which databases have a backup" n={10} minWidth={640}
+            cols={[{ label: "Database" }, { label: "Size", num: true, width: "auto" }, { label: "Backup", width: "minmax(110px, auto)" }, { label: "Sets", num: true, width: "auto" }, { label: "Newest backup", width: "auto" }]}
+            rows={rows.map((r) => ({
+              key: `${r.account_id}|${r.database_name}`, status: r.status, onOpen: c.open,
+              cells: [<CxName key="n" name={String(r.database_name)} />, fmtSize(numOrZero(r.total_gb)), r.protection === "database" ? "Whole database" : r.protection === "part" ? "Part of it" : "None",
+                fmtInt(r.backup_sets), r.last_backup_at ? `${fmtDayShort(String(r.last_backup_at).slice(0, 10))}${r.status === "CRITICAL" ? " · stopped" : ""}` : "–"],
+            }))} />
+        )}
+      </CxSlot>
       <CxSlot c={bk} title="Backup sets" subtitle="What each set protects, how many backups it holds and what stops it growing · open a row">
         {(rows, c) => (
           <CxTable aria="Backup sets" n={10} minWidth={720}
@@ -1498,7 +1509,7 @@ export function ApStorageBackups(p: ApPageProps) {
                 key: `${r.account_id}|${r.set_id ?? r.set_name}`, status: r.status,
                 onOpen: () => DrawerBus.open({ id: "sf_storage_backup_snapshot", col: "set_name", val: String(r.set_name), label: setName(r) }),
                 cells: [<CxName key="n" name={setName(r)} />, String(r.object_name || "–"),
-                  <span key="k" className="cx-legend-item"><span className="cx-sw" style={{ background: kindColor(kind) }} />{kind === "none" ? "No policy" : kind === "snapshot" ? "Snapshot, deprecated" : `${r.policy_name} policy`}</span>,
+                  <span key="k" className="cx-legend-item"><span className="cx-sw" style={{ background: kindColor(kind) }} />{kind === "none" ? "No policy" : `${r.policy_name} policy`}</span>,
                   fmtInt(r.backups), fmtSize(gbOf(r.retained_bytes_upper)), r.price_basis !== "unpriced" ? fmtMoney(numOrZero(r.est_storage_usd_month) * (1 - c.disc), 0) : "–"],
               };
             })} />

@@ -17498,8 +17498,67 @@
       "sql_url": "app/queries/checks/sf_storage_archive_retrieval.sql"
     },
     {
+      "query_id": "sf_storage_backup_coverage",
+      "title": "Which databases have a backup, and whether their backups still run",
+      "domain": "storage",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": false,
+      "pre": [],
+      "empty_if": [
+        "no_activity",
+        "view_missing",
+        "role_cannot_see"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "databases",
+        "columns": [
+          "database_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.DATABASES",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
+        "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_SETS",
+        "SNOWFLAKE.ACCOUNT_USAGE.BACKUPS",
+        "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_POLICIES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "min_gb",
+          "default": 100,
+          "meaning": "gb: a database at least this large with no backup reads WARN"
+        },
+        {
+          "name": "stale_days",
+          "default": 7,
+          "meaning": "days: a backup set whose newest backup is older than this reads CRITICAL"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. Built from the documented and live column lists.",
+      "read_this": "one row = one live database. active_gb and total_gb are its tables' storage now. protection is database (a backup set protects the whole database), part (only some schemas or tables have one) or none. backup_sets counts the live sets on it or inside it, locked_sets those whose policy has a retention lock (backups nobody can delete early, Business Critical edition), and last_backup_at and days_since_backup the newest backup of any of them.",
+      "healthy": "status = OK when the database has a backup that ran in the last stale_days, or is smaller than min_gb with none.",
+      "investigate_if": "WARN when a database of min_gb or more has no backup at all; CRITICAL when it has backup sets but none made a backup in stale_days (a schedule that stopped).",
+      "actions": [
+        "ask the owner whether the database must survive a drop or a bad load beyond Time Travel (free)",
+        "CREATE BACKUP POLICY ... and CREATE BACKUP SET ... FOR DATABASE ... WITH BACKUP POLICY ... (config, spend: backups bill as storage)",
+        "for regulated data, add a retention lock so a compromised admin cannot delete the backups (config, Business Critical)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_storage_backup_snapshot",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_storage_backup_coverage.sql"
+    },
+    {
       "query_id": "sf_storage_backup_snapshot",
-      "title": "Backup and snapshot storage by backup set",
+      "title": "Backup storage by backup set",
       "domain": "storage",
       "tier": "standard",
       "runnable": true,
@@ -17519,9 +17578,7 @@
       "fix_sql": null,
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_STORAGE_USAGE",
-        "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_SETS",
-        "SNOWFLAKE.ACCOUNT_USAGE.SNAPSHOT_STORAGE_USAGE",
-        "SNOWFLAKE.ACCOUNT_USAGE.SNAPSHOT_SETS"
+        "SNOWFLAKE.ACCOUNT_USAGE.BACKUP_SETS"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
       "params": [
@@ -17538,17 +17595,16 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. The upper-bound size is derived from the documented columns.",
-      "read_this": "one row = one backup set (or one deprecated snapshot set). backups counts its backups, largest_backup_bytes the biggest one restored, added_bytes the data each backup added to the one before. retained_bytes_upper = smallest backup + all bytes added and removed between backups, an upper bound for the storage the set holds (files are shared between backups, so the true figure is lower). own_bytes = the added and removed bytes only: the most the set holds beyond what the live table already bills, since the first backup shares its files with the table. est_storage_usd_month prices own_bytes and est_upper_usd_month prices retained_bytes_upper, both at the storage price per TB per month. policy_name is empty for a set no policy expires.",
+      "read_this": "one row = one backup set. backups counts its backups, largest_backup_bytes the biggest one restored, added_bytes the data each backup added to the one before. retained_bytes_upper = smallest backup + all bytes added and removed between backups, an upper bound for the storage the set holds (files are shared between backups, so the true figure is lower). own_bytes = the added and removed bytes only: the most the set holds beyond what the live table already bills, since the first backup shares its files with the table. est_storage_usd_month prices own_bytes and est_upper_usd_month prices retained_bytes_upper, both at the storage price per TB per month. policy_name is empty for a set no policy expires.",
       "healthy": "status = OK when a backup policy expires the set's backups.",
-      "investigate_if": "WARN when a set with no policy, or any snapshot set, holds own bytes worth at least :min_usd_month; CRITICAL at :crit_usd_month.",
+      "investigate_if": "WARN when a set with no policy holds own bytes worth at least :min_usd_month; CRITICAL at :crit_usd_month.",
       "actions": [
         "attach a backup policy with an expiry to the sets nothing expires (config)",
-        "drop sets for objects that no longer exist (free)",
-        "move snapshot sets to backup sets, as snapshots are deprecated (config)"
+        "drop sets for objects that no longer exist (free)"
       ],
       "next": [
         {
-          "query_id": "sf_storage_retention_policy",
+          "query_id": "sf_storage_backup_coverage",
           "if": ""
         }
       ],

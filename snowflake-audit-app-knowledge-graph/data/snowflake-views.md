@@ -47,12 +47,12 @@ flowchart LR
 - **Retention.** AU keeps 365 days (`references/traps.md:56`). `common/cost_lines.sql:20` asks for 400 days, and AU silently returns 365.
 - **Latency.** 45 min (queries) to 3 h for most views; cloud services 6 h; attribution 8 h; OU billing 72 h (`references/traps.md:45-53`).
 - **Probe.** Before any check runs, the export probes every view the checks read with `SELECT 1 ... LIMIT 0` (`tools/export_results.py:769-785`).
-- **Which views a check may read.** The registry allows only the views in `SOURCE_CONTRACT` (`app/core/registry.py:33-60`).
+- **Which views a check may read.** The registry allows only the views in `SOURCE_CONTRACT` (`app/core/registry.py:33-63`).
 
 ## Notes on specific views
 
 - **QUERY_HISTORY** has the most readers (77), then WAREHOUSE_METERING_HISTORY (45). The checks never select `QUERY_TEXT` (`README.md:496`; `references/traps.md:114`).
-- **CORTEX_FUNCTIONS_USAGE_HISTORY** is still in `SOURCE_CONTRACT` (`app/core/registry.py:44`), but no check reads it; the counts below show it is absent.
+- **CORTEX_FUNCTIONS_USAGE_HISTORY** is still in `SOURCE_CONTRACT` (`app/core/registry.py:47`), but no check reads it; the counts below show it is absent.
 - **OU.REPLICATION_USAGE_HISTORY** is read by `sf_org_replication_cost` (`checks/sf_org_replication_cost.sql:6, 39`). `traps.md:190` lists REPLICATION_USAGE_HISTORY as deprecated, without saying which schema.
 - **Views not in the skill catalog.** Rows marked "not in catalog" below are views the checks read that have no row in `views.md`. The skill says to look a view up there first, and add a row if it is missing (`SKILL.md:12-14`). Some of these are listed in `traps.md:201-205` as still to verify.
 - **Budgets.** `sf_acct_budgets` runs `SHOW SNOWFLAKE.CORE.BUDGET INSTANCES IN ACCOUNT` (manifest `reads:`). `SKILL.md:69` says budgets need `CALL ... GET_SPENDING_HISTORY` and `SHOW SNOWFLAKE.CORE.BUDGET INSTANCES`, "which are CALLs and not allowed"; the SHOW is not a CALL, and the read-only guard accepts SHOW (`tools/export_results.py:303-309`), so the skill wording is out of date.
@@ -76,7 +76,7 @@ flowchart LR
 | AU.METERING_DAILY_HISTORY | 37 | 37 | All | USAGE_VIEWER; whole account | 3h |
 | AU.GRANTS_TO_USERS | 32 | 32 | All | SECURITY_VIEWER | 2h |
 | AU.ROLES | 29 | 30 | All | SECURITY_VIEWER | 2h |
-| AU.TABLE_STORAGE_METRICS | 26 | 26 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
+| AU.TABLE_STORAGE_METRICS | 27 | 27 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
 | AU.POLICY_REFERENCES | 24 | 24 | All (policies Enterprise+) | GOVERNANCE_VIEWER, SECURITY_VIEWER; role-filtered | 2h |
 | AU.TASK_HISTORY | 23 | 23 | All | Whole account (not stated otherwise) | 45 min |
 | AU.TAG_REFERENCES | 20 | 20 | Enterprise+ | GOVERNANCE_VIEWER; role-filtered | 2h |
@@ -90,9 +90,9 @@ flowchart LR
 | AU.TABLE_DML_HISTORY | 10 | 10 | All | USAGE_VIEWER | 6h |
 | AU.PIPES | 8 | 8 | All | Role-filtered; ignores MANAGE GRANTS | 3h |
 | AU.PIPE_USAGE_HISTORY | 8 | 8 | All | USAGE_VIEWER | 3h |
+| AU.DATABASES | 7 | 7 | All | OBJECT_VIEWER; all databases; ignores MANAGE GRANTS | 3h |
 | AU.AUTOMATIC_CLUSTERING_HISTORY | 6 | 6 | All | USAGE_VIEWER; whole account | 3h |
 | AU.COPY_HISTORY | 6 | 6 | All | Role-filtered | 2h (up to 2 days) |
-| AU.DATABASES | 6 | 6 | All | OBJECT_VIEWER; all databases; ignores MANAGE GRANTS | 3h |
 | AU.OBJECT_DEPENDENCIES | 6 | 6 | All | OBJECT_VIEWER | 3h |
 | AU.SCHEMATA | 6 | 6 | All | OBJECT_VIEWER; role-filtered | 2h |
 | AU.SERVERLESS_TASK_HISTORY | 6 | 6 | All | USAGE_VIEWER | 3h |
@@ -121,6 +121,7 @@ flowchart LR
 | AU.REPLICATION_GROUP_USAGE_HISTORY | 3 | 3 | All for db/share; Business Critical+ for other types | USAGE_VIEWER; secondary groups in the target account only | 3h |
 | AU.TASKS | 3 | 3 | All | Role-filtered | not stated |
 | AU.ALERT_HISTORY | 2 | 2 | All | Not stated | 45 min (index says 3h; use 3h) |
+| AU.BACKUP_SETS | 2 | 2 | All (retention lock and legal hold need Business Critical) | not stated | up to 6h |
 | AU.COLUMNS | 2 | 2 | not stated | not stated | up to 90 min |
 | AU.COMPUTE_POOLS | 2 | 2 | All (Snowpark Container Services regions) | not stated | up to 3h |
 | AU.CORTEX_AGENT_USAGE_HISTORY | 2 | 2 | not stated | not stated | up to 1h; sql_query_credits and sql_query_warehouses up to 8h more |
@@ -142,7 +143,8 @@ flowchart LR
 | AU.ANOMALIES_DAILY | 1 | 1 | not stated | not stated | up to 8h |
 | AU.APPLICATION_SPECIFICATIONS | 1 | 1 | not stated | not stated | near real time |
 | AU.ARCHIVE_STORAGE_DATA_RETRIEVAL_USAGE_HISTORY | 1 | 1 | not stated | not stated | up to 1h |
-| AU.BACKUP_SETS | 1 | 1 | All (retention lock and legal hold need Business Critical) | not stated | up to 6h |
+| AU.BACKUPS | 1 | 1 | not in catalog | - | - |
+| AU.BACKUP_POLICIES | 1 | 1 | not in catalog | - | - |
 | AU.BACKUP_STORAGE_USAGE | 1 | 1 | All | not stated | up to 6h |
 | AU.BLOCK_STORAGE_HISTORY | 1 | 1 | All (Snowpark Container Services) | not stated | up to 3h |
 | AU.CATALOG_LINKED_DATABASE_USAGE_HISTORY | 1 | 1 | not stated | not stated | not stated |
@@ -177,8 +179,6 @@ flowchart LR
 | AU.SECRETS | 1 | 1 | All | SECURITY_VIEWER | 2h |
 | AU.SEQUENCES | 1 | 1 | All | OBJECT_VIEWER | 2h |
 | AU.SESSION_POLICIES | 1 | 1 | All | SECURITY_VIEWER | 2h |
-| AU.SNAPSHOT_SETS | 1 | 1 | not stated | not stated | not stated |
-| AU.SNAPSHOT_STORAGE_USAGE | 1 | 1 | All | not stated | up to 6h |
 | AU.SNOWFLAKE_COWORK_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.SNOWPIPE_STREAMING_CHANNEL_HISTORY | 1 | 1 | All | USAGE_VIEWER | varies |
 | AU.SNOWPIPE_STREAMING_CLIENT_HISTORY | 1 | 1 | All | USAGE_VIEWER | 2h |

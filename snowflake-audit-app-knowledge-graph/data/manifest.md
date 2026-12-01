@@ -18,20 +18,20 @@ flowchart LR
 
 - Shape: `{domain: [entry, ...]}`, domains in sorted order, entries by `query_id` (tools/build_manifest.py:84-100).
 - Entry fields, fixed order: `query_id, title, domain, tier, runnable, windowed, pre, empty_if, money, entity, fix_sql, reads, requires, params, confidence, confidence_note, read_this, healthy, investigate_if, actions, next, sql_url` (tools/build_manifest.py:28-52).
-- `sql_url` = `app/queries/checks/<qid>.sql` (tools/build_manifest.py:79). `learn_url` is not stored; registry resolves it (tools/build_manifest.py:26-27; app/core/registry.py:265, 290).
+- `sql_url` = `app/queries/checks/<qid>.sql` (tools/build_manifest.py:79). `learn_url` is not stored; registry resolves it (tools/build_manifest.py:26-27; app/core/registry.py:269, 290).
 - Never hand-edit: `--check` fails if stale, compared byte for byte with LF (tools/build_manifest.py:107-125).
 - Unknown domain fails the build (tools/build_manifest.py:89-94).
 - Counts now: compute 22, cost 62, governance_access 102, jobs_pipelines 35, performance 35, serving_ai 19, storage 32 = 313 (read from app/queries/manifest.json; STATUS.md:8 says the same).
-- Example entry (`cost_audit_self_usage`): `windowed: true`, `params: [{name: period_days, default: 30, ...}]`, `reads` 4 ACCOUNT_USAGE views, `healthy` "n/a - coverage/inventory..." -> registry `is_finding` false (app/queries/manifest.json; app/core/registry.py:266-269).
+- Example entry (`cost_audit_self_usage`): `windowed: true`, `params: [{name: period_days, default: 30, ...}]`, `reads` 4 ACCOUNT_USAGE views, `healthy` "n/a - coverage/inventory..." -> registry `is_finding` false (app/queries/manifest.json; app/core/registry.py:270-273).
 
 ### Registry rules (app/core/registry.py)
 
-- Every `reads` entry must be in `SOURCE_CONTRACT`, else `RegistryError` at load (app/core/registry.py:37-101, 170-199). Example: `SHOW PARAMETERS LIKE 'X' IN ACCOUNT` -> `("SHOW","PARAMETERS")` (tests/test_registry.py:61-67).
-- Every `next` target must be a real check (app/core/registry.py:309-316).
-- `is_finding` = `healthy` not starting "n/a -" AND body has `AS status` (app/core/registry.py:202-204, 266-269).
-- `body` = SQL without header and trailing `;` (app/core/registry.py:154-163).
+- Every `reads` entry must be in `SOURCE_CONTRACT`, else `RegistryError` at load (app/core/registry.py:37-105, 170-199). Example: `SHOW PARAMETERS LIKE 'X' IN ACCOUNT` -> `("SHOW","PARAMETERS")` (tests/test_registry.py:61-67).
+- Every `next` target must be a real check (app/core/registry.py:313-320).
+- `is_finding` = `healthy` not starting "n/a -" AND body has `AS status` (app/core/registry.py:206-208, 266-269).
+- `body` = SQL without header and trailing `;` (app/core/registry.py:158-167).
 - `caveats` and `not_assessed_reasons` are re-read from the .sql (not in manifest) (app/core/registry.py:15-17, 299-300).
-- Cached on manifest + docs file mtime/size (app/core/registry.py:319-346).
+- Cached on manifest + docs file mtime/size (app/core/registry.py:323-350).
 
 ## B. Export run manifest: results/<stamp>/manifest.json
 

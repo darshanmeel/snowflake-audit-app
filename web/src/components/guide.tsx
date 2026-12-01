@@ -1497,10 +1497,10 @@ export function guideConceptBody(slug: string, app: GuideApp, meta: Meta | null 
       return (
         <div>
           <p>
-            Neither the backups nor the snapshots usage view has a date, so the figure is what the sets hold now, priced at your
+            The backups usage view has no date, so the figure is what the sets hold now, priced at your
             storage $ per TB. The estimate is an upper bound, so it is labelled "up to". It is a per-month figure and is never added to window spend.
           </p>
-          <p>See <GuideCheckLink id="sf_storage_backup_snapshot" />. Snapshots are deprecated; any snapshot set that holds storage is flagged.</p>
+          <p>See <GuideCheckLink id="sf_storage_backup_snapshot" />. Snapshots are now backups, so the deprecated snapshot views are not read. <GuideCheckLink id="sf_storage_backup_coverage" /> lists each database with or without a backup, and flags backup sets whose backups stopped.</p>
         </div>
       );
     case "adaptive":
