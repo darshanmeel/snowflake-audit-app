@@ -204,7 +204,7 @@ export const QUERY_SUBTABS: SubtabDef[] = [
   {
     key: "heavy", label: "Heavy",
     ids: ["query_top_by_cost", "sf_query_cost_by_statement_type", "sf_query_repeated_expensive", "sf_query_long_running", "sf_query_large_result_sets", "sf_query_io_by_shape", "sf_perf_query_insights_by_warehouse", "sf_perf_query_insights_opportunities"],
-    refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily", "sf_query_duration_by_warehouse", "sf_query_duration_daily", "sf_query_long_list"],
+    refIds: ["query_costly_statements_grouped", "sf_query_shape_names", "sf_query_shape_objects", "sf_query_shape_daily", "sf_query_duration_daily", "sf_query_long_list"],
   },
   {
     key: "efficiency", label: "Efficiency",

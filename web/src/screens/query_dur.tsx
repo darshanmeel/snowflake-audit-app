@@ -16,7 +16,8 @@ import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
 /** The totals and charts; the split by user and role has its own, larger check. */
-export const DUR = "sf_query_duration_by_warehouse", WHO = "sf_query_duration_daily", LIST = "sf_query_long_list";
+// One check: per user rows, and per warehouse rows marked as total rows (never cut).
+export const DUR = "sf_query_duration_daily", WHO = "sf_query_duration_daily", LIST = "sf_query_long_list";
 const BANDS = ["m5_to_15", "m15_to_30", "m30_to_60", "over_60m"] as const;
 export const ALSO = [...BANDS, "elapsed_h", "mostly_waited", "failed_queries"];
 type Min = "5" | "15" | "30" | "60";
@@ -86,8 +87,9 @@ const Plain = ({ title, children }: { p: ScreenProps; title: React.ReactNode; ch
 export function Durations({ only, ...p }: ScreenProps & { only?: string }) {
   const bys = only ? BYS.slice(1) : BYS;
   const [by, setBy] = React.useState<By>(bys[0][0]), [pick, setWh] = React.useState(""), wh = only || pick, [kind, setKind] = React.useState(""), [min, setMin] = React.useState<Min>("30"), [shown, setShown] = React.useState<Pick | null>(null);
-  const a = useAgg(by === "user_name" || by === "role_name" ? WHO : DUR, p.filters, p.findingsById, [by === "warehouse_name" ? "account_id" : by, "warehouse_name", "work_kind"], "queries", ALSO);
-  const d = useAgg(DUR, p.filters, p.findingsById, ["usage_date", "warehouse_name", "work_kind"], "queries", ALSO), dates = datesOf(p.meta, p.filters.window);
+  const perUser = by === "user_name" || by === "role_name";
+  const a = useAgg(WHO, p.filters, p.findingsById, [by === "warehouse_name" ? "account_id" : by, "warehouse_name", "work_kind"], "queries", ALSO, "sum", !perUser);
+  const d = useAgg(DUR, p.filters, p.findingsById, ["usage_date", "warehouse_name", "work_kind"], "queries", ALSO, "sum", true), dates = datesOf(p.meta, p.filters.window);
   const Shell = only ? Plain : SubTab;
   if (d.loading) return <Shell p={p} title="…"><LoadingRows rows={5} /></Shell>;
   if (!d.groups) return <Shell p={p} title="How long queries ran is not shown"><Gone title="Not shown" why={d.why} /></Shell>;

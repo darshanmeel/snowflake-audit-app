@@ -1523,6 +1523,7 @@ def aggregate_finding(
     dims: "DimFilter | None" = None,
     also: list[str] | None = None,
     pick: list[str] | None = None,
+    totals_only: bool = False,
 ) -> AggregateResult:
     """`SELECT <group...>, <agg>("<value>") AS agg_value, count(*) AS row_count FROM
     findings."f_<query_id>" WHERE <read_finding's own filter set, minus the row LIMIT>
@@ -1531,6 +1532,7 @@ def aggregate_finding(
     which still keeps every row's value in the total -- see AggregateResult.total_value).
 
     `include_totals`: false (default) leaves out rows the check marks `is_total_row`.
+    `totals_only`: true keeps only those rows (a check that carries a coarser grain as total rows).
     `below_floor`: when true, scans only the rows this check's materiality floor
     moved from CRITICAL/WARN to OK (app_materiality.below_floor_expr) -- "how much did the floor
     hide". A query with no applicable floor then matches nothing (never an error). Never combine
@@ -1613,7 +1615,9 @@ def aggregate_finding(
             else:
                 where_sql, params = "FALSE", []
         # A total or tie-out row is never added to its parts (same rule as the tile's money).
-        if not include_totals and app_finding_columns.TOTAL_ROW_COLUMN in col_names:
+        if totals_only and app_finding_columns.TOTAL_ROW_COLUMN in col_names:
+            where_sql = f'({where_sql}) AND COALESCE("{app_finding_columns.TOTAL_ROW_COLUMN}", FALSE) = TRUE'
+        elif not include_totals and app_finding_columns.TOTAL_ROW_COLUMN in col_names:
             where_sql = f'({where_sql}) AND COALESCE("{app_finding_columns.TOTAL_ROW_COLUMN}", FALSE) = FALSE'
         # A sum never adds the same credits under a second allocation basis.
         if not include_totals and agg == "sum" and app_finding_columns.ALT_BASIS_COLUMN in col_names:

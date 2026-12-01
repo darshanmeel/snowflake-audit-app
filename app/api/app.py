@@ -1139,6 +1139,8 @@ def get_finding_aggregate(
     owner: str | None = Query(default=None),
     # true keeps the rows a check marks is_total_row (default: left out, like the tile's figure).
     include_totals: bool = Query(default=False),
+    # true keeps only the rows a check marks is_total_row: a coarser grain the check carries too.
+    totals_only: bool = Query(default=False),
     dims: "app_core_data.DimFilter | None" = Depends(dim_scope),
     # More columns summed per group, and columns read from each group's largest row, so a chart
     # needs one aggregate call instead of every row.
@@ -1153,7 +1155,7 @@ def get_finding_aggregate(
     filters = dict(
         account_ids=account_ids or None, env=env or None, attributes=attributes,
         statuses=status or None, below_floor=below_floor, owner=owner,
-        include_totals=include_totals, dims=dims,
+        include_totals=include_totals, dims=dims, totals_only=totals_only,
     )
 
     try:

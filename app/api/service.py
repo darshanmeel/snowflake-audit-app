@@ -483,6 +483,7 @@ def load_aggregate(
     owner: str | None = None,
     include_totals: bool = False,
     dims: "app_core_data.DimFilter | None" = None,
+    totals_only: bool = False,
 ) -> AggregateOutcome:
     """Derive the honesty-rule outcome exactly as load_outcome does (reruns it at limit=1 -- cheap,
     and it is the same tested branch order, so an aggregate and a plain finding read for the same
@@ -512,7 +513,7 @@ def load_aggregate(
             query_id, base.window_days, group, agg, value,
             account_ids=account_ids, env=env, attributes=attributes,
             statuses=statuses, top=top, tag_filter=tag, below_floor=below_floor, owner=owner,
-            include_totals=include_totals, dims=dims,
+            include_totals=include_totals, dims=dims, totals_only=totals_only,
         )
     except app_core_tags.TagModelsNotBuiltError:
         info = dict(base.status_info or {})

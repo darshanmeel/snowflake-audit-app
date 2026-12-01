@@ -3887,21 +3887,6 @@
    "params": {},
    "needs_enterprise": false
   },
-  "sf_query_duration_by_warehouse": {
-   "domain": "performance",
-   "tier": "standard",
-   "lite": true,
-   "windowed": true,
-   "pre": [],
-   "sources": [
-    "ACCOUNT_USAGE.QUERY_HISTORY",
-    "ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY"
-   ],
-   "params": {
-    "row_cap": 500000
-   },
-   "needs_enterprise": false
-  },
   "sf_query_duration_daily": {
    "domain": "performance",
    "tier": "standard",
@@ -7115,5 +7100,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "dec5e80d99ad0f05836479f6c0a1fa793eacaf09ec2c0e00c1acf5461728d4cf"
+ "queries_sha256": "03efe545145f8c60ff366348a6ae957bad8dd6ac946e98ed7a1cd71f87717efd"
 }

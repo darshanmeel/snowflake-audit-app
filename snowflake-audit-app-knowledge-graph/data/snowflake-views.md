@@ -43,7 +43,7 @@ flowchart LR
   - masking and row access policies.
 
   The export skips these checks as `edition_too_low` (`tools/export_results.py:1294-1295, 1218-1226`).
-  A check whose header names Enterprise is skipped before it runs. A check that only reads one of `ENTERPRISE_VIEWS` (`app/core/reasons.py:72-73`) still runs, so its Standard parts are kept; if it then fails for access on a Standard account, it reads `edition_too_low` too (`app/core/data.py:2068-2070`).
+  A check whose header names Enterprise is skipped before it runs. A check that only reads one of `ENTERPRISE_VIEWS` (`app/core/reasons.py:72-73`) still runs, so its Standard parts are kept; if it then fails for access on a Standard account, it reads `edition_too_low` too (`app/core/data.py:2072-2074`).
 - **Retention.** AU keeps 365 days (`references/traps.md:56`). `common/cost_lines.sql:20` asks for 400 days, and AU silently returns 365.
 - **Latency.** 45 min (queries) to 3 h for most views; cloud services 6 h; attribution 8 h; OU billing 72 h (`references/traps.md:45-53`).
 - **Probe.** Before any check runs, the export probes every view the checks read with `SELECT 1 ... LIMIT 0` (`tools/export_results.py:769-785`).
@@ -66,7 +66,7 @@ flowchart LR
 
 | view | checks reading it (SQL) | in `reads:` | edition | visibility | latency |
 |---|---|---|---|---|---|
-| AU.QUERY_HISTORY | 98 | 98 | All | GOVERNANCE_VIEWER; whole account | 45 min |
+| AU.QUERY_HISTORY | 97 | 97 | All | GOVERNANCE_VIEWER; whole account | 45 min |
 | AU.ACCESS_HISTORY | 49 | 49 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
 | AU.TABLES | 47 | 47 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
 | AU.WAREHOUSE_METERING_HISTORY | 47 | 47 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |
@@ -85,8 +85,8 @@ flowchart LR
 | AU.DATA_TRANSFER_HISTORY | 12 | 12 | All | USAGE_VIEWER | 2h |
 | AU.TASK_VERSIONS | 12 | 12 | All | Not stated | 3h |
 | AU.WAREHOUSE_EVENTS_HISTORY | 12 | 12 | All | USAGE_VIEWER; whole account | 3h |
-| AU.DYNAMIC_TABLE_REFRESH_HISTORY | 11 | 11 | All | USAGE_VIEWER | 3h |
 | AU.SESSIONS | 11 | 11 | All | SECURITY_VIEWER | 3h |
+| AU.DYNAMIC_TABLE_REFRESH_HISTORY | 10 | 10 | All | USAGE_VIEWER | 3h |
 | AU.TABLE_DML_HISTORY | 10 | 10 | All | USAGE_VIEWER | 6h |
 | AU.PIPES | 8 | 8 | All | Role-filtered; ignores MANAGE GRANTS | 3h |
 | AU.PIPE_USAGE_HISTORY | 8 | 8 | All | USAGE_VIEWER | 3h |

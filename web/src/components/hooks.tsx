@@ -20,7 +20,7 @@ type AccountIds = string[] | null | undefined;
 type IgnoredEntry = { account: boolean; tag: boolean; acctTag: boolean };
 /** One {name, value} bar/slice the chart primitives draw; `color` only on a folded "Other". */
 export interface ChartEntry { name: any; value: number; color?: string }
-export interface AggOpts { statuses?: string[] | null; top?: number | null; belowFloor?: any; also?: string[] | null; pick?: string[] | null }
+export interface AggOpts { statuses?: string[] | null; top?: number | null; belowFloor?: any; also?: string[] | null; pick?: string[] | null; totalsOnly?: boolean }
 export interface DimMaps { tasks: Map<string, Row>; warehouses: Map<string, Row> }
 export interface MultiFetchState { phase: string; byId: Record<string, FetchState> }
 
@@ -136,7 +136,7 @@ export function useFindingAgg(queryId: string | null | undefined, windowDays: nu
   const key = [
     queryId, windowDays, JSON.stringify(accountIds),
     grp.join(","), agg, value || "", JSON.stringify(o.statuses || null), o.top || "",
-    (o.also || []).join(","), (o.pick || []).join(","),
+    (o.also || []).join(","), (o.pick || []).join(","), o.totalsOnly ? "totals" : "",
     Api.tagFilterKey(), Api.ownerFilterKey(), Api.dimFilterKey(),
   ].join("|");
   React.useEffect(() => {

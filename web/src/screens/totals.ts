@@ -76,9 +76,9 @@ export function aggOf(id: string, st: FetchState, present: boolean): AggSrc {
   const unpriced = isUnpricedAgg(d);
   return { id, loading: false, groups: d.groups || [], data: d, total: unpriced ? null : aggTotal(d), disc: numOrZero(d.discount_pct), why: unpriced ? NO_PRICE_READING : null, unpriced, truncatedAt: d.truncated ? (d.truncated_max_rows != null ? Number(d.truncated_max_rows) : 0) : null };
 }
-export function useAgg(id: string, filters: Filters, byId: ById, group: string[], value: string, also?: string[], agg = "sum"): AggSrc {
+export function useAgg(id: string, filters: Filters, byId: ById, group: string[], value: string, also?: string[], agg = "sum", totalsOnly = false): AggSrc {
   const present = !byId || !!byId[id];
-  const st = useFindingAgg(present ? id : null, filters.window, filters.accountIds, group, agg, value, also ? { also } : null);
+  const st = useFindingAgg(present ? id : null, filters.window, filters.accountIds, group, agg, value, also || totalsOnly ? { also: also || null, totalsOnly } : null);
   return aggOf(id, st, present);
 }
 

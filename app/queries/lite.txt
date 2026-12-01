@@ -73,7 +73,7 @@ sf_wh_starts_resumes
 sf_wh_state_daily
 sf_wh_undersized
 
-# Query performance, by warehouse, user and role (36)
+# Query performance, by warehouse, user and role (35)
 query_cache_coldstart
 query_costly_statements_grouped
 query_failed_queries_daily
@@ -96,7 +96,6 @@ sf_qry_kind_by_warehouse_hour
 sf_query_by_client_application
 sf_query_compilation_heavy
 sf_query_cost_by_statement_type
-sf_query_duration_by_warehouse
 sf_query_duration_daily
 sf_query_failed_by_error
 sf_query_full_scans
