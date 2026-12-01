@@ -119,7 +119,9 @@ def add(w) -> None:
           ("THREAT_INTELLIGENCE", "TI_1", "HIGH", "OPEN", 3, 3)]
     for i, (pkg, scanner, sev, state, created, updated) in enumerate(tc):
         au("TRUST_CENTER_FINDINGS", dict(id=1, provider_id="SNOWFLAKE", scanner_package_id=pkg, scanner_id=scanner,
-                                         severity=sev, state=state, created_on=t(created), updated_on=t(updated)))
+                                         severity=sev, state=state, created_on=t(created), updated_on=t(updated),
+                                         at_risk_entity_count=0 if state.startswith("RESOLVED") else 3,
+                                         finding_identifier=f"{scanner}_finding"))
 
     # 4. data movement: one live policy plus a deleted one. ANALYST_DAN: alert-only copies to an external stage
     #    (WARN); ANALYST_CARA: 6 blocked attempts (WARN); ANALYST_EVA: one blocked download (OK)

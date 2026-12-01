@@ -138,6 +138,7 @@ flowchart LR
 | AU.SHARES | 2 | 2 | All | SECURITY_VIEWER | 3h |
 | AU.TABLE_PRUNING_HISTORY | 2 | 2 | All | Whole account | 6h |
 | AU.TAGS | 2 | 2 | Enterprise+ | OBJECT_VIEWER or GOVERNANCE_VIEWER; role-filtered | 2h |
+| AU.TRUST_CENTER_FINDINGS | 2 | 2 | All (scanner packages enabled) | SECURITY_VIEWER | 1h |
 | AU.AGGREGATE_QUERY_HISTORY | 1 | 1 | All | Whole account | 3h |
 | AU.AGGREGATION_POLICIES | 1 | 1 | not stated | Role-filtered | up to 2h |
 | AU.AI_GATEWAY_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
@@ -195,7 +196,6 @@ flowchart LR
 | AU.STORAGE_LIFECYCLE_POLICIES | 1 | 1 | not in catalog | - | - |
 | AU.STORAGE_LIFECYCLE_POLICY_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.STORAGE_REQUEST_HISTORY | 1 | 1 | not in catalog | - | - |
-| AU.TRUST_CENTER_FINDINGS | 1 | 1 | All (scanner packages enabled) | SECURITY_VIEWER | 1h |
 | AU.USER_AI_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | DSU.LISTING_ACCESS_HISTORY | 2 | 2 | not stated | Provider account | up to 2 days |
 | DSU.LISTING_AUTO_FULFILLMENT_DATABASE_STORAGE_DAILY | 1 | 1 | All | Provider account | up to 2 days |
@@ -220,9 +220,8 @@ flowchart LR
 | RAU.LOGIN_HISTORY | 1 | 1 | not in catalog | - | - |
 | RAU.RESOURCE_MONITORS | 1 | 1 | not in catalog | - | - |
 | RAU.WAREHOUSE_METERING_HISTORY | 1 | 1 | not in catalog | - | - |
-| TC.FINDINGS | 1 | 1 | not in catalog | - | - |
 
-155 SNOWFLAKE.* views in total.
+154 SNOWFLAKE.* views in total.
 
 ### SHOW commands and functions named in `reads:`
 

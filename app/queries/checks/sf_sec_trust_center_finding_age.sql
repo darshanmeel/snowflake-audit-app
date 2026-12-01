@@ -16,8 +16,7 @@
 --   a state change adds a row, and ID is the account's identifier, not the finding's.
 -- read_this: one row = one scanner package x severity. open_findings and oldest_open_days say what is still
 --   open, resolved_in_window and median_days_to_resolve how fast findings are closed. It complements
---   sf_sec_trust_center_findings, which shows the latest detail per scanner and needs the
---   TRUST_CENTER_VIEWER application role.
+--   sf_sec_trust_center_findings, which shows the latest finding per scanner from the same view.
 -- healthy: status = OK when no HIGH or CRITICAL finding is open longer than :crit_open_days and no MEDIUM
 --   finding longer than :warn_open_days.
 -- investigate_if: CRITICAL when a HIGH or CRITICAL finding is open longer than :crit_open_days; WARN when a

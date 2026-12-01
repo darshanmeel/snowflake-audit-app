@@ -37,7 +37,7 @@ flowchart TD
 | check headers | `python tools/build_manifest.py --check` in the gate | tools/gate.py:55 | tools/gate.py:52-60 |
 
 - The kit: `run_export.py`, `queries/` (each statement with includes pasted in, plus `index.json`), `grants.sql` cut from README, `verify/`, `README.md` (README.md:893-905; tools/make_export_kit.py:170-245).
-  - `grants.sql` example: the text between ` ```sql ` and ` ``` ` after "### The grant script" in README (tools/make_export_kit.py:129-132) → `tools/export_kit/grants.sql:1-57`.
+  - `grants.sql` example: the text between ` ```sql ` and ` ``` ` after "### The grant script" in README (tools/make_export_kit.py:129-132) → `tools/export_kit/grants.sql:1-54`.
 - `python tools/make_export_kit.py --zip <folder outside the repo>` writes `export_kit.zip` without `.env`, `*.p8`, `sf-audit-out*`, `__pycache__` (tools/make_export_kit.py:248-271; README.md:914-915).
 
 ## User side (update to a new version)

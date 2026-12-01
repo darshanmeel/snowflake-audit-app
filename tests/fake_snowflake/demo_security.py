@@ -1192,4 +1192,5 @@ def _trust_center(s: _S) -> None:
             ("AI_SECURITY", "AI_CORTEX_BROAD_ACCESS", "LOW", "OPEN", 30, 3)]
     for pkg, scanner, sev, state, created, updated in life:
         b.au("TRUST_CENTER_FINDINGS", id=1, provider_id="SNOWFLAKE", scanner_package_id=pkg, scanner_id=scanner,
-             severity=sev, state=state, created_on=b.ts(created, 3), updated_on=b.ts(updated, 3, 30))
+             severity=sev, state=state, created_on=b.ts(created, 3), updated_on=b.ts(updated, 3, 30),
+             at_risk_entity_count=0 if state.startswith("RESOLVED") else 4, finding_identifier=f"{scanner}_finding")

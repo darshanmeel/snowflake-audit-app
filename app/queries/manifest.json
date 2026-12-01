@@ -9130,7 +9130,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. Counts assume one row per finding; the docs do not say whether a state change adds a row, and ID is the account's identifier, not the finding's.",
-      "read_this": "one row = one scanner package x severity. open_findings and oldest_open_days say what is still open, resolved_in_window and median_days_to_resolve how fast findings are closed. It complements sf_sec_trust_center_findings, which shows the latest detail per scanner and needs the TRUST_CENTER_VIEWER application role.",
+      "read_this": "one row = one scanner package x severity. open_findings and oldest_open_days say what is still open, resolved_in_window and median_days_to_resolve how fast findings are closed. It complements sf_sec_trust_center_findings, which shows the latest finding per scanner from the same view.",
       "healthy": "status = OK when no HIGH or CRITICAL finding is open longer than :crit_open_days and no MEDIUM finding longer than :warn_open_days.",
       "investigate_if": "CRITICAL when a HIGH or CRITICAL finding is open longer than :crit_open_days; WARN when a MEDIUM finding is open longer than :warn_open_days.",
       "actions": [
@@ -9164,17 +9164,17 @@
       },
       "fix_sql": null,
       "reads": [
-        "SNOWFLAKE.TRUST_CENTER.FINDINGS"
+        "SNOWFLAKE.ACCOUNT_USAGE.TRUST_CENTER_FINDINGS"
       ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; the SNOWFLAKE.TRUST_CENTER_VIEWER application role",
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
       "params": [],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one Trust Center scanner, from its latest finding: severity, how many entities (users, roles, integrations ...) are at risk and the recommended fix. at_risk_entities is the raw list Trust Center reports, cut to 2000 characters.",
+      "read_this": "one row = one Trust Center scanner, from its latest finding: severity, state and how many entities (users, roles, integrations ...) are at risk. finding_identifier names the finding; the advice text is in Trust Center itself. The same view as sf_sec_trust_center_finding_age, so the open counts agree.",
       "healthy": "status = OK when the latest run of the scanner found nothing at risk or the severity is LOW.",
       "investigate_if": "WARN for MEDIUM findings with entities at risk; CRITICAL for HIGH or CRITICAL findings with entities at risk.",
       "actions": [
-        "follow the recommendation for each CRITICAL scanner (free)",
+        "open each CRITICAL scanner in Snowsight > Trust Center and follow its advice (free)",
         "enable the CIS Benchmarks and Threat Intelligence packages in Trust Center so scanners keep running (config)"
       ],
       "next": [],

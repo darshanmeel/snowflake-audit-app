@@ -282,9 +282,6 @@ ALTER WAREHOUSE AUDIT_WH SET RESOURCE_MONITOR = AUDIT_MONITOR;
 -- Same for resource monitors (SHOW RESOURCE MONITORS).
 --   GRANT MONITOR ON RESOURCE MONITOR MY_MONITOR TO ROLE AUDIT_ROLE;
 
--- Trust Center findings (the Trust Center check reads SNOWFLAKE.TRUST_CENTER.FINDINGS).
-GRANT APPLICATION ROLE SNOWFLAKE.TRUST_CENTER_VIEWER TO ROLE AUDIT_ROLE;
-
 -- Budgets (SHOW SNOWFLAKE.CORE.BUDGET INSTANCES and the budget spend).
 GRANT APPLICATION ROLE SNOWFLAKE.BUDGET_VIEWER TO ROLE AUDIT_ROLE;
 
@@ -329,7 +326,6 @@ roles per view, at 316 checks. A check can need more than one grant, so they ove
 | `MONITOR` on each resource monitor | `SHOW RESOURCE MONITORS` | Monitors you did not grant are missing from resource monitor coverage and projection (2 checks). |
 | `APPLY AUTHENTICATION POLICY`, `APPLY PASSWORD POLICY` (optional) | `SHOW AUTHENTICATION POLICIES`, `SHOW PASSWORD POLICIES` | Without them, the authentication and password policy checks (2) see only policies the role owns. `POLICY_REFERENCES` does not list these policies, so there is no other way. They also let the role attach and detach sign-in policies, so they are off in the script. |
 | Application role `SNOWFLAKE.BUDGET_VIEWER` | Budgets | The budgets check (1) lists no budgets, or only the role's own. |
-| Application role `SNOWFLAKE.TRUST_CENTER_VIEWER` | Trust Center findings | The Trust Center check (1). |
 | Application role `SNOWFLAKE.DATA_QUALITY_MONITORING_VIEWER` | `SNOWFLAKE.LOCAL` data quality expectation results | The expectations failing check (1); `IMPORTED PRIVILEGES` does not open it. |
 | `SNOWFLAKE.ORGANIZATION_BILLING_VIEWER` | The invoice, rate sheet, contract and balance (17 checks) | Dollars at your real rate (pass `--credit-price` instead), the contract and balance checks, overage. |
 | `SNOWFLAKE.ORGANIZATION_USAGE_VIEWER` | Spend, storage and sign-ins across all accounts (14 checks) | Sharing & org: spend and storage per account, org-wide users and sign-ins. |

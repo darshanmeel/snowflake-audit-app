@@ -1262,7 +1262,6 @@ export const GUIDE_NOT_ASSESSED_CODES = [
 export const GUIDE_GRANT_LINES = [
   "GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE <audit_role>;",
   "GRANT DATABASE ROLE SNOWFLAKE.ORGANIZATION_BILLING_VIEWER TO ROLE <audit_role>;   -- organization account",
-  "GRANT APPLICATION ROLE SNOWFLAKE.TRUST_CENTER_VIEWER TO ROLE <audit_role>;",
   "GRANT APPLICATION ROLE SNOWFLAKE.BUDGET_VIEWER TO ROLE <audit_role>;",
   "GRANT MONITOR ON WAREHOUSE <warehouse> TO ROLE <audit_role>;   -- one per warehouse",
   "GRANT MONITOR EXECUTION ON ACCOUNT TO ROLE <audit_role>;",
@@ -2267,7 +2266,6 @@ export const GRANT_SCHEMAS = [
   { s: "SNOWFLAKE.ACCOUNT_USAGE", d: "Metering, queries, tasks, storage, grants, logins: needs IMPORTED PRIVILEGES on the SNOWFLAKE database" },
   { s: "SNOWFLAKE.ORGANIZATION_USAGE", d: "Spend by account, invoices, contracts: needs a role in the organization account" },
   { s: "SNOWFLAKE.DATA_SHARING_USAGE", d: "Listings and shares" },
-  { s: "SNOWFLAKE.TRUST_CENTER", d: "Trust Center findings: needs the TRUST_CENTER_VIEWER application role" },
   { s: "SNOWFLAKE.BUDGET_VIEWER", d: "Budgets: needs the BUDGET_VIEWER application role" },
   { s: "APPLY PASSWORD / AUTHENTICATION POLICY", d: "SHOW PASSWORD POLICIES and SHOW AUTHENTICATION POLICIES need it on the account" },
   { s: "MONITOR on warehouses", d: "SHOW WAREHOUSES lists only warehouses the role can see" },

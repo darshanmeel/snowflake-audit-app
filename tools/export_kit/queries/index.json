@@ -4489,7 +4489,7 @@
    "windowed": false,
    "pre": [],
    "sources": [
-    "TRUST_CENTER.FINDINGS"
+    "ACCOUNT_USAGE.TRUST_CENTER_FINDINGS"
    ],
    "params": {},
    "needs_enterprise": false
@@ -7032,5 +7032,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "1811576765c32f79adddb597a4a1dc01b2344226266b75f66c43b2275469519f"
+ "queries_sha256": "a84032c3e5a32e7b316544dbf776f5e8e9cc097886e990534fd67e110e2c17ba"
 }
