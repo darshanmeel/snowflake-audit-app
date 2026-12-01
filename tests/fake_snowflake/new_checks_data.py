@@ -238,6 +238,32 @@ def dbt_runs(b: _B) -> None:
         run(k, "SANDBOX_WS", "WORKSPACE", "SUCCESS", "test")
 
 
+def newer_views(b: _B) -> None:
+    """Postgres spend (new in the window: WARN), Iceberg requests from outside engines (one type that grew:
+    WARN) and internal stage network access (a large download: CRITICAL; failed tries: WARN)."""
+    b.au("POSTGRES", id=9501, name="APP_PG", owner="DATA_ADMIN", owner_role_type="ROLE", created=_ts(b.back(25), 9),
+         deleted=None, modified=_ts(b.back(25), 9), type="POSTGRES", parent_id=None, host=None, network=None,
+         compute_family="STANDARD_M", storage_size=100, postgres_version=17, postgres_settings=None, is_ha=False, comment=None)
+    for k in range(1, 25):
+        b.au("POSTGRES_COMPUTE_USAGE_HISTORY", start_time=_ts(b.back(k), 0), end_time=_ts(b.back(k - 1), 0), credits_used=2.5)
+        b.au("POSTGRES_STORAGE_USAGE_HISTORY", start_time=_ts(b.back(k), 0), end_time=_ts(b.back(k - 1), 0),
+             total_byte_months_standard=int(100 * 1024 ** 3 / 30), total_byte_months_ha=0)
+    for k in range(1, 60):
+        for op, n in (("CLASS_1", 40000 if k <= 30 else 8000), ("CLASS_2", 20000)):
+            b.au("STORAGE_REQUEST_HISTORY", start_time=_ts(b.back(k), 0), end_time=_ts(b.back(k - 1), 0),
+                 operation_type=op, count=n)
+    def acc(back, user, ok, out_gb, ip):
+        b.au("INTERNAL_STAGE_NETWORK_ACCESS_HISTORY", event_timestamp=_ts(b.back(back), 14), event_id=f"ev-{user}-{back}-{ip}",
+             event_name="GET", event_type="FILE_ACCESS", cloud_provider="AWS", user_name=user, client_ip=f"10.0.0.{ip}",
+             client_private_link_id=None, bytes_in=0, bytes_out=int(out_gb * 1024 ** 3), is_success=ok,
+             error_code=None if ok else "403", error_message=None, authentication_method="KEYPAIR",
+             stage_path="@ANALYTICS_DB.MARTS.EXPORTS/2026/file.csv")
+    acc(3, "ANALYST_CARA", True, 60.0, 1)
+    for k in range(2, 8):
+        acc(k, "ANALYST_DAN", False, 0, k)
+    acc(4, "ETL_SVC", True, 1.0, 9)
+
+
 def billing(b: _B) -> None:
     apps = [  # id, name, cur per day, prev per day, breakdown, storage
         (8801, "DATA_APP_A", 0.2, 0.2, True, 5e11),
@@ -1080,6 +1106,7 @@ def add(w) -> None:
     org_anomalies(b)
     copies(b)
     dbt_runs(b)
+    newer_views(b)
     billing(b)
     security(b)
     performance(b)

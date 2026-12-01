@@ -1927,6 +1927,23 @@
    },
    "needs_enterprise": false
   },
+  "sf_cost_postgres_daily": {
+   "domain": "cost",
+   "tier": "standard",
+   "lite": false,
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.POSTGRES_COMPUTE_USAGE_HISTORY",
+    "ACCOUNT_USAGE.POSTGRES_STORAGE_USAGE_HISTORY",
+    "ACCOUNT_USAGE.POSTGRES"
+   ],
+   "params": {
+    "warn_increase_pct": 50,
+    "min_spend_usd": 25
+   },
+   "needs_enterprise": false
+  },
   "sf_cost_query_attribution_by_query_tag": {
    "domain": "cost",
    "tier": "standard",
@@ -2694,6 +2711,21 @@
    ],
    "params": {
     "sample_size": 5
+   },
+   "needs_enterprise": true
+  },
+  "sf_gov_stage_network_access": {
+   "domain": "governance_access",
+   "tier": "standard",
+   "lite": false,
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.INTERNAL_STAGE_NETWORK_ACCESS_HISTORY"
+   ],
+   "params": {
+    "warn_failed": 5,
+    "crit_gb_out": 50
    },
    "needs_enterprise": true
   },
@@ -5165,6 +5197,21 @@
    },
    "needs_enterprise": false
   },
+  "sf_storage_external_requests": {
+   "domain": "storage",
+   "tier": "standard",
+   "lite": false,
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.STORAGE_REQUEST_HISTORY"
+   ],
+   "params": {
+    "warn_increase_pct": 100,
+    "min_requests": 100000
+   },
+   "needs_enterprise": false
+  },
   "sf_storage_failsafe_on_staging": {
    "domain": "storage",
    "tier": "standard",
@@ -7068,5 +7115,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "377fd3313b284734b3853b00e80cf204831de38d8db823398aa40faf701232b6"
+ "queries_sha256": "dec5e80d99ad0f05836479f6c0a1fa793eacaf09ec2c0e00c1acf5461728d4cf"
 }

@@ -184,7 +184,7 @@ export const WAREHOUSE_SUBTABS: SubtabDef[] = [
 export const SERVERLESS_SUBTABS: SubtabDef[] = [
   {
     key: "feature", label: "By feature",
-    ids: ["sf_cost_serverless_features", "sf_cost_openflow_spend", "sf_obj_catalog_linked_db_cost", "sf_obj_hybrid_tables", "sf_acct_observability_cost"],
+    ids: ["sf_cost_serverless_features", "sf_cost_postgres_daily", "sf_cost_openflow_spend", "sf_obj_catalog_linked_db_cost", "sf_obj_hybrid_tables", "sf_acct_observability_cost"],
     refIds: [],
   },
   {
@@ -271,7 +271,7 @@ export const LOADING_SUBTABS: SubtabDef[] = [
   },
   {
     key: "copy", label: "COPY, external & Iceberg",
-    ids: ["sf_load_copy_errors", "sf_load_small_files", "sf_load_bulk_copy_vs_snowpipe", "sf_load_copy_listing_overhead", "sf_obj_external_tables", "sf_obj_iceberg_tables", "sf_obj_iceberg_compaction_cost"],
+    ids: ["sf_load_copy_errors", "sf_load_small_files", "sf_load_bulk_copy_vs_snowpipe", "sf_load_copy_listing_overhead", "sf_obj_external_tables", "sf_obj_iceberg_tables", "sf_obj_iceberg_compaction_cost", "sf_storage_external_requests"],
     refIds: [],
   },
 ];
@@ -372,7 +372,7 @@ export const PII_SUBTABS: SubtabDef[] = [
   },
   {
     key: "reads", label: "Who reads it, where it goes",
-    ids: ["sf_gov_sensitive_data_access", "sf_acc_sensitive_reach", "sf_gov_data_egress", "sf_gov_file_downloads", "sf_gov_shares_sensitive_columns", "sf_share_table_consumers", "sf_sec_data_movement_violations", "sf_gov_ai_agent_data_access"],
+    ids: ["sf_gov_sensitive_data_access", "sf_acc_sensitive_reach", "sf_gov_data_egress", "sf_gov_file_downloads", "sf_gov_stage_network_access", "sf_gov_shares_sensitive_columns", "sf_share_table_consumers", "sf_sec_data_movement_violations", "sf_gov_ai_agent_data_access"],
     refIds: [],
   },
   { key: "tags", label: "Tags", ids: ["sf_gov_tag_objects"], refIds: [] },

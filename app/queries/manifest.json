@@ -4047,6 +4047,63 @@
       "sql_url": "app/queries/checks/sf_cost_openflow_spend.sql"
     },
     {
+      "query_id": "sf_cost_postgres_daily",
+      "title": "Snowflake Postgres: compute and storage a day",
+      "domain": "cost",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": "est_compute_usd_list",
+      "entity": null,
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.POSTGRES_COMPUTE_USAGE_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.POSTGRES_STORAGE_USAGE_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.POSTGRES"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "warn_increase_pct",
+          "default": 50,
+          "meaning": "increase pct: a window whose compute grew this much reads WARN"
+        },
+        {
+          "name": "min_spend_usd",
+          "default": 25,
+          "meaning": "spend usd: least the window needs before it can flag"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. Built from the live column lists.",
+      "read_this": "one row = one day of the window, every day listed (0 when nothing ran). compute_credits are the Postgres instances' credits that day and est_compute_usd_list prices them; storage_gb_months_standard and _ha are the storage billed (high availability kept apart), in GB-months, not priced here. instances is how many Postgres instances exist now, and window_compute_credits / previous_compute_credits compare the window with the one before (the same on every row).",
+      "healthy": "status = OK when Postgres compute did not grow much, or is small.",
+      "investigate_if": "WARN on every row when the window's compute spend is >= min_spend_usd and grew >= warn_increase_pct against the window before, or is new.",
+      "actions": [
+        "list the instances (SHOW POSTGRES INSTANCES) and ask each owner whether it is still used (free)",
+        "move an idle or test instance to a smaller compute family, or turn off high availability (config)",
+        "drop instances nobody uses (spend)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_cost_serverless_features",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_cost_postgres_daily.sql"
+    },
+    {
       "query_id": "sf_cost_query_attribution_by_query_tag",
       "title": "Warehouse spend by query tag, untagged and idle",
       "domain": "cost",
@@ -7552,6 +7609,67 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_gov_shares_sensitive_columns.sql"
+    },
+    {
+      "query_id": "sf_gov_stage_network_access",
+      "title": "Who reached internal stages over the network: failed tries and large downloads",
+      "domain": "governance_access",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "users",
+        "columns": [
+          "user_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.INTERNAL_STAGE_NETWORK_ACCESS_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Business Critical Edition on AWS (Enterprise at least)",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "warn_failed",
+          "default": 5,
+          "meaning": "failed tries: at or above this a row reads WARN"
+        },
+        {
+          "name": "crit_gb_out",
+          "default": 50,
+          "meaning": "gb: a user who took at least this much out of one stage reads CRITICAL"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. Built from the live column list.",
+      "read_this": "one row = one user x stage in the window. stage is the stage part of the path (database, schema and stage), never the file names. events counts accesses and failed_events those that failed; gb_in and gb_out are the bytes put and taken; client_ips is how many different addresses were used, and no address is kept. last_error_code is the newest failure's code; auth_methods lists how they signed in.",
+      "healthy": "status = OK when tries rarely fail and no large amount left the stage.",
+      "investigate_if": "WARN when a user failed >= warn_failed times on a stage; CRITICAL when a user took >= crit_gb_out GB out of one stage.",
+      "actions": [
+        "ask the user what the download or the failed tries were for (free)",
+        "restrict the network policy or private link the stage is reached through, and the READ privilege on the stage (config)",
+        "for regulated data, unload through an external stage with its own controls (engineering)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_gov_file_downloads",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_gov_stage_network_access.sql"
     },
     {
       "query_id": "sf_gov_tag_hygiene",
@@ -18109,6 +18227,61 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_storage_duplicate_copies.sql"
+    },
+    {
+      "query_id": "sf_storage_external_requests",
+      "title": "Storage requests from outside engines (Iceberg tables through Horizon Catalog), a day",
+      "domain": "storage",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": null,
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.STORAGE_REQUEST_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "warn_increase_pct",
+          "default": 100,
+          "meaning": "increase pct: a request type whose count this window grew this much over the window before reads WARN"
+        },
+        {
+          "name": "min_requests",
+          "default": 100000,
+          "meaning": "requests: least a type needs in the window before it can flag"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. Built from the live column list.",
+      "read_this": "one row = one request type (operation_type, e.g. Class 1 writes and lists, Class 2 reads) on one day of the window. requests is the count Snowflake billed that day; window_requests and previous_requests compare the window with the one before for that type (the same on each of its rows).",
+      "healthy": "status = OK when a request type is small or steady.",
+      "investigate_if": "WARN on a type's rows when it made >= min_requests in the window and grew >= warn_increase_pct, or is new.",
+      "actions": [
+        "find which outside engine (Spark, Trino, ...) reads the Iceberg tables through Horizon Catalog and how often (free)",
+        "cache or batch its reads, and compact small files so fewer requests are made (config)",
+        "move heavy outside reads to a Snowflake warehouse when cheaper (spend)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_obj_iceberg_tables",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_storage_external_requests.sql"
     },
     {
       "query_id": "sf_storage_failsafe_on_staging",

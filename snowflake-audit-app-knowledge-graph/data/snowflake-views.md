@@ -167,12 +167,16 @@ flowchart LR
 | AU.ICEBERG_STORAGE_OPTIMIZATION_HISTORY | 1 | 1 | All | USAGE_VIEWER | 2h |
 | AU.INGRESS_NETWORK_ACCESS_HISTORY | 1 | 1 | All (not government regions) | not stated | up to 4h |
 | AU.INTERNAL_DATA_TRANSFER_HISTORY | 1 | 1 | All | USAGE_VIEWER | 3h |
+| AU.INTERNAL_STAGE_NETWORK_ACCESS_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.LOCK_WAIT_HISTORY | 1 | 1 | All | Whole account | not stated |
 | AU.MODEL_SERVING_USAGE_HISTORY | 1 | 1 | not stated | not stated | up to 8h |
 | AU.NETWORK_RULE_REFERENCES | 1 | 1 | All | SECURITY_VIEWER; role-filtered | 2h |
 | AU.OPENFLOW_USAGE_HISTORY | 1 | 1 | not stated | not stated | not stated |
 | AU.OUTBOUND_PRIVATELINK_ENDPOINTS | 1 | 1 | not stated | SECURITY_VIEWER | up to 2h |
 | AU.PASSWORD_POLICIES | 1 | 1 | All | SECURITY_VIEWER | 2h |
+| AU.POSTGRES | 1 | 1 | not in catalog | - | - |
+| AU.POSTGRES_COMPUTE_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
+| AU.POSTGRES_STORAGE_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.PROJECTION_POLICIES | 1 | 1 | not stated | Role-filtered | up to 2h |
 | AU.QUERY_ACCELERATION_ELIGIBLE | 1 | 1 | All (QAS itself Enterprise+) | GOVERNANCE_VIEWER | 3h |
 | AU.QUERY_METERING_HISTORY | 1 | 1 | Enterprise+ | USAGE_VIEWER or GOVERNANCE_VIEWER; whole account | up to 1h |
@@ -190,6 +194,7 @@ flowchart LR
 | AU.STAGE_STORAGE_USAGE_HISTORY | 1 | 1 | All | USAGE_VIEWER | 2h |
 | AU.STORAGE_LIFECYCLE_POLICIES | 1 | 1 | not in catalog | - | - |
 | AU.STORAGE_LIFECYCLE_POLICY_HISTORY | 1 | 1 | not in catalog | - | - |
+| AU.STORAGE_REQUEST_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.TRUST_CENTER_FINDINGS | 1 | 1 | All (scanner packages enabled) | SECURITY_VIEWER | 1h |
 | AU.USER_AI_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | DSU.LISTING_ACCESS_HISTORY | 2 | 2 | not stated | Provider account | up to 2 days |
@@ -217,7 +222,7 @@ flowchart LR
 | RAU.WAREHOUSE_METERING_HISTORY | 1 | 1 | not in catalog | - | - |
 | TC.FINDINGS | 1 | 1 | not in catalog | - | - |
 
-150 SNOWFLAKE.* views in total.
+155 SNOWFLAKE.* views in total.
 
 ### SHOW commands and functions named in `reads:`
 
