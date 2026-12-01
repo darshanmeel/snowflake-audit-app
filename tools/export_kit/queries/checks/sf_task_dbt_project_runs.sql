@@ -1,5 +1,5 @@
 -- query_id: sf_task_dbt_project_runs
--- title: dbt Projects on Snowflake: runs and failures per project
+-- title: Runs and failures of each dbt Projects on Snowflake project
 -- domain: jobs_pipelines   tier: standard
 -- entity: dbt projects = project_fqn
 -- windowed: yes
