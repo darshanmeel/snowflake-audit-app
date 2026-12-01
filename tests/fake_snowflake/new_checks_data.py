@@ -186,6 +186,17 @@ def ai_by_user(b: _B) -> None:
     use(4, 0, None, "SNOWFLAKE_COWORK", "SNOWFLAKE INTELLIGENCE", "SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT", 1.5)
 
 
+def org_anomalies(b: _B) -> None:
+    """ANOMALIES_IN_CURRENCY_DAILY for sf_org_daily_spikes_by_account: Snowflake flags FAKE02 on the two days its
+    spend jumps (days 12 and 13 back), and judges a quiet day of FAKE01 normal."""
+    for loc, name, back, flag, actual in (("FAKE02", "FAKE_ACCOUNT_02", 12, True, 900.0), ("FAKE02", "FAKE_ACCOUNT_02", 13, True, 880.0),
+                                          ("FAKE01", "FAKE_ACCOUNT_01", 12, False, 300.0)):
+        b.ou("ANOMALIES_IN_CURRENCY_DAILY", date=b.back(back), anomaly_id=f"an-{loc}-{back}", is_anomaly=flag,
+             organization_name="FAKE_ORG", account_name=name, account_locator=loc, region="AWS_EU_CENTRAL_1",
+             actual_value=actual, currency="USD", upper_bound=actual * 0.5 if flag else actual * 1.3,
+             lower_bound=0.0, forecasted_value=actual * 0.35 if flag else actual)
+
+
 def billing(b: _B) -> None:
     apps = [  # id, name, cur per day, prev per day, breakdown, storage
         (8801, "DATA_APP_A", 0.2, 0.2, True, 5e11),
@@ -1025,6 +1036,7 @@ def add(w) -> None:
     write_rhythm(b)
     ai(b)
     ai_by_user(b)
+    org_anomalies(b)
     billing(b)
     security(b)
     performance(b)

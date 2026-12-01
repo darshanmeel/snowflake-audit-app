@@ -201,6 +201,7 @@ flowchart LR
 | OU.METERING_DAILY_HISTORY | 5 | 5 | All | ORGANIZATION_USAGE_VIEWER; not premium | 2h |
 | OU.DATA_TRANSFER_HISTORY | 2 | 2 | All | ORGANIZATION_USAGE_VIEWER; not premium | 24h |
 | OU.STORAGE_DAILY_HISTORY | 2 | 2 | All | ORGANIZATION_USAGE_VIEWER; not premium | 2h |
+| OU.ANOMALIES_IN_CURRENCY_DAILY | 1 | 1 | not in catalog | - | - |
 | OU.CONTRACT_ITEMS | 1 | 1 | All | ORGANIZATION_BILLING_VIEWER; funding org only; active contracts | 24h |
 | OU.LISTING_AUTO_FULFILLMENT_USAGE_HISTORY | 1 | 1 | All | Org account / ORGADMIN | 24h |
 | OU.LOGIN_HISTORY | 1 | 1 | not in catalog | - | - |
@@ -215,7 +216,7 @@ flowchart LR
 | RAU.WAREHOUSE_METERING_HISTORY | 1 | 1 | not in catalog | - | - |
 | TC.FINDINGS | 1 | 1 | not in catalog | - | - |
 
-148 SNOWFLAKE.* views in total.
+149 SNOWFLAKE.* views in total.
 
 ### SHOW commands and functions named in `reads:`
 

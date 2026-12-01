@@ -4725,7 +4725,8 @@
       },
       "fix_sql": null,
       "reads": [
-        "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
+        "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY",
+        "SNOWFLAKE.ORGANIZATION_USAGE.ANOMALIES_IN_CURRENCY_DAILY"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; ORGANIZATION_BILLING_VIEWER in the organization account",
       "params": [
@@ -4767,9 +4768,9 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one account-day in the window whose billed amount is at least spike_ratio x the median of the prior baseline_days (account = account locator). top_usage_type = the usage type that added the most over its own median that day. excess_amount = amount - median. Amounts are in the invoice currency.",
+      "read_this": "one row = one account-day in the window whose billed amount is at least spike_ratio x the median of the prior baseline_days calendar days, a day with no spend counted as 0 (the same method as cost_daily_spikes), or that Snowflake's own anomaly detection flags (account = account locator). snowflake_anomaly and snowflake_upper_bound are Snowflake's verdict and the top of its expected range. top_usage_type = the usage type that added the most over its own median that day. excess_amount = amount - median. Amounts are in the invoice currency.",
       "healthy": "status = OK when no account-day spikes (then no rows are returned).",
-      "investigate_if": "WARN when a day is >= spike_ratio x its baseline median and >= min_amount; CRITICAL when >= crit_ratio x.",
+      "investigate_if": "WARN when a day is >= spike_ratio x its baseline median and >= min_amount, or Snowflake flags it as an anomaly at >= min_amount; CRITICAL when >= crit_ratio x.",
       "actions": [
         "open cost_daily_spikes and query_top_by_cost in that account for the day (free)",
         "add a resource monitor or budget alert on the account (config)",

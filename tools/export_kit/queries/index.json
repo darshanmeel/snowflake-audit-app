@@ -3275,7 +3275,8 @@
    "windowed": true,
    "pre": [],
    "sources": [
-    "ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
+    "ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY",
+    "ORGANIZATION_USAGE.ANOMALIES_IN_CURRENCY_DAILY"
    ],
    "params": {
     "settle_days": 3,
@@ -7035,5 +7036,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "a1018588e25322a28264661102a4432e1f2e60572b03613e90a2dfa5c1d24d28"
+ "queries_sha256": "f4e4bbc8d59fb382b69d43326f8c3580e34a5f79f37a3096570e75b7b1ed0eab"
 }
