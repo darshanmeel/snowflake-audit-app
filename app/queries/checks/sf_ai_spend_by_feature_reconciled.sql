@@ -11,7 +11,8 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.CORTEX_DOCUMENT_PROCESSING_USAGE_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.CORTEX_FINE_TUNING_USAGE_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AGENT_USAGE_HISTORY,
---   SNOWFLAKE.ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY
+--   SNOWFLAKE.ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY,
+--   SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_GUARDRAILS_USAGE_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.AI_GATEWAY_USAGE_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :settle_days (default 2) settle days: last days left out on both sides of the billed total;
@@ -52,6 +53,8 @@
 --   billed total's unexplained gap. The total row carries no dollar figure, so dollars are never
 --   counted twice, and the unexplained gap is shown in credits only, never added to the features.
 --   If a feature view is not readable the whole check is not assessed rather than showing a gap.
+--   Guardrails and AI Gateway are features of their own; Snowflake does not say whether an agent's
+--   token credits already hold the guardrail checks it ran (not yet confirmed on a live account).
 WITH f AS (
   SELECT 'AI functions' AS feature, CAST(CONVERT_TIMEZONE('UTC', start_time) AS DATE) AS usage_day, credits
   FROM SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY
@@ -74,6 +77,12 @@ WITH f AS (
   UNION ALL
   SELECT 'Provisioned throughput', CAST(CONVERT_TIMEZONE('UTC', interval_start_time) AS DATE), ptu_credits
   FROM SNOWFLAKE.ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY
+  UNION ALL
+  SELECT 'Guardrails', CAST(CONVERT_TIMEZONE('UTC', usage_time) AS DATE), token_credits
+  FROM SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_GUARDRAILS_USAGE_HISTORY
+  UNION ALL
+  SELECT 'AI Gateway', CAST(CONVERT_TIMEZONE('UTC', start_time) AS DATE), credits
+  FROM SNOWFLAKE.ACCOUNT_USAGE.AI_GATEWAY_USAGE_HISTORY
 ),
 feat AS (
   SELECT feature,

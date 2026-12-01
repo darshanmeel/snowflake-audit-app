@@ -22,7 +22,7 @@ const OWN: Record<string, Record<string, string[]>> = {
   "compute-queries": { trend: ["query_failed_queries_daily"] },
   "compute-waiting": { hour: ["query_queuing_waits"], history: ["query_warehouse_pressure"] },
   "compute-serverless": { rise: ["sf_cost_serverless_features"] },
-  "compute-ai": { who: ["sf_ai_functions_spend_by_user"] },
+  "compute-ai": { who: ["sf_ai_spend_by_user_service", "sf_ai_functions_spend_by_user"] },
   "compute-containers": { all: ["sf_ai_snowpark_container_services", "sf_ai_spcs_pool_no_live_service"] },
   "pipe-tasks": { rise: ["sf_task_duration_regression"] },
   "pipe-broken": { chain: ["sf_task_failures", "sf_load_copy_errors"] },

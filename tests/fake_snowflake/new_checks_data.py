@@ -168,6 +168,24 @@ def ai(b: _B) -> None:
 # ---------------------------------------------------------------------------------------------------------------------------
 # Native apps and organization billing
 # ---------------------------------------------------------------------------------------------------------------------------
+def ai_by_user(b: _B) -> None:
+    """USER_AI_USAGE_HISTORY, one row an hour per user, service and object, for sf_ai_spend_by_user_service:
+    a flat OK user, a new agent user (WARN), a Cortex Code user that grew past 1000 USD (CRITICAL), and
+    usage tied to no user (id 0)."""
+    def use(back, user_id, user, svc, etype, name, credits, hour=10):
+        b.au("USER_AI_USAGE_HISTORY", usage_hour=_ts(b.back(back), hour), user_id=user_id, user_name=user,
+             service_type=svc, entity_type=etype, entity_id=None, entity_name=name, credits=credits)
+    for k in (5, 35):
+        use(k, 5003, "ANALYST_CARA", "AI_FUNCTIONS", "AI FUNCTION", "AI_COMPLETE", 2.0)
+    for k in range(2, 12):
+        use(k, 5004, "ANALYST_DAN", "CORTEX_AGENTS", "CORTEX AGENT", "SALES_AGENT", 3.0)
+    for k in range(2, 22):
+        use(k, 5008, "DEV_ERIN", "SNOWFLAKE_COCO_CLI", "CORTEX CODE", "CORTEX_CODE_CLI", 30.0)
+    for k in range(32, 42):
+        use(k, 5008, "DEV_ERIN", "SNOWFLAKE_COCO_CLI", "CORTEX CODE", "CORTEX_CODE_CLI", 20.0)
+    use(4, 0, None, "SNOWFLAKE_COWORK", "SNOWFLAKE INTELLIGENCE", "SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT", 1.5)
+
+
 def billing(b: _B) -> None:
     apps = [  # id, name, cur per day, prev per day, breakdown, storage
         (8801, "DATA_APP_A", 0.2, 0.2, True, 5e11),
@@ -1006,6 +1024,7 @@ def add(w) -> None:
     b = _B(w)
     write_rhythm(b)
     ai(b)
+    ai_by_user(b)
     billing(b)
     security(b)
     performance(b)

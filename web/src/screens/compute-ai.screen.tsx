@@ -18,7 +18,7 @@ const TOPIC = "compute-ai";
 const U: Col = { k: "user_name", label: "Who", link: "user" };
 const NOW: Col = { k: "est_current_usd_list", label: "Spend" }, WAS: Col = { k: "est_previous_usd_list", label: "Before" };
 const top = (rows: Row[], k = "est_current_usd_list") => [...rows].sort(desc(k))[0];
-const FN = "sf_ai_functions_spend_by_user", FEAT = "sf_ai_spend_by_feature_reconciled";
+const FN = "sf_ai_functions_spend_by_user", FEAT = "sf_ai_spend_by_feature_reconciled", ALLAI = "sf_ai_spend_by_user_service";
 
 const ROWS: Block[] = [{ id: FN, noun: ["row", "rows"], sort: "est_current_usd_list", n: 25, cols: [U, { k: "function_name", label: "Function" }, { k: "model_name", label: "Model" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "current_queries", label: "Queries" }, NOW, WAS, { k: "share_of_ai_functions_pct", label: "Share" }, { k: "est_max_query_usd_list", label: "Largest query" }, { k: "costliest_query_tag", label: "Its tag" }] }];
 const FEATURE: Block[] = [
@@ -61,7 +61,7 @@ const GAPS: Block[] = [
   { id: "sf_ai_credits_on_failed_queries", noun: ["row", "rows"], sort: "est_wasted_usd_list", cols: [U, { k: "function_name", label: "Function" }, { k: "model_name", label: "Model" }, { k: "ai_queries", label: "Queries" }, { k: "failed_queries", label: "Failed" }, { k: "failed_pct", label: "Share" }, { k: "top_error_code", label: "Error", kind: "text" }, { k: "est_wasted_usd_list", label: "Paid for failed" }, { k: "est_canceled_usd_list", label: "Paid for cancelled" }],
     title: (rows) => { const m = sumOf(rows, (r) => usd(r, "est_wasted_usd_list")); return m ? `${cash(m)} paid for AI queries that failed` : null; } },
 ];
-const IDS = idsOf(FEATURE, ROWS, ANALYST, SEARCH, CODE, GAPS);
+const IDS = idsOf(FEATURE, ROWS, ANALYST, SEARCH, CODE, GAPS).concat(ALLAI);
 
 /** Days whose spend is far above the typical (median) day: at least twice and at least $100 more. */
 export function spikes(days: { day: string; value: number }[], partial: string | null): { typical: number; list: { day: string; value: number }[] } {
@@ -110,10 +110,26 @@ function Main(p: ScreenProps) {
       picture={days.length ? <Days days={days} hot={new Set(s.list.map((d) => d.day))} typical={s.typical} partial={sp.partialDay} /> : <Gone title="AI spend by day is not shown" why={sp.total.why || "the bill has no AI service in this period"} />} />
   );
 }
+// Snowflake's names for the AI services a user is billed for, in plain words.
+const SERVICE: Record<string, string> = { AI_FUNCTIONS: "AI functions", CORTEX_AGENTS: "Agents", SNOWFLAKE_COWORK: "Snowflake Intelligence", SNOWFLAKE_COCO: "Cortex Code", SNOWFLAKE_COCO_CLI: "Cortex Code", SNOWFLAKE_COCO_SNOWSIGHT: "Cortex Code", SNOWFLAKE_COCO_DESKTOP: "Cortex Code", AI_INFERENCE: "AI Gateway", CORTEX_TOOLS: "AI Gateway tools" };
+const serviceOf = (r: Row) => SERVICE[String(r.service_type)] || String(r.service_type || "other");
 function Who(p: ScreenProps) {
-  const s = useSrc(FN, p.filters, p.findingsById), l = byUser(s.rows).sort((a, b) => b.now - a.now), t = l.reduce((a, x) => a + x.now, 0);
+  const s = useSrc(FN, p.filters, p.findingsById), all = useSrc(ALLAI, p.filters, p.findingsById);
+  // Every AI service when the export has it; AI functions alone otherwise.
+  if (all.rows && all.rows.length) {
+    const m = new Map<string, { now: number; was: number }>(), sv = new Map<string, number>();
+    all.rows.forEach((r) => { const k = String(r.user_name), o = m.get(k) || { now: 0, was: 0 }; o.now += usd(r, "est_spend_usd") ?? 0; o.was += usd(r, "est_previous_usd") ?? 0; m.set(k, o); sv.set(serviceOf(r), (sv.get(serviceOf(r)) || 0) + (usd(r, "est_spend_usd") ?? 0)); });
+    const l = [...m.entries()].map(([name, o]) => ({ name, ...o })).sort((a, b) => b.now - a.now), t = l.reduce((a, x) => a + x.now, 0);
+    return (
+      <SubTab p={p} title={l.length ? `${l[0].name} spends ${cash(l[0].now)} of the ${cash(t)} on AI` : "Nobody used AI"}>
+        <section className="k-sec"><ChangeBars rows={l.slice(0, 25).map((x, i) => ({ key: x.name, name: x.name, before: x.was, now: x.now, hot: i === 0 }))} fmt={cash} words={["before", "now"]} label="AI spend by user, every service" /></section>
+        <Section title="By service" of="functions, agents, Snowflake Intelligence, Cortex Code and the AI Gateway"><CxBars ariaLabel="AI spend by service" layout="grid" emptyText="No AI use." items={[...sv.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ key: k, label: k, value: v, valueText: cash(v), share: t ? pct((100 * v) / t) : "" }))} /></Section>
+      </SubTab>
+    );
+  }
+  const l = byUser(s.rows).sort((a, b) => b.now - a.now), t = l.reduce((a, x) => a + x.now, 0);
   return (
-    <SubTab p={p} title={s.loading ? "…" : !s.rows ? "AI spend by user is not shown" : l.length ? `${l[0].name} spends ${cash(l[0].now)} of the ${cash(t)} on AI functions` : "Nobody used an AI function"}>
+    <SubTab p={p} title={s.loading || all.loading ? "…" : !s.rows ? "AI spend by user is not shown" : l.length ? `${l[0].name} spends ${cash(l[0].now)} of the ${cash(t)} on AI functions` : "Nobody used an AI function"}>
       <section className="k-sec">{s.rows ? <ChangeBars rows={l.slice(0, 25).map((x, i) => ({ key: x.name, name: x.name, before: x.was, now: x.now, hot: i === 0 }))} fmt={cash} words={["before", "now"]} label="AI functions by user" /> : !s.loading && <Gone title="Not shown" why={s.why} />}</section>
     </SubTab>
   );

@@ -17136,7 +17136,9 @@
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_DOCUMENT_PROCESSING_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_FINE_TUNING_USAGE_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AGENT_USAGE_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY"
+        "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_GUARDRAILS_USAGE_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.AI_GATEWAY_USAGE_HISTORY"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
       "params": [
@@ -17197,6 +17199,71 @@
         }
       ],
       "sql_url": "app/queries/checks/sf_ai_spend_by_feature_reconciled.sql"
+    },
+    {
+      "query_id": "sf_ai_spend_by_user_service",
+      "title": "AI spend per user across every AI service: functions, agents, Snowflake Intelligence, Cortex Code, AI Gateway",
+      "domain": "serving_ai",
+      "tier": "standard",
+      "runnable": true,
+      "windowed": true,
+      "pre": [],
+      "empty_if": [
+        "view_missing",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "users",
+        "columns": [
+          "user_name"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.USER_AI_USAGE_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "period_days",
+          "default": 30,
+          "meaning": "days of history the check looks at, counted back from the export date"
+        },
+        {
+          "name": "min_spend_usd",
+          "default": 25,
+          "meaning": "spend usd: least a row needs before it can flag"
+        },
+        {
+          "name": "warn_increase_pct",
+          "default": 50,
+          "meaning": "increase pct: at or above this the row reads WARN"
+        },
+        {
+          "name": "crit_spend_usd",
+          "default": 1000,
+          "meaning": "spend usd: at or above this the row reads CRITICAL"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account. Columns from the docs page of the view; the live catalog this repo was built on predates it.",
+      "read_this": "one row = one user x AI service (service_type as Snowflake bills it: AI_FUNCTIONS, CORTEX_AGENTS, SNOWFLAKE_COWORK for Snowflake Intelligence, SNOWFLAKE_COCO* for Cortex Code, AI_INFERENCE and CORTEX_TOOLS for the AI Gateway). objects counts the agents, functions or gateways it used and top_object names the one it spent most on. credits and est_spend_usd are the window, previous_credits the window before. user_name '(no user)' is usage Snowflake could not tie to a user, including tasks and dynamic tables that do not run as a user.",
+      "healthy": "status = OK when the row spends under min_spend_usd, or its spend did not grow much.",
+      "investigate_if": "WARN when a row spending >= min_spend_usd is new or grew >= warn_increase_pct; CRITICAL when it spends >= crit_spend_usd and grew at all.",
+      "actions": [
+        "ask the user what the agent, Intelligence or Cortex Code work is for (free)",
+        "move to a smaller model, limit who has the CORTEX_USER role or the agent (config)",
+        "set a budget on AI spend (spend)"
+      ],
+      "next": [
+        {
+          "query_id": "sf_ai_functions_spend_by_user",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_ai_spend_by_user_service.sql"
     }
   ],
   "storage": [

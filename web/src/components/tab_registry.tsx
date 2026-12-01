@@ -280,7 +280,7 @@ export const AI_SUBTABS: SubtabDef[] = [
   {
     key: "cortex", label: "Cortex",
     ids: [
-      "sf_ai_services_spend_trend", "sf_ai_functions_spend_by_user", "sf_ai_cortex_analyst_spend",
+      "sf_ai_services_spend_trend", "sf_ai_spend_by_user_service", "sf_ai_functions_spend_by_user", "sf_ai_cortex_analyst_spend",
       "sf_ai_cortex_search_spend", "sf_ai_agent_spend", "sf_ai_cortex_code_spend", "sf_ai_cowork_spend",
       "sf_ai_provisioned_throughput_use", "sf_ai_spend_by_feature_reconciled", "sf_ai_access_open_to_all",
       "sf_ai_credits_on_failed_queries", "sf_ai_cortex_search_stale_index_serving",

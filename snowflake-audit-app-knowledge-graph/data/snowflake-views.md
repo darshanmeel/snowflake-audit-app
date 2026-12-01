@@ -140,6 +140,7 @@ flowchart LR
 | AU.TAGS | 2 | 2 | Enterprise+ | OBJECT_VIEWER or GOVERNANCE_VIEWER; role-filtered | 2h |
 | AU.AGGREGATE_QUERY_HISTORY | 1 | 1 | All | Whole account | 3h |
 | AU.AGGREGATION_POLICIES | 1 | 1 | not stated | Role-filtered | up to 2h |
+| AU.AI_GATEWAY_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.ANOMALIES_DAILY | 1 | 1 | not stated | not stated | up to 8h |
 | AU.APPLICATION_SPECIFICATIONS | 1 | 1 | not stated | not stated | near real time |
 | AU.ARCHIVE_STORAGE_DATA_RETRIEVAL_USAGE_HISTORY | 1 | 1 | not stated | not stated | up to 1h |
@@ -149,6 +150,7 @@ flowchart LR
 | AU.BLOCK_STORAGE_HISTORY | 1 | 1 | All (Snowpark Container Services) | not stated | up to 3h |
 | AU.CATALOG_LINKED_DATABASE_USAGE_HISTORY | 1 | 1 | not stated | not stated | not stated |
 | AU.COMPLETE_TASK_GRAPHS | 1 | 1 | All | Role-filtered | 45 min |
+| AU.CORTEX_AI_GUARDRAILS_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.CORTEX_CODE_CLI_USAGE_HISTORY | 1 | 1 | not stated | not stated | up to 1h |
 | AU.CORTEX_CODE_DESKTOP_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.CORTEX_CODE_SNOWSIGHT_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
@@ -188,6 +190,7 @@ flowchart LR
 | AU.STORAGE_LIFECYCLE_POLICIES | 1 | 1 | not in catalog | - | - |
 | AU.STORAGE_LIFECYCLE_POLICY_HISTORY | 1 | 1 | not in catalog | - | - |
 | AU.TRUST_CENTER_FINDINGS | 1 | 1 | All (scanner packages enabled) | SECURITY_VIEWER | 1h |
+| AU.USER_AI_USAGE_HISTORY | 1 | 1 | not in catalog | - | - |
 | DSU.LISTING_ACCESS_HISTORY | 2 | 2 | not stated | Provider account | up to 2 days |
 | DSU.LISTING_AUTO_FULFILLMENT_DATABASE_STORAGE_DAILY | 1 | 1 | All | Provider account | up to 2 days |
 | DSU.LISTING_AUTO_FULFILLMENT_REFRESH_DAILY | 1 | 1 | All | Provider account | up to 2 days |
@@ -212,7 +215,7 @@ flowchart LR
 | RAU.WAREHOUSE_METERING_HISTORY | 1 | 1 | not in catalog | - | - |
 | TC.FINDINGS | 1 | 1 | not in catalog | - | - |
 
-145 SNOWFLAKE.* views in total.
+148 SNOWFLAKE.* views in total.
 
 ### SHOW commands and functions named in `reads:`
 

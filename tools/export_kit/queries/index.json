@@ -1378,7 +1378,9 @@
     "ACCOUNT_USAGE.CORTEX_DOCUMENT_PROCESSING_USAGE_HISTORY",
     "ACCOUNT_USAGE.CORTEX_FINE_TUNING_USAGE_HISTORY",
     "ACCOUNT_USAGE.CORTEX_AGENT_USAGE_HISTORY",
-    "ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY"
+    "ACCOUNT_USAGE.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY",
+    "ACCOUNT_USAGE.CORTEX_AI_GUARDRAILS_USAGE_HISTORY",
+    "ACCOUNT_USAGE.AI_GATEWAY_USAGE_HISTORY"
    ],
    "params": {
     "settle_days": 2,
@@ -1387,6 +1389,22 @@
     "crit_increase_pct": 150,
     "warn_gap_pct": 10,
     "crit_gap_pct": 30
+   },
+   "needs_enterprise": false
+  },
+  "sf_ai_spend_by_user_service": {
+   "domain": "serving_ai",
+   "tier": "standard",
+   "lite": false,
+   "windowed": true,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.USER_AI_USAGE_HISTORY"
+   ],
+   "params": {
+    "min_spend_usd": 25,
+    "warn_increase_pct": 50,
+    "crit_spend_usd": 1000
    },
    "needs_enterprise": false
   },
@@ -7017,5 +7035,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "5f30483984f57347e461b5b3cb3add3f4c9b81de260d5f54cfb31dc80fb47666"
+ "queries_sha256": "a1018588e25322a28264661102a4432e1f2e60572b03613e90a2dfa5c1d24d28"
 }
