@@ -136,7 +136,7 @@ sf_use_table_churn
 sf_use_unused_clones
 table_inventory_type
 
-# Dynamic tables, tasks, pipes, loads and streams: cost, failures, broken ones (39)
+# Dynamic tables, tasks, pipes, loads and streams: cost, failures, broken ones (38)
 sf_dt_cost
 sf_dt_daily
 sf_dt_downstream_orphans
@@ -168,7 +168,6 @@ sf_task_graph_health
 sf_task_noop_runs
 sf_task_owner_missing
 sf_task_ownership_orphans
-sf_task_run_errors
 sf_task_run_times
 sf_task_runs_daily
 sf_task_silent_failures

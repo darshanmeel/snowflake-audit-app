@@ -34,8 +34,8 @@ flowchart LR
 
 ## On screen
 
-- Pipelines › Broken now › **Late or stopped data**: every table written in the last 5 weeks, with its rhythm, its week and its last change; late, missed and stopped first, then on time, then not judged (too new, or no fixed hours) with the reason. Only the first two kinds are flagged. Picking any row shows its week strip (`web/src/screens/pipe_rhythm.tsx:81-107`, `web/src/screens/pipe-broken.screen.tsx:146`).
-- Broken now's Overview has a fact, "Tables late or stopped, last 7 days" (`web/src/screens/pipe-broken.screen.tsx:122`).
+- Pipelines › Broken now › **Late or stopped data**: every table written in the last 5 weeks, with its rhythm, its week and its last change; late, missed and stopped first, then on time, then not judged (too new, or no fixed hours) with the reason. Only the first two kinds are flagged. Picking any row shows its week strip (`web/src/screens/pipe_rhythm.tsx:81-107`, `web/src/screens/pipe-broken.screen.tsx:145`).
+- Broken now's Overview has a fact, "Tables late or stopped, last 7 days" (`web/src/screens/pipe-broken.screen.tsx:121`).
 - A table's profile › Use opens with the rhythm and the 7 × 24 strip (`web/src/screens/thing_object.tsx:25`).
 - Words: `cadenceText`, `signalText`. Strip: `WeekStrip`, colours by slot state (`web/src/screens/pipe_rhythm.tsx:20`, `web/src/screens/pipe_rhythm.tsx:32`, `web/src/screens/pipe_rhythm.tsx:54`).
 

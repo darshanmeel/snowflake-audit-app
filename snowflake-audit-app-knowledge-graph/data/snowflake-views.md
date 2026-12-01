@@ -78,13 +78,13 @@ flowchart LR
 | AU.ROLES | 29 | 30 | All | SECURITY_VIEWER | 2h |
 | AU.TABLE_STORAGE_METRICS | 28 | 28 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
 | AU.POLICY_REFERENCES | 24 | 24 | All (policies Enterprise+) | GOVERNANCE_VIEWER, SECURITY_VIEWER; role-filtered | 2h |
-| AU.TASK_HISTORY | 23 | 23 | All | Whole account (not stated otherwise) | 45 min |
+| AU.TASK_HISTORY | 22 | 22 | All | Whole account (not stated otherwise) | 45 min |
 | AU.TAG_REFERENCES | 20 | 20 | Enterprise+ | GOVERNANCE_VIEWER; role-filtered | 2h |
 | AU.LOGIN_HISTORY | 14 | 14 | All | SECURITY_VIEWER | 2h |
 | AU.STORAGE_USAGE | 13 | 13 | All | USAGE_VIEWER | 2h |
 | AU.DATA_TRANSFER_HISTORY | 12 | 12 | All | USAGE_VIEWER | 2h |
-| AU.TASK_VERSIONS | 12 | 12 | All | Not stated | 3h |
 | AU.SESSIONS | 11 | 11 | All | SECURITY_VIEWER | 3h |
+| AU.TASK_VERSIONS | 11 | 11 | All | Not stated | 3h |
 | AU.WAREHOUSE_EVENTS_HISTORY | 11 | 11 | All | USAGE_VIEWER; whole account | 3h |
 | AU.DYNAMIC_TABLE_REFRESH_HISTORY | 10 | 10 | All | USAGE_VIEWER | 3h |
 | AU.TABLE_DML_HISTORY | 10 | 10 | All | USAGE_VIEWER | 6h |

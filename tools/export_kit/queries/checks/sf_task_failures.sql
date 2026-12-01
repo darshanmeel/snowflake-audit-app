@@ -14,6 +14,9 @@
 -- read_this: one row = one task (database.schema.task) that ran in the window. failed_runs counts
 --   FAILED runs; consecutive_failures counts the failed runs since the
 --   last success (a task that is failing right now); last_error_code is the latest failure's error code (the message is never read).
+--   error_codes counts the different codes its failed runs had; top_error_code is the commonest, with
+--   top_error_runs runs and top_error_share_pct of the failures, and error_split lists every code with its
+--   runs, the commonest first ('not recorded' when a failed run has no code).
 -- healthy: status = OK when the task did not fail in the window.
 -- investigate_if: WARN when any run failed and failure_rate_pct >= warn_failure_pct, or the latest run
 --   failed; CRITICAL when failure_rate_pct >= crit_failure_pct, consecutive_failures >=
@@ -84,6 +87,19 @@ t AS (
   FROM runs r JOIN last_ok l ON l.task_full_name = r.task_full_name
   GROUP BY r.task_full_name
 ),
+-- every error code of each task, the commonest first
+err AS (
+  SELECT task_full_name, error_code, error_runs,
+         ROW_NUMBER() OVER (PARTITION BY task_full_name ORDER BY error_runs DESC, error_code) AS rn
+  FROM (SELECT task_full_name, COALESCE(NULLIF(error_code, ''), 'not recorded') AS error_code, COUNT(*) AS error_runs
+        FROM runs WHERE is_failed GROUP BY 1, 2)
+),
+errs AS (
+  SELECT task_full_name, COUNT(*) AS error_codes, MAX(IFF(rn = 1, error_code, NULL)) AS top_error_code,
+         MAX(IFF(rn = 1, error_runs, NULL)) AS top_error_runs,
+         LISTAGG(error_code || ': ' || error_runs, ', ') WITHIN GROUP (ORDER BY rn) AS error_split
+  FROM err GROUP BY 1
+),
 scored AS (
   SELECT t.*, d.task_id, d.root_task_id, d.root_task_full_name, d.task_warehouse_name,
          100 * failed_runs / NULLIF(runs, 0) AS failure_rate_pct
@@ -97,6 +113,8 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        runs, succeeded_runs, failed_runs, cancelled_runs, skipped_runs,
        failure_rate_pct, consecutive_failures, last_state, last_run_time, last_success_time,
        last_failure_time, last_error_code,
+       COALESCE(e.error_codes, 0) AS error_codes, e.top_error_code, e.top_error_runs,
+       100 * e.top_error_runs / NULLIF(failed_runs, 0) AS top_error_share_pct, e.error_split,
        CASE WHEN failed_runs = 0 THEN 'no failures'
             ELSE failed_runs || ' of ' || runs || ' runs failed; ' || consecutive_failures
                  || ' in a row since the last success' END AS failure_reason,
@@ -109,4 +127,5 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
          ELSE 'OK'
        END AS status
 FROM scored
+LEFT JOIN (SELECT task_full_name AS err_task, error_codes, top_error_code, top_error_runs, error_split FROM errs) e ON e.err_task = scored.task_full_name
 ORDER BY CASE status WHEN 'CRITICAL' THEN 0 WHEN 'WARN' THEN 1 ELSE 2 END, failed_runs DESC

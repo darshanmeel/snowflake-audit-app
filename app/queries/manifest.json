@@ -12483,7 +12483,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one task (database.schema.task) that ran in the window. failed_runs counts FAILED runs; consecutive_failures counts the failed runs since the last success (a task that is failing right now); last_error_code is the latest failure's error code (the message is never read).",
+      "read_this": "one row = one task (database.schema.task) that ran in the window. failed_runs counts FAILED runs; consecutive_failures counts the failed runs since the last success (a task that is failing right now); last_error_code is the latest failure's error code (the message is never read). error_codes counts the different codes its failed runs had; top_error_code is the commonest, with top_error_runs runs and top_error_share_pct of the failures, and error_split lists every code with its runs, the commonest first ('not recorded' when a failed run has no code).",
       "healthy": "status = OK when the task did not fail in the window.",
       "investigate_if": "WARN when any run failed and failure_rate_pct >= warn_failure_pct, or the latest run failed; CRITICAL when failure_rate_pct >= crit_failure_pct, consecutive_failures >= crit_consecutive_failures. Tasks Snowflake auto-suspended after failures are in sf_task_suspended_or_stale.",
       "actions": [
@@ -12715,58 +12715,6 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_task_ownership_orphans.sql"
-    },
-    {
-      "query_id": "sf_task_run_errors",
-      "title": "Error codes of failed task runs, counted per task",
-      "domain": "jobs_pipelines",
-      "tier": "standard",
-      "runnable": true,
-      "windowed": true,
-      "pre": [],
-      "empty_if": [],
-      "money": null,
-      "entity": {
-        "noun": "tasks and errors",
-        "columns": [
-          "task_full_name",
-          "error_code"
-        ]
-      },
-      "fix_sql": null,
-      "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS"
-      ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
-      "params": [
-        {
-          "name": "period_days",
-          "default": 30,
-          "meaning": "days of history the check looks at, counted back from the export date"
-        },
-        {
-          "name": "warn_runs",
-          "default": 3,
-          "meaning": "failed runs with one error code that flag WARN"
-        },
-        {
-          "name": "crit_runs",
-          "default": 3,
-          "meaning": "failed runs with one error code, still the latest result of the task, that flag CRITICAL"
-        }
-      ],
-      "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one error code of one task. error_runs = failed runs with that code; share_of_failures_pct = its part of the failed runs of the task; still_failing = its last failure came after the last good run.",
-      "healthy": "status = OK when the error came only a few times and the task has run well since.",
-      "investigate_if": "WARN when the error is still the latest result, or at least warn_runs runs had it; CRITICAL when it is the latest result and at least crit_runs runs had it.",
-      "actions": [
-        "look up the code and fix the cause with the most runs first (free)",
-        "set ERROR_INTEGRATION on the root task (config)."
-      ],
-      "next": [],
-      "sql_url": "app/queries/checks/sf_task_run_errors.sql"
     },
     {
       "query_id": "sf_task_run_times",

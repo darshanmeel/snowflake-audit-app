@@ -5737,22 +5737,6 @@
     ]
    }
   },
-  "sf_task_run_errors": {
-   "domain": "jobs_pipelines",
-   "tier": "standard",
-   "lite": true,
-   "windowed": true,
-   "pre": [],
-   "sources": [
-    "ACCOUNT_USAGE.TASK_HISTORY",
-    "ACCOUNT_USAGE.TASK_VERSIONS"
-   ],
-   "params": {
-    "warn_runs": 3,
-    "crit_runs": 3
-   },
-   "needs_enterprise": false
-  },
   "sf_task_run_times": {
    "domain": "jobs_pipelines",
    "tier": "standard",
@@ -7048,5 +7032,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "5dc232f8d7e6f538e12996a2894abca9db2cbe1b2023afa142c93b1df0d8fdce"
+ "queries_sha256": "1811576765c32f79adddb597a4a1dc01b2344226266b75f66c43b2275469519f"
 }
