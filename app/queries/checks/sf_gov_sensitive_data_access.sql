@@ -4,7 +4,7 @@
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES, SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES
--- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
+-- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :crit_users (default 25) users: at or above this the row reads CRITICAL
 -- confidence: needs_confirmation

@@ -1177,7 +1177,7 @@
         "SHOW WAREHOUSES",
         "SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY"
       ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see)",
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see); Enterprise Edition (QUERY_ACCELERATION_ELIGIBLE)",
       "params": [
         {
           "name": "period_days",
@@ -1233,7 +1233,7 @@
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
         "SHOW WAREHOUSES"
       ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see)",
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES lists only warehouses the role can see); Enterprise Edition (QUERY_ACCELERATION_HISTORY)",
       "params": [
         {
           "name": "period_days",
@@ -7377,7 +7377,7 @@
         "SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
         "SNOWFLAKE.ACCOUNT_USAGE.POLICY_REFERENCES"
       ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
       "params": [
         {
           "name": "period_days",

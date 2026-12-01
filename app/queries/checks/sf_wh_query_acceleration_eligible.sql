@@ -7,7 +7,7 @@
 --   SHOW WAREHOUSES,
 --   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES
---   lists only warehouses the role can see)
+--   lists only warehouses the role can see); Enterprise Edition (QUERY_ACCELERATION_ELIGIBLE)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :min_eligible_hours (default 1) eligible hours: least a row needs before it can flag;
 --   :warn_eligible_pct (default 10) eligible pct: at or above this the row reads WARN;

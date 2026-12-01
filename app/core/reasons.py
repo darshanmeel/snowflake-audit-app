@@ -6,7 +6,7 @@ Why a check could not run, in one vocabulary shared by the export, --validate an
     grant_for(source)              the one GRANT (or note) that opens a source: "ACCOUNT_USAGE.QUERY_HISTORY",
                                    "SHOW WAREHOUSES", "TRUST_CENTER.FINDINGS"
     grants_for(sources)            the distinct GRANT lines for a list of sources
-    needs_enterprise(requires, empty_if)
+    needs_enterprise(requires, empty_if, sources)  also true when a source is in ENTERPRISE_VIEWS
     EDITION_RANK / edition_at_least(edition, minimum)
 
 A grant line names `<audit_role>`; the README uses AUDIT_ROLE for the same role. Stdlib only.
@@ -68,9 +68,17 @@ def edition_at_least(edition: str | None, minimum: str) -> bool | None:
     return EDITION_RANK[known] >= EDITION_RANK[minimum]
 
 
-def needs_enterprise(requires: str | None, empty_if: list | None = None) -> bool:
-    """A check whose header says it needs Enterprise Edition (in `requires`) or lists edition_too_low."""
+# Views that hold rows only on Enterprise Edition and above (docs.snowflake.com, each view's page).
+ENTERPRISE_VIEWS = {"ACCESS_HISTORY", "MATERIALIZED_VIEW_REFRESH_HISTORY", "SEARCH_OPTIMIZATION_HISTORY",
+                    "QUERY_ACCELERATION_HISTORY", "QUERY_ACCELERATION_ELIGIBLE"}
+
+
+def needs_enterprise(requires: str | None, empty_if: list | None = None, sources=()) -> bool:
+    """A check whose header says it needs Enterprise Edition (in `requires`) or lists edition_too_low, or,
+    when `sources` (schema, view) pairs are given, one that reads an Enterprise-only view."""
     if "edition_too_low" in (empty_if or []):
+        return True
+    if any(name in ENTERPRISE_VIEWS for _, name in sources):
         return True
     return bool(re.search(r"enterprise", requires or "", re.I))
 

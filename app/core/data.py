@@ -2066,7 +2066,7 @@ def resolve_reason(spec: "registry.QuerySpec", message: str | None, stored: str 
     reason = coverage_reason(message, stored)
     if (reason in ("no_access", "view_missing")
             and app_reasons.edition_at_least(edition, "ENTERPRISE") is False
-            and app_reasons.needs_enterprise(spec.requires, spec.empty_if)):
+            and app_reasons.needs_enterprise(spec.requires, spec.empty_if, spec.sources)):
         return "edition_too_low"
     return reason
 

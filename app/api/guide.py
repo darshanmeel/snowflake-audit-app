@@ -385,7 +385,7 @@ def _finding_json(spec: registry.QuerySpec, by_id: dict, docs: dict, thresholds:
         })
 
     floor = (floors or {}).get(spec.query_id)
-    needs_ent = app_reasons.needs_enterprise(spec.requires, spec.empty_if)
+    needs_ent = app_reasons.needs_enterprise(spec.requires, spec.empty_if, spec.sources)
     return {
         "query_id": spec.query_id,
         "title": spec.title,

@@ -7,7 +7,7 @@
 --   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY, SHOW
 --   WAREHOUSES
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database; MONITOR on the warehouses (SHOW WAREHOUSES
---   lists only warehouses the role can see)
+--   lists only warehouses the role can see); Enterprise Edition (QUERY_ACCELERATION_HISTORY)
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :warn_share_pct (default 25) share pct: at or above this the row reads WARN; :crit_share_pct
 --   (default 75) share pct: at or above this the row reads CRITICAL; :warn_credits (default 50)

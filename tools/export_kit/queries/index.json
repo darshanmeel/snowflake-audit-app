@@ -2613,7 +2613,7 @@
    "params": {
     "crit_users": 25
    },
-   "needs_enterprise": false
+   "needs_enterprise": true
   },
   "sf_gov_sensitive_suggestions": {
    "domain": "governance_access",
@@ -6719,7 +6719,7 @@
     "warn_eligible_pct": 10,
     "crit_eligible_pct": 30
    },
-   "needs_enterprise": false
+   "needs_enterprise": true
   },
   "sf_wh_query_acceleration_spend": {
    "domain": "compute",
@@ -6741,7 +6741,7 @@
     "warn_credits": 50,
     "crit_credits": 500
    },
-   "needs_enterprise": false,
+   "needs_enterprise": true,
    "fallback": {
     "pre": [
      "SHOW WAREHOUSES"
@@ -7000,5 +7000,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "55e83ef1424333e02ff08a183a33408aaa1178e34307afa4f7d2567223a7b779"
+ "queries_sha256": "66e96b621a310db1808af849fde16bf8a906eec347eaaaee320f23cdeac6b316"
 }

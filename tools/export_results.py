@@ -1561,7 +1561,7 @@ def run_validate(out_dir: Path, *, windows: int = 7, only: list[str] | None = No
                 cause = app_reasons.classify_error(str(exc), code)
                 if (cause in ("no_access", "view_missing") and spec is not None
                         and app_reasons.edition_at_least(edition["edition"], "ENTERPRISE") is False
-                        and app_reasons.needs_enterprise(spec.requires, spec.empty_if)):
+                        and app_reasons.needs_enterprise(spec.requires, spec.empty_if, spec.sources)):
                     cause = "edition_too_low"
                 sources: list[str] = []
                 if spec is not None and cause in ("no_access", "view_missing"):
