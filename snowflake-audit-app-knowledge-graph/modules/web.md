@@ -57,7 +57,7 @@ flowchart TD
 | `tab_area.tsx` | `AreaSubtabContent`: page component or tiles + up to 2 charts. Registered for every drill-down sub-tab | `web/src/tabs/tab_area.tsx:398-500` |
 | `area_pages.tsx` | `AREA_CHART_PAGES` map plus `ApPanel` (one check → one chart, or the reason there is none) | `web/src/components/area_pages.tsx:60-93`, `181-190` |
 | `area_compute.tsx` | Warehouses and Queries sub-tab pages (`COMPUTE_PAGES`) | `web/src/components/area_compute.tsx:2130-2224` |
-| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:2010-2017` |
+| `area_governance.tsx` | Access, Audit, PII, Lineage and Sharing pages (`GOV_CHART_PAGES`) | `web/src/components/area_governance.tsx:2011-2018` |
 | `area_ai_storage.tsx` | AI and Storage pages, plus the shared `useCheck`, `chkOf` and `useLede` | `web/src/components/area_ai_storage.tsx:55-85`, `327-330`, `1301-1305` |
 | `area_activity.tsx` | Activity pages | `web/src/components/area_activity.tsx:1289-1292` |
 | `access_log_page.tsx` | Activity › Access log: left panel (Overview, One object, One person), UTC-offset slider, shared `ByCard` and `StatementsCard` | `web/src/components/access_log_page.tsx` |

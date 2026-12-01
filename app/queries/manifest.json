@@ -5274,77 +5274,16 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one account in the organization (account = account locator). amount is what Snowflake billed that account in the window, in the contract currency (USAGE_IN_CURRENCY_DAILY, all usage types, adjustments included); prev_amount is the same-length period before it; share_of_org_pct is the account's share of the organization total. credits = consumption usage of compute-rated types only (not storage or transfer TB, rebates or support); credit_amount is what those credits cost and amount_per_credit = credit_amount / credits.",
+      "read_this": "one row = one account (row_level 'account') or one account x service (row_level 'service'). Service rows are is_total_row = TRUE, never added to the account rows; they split by service, rating and billing type: usage_type, service_type, usage_qty (credits, or TB for storage and transfer), usage_unit, effective_rate = amount / usage_qty, adjustment_amount and share_of_account_pct. On the account rows: amount is what Snowflake billed that account in the window, in the contract currency (USAGE_IN_CURRENCY_DAILY, all usage types, adjustments included); prev_amount is the same-length period before it; share_of_org_pct is the account's share of the organization total. credits = consumption usage of compute-rated types only (not storage or transfer TB, rebates or support); credit_amount is what those credits cost and amount_per_credit = credit_amount / credits.",
       "healthy": "status = OK when the account's spend is flat or small.",
       "investigate_if": "WARN when spend grew >= warn_growth_pct, is new, or one account holds >= warn_share_pct of the org (only for accounts above min_amount); CRITICAL when it grew >= crit_growth_pct.",
       "actions": [
-        "open sf_org_spend_by_account_and_service for the account that grew and find the service behind it (free)",
+        "open the service rows (row_level service) of the account that grew and find the service behind it (free)",
         "put resource monitors and budgets on the growing account (config)",
         "move or retire workloads in accounts whose spend has no owner (spend)."
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_org_spend_by_account.sql"
-    },
-    {
-      "query_id": "sf_org_spend_by_account_and_service",
-      "title": "Organization spend by account and service type",
-      "domain": "cost",
-      "tier": "standard",
-      "runnable": true,
-      "windowed": true,
-      "pre": [],
-      "empty_if": [],
-      "money": "amount",
-      "entity": {
-        "noun": "accounts",
-        "columns": [
-          "account_locator"
-        ]
-      },
-      "fix_sql": null,
-      "reads": [
-        "SNOWFLAKE.ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
-      ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; ORGANIZATION_BILLING_VIEWER in the organization account",
-      "params": [
-        {
-          "name": "period_days",
-          "default": 30,
-          "meaning": "days of history the check looks at, counted back from the export date"
-        },
-        {
-          "name": "settle_days",
-          "default": 3,
-          "meaning": "settle days: value this check uses"
-        },
-        {
-          "name": "min_amount",
-          "default": 50,
-          "meaning": "amount: least a row needs before it can flag"
-        },
-        {
-          "name": "warn_growth_pct",
-          "default": 50,
-          "meaning": "growth pct: at or above this the row reads WARN"
-        },
-        {
-          "name": "crit_growth_pct",
-          "default": 200,
-          "meaning": "growth pct: at or above this the row reads CRITICAL"
-        }
-      ],
-      "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one account x usage type (compute, cloud services, storage, data transfer, automatic clustering, serverless tasks, ...) with the service_type Snowflake bills it under. amount is billed in the contract currency; usage_qty is credits, or TB for storage and transfer; effective_rate = amount / usage_qty. share_of_account_pct = share of that account's bill.",
-      "healthy": "status = OK when the line is small or flat against the previous period.",
-      "investigate_if": "WARN when a line above min_amount grew >= warn_growth_pct or is new; CRITICAL when it grew >= crit_growth_pct.",
-      "actions": [
-        "run the matching per-account check in that account (e.g. sf_cost_serverless_features, sf_storage_clustering_value) to find the object (free)",
-        "tune or suspend the feature that grew (config)",
-        "negotiate rates for the usage types that dominate the bill (spend)."
-      ],
-      "next": [],
-      "sql_url": "app/queries/checks/sf_org_spend_by_account_and_service.sql"
     },
     {
       "query_id": "sf_share_reader_accounts",
@@ -13363,7 +13302,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one table changed in the last baseline_weeks weeks plus 7 days (row_level = 'table'), or one table x hour of the week (row_level = 'slot', is_total_row) for the heat strip. A week has 168 slots, Monday 00 to Sunday 23 UTC (slot_no = (iso_dow - 1) * 24 + hour_utc). The usual week is the baseline_weeks weeks before the last 7 days. The last 7 days are the 168 hours up to week_end_at, the newest hour TABLE_DML_HISTORY holds (the export day's hours too); a usual hour is a slot with changes in at least min_weeks of them. cadence names the rhythm from the usual hours: continuous (96 or more of the 168), several_a_day (4 or more usual hours on one day), daily (6 or 7 days), weekdays (Monday to Friday), some_days, irregular (no usual hour). usual_hour_utc is the commonest usual hour. missed_hours counts usual hours of the last 7 days with no change; late_hours those of them where the table changed more than grace_h but within late_window_h after, past midnight too, or has not changed yet while that window is still open (daily, weekdays and some_days only; for the others every empty usual hour is missed). silent_h is the hours from the last change to the newest hour the view holds; max_gap_h the longest quiet spell in the usual weeks. rows_week_usual is the usual rows changed a week (added + removed + updated), rows_recent those of the last 7 days; rows_hour_usual and rows_hour_recent are the typical (median) rows of an hour with changes, which dropped compares, so one large load does not set the usual. signal names what is wrong: stopped, missed, late or dropped. Slot rows hold weeks_active (of baseline_weeks), rows_usual (a week, on average), rows_recent and slot_state: usual, missed, late, extra (changed now, not usual), occasional (changed in some usual weeks), not_seen_yet (after the newest hour the view holds).",
+      "read_this": "one row = one table changed lately (row_level 'table') or one table x hour of the week ('slot'). Tables are those changed in the last baseline_weeks weeks plus 7 days; slot rows are is_total_row, for the heat strip. A week has 168 slots, Monday 00 to Sunday 23 UTC (slot_no = (iso_dow - 1) * 24 + hour_utc). The usual week is the baseline_weeks weeks before the last 7 days. The last 7 days are the 168 hours up to week_end_at, the newest hour TABLE_DML_HISTORY holds (the export day's hours too); a usual hour is a slot with changes in at least min_weeks of them. cadence names the rhythm from the usual hours: continuous (96 or more of the 168), several_a_day (4 or more usual hours on one day), daily (6 or 7 days), weekdays (Monday to Friday), some_days, irregular (no usual hour). usual_hour_utc is the commonest usual hour. missed_hours counts usual hours of the last 7 days with no change; late_hours those of them where the table changed more than grace_h but within late_window_h after, past midnight too, or has not changed yet while that window is still open (daily, weekdays and some_days only; for the others every empty usual hour is missed). silent_h is the hours from the last change to the newest hour the view holds; max_gap_h the longest quiet spell in the usual weeks. rows_week_usual is the usual rows changed a week (added + removed + updated), rows_recent those of the last 7 days; rows_hour_usual and rows_hour_recent are the typical (median) rows of an hour with changes, which dropped compares, so one large load does not set the usual. signal names what is wrong: stopped, missed, late or dropped. Slot rows hold weeks_active (of baseline_weeks), rows_usual (a week, on average), rows_recent and slot_state: usual, missed, late, extra (changed now, not usual), occasional (changed in some usual weeks), not_seen_yet (after the newest hour the view holds).",
       "healthy": "status = OK when each usual hour of the last 7 days had changes and the table is not quiet.",
       "investigate_if": "CRITICAL when signal = stopped: quiet for more than stop_factor times its longest usual quiet spell; WARN when missed_hours + late_hours >= warn_at (the larger of warn_hours and warn_pct of its usual hours), or the rows changed fell under drop_pct of the usual week.",
       "actions": [
@@ -14767,7 +14706,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one UTC day, warehouse, user, role and kind of work, or, with is_total_row = TRUE (row_level 'warehouse'), one day, warehouse and kind for all users together, kept whole when the user rows are cut. The counts split the queries by how long they took from submit to end (TOTAL_ELAPSED_TIME, waiting included), each query in one band: under_1m, m1_to_5, m5_to_15, m15_to_30, m30_to_60 and over_60m. queries is their sum. mostly_waited counts the queries of 5 minutes and more that spent over half of it queued, blocked by a lock or waiting for the warehouse to start. elapsed_h is the total time, max_elapsed_s the longest. work_kind is SELECT, MERGE, INSERT, UPDATE, DELETE, COPY, CTAS (a table made from a query), DDL, CALL, Dynamic table (a refresh), or Other.",
+      "read_this": "one row = one UTC day, warehouse, user, role and kind of work, or a warehouse's day for all users. The warehouse rows (row_level 'warehouse', is_total_row = TRUE) are kept whole when the user rows are cut. The counts split the queries by how long they took from submit to end (TOTAL_ELAPSED_TIME, waiting included), each query in one band: under_1m, m1_to_5, m5_to_15, m15_to_30, m30_to_60 and over_60m. queries is their sum. mostly_waited counts the queries of 5 minutes and more that spent over half of it queued, blocked by a lock or waiting for the warehouse to start. elapsed_h is the total time, max_elapsed_s the longest. work_kind is SELECT, MERGE, INSERT, UPDATE, DELETE, COPY, CTAS (a table made from a query), DDL, CALL, Dynamic table (a refresh), or Other.",
       "healthy": "n/a - reference feed, every row reads OK.",
       "investigate_if": "n/a - reference feed. Queries over 30 minutes on one warehouse or by one user are the ones to open in sf_query_long_running.",
       "actions": [],
@@ -17235,7 +17174,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. Columns from the docs page of the view; the live catalog this repo was built on predates it.",
-      "read_this": "one row = one user x AI service (service_type as Snowflake bills it: AI_FUNCTIONS, CORTEX_AGENTS, SNOWFLAKE_COWORK for Snowflake Intelligence, SNOWFLAKE_COCO* for Cortex Code, AI_INFERENCE and CORTEX_TOOLS for the AI Gateway). objects counts the agents, functions or gateways it used and top_object names the one it spent most on. credits and est_spend_usd are the window, previous_credits the window before. user_name '(no user)' is usage Snowflake could not tie to a user, including tasks and dynamic tables that do not run as a user.",
+      "read_this": "one row = one user x AI service in the window. service_type is as Snowflake bills it: AI_FUNCTIONS, CORTEX_AGENTS, SNOWFLAKE_COWORK for Snowflake Intelligence, SNOWFLAKE_COCO* for Cortex Code, AI_INFERENCE and CORTEX_TOOLS for the AI Gateway. objects counts the agents, functions or gateways it used and top_object names the one it spent most on. credits and est_spend_usd are the window, previous_credits the window before. user_name '(no user)' is usage Snowflake could not tie to a user, including tasks and dynamic tables that do not run as a user.",
       "healthy": "status = OK when the row spends under min_spend_usd, or its spend did not grow much.",
       "investigate_if": "WARN when a row spending >= min_spend_usd is new or grew >= warn_increase_pct; CRITICAL when it spends >= crit_spend_usd and grew at all.",
       "actions": [
@@ -18024,7 +17963,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. A copy is told by its name, row count and size, an estimate.",
-      "read_this": "one row = one live table that looks like a full copy of an older one: the same table name and row count, active bytes within size_pct, in another schema or database, and not a clone of it (a clone shares its bytes and is not stored twice). copy_of names the oldest of the group, the one kept; copies counts the others. est_storage_usd_month is the copy's own active storage a month, and est_saving_usd_month what cloning it from copy_of would save while the two stay the same.",
+      "read_this": "one row = one live table that looks like a full copy of an older one. A copy has the same name and row count, active bytes within size_pct, sits in another schema or database, and is not a clone of it (a clone shares its bytes and is not stored twice). copy_of names the oldest of the group, the one kept; copies counts the others. est_storage_usd_month is the copy's own active storage a month, and est_saving_usd_month what cloning it from copy_of would save while the two stay the same.",
       "healthy": "status = OK when the copy costs under warn_usd a month.",
       "investigate_if": "WARN at warn_usd a month or more; CRITICAL at crit_usd.",
       "actions": [
@@ -18079,7 +18018,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. Built from the live column list.",
-      "read_this": "one row = one request type (operation_type, e.g. Class 1 writes and lists, Class 2 reads) on one day of the window. requests is the count Snowflake billed that day; window_requests and previous_requests compare the window with the one before for that type (the same on each of its rows).",
+      "read_this": "one row = one request type on one day of the window. operation_type names it, such as Class 1 for writes and lists and Class 2 for reads. requests is the count Snowflake billed that day; window_requests and previous_requests compare the window with the one before for that type (the same on each of its rows).",
       "healthy": "status = OK when a request type is small or steady.",
       "investigate_if": "WARN on a type's rows when it made >= min_requests in the window and grew >= warn_increase_pct, or is new.",
       "actions": [
@@ -18959,7 +18898,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account. A statement that writes several tables has its credits split evenly between them, an estimate.",
-      "read_this": "one row = a live table that no query read in the last idle_days, either older than idle_days and at least min_gb, or written in the last write_days. A statement that also writes the table (MERGE, INSERT ... SELECT from itself) is not a read. still_written = TRUE when it changed inside idle_days. est_storage_usd_month is its active, Time Travel and Fail-safe storage a month; history_usd_month the Time Travel and Fail-safe part alone. writes, rows_changed, main_writer (the task, or the user that wrote it most), main_query_type and write_credits are of the last write_days; est_write_usd_list prices the writing compute, a spend kept apart from the storage. shared_out says when other accounts get the table (share, listing or replication): they read it where ACCESS_HISTORY can't see, so its row reads OK and est_saving_usd_month, what dropping it saves a month, is 0.",
+      "read_this": "one row = a live table no query read in the last idle_days. It is either older than idle_days and at least min_gb, or written in the last write_days. A statement that also writes the table (MERGE, INSERT ... SELECT from itself) is not a read. still_written = TRUE when it changed inside idle_days. est_storage_usd_month is its active, Time Travel and Fail-safe storage a month; history_usd_month the Time Travel and Fail-safe part alone. writes, rows_changed, main_writer (the task, or the user that wrote it most), main_query_type and write_credits are of the last write_days; est_write_usd_list prices the writing compute, a spend kept apart from the storage. shared_out says when other accounts get the table (share, listing or replication): they read it where ACCESS_HISTORY can't see, so its row reads OK and est_saving_usd_month, what dropping it saves a month, is 0.",
       "healthy": "status = OK when the table costs less than warn_usd a month to store and less than warn_write_usd to write, or when it is shared out.",
       "investigate_if": "WARN when storage reaches warn_usd a month or writing reaches warn_write_usd; CRITICAL at crit_usd or crit_write_usd. NOT_ASSESSED when ACCESS_HISTORY has no rows at all (edition or privilege).",
       "actions": [

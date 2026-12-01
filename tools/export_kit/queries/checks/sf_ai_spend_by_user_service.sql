@@ -13,9 +13,9 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. Columns from the docs page of the view; the live catalog
 --   this repo was built on predates it.
--- read_this: one row = one user x AI service (service_type as Snowflake bills it: AI_FUNCTIONS,
---   CORTEX_AGENTS, SNOWFLAKE_COWORK for Snowflake Intelligence, SNOWFLAKE_COCO* for Cortex Code,
---   AI_INFERENCE and CORTEX_TOOLS for the AI Gateway). objects counts the agents, functions or gateways it
+-- read_this: one row = one user x AI service in the window. service_type is as Snowflake bills it:
+--   AI_FUNCTIONS, CORTEX_AGENTS, SNOWFLAKE_COWORK for Snowflake Intelligence, SNOWFLAKE_COCO* for Cortex
+--   Code, AI_INFERENCE and CORTEX_TOOLS for the AI Gateway. objects counts the agents, functions or gateways it
 --   used and top_object names the one it spent most on. credits and est_spend_usd are the window,
 --   previous_credits the window before. user_name '(no user)' is usage Snowflake could not tie to a user,
 --   including tasks and dynamic tables that do not run as a user.

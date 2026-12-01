@@ -12,9 +12,9 @@
 -- not_assessed_reasons: unpriced: no storage price, so the copy cannot be priced
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. A copy is told by its name, row count and size, an estimate.
--- read_this: one row = one live table that looks like a full copy of an older one: the same table name and
---   row count, active bytes within size_pct, in another schema or database, and not a clone of it (a clone
---   shares its bytes and is not stored twice). copy_of names the oldest of the group, the one kept;
+-- read_this: one row = one live table that looks like a full copy of an older one. A copy has the same name
+--   and row count, active bytes within size_pct, sits in another schema or database, and is not a clone of
+--   it (a clone shares its bytes and is not stored twice). copy_of names the oldest of the group, the one kept;
 --   copies counts the others. est_storage_usd_month is the copy's own active storage a month, and
 --   est_saving_usd_month what cloning it from copy_of would save while the two stay the same.
 -- healthy: status = OK when the copy costs under warn_usd a month.

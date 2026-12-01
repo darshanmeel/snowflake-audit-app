@@ -23,8 +23,9 @@
 -- not_assessed_reasons: no_regular_pattern: no hour of the week had changes in min_weeks of the usual
 --   weeks, so there is no rhythm to judge; too_new: the table had changes in fewer than min_weeks of the
 --   usual weeks
--- read_this: one row = one table changed in the last baseline_weeks weeks plus 7 days (row_level =
---   'table'), or one table x hour of the week (row_level = 'slot', is_total_row) for the heat strip. A
+-- read_this: one row = one table changed lately (row_level 'table') or one table x hour of the week ('slot').
+--   Tables are those changed in the last baseline_weeks weeks plus 7 days; slot rows are is_total_row, for
+--   the heat strip. A
 --   week has 168 slots, Monday 00 to Sunday 23 UTC (slot_no = (iso_dow - 1) * 24 + hour_utc). The usual
 --   week is the baseline_weeks weeks before the last 7 days. The last 7 days are the 168 hours up to
 --   week_end_at, the newest hour TABLE_DML_HISTORY holds (the export day's hours too); a usual hour is a slot with changes in at

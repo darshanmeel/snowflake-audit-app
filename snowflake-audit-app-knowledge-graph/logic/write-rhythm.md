@@ -1,6 +1,6 @@
 # Write rhythm: tables late, short or stopped
 
-`sf_use_table_write_rhythm` learns each table's usual week of writes and flags the tables whose last 7 days broke it. It reads `TABLE_DML_HISTORY` (one row per table per hour, every edition, Snowpipe included) and `TABLES`. It keeps no query text and no row data, only counts per hour (`app/queries/checks/sf_use_table_write_rhythm.sql:1-60`).
+`sf_use_table_write_rhythm` learns each table's usual week of writes and flags the tables whose last 7 days broke it. It reads `TABLE_DML_HISTORY` (one row per table per hour, every edition, Snowpipe included) and `TABLES`. It keeps no query text and no row data, only counts per hour (`app/queries/checks/sf_use_table_write_rhythm.sql:1-61`).
 
 ```mermaid
 flowchart LR

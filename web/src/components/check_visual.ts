@@ -19,7 +19,7 @@ const WISH: Record<Exclude<Picture, "bars">, string> = {
     cost_chargeback_by_warehouse cost_period_over_period sf_acct_observability_cost sf_ai_notebook_runtime_by_notebook
     sf_ai_provisioned_throughput_use sf_chg_idle_allocation sf_cost_listing_auto_fulfillment
     sf_cost_marketplace_paid_listings sf_load_bulk_copy_vs_snowpipe sf_load_streaming_cost
-    sf_org_listing_auto_fulfillment sf_org_spend_by_account sf_org_spend_by_account_and_service
+    sf_org_listing_auto_fulfillment sf_org_spend_by_account
     sf_org_storage_by_account sf_org_warehouse_spend_across_accounts sf_perf_high_frequency_tail_latency
     sf_perf_query_shape_regression sf_perf_table_pruning_regression sf_qry_daily_by_warehouse sf_task_cost
     sf_task_duration_regression sf_use_table_perf_daily sf_wh_auto_suspend_tuning sf_wh_gen2_fit sf_wh_oversized`,

@@ -11,9 +11,8 @@
 -- empty_if: role_cannot_see, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account.
--- read_this: one row = one UTC day, warehouse, user, role and kind of work, or, with is_total_row = TRUE
---   (row_level 'warehouse'), one day, warehouse and kind for all users together, kept whole when the user
---   rows are cut. The counts split the queries by
+-- read_this: one row = one UTC day, warehouse, user, role and kind of work, or a warehouse's day for all users.
+--   The warehouse rows (row_level 'warehouse', is_total_row = TRUE) are kept whole when the user rows are cut. The counts split the queries by
 --   how long they took from submit to end (TOTAL_ELAPSED_TIME, waiting included), each query in one band:
 --   under_1m, m1_to_5, m5_to_15, m15_to_30, m30_to_60 and over_60m. queries is their sum. mostly_waited
 --   counts the queries of 5 minutes and more that spent over half of it queued, blocked by a lock or waiting

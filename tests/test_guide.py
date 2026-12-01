@@ -50,7 +50,7 @@ KNOWN_SUMMARY_GAPS = frozenset({
     "sf_chg_dbt_models", "sf_gov_ownership_concentration",
     "sf_gov_sensitive_columns_unprotected", "sf_gov_sensitive_data_access", "sf_govx_admin_role_daily_use",
     "sf_obj_broken_views", "sf_org_daily_spikes_by_account", "sf_org_serverless_by_account",
-    "sf_org_spend_by_account_and_service", "sf_query_by_client_application", "sf_query_full_scans",
+    "sf_query_by_client_application", "sf_query_full_scans",
     "sf_query_large_result_sets", "sf_repl_group_health",
     "sf_sec_admin_role_holders", "sf_sec_network_policy_coverage", "sf_sec_password_service_users",
     "sf_sec_privileged_grant_changes", "sf_sec_security_config_changes", "sf_sec_trust_center_findings",

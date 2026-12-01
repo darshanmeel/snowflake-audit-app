@@ -202,7 +202,7 @@ flowchart LR
 | DSU.LISTING_AUTO_FULFILLMENT_REFRESH_DAILY | 1 | 1 | All | Provider account | up to 2 days |
 | DSU.MARKETPLACE_PAID_USAGE_DAILY | 1 | 1 | All | Consumer account | up to 2 days |
 | LOCAL.DATA_QUALITY_MONITORING_EXPECTATION_STATUS | 1 | 1 | not in catalog | - | - |
-| OU.USAGE_IN_CURRENCY_DAILY | 15 | 15 | All | ORGANIZATION_BILLING_VIEWER; not for reseller customers | 72h |
+| OU.USAGE_IN_CURRENCY_DAILY | 14 | 14 | All | ORGANIZATION_BILLING_VIEWER; not for reseller customers | 72h |
 | OU.ACCOUNTS | 7 | 7 | All | ORGANIZATION_ACCOUNTS_VIEWER | 24h |
 | OU.METERING_DAILY_HISTORY | 5 | 5 | All | ORGANIZATION_USAGE_VIEWER; not premium | 2h |
 | OU.DATA_TRANSFER_HISTORY | 2 | 2 | All | ORGANIZATION_USAGE_VIEWER; not premium | 24h |

@@ -20,7 +20,7 @@
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. A statement that writes several tables has its credits split
 --   evenly between them, an estimate.
--- read_this: one row = a live table that no query read in the last idle_days, either older than idle_days
+-- read_this: one row = a live table no query read in the last idle_days. It is either older than idle_days
 --   and at least min_gb, or written in the last write_days. A statement that also writes the table (MERGE,
 --   INSERT ... SELECT from itself) is not a read. still_written = TRUE when it changed inside idle_days.
 --   est_storage_usd_month is its active, Time Travel and Fail-safe storage a month; history_usd_month the Time

@@ -32,7 +32,7 @@
 -- caveats: needs ORGADMIN or a role granted the ORGANIZATION_USAGE billing viewer database roles;
 --   without access this check fails. est_cost uses the account's average billed rate per credit, the
 --   AI rate (rating type ai_compute) for AI services and the compute rate for the rest, falling back to
---   the blend of both when one has no usage; sf_org_spend_by_account_and_service holds the exact billed
+--   the blend of both when one has no usage; sf_org_spend_by_account (its service rows) holds the exact billed
 --   amount per usage type.
 WITH raw AS (
   SELECT account_locator, MAX(account_name) AS account_name, usage_date, service_type,

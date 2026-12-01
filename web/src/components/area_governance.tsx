@@ -1523,7 +1523,8 @@ const titleWords = (v: any) => words(v).replace(/\b\w/g, (c) => c.toUpperCase())
 
 export function ApSharingSpend(p: ApPageProps) {
   const sp = useCheck(p, "sf_org_spend_by_account");
-  const ss = useCheck(p, "sf_org_spend_by_account_and_service");
+  // the same check's service rows (total rows, so never added to the accounts)
+  const ss = { ...sp, rows: sp.allRows ? sp.allRows.filter((r) => r.row_level === "service") : null };
   const ov = useCheck(p, "sf_org_overage_and_adjustments");
   const cs = useCheck(p, "sf_org_cloud_services_billed_by_account");
   const sv = useCheck(p, "sf_org_serverless_by_account");

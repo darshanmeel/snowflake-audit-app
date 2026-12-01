@@ -430,7 +430,7 @@ export const SHARING_SUBTABS: SubtabDef[] = [
   {
     key: "spend", label: "Spend across accounts", org: true,
     ids: [
-      "sf_org_spend_by_account", "sf_org_spend_by_account_and_service", "sf_org_daily_spikes_by_account",
+      "sf_org_spend_by_account", "sf_org_daily_spikes_by_account",
       "sf_org_serverless_by_account", "sf_org_warehouse_spend_across_accounts", "sf_org_storage_by_account",
       "sf_org_cloud_services_billed_by_account", "sf_org_overage_and_adjustments",
     ],

@@ -11,8 +11,8 @@
 -- empty_if: view_missing, role_cannot_see, no_activity
 -- confidence: needs_confirmation
 -- confidence_note: Not yet run on a live account. Built from the live column list.
--- read_this: one row = one request type (operation_type, e.g. Class 1 writes and lists, Class 2 reads) on
---   one day of the window. requests is the count Snowflake billed that day; window_requests and
+-- read_this: one row = one request type on one day of the window. operation_type names it, such as
+--   Class 1 for writes and lists and Class 2 for reads. requests is the count Snowflake billed that day; window_requests and
 --   previous_requests compare the window with the one before for that type (the same on each of its rows).
 -- healthy: status = OK when a request type is small or steady.
 -- investigate_if: WARN on a type's rows when it made >= min_requests in the window and grew >=

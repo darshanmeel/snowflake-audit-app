@@ -62,7 +62,6 @@ REPORT_IDS_CAPPED_AT_WARN = frozenset({
     "sf_cost_query_attribution_by_user",
     "sf_org_daily_spikes_by_account",
     "sf_org_spend_by_account",
-    "sf_org_spend_by_account_and_service",
     "sf_task_duration_regression",
     # Spend-only checks: banded by how much was spent or how fast it grew, never by a fault.
     "cost_daily_by_resource",

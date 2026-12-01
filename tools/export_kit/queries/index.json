@@ -3519,23 +3519,6 @@
    },
    "needs_enterprise": false
   },
-  "sf_org_spend_by_account_and_service": {
-   "domain": "cost",
-   "tier": "standard",
-   "lite": false,
-   "windowed": true,
-   "pre": [],
-   "sources": [
-    "ORGANIZATION_USAGE.USAGE_IN_CURRENCY_DAILY"
-   ],
-   "params": {
-    "settle_days": 3,
-    "min_amount": 50,
-    "warn_growth_pct": 50,
-    "crit_growth_pct": 200
-   },
-   "needs_enterprise": false
-  },
   "sf_org_storage_by_account": {
    "domain": "storage",
    "tier": "standard",
@@ -7065,5 +7048,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "b4523e9924d47ce5e998616e652013c19eae3aea23dae6969317116b673dc308"
+ "queries_sha256": "5dc232f8d7e6f538e12996a2894abca9db2cbe1b2023afa142c93b1df0d8fdce"
 }
