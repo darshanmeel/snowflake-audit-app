@@ -83,7 +83,7 @@ flowchart LR
   - `as_of = _cutoff(now, include_today)` is computed once per export (`tools/export_results.py:1004-1007, 1085`). With `include_today: true` (the default, `config/settings.yml:9-12`) it is tomorrow, so today's partial day is in. With `false` it is `(now - 8 h).date()`.
   - `render` turns `__AS_OF_DATE__` into `CAST('<as_of>' AS DATE)` (`tools/export_results.py:264`). The window filter is `>= DATEADD(day, -:period_days, __AS_OF_DATE__) AND < __AS_OF_DATE__` (`README.md:54`).
 - **Deliberate uses of "now" in the checks** (inferred safe):
-  - `DATEADD(hour, -8, CURRENT_TIMESTAMP())` as the attribution-lag guard, e.g. `checks/sf_cost_warehouse_idle_credits_daily.sql:34-35`.
+  - `DATEADD(hour, -8, CURRENT_TIMESTAMP())` as the attribution-lag guard, e.g. `common/sf_wh_idle_hours.sql:8-11`.
   - `LEAST(CURRENT_TIMESTAMP(), CAST(__AS_OF_DATE__ AS TIMESTAMP))` for ages, e.g. `checks/sf_repl_group_health.sql:91`.
   - No check filters a window on `CURRENT_DATE` (grep of `checks/*.sql`).
 - **Fallbacks and shims:** INFORMATION_SCHEMA function ranges use now, because the functions' limits are relative to now (`tools/export_results.py:151-155`, `fallback/access_login_concentration.sql:9-28`). The rows are still filtered on `__AS_OF_DATE__` (`fallback/access_login_concentration.sql:35`).
@@ -108,7 +108,7 @@ flowchart LR
 
 - **Rule:** `QUERY_ATTRIBUTION_HISTORY` leaves out idle time and queries under about 100 ms, is NULL on adaptive warehouses, and lags 8 h. It is never treated as the warehouse bill, and a NULL split never reads as idle.
 - **How:**
-  - Idle = compute minus attributed, only for hours older than 8 h with a non-NULL `credits_attributed_compute_queries` (`checks/sf_cost_warehouse_idle_credits_daily.sql:29-42`). A day with no attributed hours reads `NOT_ASSESSED`, `no_query_attribution` (`checks/sf_cost_warehouse_idle_credits_daily.sql:62-66`). 6 checks emit `no_query_attribution` and 17 read `credits_attributed_compute_queries` (grep).
+  - Idle = compute minus attributed, per hour and never below 0, only for hours older than 8 h with a non-NULL `credits_attributed_compute_queries`. One definition, `common/sf_wh_idle_hours.sql:1-15`, is used by all 8 checks that price idle (attribution by user and tag, chargeback by warehouse and user and its idle allocation, idle minutes, idle credits a day, auto-suspend tuning, task warehouse vs serverless).
   - README rule: sum it without COALESCE, so NULL stays NULL (`README.md:75-76`).
   - The per-query credit include keeps every attributed query with an OUTER join to QUERY_HISTORY, and labels the missing context `(no query history row)` (`common/sf_chg_query_credits.sql:1-30`).
   - Chargeback shares idle back as a remainder row, `(unallocated idle)` (`checks/sf_chg_idle_allocation.sql:16-18, 54-61`). The app keeps remainder rows in the $ but not in the entity count (`app/core/data.py:1322-1332`).

@@ -86,19 +86,32 @@ sf_wh_size_rate AS (
     ('X4LARGE', 8, 128, '3X-Large', '5X-Large'), ('5XLARGE', 9, 256, '4X-Large', '6X-Large'),
     ('X5LARGE', 9, 256, '4X-Large', '6X-Large'), ('6XLARGE', 10, 512, '5X-Large', 'none'),
     ('X6LARGE', 10, 512, '5X-Large', 'none')
-),
-m AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name,
-         SUM(credits_used_compute) AS compute_credits,
-         SUM(credits_attributed_compute_queries) AS query_credits,
-         COUNT_IF(credits_used_compute > 0) AS billed_hours,
-         -- Only hours older than the 8 h attribution lag with a non-NULL split count as idle evidence; a warehouse
-         -- whose every settled billed hour is NULL (adaptive) is not judged.
-         SUM(IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL, credits_used_compute, 0)) AS attributed_compute_credits,
-         SUM(IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()), credits_attributed_compute_queries, 0)) AS attributed_query_credits,
-         COUNT_IF(credits_used_compute > 0 AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL) AS attributed_hours
+), -- Warehouse idle, the one definition every check uses: per warehouse and metered hour of the window, the
+-- compute billed and the part queries used. An hour is settled once it is past the 8 h attribution lag and
+-- has a query split (NULL on adaptive warehouses); only then is its idle known: compute minus query
+-- credits, never below 0, per hour. The lag counts back from the export time.
+sf_wh_idle_hours AS (
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, warehouse_name, start_time,
+         credits_used_compute AS compute_credits, credits_attributed_compute_queries AS query_credits,
+         start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL
+           AS settled,
+         IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL,
+             GREATEST(credits_used_compute - credits_attributed_compute_queries, 0), NULL) AS idle_credits
   FROM __SHIM_WAREHOUSE_METERING_HISTORY__
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+),
+m AS (
+  SELECT warehouse_id, MAX(warehouse_name) AS warehouse_name,
+         SUM(compute_credits) AS compute_credits,
+         SUM(query_credits) AS query_credits,
+         COUNT_IF(compute_credits > 0) AS billed_hours,
+         -- Only settled hours count as idle evidence; a warehouse whose every settled billed hour is NULL
+         -- (adaptive) is not judged.
+         SUM(IFF(settled, compute_credits, 0)) AS attributed_compute_credits,
+         SUM(IFF(settled, query_credits, 0)) AS attributed_query_credits,
+         SUM(idle_credits) AS settled_idle_credits,
+         COUNT_IF(compute_credits > 0 AND settled) AS attributed_hours
+  FROM sf_wh_idle_hours
   GROUP BY 1
 ),
 -- one aggregate per warehouse (never per statement): the most used size, for warehouses SHOW does not
@@ -136,7 +149,7 @@ j AS (
          CASE WHEN c.warehouse_name IS NOT NULL THEN 'SHOW WAREHOUSES'
               WHEN q.any_adaptive = 0 AND sr.credits_per_hour IS NOT NULL THEN 'QUERY_HISTORY size, Gen1 rate' END AS size_basis,
          COALESCE(q.short_query_hours, 0) AS short_query_hours, COALESCE(r.resumes, 0) AS resumes,
-         IFF(m.attributed_hours > 0, GREATEST(m.attributed_compute_credits - m.attributed_query_credits, 0), NULL) AS metered_idle_credits
+         IFF(m.attributed_hours > 0, COALESCE(m.settled_idle_credits, 0), NULL) AS metered_idle_credits
   FROM m LEFT JOIN warehouse_config c ON c.warehouse_name = m.warehouse_name
   LEFT JOIN q ON q.warehouse_id = m.warehouse_id
   LEFT JOIN sf_wh_size_rate sr ON sr.size_key = UPPER(REPLACE(q.qh_size, '-', '')) AND c.warehouse_name IS NULL

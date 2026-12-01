@@ -26,7 +26,8 @@
 -- next: none
 -- caveats: adaptive warehouses (no query-time split) and hours newer than the 8 h attribution lag are left out of both sides, so they never read as idle; queries under about 100 ms have no attribution row; idle time is not attributed to anyone
 --   (Snowflake's rule). Cloud services, query acceleration and serverless credits are outside this split.
-WITH u AS (
+WITH __INCLUDE_sf_wh_idle_hours__,
+u AS (
   SELECT COALESCE(NULLIF(TRIM(user_name), ''), '(unknown user)') AS user_name,
          COUNT(*) AS queries,
          COUNT(DISTINCT warehouse_id) AS warehouses_used,
@@ -38,16 +39,15 @@ WITH u AS (
   GROUP BY COALESCE(NULLIF(TRIM(user_name), ''), '(unknown user)')
 ),
 wh AS (
-  SELECT SUM(IFF(credits_attributed_compute_queries IS NOT NULL AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()), credits_used_compute, 0)) AS compute_credits
-  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+  SELECT SUM(IFF(settled, compute_credits, 0)) AS compute_credits, SUM(idle_credits) AS idle_credits
+  FROM sf_wh_idle_hours
 ),
 rows_ AS (
   SELECT user_name, IFF(user_name = '(unknown user)', 'unknown_user', 'user') AS row_kind, queries,
          warehouses_used, credits, qas_credits FROM u
   UNION ALL
   SELECT '(warehouse idle)', 'idle', NULL, NULL,
-         GREATEST(wh.compute_credits - (SELECT COALESCE(SUM(credits), 0) FROM u), 0), NULL
+         wh.idle_credits, NULL
   FROM wh
 ),
 s AS (

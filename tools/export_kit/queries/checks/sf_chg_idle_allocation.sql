@@ -33,7 +33,21 @@
 --   credits are billed as their own services and are not in the split (query_acceleration_credits is
 --   shown apart).
 --   Attribution lags up to 8 hours.
-WITH qa AS (
+WITH -- Warehouse idle, the one definition every check uses: per warehouse and metered hour of the window, the
+-- compute billed and the part queries used. An hour is settled once it is past the 8 h attribution lag and
+-- has a query split (NULL on adaptive warehouses); only then is its idle known: compute minus query
+-- credits, never below 0, per hour. The lag counts back from the export time.
+sf_wh_idle_hours AS (
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, warehouse_name, start_time,
+         credits_used_compute AS compute_credits, credits_attributed_compute_queries AS query_credits,
+         start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL
+           AS settled,
+         IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL,
+             GREATEST(credits_used_compute - credits_attributed_compute_queries, 0), NULL) AS idle_credits
+  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+),
+qa AS (
   SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name, COALESCE(NULLIF(TRIM(user_name), ''), '(unknown user)') AS user_name,
          SUM(credits_attributed_compute) AS credits,
          SUM(COALESCE(credits_used_query_acceleration, 0)) AS qas_credits
@@ -43,15 +57,14 @@ WITH qa AS (
   GROUP BY TO_VARCHAR(warehouse_id), COALESCE(NULLIF(TRIM(user_name), ''), '(unknown user)')
 ),
 wh AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name,
-         SUM(IFF(credits_attributed_compute_queries IS NOT NULL AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()), credits_used_compute, 0)) AS compute_credits
-  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
-  GROUP BY TO_VARCHAR(warehouse_id)
+  SELECT warehouse_id, MAX(warehouse_name) AS warehouse_name,
+         SUM(IFF(settled, compute_credits, 0)) AS compute_credits, COALESCE(SUM(idle_credits), 0) AS idle_credits
+  FROM sf_wh_idle_hours
+  GROUP BY warehouse_id
 ),
 resid AS (
   SELECT wh.warehouse_id, wh.warehouse_name,
-         GREATEST(wh.compute_credits - COALESCE(x.credits, 0), 0) AS idle_credits, x.credits AS attributed
+         wh.idle_credits, x.credits AS attributed
   FROM wh
   LEFT JOIN (SELECT warehouse_id, SUM(credits) AS credits FROM qa GROUP BY warehouse_id) x
     ON x.warehouse_id = wh.warehouse_id

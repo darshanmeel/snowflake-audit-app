@@ -59,6 +59,19 @@ sf_task_dim AS (
     FROM SNOWFLAKE.ACCOUNT_USAGE.TASK_VERSIONS
     GROUP BY 1
   ) r ON r.task_id = x.root_task_id
+), -- Warehouse idle, the one definition every check uses: per warehouse and metered hour of the window, the
+-- compute billed and the part queries used. An hour is settled once it is past the 8 h attribution lag and
+-- has a query split (NULL on adaptive warehouses); only then is its idle known: compute minus query
+-- credits, never below 0, per hour. The lag counts back from the export time.
+sf_wh_idle_hours AS (
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, warehouse_name, start_time,
+         credits_used_compute AS compute_credits, credits_attributed_compute_queries AS query_credits,
+         start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL
+           AS settled,
+         IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL,
+             GREATEST(credits_used_compute - credits_attributed_compute_queries, 0), NULL) AS idle_credits
+  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
 ),
 -- Current warehouse settings from the SHOW WAREHOUSES run just before (a check's `-- pre:` line),
 -- with the numeric id taken from metering history by name. credits_per_hour is the Service
@@ -163,15 +176,11 @@ kids AS (
   GROUP BY 1, 2
 ),
 wm AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id,
-         SUM(credits_used_compute) AS warehouse_credits,
-         -- Idle uses only hours older than the 8 h lag with a split; a warehouse with none (adaptive) is left NULL.
-         IFF(COUNT_IF(credits_used_compute > 0 AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL) > 0,
-             GREATEST(SUM(IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL, credits_used_compute, 0))
-                      - SUM(IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()), credits_attributed_compute_queries, 0)), 0), NULL)
-           AS warehouse_idle_credits
-  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+  SELECT warehouse_id,
+         SUM(compute_credits) AS warehouse_credits,
+         -- idle from the shared hourly definition; a warehouse with no settled billed hour (adaptive) is left NULL
+         IFF(COUNT_IF(compute_credits > 0 AND settled) > 0, SUM(idle_credits), NULL) AS warehouse_idle_credits
+  FROM sf_wh_idle_hours
   GROUP BY 1
 ),
 t AS (

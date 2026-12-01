@@ -37,7 +37,7 @@
 --   QUERY_ATTRIBUTION_HISTORY, which leaves out those of 100 ms or less, so the share can read low.
 --   Snowflake's own tasks (SNOWFLAKE database, or none: Trust Center, cost anomalies, Cortex) are left out; set
 --   include_snowflake_tasks: true in config/settings.yml to show them. Their credits stay in sf_task_cost.
-WITH __INCLUDE_sf_task_dim__,
+WITH __INCLUDE_sf_task_dim__, __INCLUDE_sf_wh_idle_hours__,
 __INCLUDE_warehouse_config__,
 runs AS (
   SELECT database_name || '.' || schema_name || '.' || name AS task_full_name,
@@ -74,15 +74,11 @@ kids AS (
   GROUP BY 1, 2
 ),
 wm AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id,
-         SUM(credits_used_compute) AS warehouse_credits,
-         -- Idle uses only hours older than the 8 h lag with a split; a warehouse with none (adaptive) is left NULL.
-         IFF(COUNT_IF(credits_used_compute > 0 AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL) > 0,
-             GREATEST(SUM(IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL, credits_used_compute, 0))
-                      - SUM(IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()), credits_attributed_compute_queries, 0)), 0), NULL)
-           AS warehouse_idle_credits
-  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
+  SELECT warehouse_id,
+         SUM(compute_credits) AS warehouse_credits,
+         -- idle from the shared hourly definition; a warehouse with no settled billed hour (adaptive) is left NULL
+         IFF(COUNT_IF(compute_credits > 0 AND settled) > 0, SUM(idle_credits), NULL) AS warehouse_idle_credits
+  FROM sf_wh_idle_hours
   GROUP BY 1
 ),
 t AS (

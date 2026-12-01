@@ -3,20 +3,33 @@
 -- reads: INFORMATION_SCHEMA table functions WAREHOUSE_METERING_HISTORY
 -- fallback_note: warehouse credits for 6 months at most; adaptive warehouses left out; the warehouse name stands in for its id; no per-query attribution
 -- needs: MONITOR USAGE
-WITH h AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name,
-         DATE(start_time) AS usage_date, HOUR(start_time) AS hour_of_day, DAYOFWEEKISO(start_time) AS day_of_week,
-         SUM(credits_used_compute) AS compute_credits,
-         SUM(credits_attributed_compute_queries) AS query_credits,
-         -- An hour newer than the 8 h attribution lag or with a NULL split (adaptive) is not idle evidence.
-         BOOLOR_AGG(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL) AS attributed
+WITH -- Warehouse idle, the one definition every check uses: per warehouse and metered hour of the window, the
+-- compute billed and the part queries used. An hour is settled once it is past the 8 h attribution lag and
+-- has a query split (NULL on adaptive warehouses); only then is its idle known: compute minus query
+-- credits, never below 0, per hour. The lag counts back from the export time.
+sf_wh_idle_hours AS (
+  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, warehouse_name, start_time,
+         credits_used_compute AS compute_credits, credits_attributed_compute_queries AS query_credits,
+         start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL
+           AS settled,
+         IFF(start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()) AND credits_attributed_compute_queries IS NOT NULL,
+             GREATEST(credits_used_compute - credits_attributed_compute_queries, 0), NULL) AS idle_credits
   FROM __SHIM_WAREHOUSE_METERING_HISTORY__
   WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
-  GROUP BY TO_VARCHAR(warehouse_id), DATE(start_time), HOUR(start_time), DAYOFWEEKISO(start_time)
-  HAVING SUM(credits_used_compute) > 0
+),
+h AS (
+  SELECT warehouse_id, MAX(warehouse_name) AS warehouse_name,
+         DATE(start_time) AS usage_date, HOUR(start_time) AS hour_of_day, DAYOFWEEKISO(start_time) AS day_of_week,
+         SUM(compute_credits) AS compute_credits,
+         SUM(query_credits) AS query_credits,
+         -- an unsettled hour (inside the 8 h lag, or adaptive) is not idle evidence
+         BOOLOR_AGG(settled) AS attributed, SUM(idle_credits) AS settled_idle_credits
+  FROM sf_wh_idle_hours
+  GROUP BY warehouse_id, DATE(start_time), HOUR(start_time), DAYOFWEEKISO(start_time)
+  HAVING SUM(compute_credits) > 0
 ),
 s AS (
-  SELECT h.*, IFF(attributed, GREATEST(compute_credits - COALESCE(query_credits, 0), 0), NULL) AS idle_credits,
+  SELECT h.*, IFF(attributed, settled_idle_credits, NULL) AS idle_credits,
          IFF(attributed, compute_credits, 0) AS attributed_compute_credits
   FROM h
 ),

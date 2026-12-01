@@ -28,7 +28,8 @@
 -- caveats: adaptive warehouses (no query-time split) and hours newer than the 8 h attribution lag are left out of both sides, so they never read as idle; queries under about 100 ms have no attribution row and fall into the idle row. Cloud
 --   services and serverless credits are not in this split. Days are UTC. Attribution lags up to 8
 --   hours.
-WITH u AS (
+WITH __INCLUDE_sf_wh_idle_hours__,
+u AS (
   SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name,
          DATE(start_time) AS usage_date, COALESCE(NULLIF(TRIM(user_name), ''), '(unknown user)') AS user_name,
          COUNT(*) AS queries,
@@ -41,11 +42,11 @@ WITH u AS (
   GROUP BY TO_VARCHAR(warehouse_id), DATE(start_time), COALESCE(NULLIF(TRIM(user_name), ''), '(unknown user)')
 ),
 w AS (
-  SELECT TO_VARCHAR(warehouse_id) AS warehouse_id, MAX(warehouse_name) AS warehouse_name,
-         DATE(start_time) AS usage_date, SUM(IFF(credits_attributed_compute_queries IS NOT NULL AND start_time < DATEADD(hour, -8, CURRENT_TIMESTAMP()), credits_used_compute, 0)) AS compute_credits
-  FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-  WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
-  GROUP BY TO_VARCHAR(warehouse_id), DATE(start_time)
+  SELECT warehouse_id, MAX(warehouse_name) AS warehouse_name,
+         DATE(start_time) AS usage_date, SUM(IFF(settled, compute_credits, 0)) AS compute_credits,
+         SUM(idle_credits) AS idle_credits
+  FROM sf_wh_idle_hours
+  GROUP BY warehouse_id, DATE(start_time)
 ),
 rows_ AS (
   SELECT u.warehouse_id, COALESCE(w.warehouse_name, u.warehouse_name) AS warehouse_name, u.usage_date,
@@ -55,10 +56,8 @@ rows_ AS (
   LEFT JOIN w ON w.warehouse_id = u.warehouse_id AND w.usage_date = u.usage_date
   UNION ALL
   SELECT w.warehouse_id, w.warehouse_name, w.usage_date, '(warehouse idle)', 'idle', NULL, NULL,
-         GREATEST(w.compute_credits - COALESCE(x.credits, 0), 0), NULL, w.compute_credits
+         COALESCE(w.idle_credits, 0), NULL, w.compute_credits
   FROM w
-  LEFT JOIN (SELECT warehouse_id, usage_date, SUM(credits) AS credits FROM u GROUP BY 1, 2) x
-    ON x.warehouse_id = w.warehouse_id AND x.usage_date = w.usage_date
   WHERE w.compute_credits > 0
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, usage_date, warehouse_name,
