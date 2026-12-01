@@ -8115,7 +8115,9 @@
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.VIEWS",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
+        "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
+        "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES",
+        "SNOWFLAKE.ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition",
       "params": [
@@ -8132,7 +8134,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one live view that nothing read or depends on in the window. No query read it, directly or through another object, no other live view, dynamic table or materialized view is built on it, and it is older than min_age_days. Views cost no storage, so this is clutter and access surface, not dollars: an old secure view nobody uses is still a door, and a view left over from a migration hides which objects are the real ones. age_days counts from creation; days_since_altered from the last change.",
+      "read_this": "one row = one live view that nothing read or depends on in the window. No query read it, directly or through another object, no other live view, dynamic table or materialized view is built on it, it is not shared out (share, listing or replication), and it is older than min_age_days. Views cost no storage, so this is clutter and access surface, not dollars: an old secure view nobody uses is still a door, and a view left over from a migration hides which objects are the real ones. age_days counts from creation; days_since_altered from the last change.",
       "healthy": "status = OK never appears; no rows means every live view is read or in use.",
       "investigate_if": "WARN for every listed view; CRITICAL when the view is secure (an exposure that nobody uses).",
       "actions": [
@@ -11298,7 +11300,9 @@
         "SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
+        "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES",
+        "SNOWFLAKE.ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
       "params": [
@@ -17551,71 +17555,6 @@
       "sql_url": "app/queries/checks/sf_storage_backup_snapshot.sql"
     },
     {
-      "query_id": "sf_storage_churn_unread",
-      "title": "Tables that are rewritten often but never read",
-      "domain": "storage",
-      "tier": "standard",
-      "runnable": true,
-      "windowed": true,
-      "pre": [],
-      "empty_if": [
-        "edition_too_low",
-        "view_missing",
-        "role_cannot_see",
-        "no_activity"
-      ],
-      "money": "est_saving_usd_month",
-      "entity": {
-        "noun": "tables",
-        "columns": [
-          "table_id"
-        ]
-      },
-      "fix_sql": "ALTER TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident} SET DATA_RETENTION_TIME_IN_DAYS = 0;",
-      "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
-      ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
-      "params": [
-        {
-          "name": "period_days",
-          "default": 30,
-          "meaning": "days of history the check looks at, counted back from the export date"
-        },
-        {
-          "name": "min_rows",
-          "default": 1000000,
-          "meaning": "rows: least changed rows a table needs before it can flag"
-        },
-        {
-          "name": "crit_usd",
-          "default": 500,
-          "meaning": "usd a month: at or above this the row reads CRITICAL"
-        }
-      ],
-      "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account. churn_gb is changed rows times the table's average row size, an estimate; the compute that does the writes is not priced because no view splits it by table.",
-      "read_this": "one row = one live table that had DML in the window and was not read by any query. rows_changed is rows added, removed and updated; churn_gb estimates the data rewritten. time_travel_gb and failsafe_gb are the history the rewrites left behind, and est_saving_usd_month is what that history costs a month: the most a shorter retention or a TRANSIENT table would save.",
-      "healthy": "status = OK when the table was read in the window, or changed few rows.",
-      "investigate_if": "WARN when a table with >= min_rows changed rows had no read in the window; CRITICAL when its history costs >= crit_usd a month. NOT_ASSESSED when ACCESS_HISTORY has no rows at all (edition or privilege).",
-      "actions": [
-        "ask the owner whether anything still needs the table (free)",
-        "stop the job that writes it, or lower DATA_RETENTION_TIME_IN_DAYS / make it TRANSIENT if it can be rebuilt (config)",
-        "drop the table (spend: frees storage and the writing compute)"
-      ],
-      "next": [
-        {
-          "query_id": "sf_use_table_churn",
-          "if": ""
-        }
-      ],
-      "sql_url": "app/queries/checks/sf_storage_churn_unread.sql"
-    },
-    {
       "query_id": "sf_storage_clone_retained_bytes",
       "title": "Storage kept alive only by clones",
       "domain": "storage",
@@ -18620,11 +18559,11 @@
       "confidence_note": "Not yet run on a live account. A statement that touches several tables has its credits split evenly between them, an estimate.",
       "read_this": "one row = one table, schema or database (row_level), with its read and write compute and storage. Schema and database rows are marked is_total_row, so they are never added to the tables. read_credits and write_credits are the warehouse compute of the statements that read or wrote the table in the window (QUERY_ATTRIBUTION_HISTORY), each statement split evenly over the tables it touched; a statement that writes a table counts as a write for it and as a read for the tables it only read. est_read_usd_list and est_write_usd_list price them; est_compute_usd_list is the two together, in the window. full_read_usd_list and full_write_usd_list are the whole cost of the statements that touched the table, not split: a join's cost sits in full on each table, so they overlap and are never added up. est_storage_usd_month is what the table costs to store (active, Time Travel and Fail-safe), a monthly figure kept apart from the compute.",
       "healthy": "n/a - inventory: the cost of each table, never a finding by itself.",
-      "investigate_if": "n/a - inventory. Tables with write compute and no read compute are the unread-table check's (sf_storage_unread_table_writes).",
+      "investigate_if": "n/a - inventory. Tables with write compute and no read compute are the unread-table check's (sf_storage_unused_tables).",
       "actions": [],
       "next": [
         {
-          "query_id": "sf_storage_unread_table_writes",
+          "query_id": "sf_storage_unused_tables",
           "if": ""
         }
       ],
@@ -18720,122 +18659,91 @@
       "sql_url": "app/queries/checks/sf_storage_time_travel_heavy.sql"
     },
     {
-      "query_id": "sf_storage_unread_table_writes",
-      "title": "What writes the tables nobody reads, and what the writing costs",
+      "query_id": "sf_storage_unused_tables",
+      "title": "Tables nobody has read: what they cost to store and to keep writing",
       "domain": "storage",
       "tier": "standard",
       "runnable": true,
-      "windowed": true,
+      "windowed": false,
       "pre": [],
       "empty_if": [
         "edition_too_low",
         "view_missing",
-        "role_cannot_see",
-        "no_activity"
+        "role_cannot_see"
       ],
-      "money": "est_write_usd_list",
+      "money": null,
       "entity": {
         "noun": "tables",
         "columns": [
           "table_id"
         ]
       },
-      "fix_sql": null,
-      "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
-      ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
-      "params": [
-        {
-          "name": "period_days",
-          "default": 30,
-          "meaning": "days of history the check looks at, counted back from the export date"
-        },
-        {
-          "name": "warn_usd",
-          "default": 10,
-          "meaning": "usd: writing compute in the window at or above which an unread table reads WARN"
-        },
-        {
-          "name": "crit_usd",
-          "default": 200,
-          "meaning": "usd: at or above this it reads CRITICAL"
-        }
-      ],
-      "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account. A statement that writes several tables has its credits split evenly between them, an estimate.",
-      "read_this": "one row = one table that statements wrote in the window and no query read. writes counts the writing statements and write_days the days they ran; main_writer is the task (database.schema.task) or, without one, the user that wrote it most, and main_query_type the commonest statement type (INSERT, MERGE, COPY ...). write_credits is the warehouse compute those statements used (QUERY_ATTRIBUTION_HISTORY, split evenly when a statement writes several tables) and est_write_usd_list prices it: the spend to keep a table up to date that nobody reads. est_storage_usd_month is what the table costs to store, a monthly figure kept apart.",
-      "healthy": "status = OK when writing the table cost less than warn_usd in the window.",
-      "investigate_if": "WARN when the writes cost >= warn_usd in the window and nobody read the table; CRITICAL at >= crit_usd. NOT_ASSESSED when ACCESS_HISTORY has no rows at all (edition or privilege).",
-      "actions": [
-        "ask the owner of main_writer whether anything still needs the table (free)",
-        "suspend the task or stop the load that writes it (config)",
-        "drop the table (spend: frees its storage and the writing compute)"
-      ],
-      "next": [
-        {
-          "query_id": "sf_storage_churn_unread",
-          "if": ""
-        }
-      ],
-      "sql_url": "app/queries/checks/sf_storage_unread_table_writes.sql"
-    },
-    {
-      "query_id": "sf_storage_unused_tables",
-      "title": "Tables nobody has read",
-      "domain": "storage",
-      "tier": "standard",
-      "runnable": true,
-      "windowed": false,
-      "pre": [],
-      "empty_if": [],
-      "money": null,
-      "entity": null,
       "fix_sql": "ALTER TABLE {database_name|ident}.{schema_name|ident}.{table_name|ident} RENAME TO {database_name|ident}.{schema_name|ident}.{table_name|ident:_UNUSED};",
       "reads": [
         "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
         "SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
-        "SNOWFLAKE.ACCOUNT_USAGE.TABLES"
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLE_DML_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES",
+        "SNOWFLAKE.ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY"
       ],
-      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database; Enterprise Edition (ACCESS_HISTORY)",
       "params": [
         {
           "name": "idle_days",
           "default": 90,
-          "meaning": "idle days: value this check uses"
+          "meaning": "idle days: no read in this many days makes a table unread"
+        },
+        {
+          "name": "write_days",
+          "default": 30,
+          "meaning": "days: the writes, rows changed and writing compute are of this many last days"
         },
         {
           "name": "min_gb",
           "default": 1,
-          "meaning": "gb: least a row needs before it can flag"
+          "meaning": "gb: least an old unread table needs before it is listed (written ones always are)"
         },
         {
           "name": "warn_usd",
           "default": 50,
-          "meaning": "usd: at or above this the row reads WARN"
+          "meaning": "usd a month: storage at or above this reads WARN"
         },
         {
           "name": "crit_usd",
           "default": 500,
-          "meaning": "usd: at or above this the row reads CRITICAL"
+          "meaning": "usd a month: storage at or above this reads CRITICAL"
+        },
+        {
+          "name": "warn_write_usd",
+          "default": 10,
+          "meaning": "usd: writing compute in write_days at or above this reads WARN"
+        },
+        {
+          "name": "crit_write_usd",
+          "default": 200,
+          "meaning": "usd: at or above this, CRITICAL"
         }
       ],
       "confidence": "needs_confirmation",
-      "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = a live table of at least min_gb, older than idle_days, that no query read (directly or through a view) in the last idle_days. still_written = TRUE means a pipeline keeps loading it (last_altered inside the window) although nothing reads it, so it costs compute too. last_write_at is the last query that wrote it (ACCESS_HISTORY objects_modified) in the window; written_in_window = TRUE when either source shows a write, FALSE = neither read nor written, NULL when the table has no TABLES row and ACCESS_HISTORY shows no write (unknown). est_storage_usd_month counts active, Time Travel and Fail-safe bytes; est_saving_usd_month is what dropping it saves (flagged rows).",
-      "healthy": "status = OK when the unread table costs less than warn_usd a month.",
-      "investigate_if": "WARN when an unread table costs warn_usd a month or more; CRITICAL at crit_usd.",
+      "confidence_note": "Not yet run on a live account. A statement that writes several tables has its credits split evenly between them, an estimate.",
+      "read_this": "one row = a live table that no query read in the last idle_days, either older than idle_days and at least min_gb, or written in the last write_days. A statement that also writes the table (MERGE, INSERT ... SELECT from itself) is not a read. still_written = TRUE when it changed inside idle_days. est_storage_usd_month is its active, Time Travel and Fail-safe storage a month; history_usd_month the Time Travel and Fail-safe part alone. writes, rows_changed, main_writer (the task, or the user that wrote it most), main_query_type and write_credits are of the last write_days; est_write_usd_list prices the writing compute, a spend kept apart from the storage. shared_out says when other accounts get the table (share, listing or replication): they read it where ACCESS_HISTORY can't see, so its row reads OK and est_saving_usd_month, what dropping it saves a month, is 0.",
+      "healthy": "status = OK when the table costs less than warn_usd a month to store and less than warn_write_usd to write, or when it is shared out.",
+      "investigate_if": "WARN when storage reaches warn_usd a month or writing reaches warn_write_usd; CRITICAL at crit_usd or crit_write_usd. NOT_ASSESSED when ACCESS_HISTORY has no rows at all (edition or privilege).",
       "actions": [
-        "ask the owner (table_owner) and check downstream tools that read via extracts or shares (free)",
-        "drop it, or first rename/revoke access for a grace period; for still_written tables stop the job that loads them (config)",
+        "ask the owner (table_owner) or the owner of main_writer whether anything still needs the table, and check tools that read it through extracts (free)",
+        "stop the task or load that writes it, then rename or revoke access for a grace period and drop it (config)",
         "for data kept for compliance, unload it to cheaper external storage and drop the table (engineering)."
       ],
-      "next": [],
+      "next": [
+        {
+          "query_id": "sf_use_table_churn",
+          "if": ""
+        }
+      ],
       "sql_url": "app/queries/checks/sf_storage_unused_tables.sql"
     },
     {
@@ -18943,7 +18851,7 @@
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one live table (row_level = 'table') or one usage class (row_level = 'class'). Class rows are total rows with uncapped totals of tables, storage_gb, active_gb and dml_rows (queries and readers are NULL there: distinct counts cannot be summed). usage_class: active = read in the newer half of the window; cooling = read only in the older half; written_never_read = written (ACCESS_HISTORY or TABLE_DML_HISTORY) but not read; new = created inside the window and not used yet; idle = nothing in the window. read/write/ddl_queries are distinct queries from ACCESS_HISTORY (reads also through views); dml_rows = rows added + removed + updated. activity_rank orders tables with any use by total queries (1 = busiest, NULL = no use); size_rank orders the tables that are not active or cooling by bytes (1 = largest). Table rows are capped to activity_rank <= top_n or size_rank <= top_n; class rows always cover every live table. last_ddl / last_ddl_user_name come from TABLES (LAST_DDL, LAST_DDL_BY); retention_time is the table's Time Travel days and clustering_key its key, from TABLES. storage_gb counts active, Time Travel, Fail-safe and clone-retained bytes; active_gb, time_travel_gb, failsafe_gb and clone_gb are each part (table rows only).",
       "healthy": "status = OK whenever ACCESS_HISTORY has rows; this check describes use and never flags.",
-      "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY is empty (Standard edition or no activity). Flagging and dollars live in sf_storage_unused_tables, sf_storage_churn_unread and sf_use_unused_clones.",
+      "investigate_if": "NOT_ASSESSED when ACCESS_HISTORY is empty (Standard edition or no activity). Flagging and dollars live in sf_storage_unused_tables and sf_use_unused_clones.",
       "actions": [
         "start from written_never_read and idle tables with high storage_gb and run sf_storage_unused_tables for the cost (free)",
         "ask the owner before dropping (free)."
@@ -19234,11 +19142,11 @@
       "confidence_note": "Not yet run on a live account.",
       "read_this": "one row = one table and one stored procedure that touched it in the window. procedure_name is the procedure whose statement read or wrote the table (the CALL its parent_query_id points to); root_procedure_name is the outermost CALL when procedures call procedures. reads, writes and ddl_statements count the procedure's statements on the table (a TRUNCATE, INSERT, MERGE or COPY is a write); calls counts the distinct outer CALLs, users the users who ran them, last_at the newest. statement_types lists the statements by type with their count, most first (e.g. INSERT 30, TRUNCATE_TABLE 30), from QUERY_HISTORY. A statement whose CALL is not in the window reads procedure_name '(call before the window)'.",
       "healthy": "n/a - inventory: which procedures load and read each table, never a finding by itself.",
-      "investigate_if": "n/a - inventory. Use it to find what fills a table that nobody reads (sf_storage_unread_table_writes) or what truncates a table before each load.",
+      "investigate_if": "n/a - inventory. Use it to find what fills a table that nobody reads (sf_storage_unused_tables) or what truncates a table before each load.",
       "actions": [],
       "next": [
         {
-          "query_id": "sf_storage_unread_table_writes",
+          "query_id": "sf_storage_unused_tables",
           "if": ""
         }
       ],

@@ -492,7 +492,7 @@ export function ApActivityTables(p: ApPageProps) {
   const linked = React.useRef(sel);
   // The table the "This table" card shows: the linked one, then any table clicked on this page.
   const [focus, setFocus] = React.useState<string | null>(sel);
-  const uw = useCheck(p, "sf_storage_unread_table_writes");
+  const uw = useCheck(p, "sf_storage_unused_tables");
   // Opened from a link: scroll to the day-by-day panel once it is drawn.
   React.useEffect(() => {
     if (!linked.current) return;

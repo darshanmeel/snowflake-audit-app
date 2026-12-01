@@ -35,7 +35,7 @@ flowchart LR
 | FastAPI app object and routers | app/api/app.py:141, 751-753 |
 | Static UI mount (last, never shadows `/api/*`) | app/api/app.py:1509-1516 |
 | React root | web/src/main.tsx:55 |
-| Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:477-509 |
+| Area registry (which checks each sub-tab owns) | web/src/components/tab_registry.tsx:476-508 |
 | Check catalog generator | tools/build_manifest.py:107 |
 | Export kit generator / kit runner | tools/make_export_kit.py:262 / tools/export_kit/run_export.py:1964 |
 | Streamlit deploy / Streamlit app | tools/streamlit_deploy/deploy.py:180 / tools/streamlit_deploy/streamlit_app.py:1-221 |
@@ -97,6 +97,6 @@ flowchart LR
 | Shared SQL includes | 23 | app/queries/common/ |
 | Dims | 5 | app/queries/dims/ |
 | HTTP routes | 43: 25 in app.py, 2 in explorer.py, 11 in access_log.py, 4 in policies.py, 1 in guide.py (42 `/api/*` + the `GET /` no-build fallback) | `@app.get`/`@router.*` in app/api/*.py |
-| UI top-level tabs | 20 | web/src/components/tab_registry.tsx:528-531 (`AREA_ORDER`) |
+| UI top-level tabs | 20 | web/src/components/tab_registry.tsx:527-530 (`AREA_ORDER`) |
 | UI sub-tabs | 68 | [flows/ui-navigation.md](flows/ui-navigation.md) |
 | Lenses ("View as") | 5 | [flows/roles.md](flows/roles.md) |

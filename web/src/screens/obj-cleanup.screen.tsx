@@ -24,14 +24,13 @@ const FULL: Col = { k: "table_name", label: "Table", width: "minmax(180px, 2fr)"
 const bad = (r: Row) => r.status === "CRITICAL" || r.status === "WARN";
 
 const UNREAD: Block[] = [
-  { id: "sf_storage_unused_tables", noun: ["table", "tables"], sort: "est_storage_usd_month", n: 50, cols: [T, { k: "table_owner", label: "Owner", link: "role" }, { k: "still_written", label: "Still loaded" }, { k: "idle_days", label: "Idle days" }, { k: "last_read_at", label: "Last read" }, { k: "last_write_at", label: "Last write" }, { k: "total_gb", label: "Size" }, { k: "est_storage_usd_month", label: "A month" }, { k: "waste_reason", label: "Why" }],
+  { id: "sf_storage_unused_tables", noun: ["table", "tables"], sort: "est_storage_usd_month", n: 50, cols: [T, { k: "table_owner", label: "Owner", link: "role" }, { k: "still_written", label: "Still loaded" }, { k: "idle_days", label: "Idle days" }, { k: "last_read_at", label: "Last read" }, { k: "last_write_at", label: "Last write" }, { k: "total_gb", label: "Size" }, { k: "est_storage_usd_month", label: "A month" }, { k: "shared_out", label: "Shared out" }, { k: "waste_reason", label: "Why" }],
     title: (rows) => { const f = rows.filter(bad), m = sumOf(f, (r) => usd(r, "est_storage_usd_month")), all = sumOf(rows, (r) => usd(r, "est_storage_usd_month")); return m != null ? `${n1(f.length, "table")} nobody reads, large enough to flag: ${cash(m)} a month${all != null && rows.length > f.length ? `; all ${fmtInt(rows.length)}: ${cash(all)}` : ""}` : all != null ? `${n1(rows.length, "table")} nobody reads: ${cash(all)} a month, none large enough to flag` : null; } },
   { id: "sf_use_unused_clones", noun: ["clone", "clones"], sort: "est_storage_usd_month", cols: [T, { k: "source_table", label: "Clone of" }, { k: "table_owner", label: "Owner", link: "role" }, { k: "clone_age_days", label: "Age, days" }, { k: "still_written", label: "Still written" }, { k: "own_gb", label: "Its own" }, { k: "est_storage_usd_month", label: "A month" }] },
 ];
 const FILL: Block[] = [
-  { id: "sf_storage_unread_table_writes", noun: ["table", "tables"], sort: "est_write_usd_list", keyCol: "table_name", cols: [FULL, { k: "main_writer", label: "Filled by", link: "user" }, { k: "written_by_task", label: "By a task" }, { k: "writes", label: "Writes" }, { k: "write_days", label: "Days" }, { k: "last_write_at", label: "Last write" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "est_write_usd_list", label: "Spend on writes" }, { k: "est_storage_usd_month", label: "Storage a month" }],
-    title: (rows) => { const m = sumOf(rows, (r) => usd(r, "est_write_usd_list")); return m ? `${cash(m)} of compute fills ${n1(rows.length, "table")} nobody reads` : null; } },
-  { id: "sf_storage_churn_unread", noun: ["table", "tables"], sort: "est_saving_usd_month", keyCol: "table_name", cols: [FULL, { k: "rows_changed", label: "Rows changed" }, { k: "read_queries", label: "Reads" }, { k: "churn_gb", label: "Old versions made" }, { k: "est_saving_usd_month", label: "Saving a month" }, { k: "waste_reason", label: "Why" }] },
+  { id: "sf_storage_unused_tables", noun: ["table", "tables"], sort: "est_write_usd_list", keyCol: "table_name", keep: (r) => Number(r.writes) > 0 || Number(r.rows_changed) > 0, cols: [FULL, { k: "main_writer", label: "Filled by", link: "user" }, { k: "written_by_task", label: "By a task" }, { k: "writes", label: "Writes" }, { k: "write_days", label: "Days" }, { k: "rows_changed", label: "Rows changed" }, { k: "last_write_at", label: "Last write" }, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "est_write_usd_list", label: "Spend on writes, 30 days" }, { k: "est_storage_usd_month", label: "Storage a month" }, { k: "history_usd_month", label: "Of it, old versions" }],
+    title: (rows) => { const m = sumOf(rows, (r) => usd(r, "est_write_usd_list")); return m ? `${cash(m)} of compute in 30 days fills ${n1(rows.length, "table")} nobody reads` : null; } },
 ];
 const MORE: Block[] = [
   { id: "sf_storage_oldest_untouched_tables", noun: ["table", "tables"], title: (rows) => { const f = rows.filter(bad), m = sumOf(f, (r) => usd(r, "est_storage_usd_month")); return f.length ? `${n1(f.length, "table")} unchanged for long and flagged${m != null ? `: ${cash(m)} a month` : ""}; the dearest first` : null; }, sort: "est_storage_usd_month", cols: [T, { k: "table_type", label: "Kind" }, { k: "table_owner", label: "Owner", link: "role" }, { k: "days_since_altered", label: "Days unchanged" }, { k: "total_gb", label: "Size" }, { k: "est_storage_usd_month", label: "A month" }] },
@@ -51,7 +50,7 @@ export const canGo = (o: Pick<Obj, "loaded" | "owner">): { word: string; band: s
 
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById, w = useWaste(by, f.window);
-  const u = useSrc("sf_storage_unused_tables", f, by), c = useSrc("sf_use_unused_clones", f, by), wr = useSrc("sf_storage_unread_table_writes", f, by);
+  const u = useSrc("sf_storage_unused_tables", f, by), c = useSrc("sf_use_unused_clones", f, by), wr = u;
   const list: Obj[] = [...(u.rows || []).map((r): Obj => ({ fqn: String(r.table_fqn), kind: "table", usd: usd(r, "est_storage_usd_month") ?? 0, owner: r.table_owner || null, write: r.last_write_at ? String(r.last_write_at).slice(0, 10) : null, loaded: isOn(r.still_written), check: "sf_storage_unused_tables" })),
     ...(c.rows || []).map((r): Obj => ({ fqn: String(r.table_fqn), kind: "clone", usd: usd(r, "est_storage_usd_month") ?? 0, owner: r.table_owner || null, write: r.last_altered ? String(r.last_altered).slice(0, 10) : null, loaded: isOn(r.still_written), check: "sf_use_unused_clones" }))]
     // A clone listed as an unread table too is one object.
@@ -60,11 +59,11 @@ function Main(p: ScreenProps) {
   const fill = totalOf(wr, (r) => usd(r, "est_write_usd_list")), cut = u.cut || c.cut;
   const st = w.storage.value, h = st == null ? missing("Storage that can be cleared", w.storage.why) : st > 0 ? say("You pay ", B(cash(st)), " a month for storage that can be ", B("cleared"), ".") : say("The checks found no storage to clear.");
   return (
-    <MainTab p={p} topic={TOPIC} ids={IDS} loading={u.loading || c.loading || wr.loading} h={h} rule="the largest first, per month; work that fills unread tables is compute in this period. Not added up: the same bytes can be in two rows."
+    <MainTab p={p} topic={TOPIC} ids={IDS} loading={u.loading || c.loading || wr.loading} h={h} rule="the largest first, per month; work that fills unread tables is compute in the last 30 days. Not added up: the same bytes can be in two rows."
       facts={<>
         <Fact k="Tables and clones nobody reads" v={u.rows && !cut ? cash(all$) : money(null, u.why || "the list is cut")} n="a month; a part of what can be cleared" onClick={() => p.goTo({ tab: TOPIC, subtab: "unread" })} />
         <Fact k="Can be cleared, all checks" v={money(st, w.storage.why)} n={`${w.storage.basis}`} onClick={() => p.goTo({ tab: TOPIC, subtab: "what" })} />
-        <Fact k="Work that fills unread tables" v={wr.rows ? (wr.cut ? money(null, "the list is cut") : money(fill ?? 0)) : money(null, wr.why)} n="compute, in this period" onClick={() => p.goTo({ tab: TOPIC, subtab: "fill" })} />
+        <Fact k="Work that fills unread tables" v={wr.rows ? (wr.cut ? money(null, "the list is cut") : money(fill ?? 0)) : money(null, wr.why)} n="compute, last 30 days" onClick={() => p.goTo({ tab: TOPIC, subtab: "fill" })} />
       </>}
       title={top.length ? `${n1(top.length, "unread object")} cost ${cash(topUsd)} a month${loaded ? `; ${fmtInt(loaded)} of them ${loaded === 1 ? "is" : "are"} still being loaded` : ""}` : "No unread table or clone"} go={<GoPart p={p} topic={TOPIC} part="unread">{`All ${fmtInt(list.length)}`}</GoPart>}
       picture={!u.rows ? <Gone title="Unread tables are not shown" why={u.why} /> : (

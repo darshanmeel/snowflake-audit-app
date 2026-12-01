@@ -26,7 +26,7 @@
 --   each part (table rows only).
 -- healthy: status = OK whenever ACCESS_HISTORY has rows; this check describes use and never flags.
 -- investigate_if: NOT_ASSESSED when ACCESS_HISTORY is empty (Standard edition or no activity). Flagging
---   and dollars live in sf_storage_unused_tables, sf_storage_churn_unread and sf_use_unused_clones.
+--   and dollars live in sf_storage_unused_tables and sf_use_unused_clones.
 -- actions: 1) start from written_never_read and idle tables with high storage_gb and run
 --   sf_storage_unused_tables for the cost (free); 2) ask the owner before dropping (free).
 -- next: sf_storage_unused_tables

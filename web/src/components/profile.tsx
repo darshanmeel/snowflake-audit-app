@@ -697,7 +697,7 @@ function objectParts(t: Target, B: Record<string, CheckRows>, rowsOf: RowsOf, ha
   const gb = act ? num(act.storage_gb) : la ? num(la.storage_gb) : 0;
   const disc = meta && meta.discount_pct != null ? num(meta.discount_pct) : 0;
   const stor = price != null && gb ? (gb / 1024) * Number(price) * (1 - disc) : null;
-  const uw = rowsOf("sf_storage_unread_table_writes")[0];
+  const uw = rowsOf("sf_storage_unused_tables")[0];
   const cc = rowsOf("sf_storage_table_compute_cost").find((r) => !r.is_total_row);
   const writeUsd = cc && (cc.est_write_usd_list_disc ?? cc.est_write_usd_list) != null ? num(cc.est_write_usd_list_disc ?? cc.est_write_usd_list)
     : uw && uw.est_write_usd_list != null ? num(uw.est_write_usd_list_disc ?? uw.est_write_usd_list) : null;

@@ -27,9 +27,9 @@
 --   figure kept apart from the compute.
 -- healthy: n/a - inventory: the cost of each table, never a finding by itself.
 -- investigate_if: n/a - inventory. Tables with write compute and no read compute are the unread-table check's
---   (sf_storage_unread_table_writes).
+--   (sf_storage_unused_tables).
 -- actions: n/a - inventory, nothing to act on
--- next: sf_storage_unread_table_writes
+-- next: sf_storage_unused_tables
 -- not_assessed_reasons: no_access_history: ACCESS_HISTORY has no rows in the window, so the compute cannot be split by table
 -- caveats: ACCESS_HISTORY needs Enterprise Edition, lags up to 3 hours and does not record every statement
 --   (Snowpipe loads among them). Credits leave out idle warehouse time and statements under about 100 ms, lag up

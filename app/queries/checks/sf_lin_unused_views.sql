@@ -4,7 +4,8 @@
 -- entity: views = view_fqn
 -- windowed: yes
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.VIEWS, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,
---   SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
+--   SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES,
+--   SNOWFLAKE.ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :min_age_days (default 30) age days: a view younger than this is never listed, it may not have
@@ -13,7 +14,7 @@
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one live view that nothing read or depends on in the window. No query read it,
 --   directly or through another object, no other live view, dynamic table or materialized view is built
---   on it, and it is older than min_age_days. Views cost no storage, so this is clutter and access surface, not dollars: an old
+--   on it, it is not shared out (share, listing or replication), and it is older than min_age_days. Views cost no storage, so this is clutter and access surface, not dollars: an old
 --   secure view nobody uses is still a door, and a view left over from a migration hides which
 --   objects are the real ones. age_days counts from creation; days_since_altered from the last change.
 -- healthy: status = OK never appears; no rows means every live view is read or in use.
@@ -28,9 +29,11 @@
 --   role cannot see it), so a view that was read cannot be told from one that was not
 -- caveats: reads come from ACCESS_HISTORY (Enterprise edition, up to 3 hours late, 365 days kept), so a
 --   window longer than its history reads as unused; on Standard edition this check reads NOT_ASSESSED,
---   never "nothing found". A view read only through a BI tool's extract or a share is invisible here.
+--   never "nothing found". A view read only through a BI tool's extract is invisible here; a view in a share or a replicating
+--   database is left out, as its readers are too (a share's database role covers its whole database).
 --   The role sees only views it can see.
-WITH v AS (
+WITH __INCLUDE_sf_shared_out__,
+v AS (
   SELECT table_id AS view_id, UPPER(table_catalog || '.' || table_schema || '.' || table_name) AS view_fqn,
          table_catalog AS database_name, table_schema AS schema_name, table_name AS view_name,
          table_owner AS view_owner, is_secure = 'YES' AS is_secure, created, last_altered, last_ddl
@@ -70,7 +73,11 @@ FROM v
 CROSS JOIN seen s
 LEFT JOIN reads r ON r.object_id = v.view_id
 LEFT JOIN deps d ON d.object_id = v.view_id
-WHERE s.rows_seen > 0 AND COALESCE(r.read_queries, 0) = 0 AND COALESCE(d.dependents, 0) = 0
+WHERE s.rows_seen > 0
+  AND NOT EXISTS (SELECT 1 FROM sf_shared_out so
+                  WHERE so.database_name = UPPER(v.database_name)
+                    AND (so.schema_name IS NULL OR so.schema_name = UPPER(v.schema_name))
+                    AND (so.object_name IS NULL OR so.object_name = UPPER(v.view_name))) AND COALESCE(r.read_queries, 0) = 0 AND COALESCE(d.dependents, 0) = 0
   AND v.created < DATEADD(day, -:min_age_days, __AS_OF_DATE__)
 UNION ALL
 SELECT :period_days, __ACCOUNT_ID__, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR),

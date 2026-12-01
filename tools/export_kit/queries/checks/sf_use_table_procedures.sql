@@ -20,9 +20,9 @@
 --   A statement whose CALL is not in the window reads procedure_name '(call before the window)'.
 -- healthy: n/a - inventory: which procedures load and read each table, never a finding by itself.
 -- investigate_if: n/a - inventory. Use it to find what fills a table that nobody reads
---   (sf_storage_unread_table_writes) or what truncates a table before each load.
+--   (sf_storage_unused_tables) or what truncates a table before each load.
 -- actions: n/a - inventory, nothing to act on
--- next: sf_storage_unread_table_writes
+-- next: sf_storage_unused_tables
 -- not_assessed_reasons: no_access_history: ACCESS_HISTORY has no rows in the window, so procedure statements
 --   cannot be traced
 -- caveats: ACCESS_HISTORY needs Enterprise Edition and lags up to 3 hours. It links a statement to its CALL

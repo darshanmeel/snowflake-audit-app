@@ -113,7 +113,7 @@ def search(q: str = Query(min_length=2, max_length=200), window: int = Query(def
 
 # The checks whose rows the profile page draws; every other check sends only its summary.
 ROW_IDS = {
-    "sf_use_table_activity", "sf_use_last_active", "sf_use_object_activity", "sf_storage_unread_table_writes",
+    "sf_use_table_activity", "sf_use_last_active", "sf_use_object_activity", "sf_storage_unused_tables",
     "sf_storage_table_compute_cost", "sf_use_table_procedures", "sf_use_table_readers", "sf_use_table_daily",
     "sf_use_table_columns", "sf_use_top_query_shapes", "sf_use_related_tables", "sf_lin_declared_links",
     "sf_lin_copied_links", "sf_lin_table_flows", "sf_query_shape_names", "query_top_by_cost", "sf_query_shape_daily",

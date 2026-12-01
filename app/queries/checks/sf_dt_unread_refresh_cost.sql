@@ -6,7 +6,8 @@
 -- fix_sql: ALTER DYNAMIC TABLE {database_name|ident}.{schema_name|ident}.{dt_name|ident} SUSPEND;
 -- reads: SNOWFLAKE.ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY,
 --   SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY, SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY,
---   SNOWFLAKE.ACCOUNT_USAGE.TABLES
+--   SNOWFLAKE.ACCOUNT_USAGE.TABLES, SNOWFLAKE.ACCOUNT_USAGE.GRANTS_TO_SHARES,
+--   SNOWFLAKE.ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database
 -- params: :period_days (default 30) days of history the check looks at, counted back from the export
 --   date; :warn_usd (default 100) usd: at or above this an unread table reads WARN; :crit_usd (default
@@ -33,8 +34,11 @@
 --   not known
 -- caveats: reads need ACCESS_HISTORY (Enterprise edition, lags up to 3 hours). Refresh cost comes from
 --   query attribution, which leaves out warehouse idle time and queries under about 100 ms, is empty on
---   adaptive warehouses and lags up to 8 hours, so it is a floor and never $0 when unknown.
+--   adaptive warehouses and lags up to 8 hours, so it is a floor and never $0 when unknown. Reads by share
+--   consumers and replicas are not in ACCESS_HISTORY: shared_out names a dynamic table other accounts get, and
+--   its row reads OK with no waste (a share's database role covers its whole database).
 WITH __INCLUDE_sf_dt_dim__,
+__INCLUDE_sf_shared_out__,
 r AS (
   SELECT database_name || '.' || schema_name || '.' || name AS dt_full_name,
          name AS dt_name, database_name, schema_name, id, query_id, refresh_action
@@ -94,16 +98,25 @@ s AS (
   SELECT dtl.*, COALESCE(rd.consumer_read_queries, 0) AS consumer_read_queries,
          COALESCE(rd.dt_refresh_read_queries, 0) AS dt_refresh_read_queries,
          COALESCE(dtl.credits, 0) * __CREDIT_PRICE__ AS usd,
-         COALESCE(rd.consumer_read_queries, 0) + COALESCE(rd.dt_refresh_read_queries, 0) = 0 AS is_unread
+         COALESCE(rd.consumer_read_queries, 0) + COALESCE(rd.dt_refresh_read_queries, 0) = 0 AS is_unread,
+         sh.shared_out
   FROM dtl LEFT JOIN rd ON rd.object_id = dtl.read_id
+  LEFT JOIN (
+    SELECT x.dt_full_name, LISTAGG(DISTINCT so.how, ', ') AS shared_out
+    FROM dtl x JOIN sf_shared_out so
+      ON so.database_name = UPPER(x.database_name)
+     AND (so.schema_name IS NULL OR so.schema_name = UPPER(x.schema_name))
+     AND (so.object_name IS NULL OR so.object_name = UPPER(x.dt_name))
+    GROUP BY 1
+  ) sh ON sh.dt_full_name = dtl.dt_full_name
 )
 SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
        dt_full_name, dt_name, dt_id, database_name, schema_name, owner, warehouse_name, is_dropped,
        refreshes, data_refreshes, attributed_refreshes,
-       consumer_read_queries, dt_refresh_read_queries,
+       consumer_read_queries, dt_refresh_read_queries, shared_out,
        COALESCE(credits, 0) AS credits,
        usd AS est_refresh_usd_list,
-       IFF(is_unread AND NOT is_dropped, usd, NULL) AS est_wasted_usd_list,
+       IFF(is_unread AND NOT is_dropped AND shared_out IS NULL, usd, NULL) AS est_wasted_usd_list,
        IFF(__CREDIT_PRICE__ IS NULL, 'unpriced', 'priced') AS price_basis,
        ROUND(COALESCE(credits, 0), 2) || ' credits over ' || refreshes || ' refreshes, '
          || (consumer_read_queries + dt_refresh_read_queries) || ' reads' AS waste_reason,
@@ -112,7 +125,7 @@ SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id,
             WHEN attributed_refreshes = 0 THEN 'no_attributed_usage' END AS not_assessed_reason,
        CASE
          WHEN __CREDIT_PRICE__ IS NULL OR a.access_rows = 0 OR attributed_refreshes = 0 THEN 'NOT_ASSESSED'
-         WHEN is_dropped OR NOT is_unread THEN 'OK'
+         WHEN is_dropped OR NOT is_unread OR shared_out IS NOT NULL THEN 'OK'
          WHEN usd >= :crit_usd THEN 'CRITICAL'
          WHEN usd >= :warn_usd THEN 'WARN'
          ELSE 'OK'

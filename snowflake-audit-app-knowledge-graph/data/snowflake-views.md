@@ -65,17 +65,17 @@ flowchart LR
 
 | view | checks reading it (SQL) | in `reads:` | edition | visibility | latency |
 |---|---|---|---|---|---|
-| AU.QUERY_HISTORY | 99 | 99 | All | GOVERNANCE_VIEWER; whole account | 45 min |
-| AU.ACCESS_HISTORY | 51 | 51 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
-| AU.TABLES | 48 | 48 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
+| AU.QUERY_HISTORY | 98 | 98 | All | GOVERNANCE_VIEWER; whole account | 45 min |
+| AU.ACCESS_HISTORY | 49 | 49 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
 | AU.WAREHOUSE_METERING_HISTORY | 47 | 47 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |
+| AU.TABLES | 46 | 46 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
 | AU.QUERY_ATTRIBUTION_HISTORY | 45 | 45 | All | USAGE_VIEWER or GOVERNANCE_VIEWER | up to 8h |
 | AU.GRANTS_TO_ROLES | 43 | 43 | All | SECURITY_VIEWER | 2h |
 | AU.USERS | 40 | 40 | All | SECURITY_VIEWER | 2h |
 | AU.METERING_DAILY_HISTORY | 37 | 37 | All | USAGE_VIEWER; whole account | 3h |
 | AU.GRANTS_TO_USERS | 32 | 32 | All | SECURITY_VIEWER | 2h |
 | AU.ROLES | 29 | 30 | All | SECURITY_VIEWER | 2h |
-| AU.TABLE_STORAGE_METRICS | 28 | 28 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
+| AU.TABLE_STORAGE_METRICS | 26 | 26 | All | OBJECT_VIEWER / USAGE_VIEWER | 90 min |
 | AU.POLICY_REFERENCES | 24 | 24 | All (policies Enterprise+) | GOVERNANCE_VIEWER, SECURITY_VIEWER; role-filtered | 2h |
 | AU.TASK_HISTORY | 23 | 23 | All | Whole account (not stated otherwise) | 45 min |
 | AU.TAG_REFERENCES | 20 | 20 | Enterprise+ | GOVERNANCE_VIEWER; role-filtered | 2h |
@@ -96,7 +96,9 @@ flowchart LR
 | AU.SCHEMATA | 6 | 6 | All | OBJECT_VIEWER; role-filtered | 2h |
 | AU.SERVERLESS_TASK_HISTORY | 6 | 6 | All | USAGE_VIEWER | 3h |
 | AU.CORTEX_AI_FUNCTIONS_USAGE_HISTORY | 5 | 5 | All | USAGE_VIEWER | ~2 min for running queries; varies |
+| AU.DATABASE_REPLICATION_USAGE_HISTORY | 5 | 5 | not in catalog | - | - |
 | AU.FUNCTIONS | 5 | 5 | All | Role-filtered; ignores MANAGE GRANTS | 2h |
+| AU.GRANTS_TO_SHARES | 5 | 5 | All | not stated | up to 3h |
 | AU.METERING_HISTORY | 5 | 5 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h; SNOWPIPE_STREAMING 12h |
 | AU.SEARCH_OPTIMIZATION_HISTORY | 5 | 5 | Enterprise+ | USAGE_VIEWER; whole account | 3h |
 | AU.SNOWPARK_CONTAINER_SERVICES_HISTORY | 5 | 5 | All (commercial) | USAGE_VIEWER | 3h |
@@ -124,9 +126,7 @@ flowchart LR
 | AU.CORTEX_ANALYST_USAGE_HISTORY | 2 | 2 | All | USAGE_VIEWER | 1h |
 | AU.CORTEX_PROVISIONED_THROUGHPUT_USAGE_HISTORY | 2 | 2 | not stated | not stated | current billing period |
 | AU.CREDENTIALS | 2 | 2 | All | SECURITY_VIEWER | 2h |
-| AU.DATABASE_REPLICATION_USAGE_HISTORY | 2 | 2 | not in catalog | - | - |
 | AU.EXTERNAL_ACCESS_HISTORY | 2 | 2 | All | USAGE_VIEWER | 3h |
-| AU.GRANTS_TO_SHARES | 2 | 2 | All | not stated | up to 3h |
 | AU.NETWORK_RULES | 2 | 2 | All | SECURITY_VIEWER; role-filtered | 2h |
 | AU.NOTEBOOKS_CONTAINER_RUNTIME_HISTORY | 2 | 2 | All | not stated | up to 3h |
 | AU.QUERY_ACCELERATION_HISTORY | 2 | 2 | Enterprise+ | GOVERNANCE_VIEWER | 3h |

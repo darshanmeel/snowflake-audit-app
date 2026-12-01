@@ -2261,7 +2261,9 @@
     "ACCOUNT_USAGE.DYNAMIC_TABLE_REFRESH_HISTORY",
     "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
     "ACCOUNT_USAGE.ACCESS_HISTORY",
-    "ACCOUNT_USAGE.TABLES"
+    "ACCOUNT_USAGE.TABLES",
+    "ACCOUNT_USAGE.GRANTS_TO_SHARES",
+    "ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY"
    ],
    "params": {
     "warn_usd": 100,
@@ -2870,7 +2872,9 @@
    "sources": [
     "ACCOUNT_USAGE.VIEWS",
     "ACCOUNT_USAGE.ACCESS_HISTORY",
-    "ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
+    "ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
+    "ACCOUNT_USAGE.GRANTS_TO_SHARES",
+    "ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY"
    ],
    "params": {
     "min_age_days": 30
@@ -5007,25 +5011,6 @@
    },
    "needs_enterprise": false
   },
-  "sf_storage_churn_unread": {
-   "domain": "storage",
-   "tier": "standard",
-   "lite": true,
-   "windowed": true,
-   "pre": [],
-   "sources": [
-    "ACCOUNT_USAGE.TABLE_DML_HISTORY",
-    "ACCOUNT_USAGE.ACCESS_HISTORY",
-    "ACCOUNT_USAGE.QUERY_HISTORY",
-    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
-    "ACCOUNT_USAGE.TABLES"
-   ],
-   "params": {
-    "min_rows": 1000000,
-    "crit_usd": 500
-   },
-   "needs_enterprise": true
-  },
   "sf_storage_clone_retained_bytes": {
    "domain": "storage",
    "tier": "standard",
@@ -5398,26 +5383,6 @@
    },
    "needs_enterprise": false
   },
-  "sf_storage_unread_table_writes": {
-   "domain": "storage",
-   "tier": "standard",
-   "lite": true,
-   "windowed": true,
-   "pre": [],
-   "sources": [
-    "ACCOUNT_USAGE.ACCESS_HISTORY",
-    "ACCOUNT_USAGE.QUERY_HISTORY",
-    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
-    "ACCOUNT_USAGE.TASK_HISTORY",
-    "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
-    "ACCOUNT_USAGE.TABLES"
-   ],
-   "params": {
-    "warn_usd": 10,
-    "crit_usd": 200
-   },
-   "needs_enterprise": true
-  },
   "sf_storage_unused_tables": {
    "domain": "storage",
    "tier": "standard",
@@ -5427,15 +5392,24 @@
    "sources": [
     "ACCOUNT_USAGE.ACCESS_HISTORY",
     "ACCOUNT_USAGE.TABLE_STORAGE_METRICS",
-    "ACCOUNT_USAGE.TABLES"
+    "ACCOUNT_USAGE.TABLES",
+    "ACCOUNT_USAGE.TABLE_DML_HISTORY",
+    "ACCOUNT_USAGE.QUERY_HISTORY",
+    "ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY",
+    "ACCOUNT_USAGE.TASK_HISTORY",
+    "ACCOUNT_USAGE.GRANTS_TO_SHARES",
+    "ACCOUNT_USAGE.DATABASE_REPLICATION_USAGE_HISTORY"
    ],
    "params": {
     "idle_days": 90,
+    "write_days": 30,
     "min_gb": 1,
     "warn_usd": 50,
-    "crit_usd": 500
+    "crit_usd": 500,
+    "warn_write_usd": 10,
+    "crit_write_usd": 200
    },
-   "needs_enterprise": false
+   "needs_enterprise": true
   },
   "sf_stream_consumers": {
    "domain": "jobs_pipelines",
@@ -7026,5 +7000,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "316ff0188ce0dd9140a7ec8a1653e65afbff10f04068accff952d396bc0a99f6"
+ "queries_sha256": "b8eb8e1291930d71917f2f9af6579824d69d60bb7cf011834f77edec1d54b209"
 }

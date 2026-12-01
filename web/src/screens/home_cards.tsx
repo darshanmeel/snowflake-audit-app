@@ -34,7 +34,7 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
   const load = useAgg("sf_qry_daily_by_warehouse", f, by, ["warehouse_name"], "blocked_s", ["queued_overload_s", "queued_provisioning_s", "compilation_s"]), disk = useAgg("sf_qry_daily_by_warehouse", f, by, ["warehouse_name"], "bytes_spilled_remote", ["bytes_spilled_local", "queries_spilling_remote"]);
   const scan = useAgg("sf_perf_table_scan_selectivity", f, by, ["table_name"], "exec_hours", ["partitions_scanned", "partitions_pruned", "queries"]);
   const over = useSrc("sf_wh_oversized", f, by), under = useSrc("sf_wh_undersized", f, by), fit = useSrc("sf_wh_adaptive_fit", f, by);
-  const unread = useSrc("sf_storage_unused_tables", f, by), filled = useSrc("sf_storage_unread_table_writes", f, by);
+  const unread = useSrc("sf_storage_unused_tables", f, by), filled = unread;
   const sens = useSrc("sf_gov_sensitive_data_access", f, by);
   const wh = (name: string) => <ObjectLink kind="warehouse" id={name} name={name} goTo={p.goTo} />;
   const big = (v: number) => v >= MAJOR.usd && (t.spend.total.value == null || (100 * v) / Math.max(1, t.spend.total.value) >= MAJOR.spendPct);
@@ -119,7 +119,7 @@ export function HomeCards({ p, t }: { p: ScreenProps; t: TodayT }) {
   const top3 = (src: typeof unread, k: string, note: string, unit: string): Omit<Card, "label" | "go"> => {
     if (!src.rows) return none(src.why);
     const total = totalOf(src, (r) => usd(r, k)), l = [...src.rows].filter((r) => (usd(r, k) ?? 0) > 0).sort((a, b) => usd(b, k)! - usd(a, k)!);
-    return { quiet: !l.length || (total != null && total < MAJOR.usd), value: src.rows.length && total == null ? "–" : `${cash(total ?? 0)}${unit}`, note: `${n1(src.total, "table")}, ${note}`, none: "none found", more: src.total - TOP, items: l.slice(0, TOP).map((r, i) => ({ key: String(i), name: <ObjectLink kind="table" id={table(r)} name={shortName(table(r))} goTo={p.goTo} />, value: usd(r, k)!, text: cash(usd(r, k)!) })) };
+    return { quiet: !l.length || (total != null && total < MAJOR.usd), value: src.rows.length && total == null ? "–" : `${cash(total ?? 0)}${unit}`, note: `${n1(k === "est_write_usd_list" ? l.length : src.total, "table")}, ${note}`, none: "none found", more: (k === "est_write_usd_list" ? l.length : src.total) - TOP, items: l.slice(0, TOP).map((r, i) => ({ key: String(i), name: <ObjectLink kind="table" id={table(r)} name={shortName(table(r))} goTo={p.goTo} />, value: usd(r, k)!, text: cash(usd(r, k)!) })) };
   };
   /** The schemas that hold the most of one part of storage, with what it costs a month. */
   const part = (k: "c" | "tf", note: string): Omit<Card, "label" | "go"> => {

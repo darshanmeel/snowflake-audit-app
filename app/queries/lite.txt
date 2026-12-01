@@ -111,10 +111,9 @@ sf_use_query_type_mix
 sf_use_table_heaviest
 sf_use_user_activity
 
-# Storage, unused tables, basic table and database activity (28)
+# Storage, unused tables, basic table and database activity (26)
 sf_storage_archive_retrieval
 sf_storage_backup_snapshot
-sf_storage_churn_unread
 sf_storage_clone_retained_bytes
 sf_storage_clustering_candidates
 sf_storage_clustering_key_mismatch
@@ -133,7 +132,6 @@ sf_storage_stage_bytes
 sf_storage_stale_stage_files
 sf_storage_table_compute_cost
 sf_storage_time_travel_heavy
-sf_storage_unread_table_writes
 sf_storage_unused_tables
 sf_use_database_activity
 sf_use_table_activity

@@ -132,7 +132,6 @@ export const WASTE_ITEMS = [
   { id: "sf_storage_stale_stage_files", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Stage files nobody cleaned up: the storage removing them frees, per month." },
   { id: "sf_storage_retention_policy", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Time Travel retention above the account policy: the storage a shorter setting frees, per month." },
   { id: "sf_storage_failsafe_on_staging", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Staging-like permanent tables paying for Fail-safe: the storage a transient table frees, per month." },
-  { id: "sf_storage_churn_unread", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: "est_saving_usd_month", why: "Churning tables nobody reads: the Time Travel and Fail-safe storage a shorter setting frees, per month. A ceiling." },
   // flagged, not priced
   { id: "sf_storage_stage_bytes", area: "storage", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "All internal-stage storage, per month: spend that holds the stale stage files counted above, so not added." },
   { id: "sf_cost_warehouse_idle_credits_daily", area: "warehouses", dollarCol: null, creditCol: null, savingCol: null, monthCol: null, why: "Idle warehouse credits by day: the same idle time as the priced idle check, so not counted twice." },
@@ -453,12 +452,12 @@ export const STORAGE_SUBTABS: SubtabDef[] = [
   },
   {
     key: "unused", label: "Unused & sprawl",
-    ids: ["sf_storage_oldest_untouched_tables", "sf_storage_unused_tables", "sf_storage_unread_table_writes", "sf_storage_schema_sprawl", "sf_use_unused_clones", "sf_storage_dropped_not_purged"],
+    ids: ["sf_storage_oldest_untouched_tables", "sf_storage_unused_tables", "sf_storage_schema_sprawl", "sf_use_unused_clones", "sf_storage_dropped_not_purged"],
     refIds: [],
   },
   {
     key: "retention", label: "Time Travel & Fail-safe",
-    ids: ["sf_storage_time_travel_heavy", "sf_storage_retention_policy", "sf_storage_failsafe_on_staging", "sf_storage_clone_retained_bytes", "sf_use_table_churn", "sf_storage_churn_unread", "sf_storage_lifecycle_policy_failures"],
+    ids: ["sf_storage_time_travel_heavy", "sf_storage_retention_policy", "sf_storage_failsafe_on_staging", "sf_storage_clone_retained_bytes", "sf_use_table_churn", "sf_storage_lifecycle_policy_failures"],
     refIds: [],
   },
   {

@@ -132,7 +132,7 @@ One place reads and writes `location.hash`: `HashState`. It holds plain `key=val
 - Tokens are checked against `^[A-Za-z0-9_.:-]{1,200}$`. A `tab` outside the accepted list makes the whole nav read null (`web/src/components/nav_hash.tsx:5-21`).
   - Example: `#tab=cost&subtab=trend&focus=sf_cost_x&view=critical` with valid tabs `[cost, overview]` → `{tab:cost, subtab:trend, view:critical, focusQueryId:sf_cost_x, domain:null}`. With only `[overview]` → `null`. `subtab=<script>` → `null` (`web/src/test/hash_state.test.ts:35-48`).
 - `HashState.set({w:7, tab:null, subtab:""})` on `#role=cto&w=30&tab=cost` leaves `role=cto&w=7` (`web/src/test/hash_state.test.ts:11-19`).
-- Old keys are redirected: tabs such as `query→queries`, `mlai→ai`, `governance→access`; `access/admins` → `audit`; `lineage/usage` → `activity/databases`; old sub-tab keys such as `config→idle` (`web/src/components/tab_registry.tsx:560-567`, `web/src/components/frame_nav.ts:196`).
+- Old keys are redirected: tabs such as `query→queries`, `mlai→ai`, `governance→access`; `access/admins` → `audit`; `lineage/usage` → `activity/databases`; old sub-tab keys such as `config→idle` (`web/src/components/tab_registry.tsx:559-566`, `web/src/components/frame_nav.ts:196`).
 - Accepted tabs: `AREA_ORDER` plus `guide`, `money`, `tags` and the old keys (`web/src/components/frame_nav.ts:177`).
 - Kept in localStorage only: `role` and `theme` (`web/src/App.tsx:91-98`, `157-199`).
 

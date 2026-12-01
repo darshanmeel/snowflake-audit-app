@@ -1080,10 +1080,9 @@ export function ApStorageUnused(p: ApPageProps) {
   const sprawl = useCheck(p, "sf_storage_schema_sprawl");
   const clones = useCheck(p, "sf_use_unused_clones");
   const dropped = useCheck(p, "sf_storage_dropped_not_purged");
-  // Homed on Time Travel & Fail-safe; shown here because rewritten-but-unread is unused storage too.
-  const churn = useCheck(p, "sf_storage_churn_unread");
   const oldest = useCheck(p, "sf_storage_oldest_untouched_tables");
-  const writes = useCheck(p, "sf_storage_unread_table_writes");
+  // The same check: its rows that something wrote in the last 30 days.
+  const writes = unused;
   const [writeView, setWriteView] = React.useState<"written" | "idle">("written");
   const w = useWindowLabel(p);
   const asOf = p.meta && p.meta.as_of_date ? String(p.meta.as_of_date).slice(0, 10) : null;
@@ -1095,10 +1094,10 @@ export function ApStorageUnused(p: ApPageProps) {
     const net = Number(m.usd) - numOrZero(m.overlap_usd);
     return net >= 0.5 ? `${upToWord(f)}${fmtMoneyOf(m, net, 0)}` : null;
   };
-  const parts = [[unused, "in tables never read"], [churn, "in tables rewritten but never read"], [dropped, "in dropped tables that can be freed"]] as [Chk, string][];
+  const parts = [[unused, "in tables never read"], [dropped, "in dropped tables that can be freed"]] as [Chk, string][];
   const said = parts.map(([c, x], i) => { const v = monthOf(c); return v ? `${v}${i === 0 ? " a month" : ""} ${x}` : null; }).filter(Boolean);
   const counted = parts.some(([c]) => numOrZero(c.f && c.f.money && c.f.money.overlap_usd) > 0);
-  useLede(p, unused.loading || churn.loading || dropped.loading, said.length ? `Storage nobody reads costs ${said.join(", ")}${counted ? ", each table counted once" : ""}.` : null);
+  useLede(p, unused.loading || dropped.loading, said.length ? `Storage nobody reads costs ${said.join(", ")}${counted ? ", each table counted once" : ""}.` : null);
   return (
     <div className="ais-page cx-c">
       <SummaryTileRow compact>
@@ -1107,10 +1106,6 @@ export function ApStorageUnused(p: ApPageProps) {
           if (top) return `Largest: ${nameId(top.table_fqn, top.table_id)}, ${fmtSize(numOrZero(top.total_gb))}.`;
           // Every row is an unread table; OK rows are only under the $ floor, so they are never "read".
           return rows.length ? `${fmtInt(rows.length)} unread tables, none big enough to flag${isPriced(rows) ? `: ${fmtMoney(sumCol(rows, "est_storage_usd_month") * (1 - unused.disc), 0)} a month in all` : ""}.` : "Every table was read.";
-        }} />
-        <MoneyTile c={{ ...churn, open: () => p.goTo({ tab: p.area, subtab: "retention", focusQueryId: "sf_storage_churn_unread" }) }} label="Rewritten, never read" cause={(rows) => {
-          const fl = rows.filter(isFlagged);
-          return fl.length ? `${fmtSize(sumCol(fl, "time_travel_gb") + sumCol(fl, "failsafe_gb"))} of history kept for tables nobody reads.` : "None flagged.";
         }} />
         <MoneyTile c={dropped} label="Dropped, can be freed" cause={(rows) => {
           const next = rows.map((r) => (r.purge_by ? String(r.purge_by).slice(0, 10) : null)).filter((d): d is string => !!d && (!asOf || d >= asOf)).sort()[0];
@@ -1158,17 +1153,17 @@ export function ApStorageUnused(p: ApPageProps) {
           );
         }}
       </CxSlot>
-      <CxSlot c={writes} title="What writes the tables not read in the window" subtitle={`Not read in these days only: check the last read before stopping a load · the statements that kept each table up to date in ${w || "the window"}, who ran them and the compute they used · spend, not added to waste or storage`}>
+      <CxSlot c={writes} title="What writes the tables nobody reads" subtitle="The statements that kept each table up to date in the last 30 days, who ran them and the compute they used · spend, not added to waste or storage">
         {(rows, c) => {
           const priced = isPriced(rows);
           const usdOf = (r: Row) => numOrZero(r.est_write_usd_list) * (1 - c.disc);
-          const list = rows.filter((r) => r.table_id != null).sort((x, y) => (priced ? usdOf(y) - usdOf(x) : numOrZero(y.writes) - numOrZero(x.writes)));
+          const list = rows.filter((r) => r.table_id != null && numOrZero(r.writes) > 0).sort((x, y) => (priced ? usdOf(y) - usdOf(x) : numOrZero(y.writes) - numOrZero(x.writes)));
           if (!list.length) return null;
           const total = list.reduce((a, r) => a + usdOf(r), 0);
           return (
             <>
               <div className="chart-note-oneline">{`${fmtInt(list.length)} unread tables were written ${fmtInt(list.reduce((a, r) => a + numOrZero(r.writes), 0))} times${priced ? `, for ${fmtMoney(total, 0)} of compute` : ""}; ${fmtInt(list.filter((r) => r.written_by_task).length)} of them by a task.`}</div>
-              <CxGridBars aria="What writes the tables not read in the window" n={8} nameWidth="minmax(200px, 1.4fr)"
+              <CxGridBars aria="What writes the tables nobody reads" n={8} nameWidth="minmax(200px, 1.4fr)"
                 cols={[...(priced ? [{ label: "Write $" }] : []), { label: "Writes" }, { label: "Written by", width: "minmax(140px, 1.2fr)" }, { label: "Type" }, ...(priced ? [{ label: "Storage / mo" }] : [])]}
                 rows={list.map((r) => ({
                   key: `${r.account_id}|${r.table_id}`, status: r.status,
