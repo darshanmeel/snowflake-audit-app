@@ -95,7 +95,7 @@ export function StorageMix(p: ApPageProps) {
               <span className="sm-db" title={x.name}>{x.name}</span>
               <span className="sm-bar" style={{ width: `${Math.max(4, (100 * size(x)) / (max || 1))}%` }}><StorageSplit parts={parts} compact /></span>
               <span className="sm-tot">{`${gbText(size(x))}${x.usd ? ` · ${cost(x.usd)}/mo` : ""}`}</span>
-              {!!x.usd && <span className="sm-parts">{parts.map((y, i) => (y.v > 0 && <span key={y.k} title={`${y.k}: ${gbText(y.v)}, ${cost(u[i]!)} a month; ${PART_NOTE[y.k]}`}><i className={y.c} />{`${y.k === "Kept for clones" ? "Clones" : y.k} ${cost(u[i]!)}`}</span>))}</span>}
+              <span className="sm-parts">{parts.map((y, i) => (y.v > 0 && <span key={y.k} title={`${y.k}: ${gbText(y.v)}${u[i] == null ? "" : `, ${cost(u[i]!)} a month`}; ${PART_NOTE[y.k]}`}><i className={y.c} />{`${y.k === "Kept for clones" ? "Clones" : y.k} ${gbText(y.v)}${u[i] == null ? "" : ` · ${cost(u[i]!)}`}`}</span>))}</span>
             </li>
           );
         })}
