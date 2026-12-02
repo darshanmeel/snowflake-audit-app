@@ -13,20 +13,20 @@ export interface DEdge { from: string; to: string; cols: number[]; dashed: boole
 export const COL_COLOURS = ["var(--p1)", "var(--p3)", "var(--p6)", "var(--p5)", "var(--p4)", "var(--p2)", "var(--crit)", "var(--p8)", "var(--ok)", "var(--p7)"];
 export const colColour = (i: number) => COL_COLOURS[i % COL_COLOURS.length];
 const FRESH_WORD: Record<string, string> = { current: "current", recent: "recent", stale: "stale", old: "old" };
-const PER = 12, BW = 210, BH = 58, GAP = 22, STEP = 330, TOP = 60, PAD = 18;
+const BW = 210, BH = 58, GAP = 22, STEP = 330, TOP = 60, PAD = 18;
 const kindColour = (k: string) => (KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1])[2];
 const kindWord = (k: string) => (KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1])[1].toLowerCase();
 
 interface Placed extends DNode { x: number; y: number; more?: number }
 /** Columns by level; in each, boxes sit level with what they link to nearer the centre, so lines run straight. */
-function place(nodes: DNode[], edges: DEdge[]): { placed: Placed[]; levels: number[]; rows: number } {
+function place(nodes: DNode[], edges: DEdge[], per: number): { placed: Placed[]; levels: number[]; rows: number } {
   const levels = [...new Set(nodes.map((n) => n.level))].sort((a, b) => a - b), pos = new Map<string, number>(), lanes = new Map<number, Placed[]>();
   const order = [0, ...levels.filter((l) => l > 0), ...levels.filter((l) => l < 0).reverse()];
   order.forEach((l) => {
     const all = nodes.filter((n) => n.level === l);
     const mid = (n: DNode) => { const ks = edges.map((e) => (l < 0 ? (e.from === n.id ? e.to : null) : (e.to === n.id ? e.from : null))).filter((x): x is string => x != null && pos.has(x)).map((x) => pos.get(x)!); return ks.length ? ks.reduce((a, b) => a + b, 0) / ks.length : 1e9; };
-    const kept = [...all].sort((a, b) => mid(a) - mid(b) || a.id.localeCompare(b.id)).slice(0, PER).map((n) => ({ ...n, x: 0, y: 0 }) as Placed);
-    if (all.length > PER) kept.push({ id: `more@${l}`, level: l, sub: "in the list below", kind: "OTHER", dots: [], fresh: "", x: 0, y: 0, more: all.length - PER });
+    const kept = [...all].sort((a, b) => mid(a) - mid(b) || a.id.localeCompare(b.id)).slice(0, per).map((n) => ({ ...n, x: 0, y: 0 }) as Placed);
+    if (all.length > per) kept.push({ id: `more@${l}`, level: l, sub: "in the list below", kind: "OTHER", dots: [], fresh: "", x: 0, y: 0, more: all.length - per });
     kept.forEach((n, i) => pos.set(n.id, i));
     lanes.set(l, kept);
   });
@@ -52,15 +52,15 @@ function foldBetween(nodes: DNode[], edges: DEdge[], hide: Set<string>): { nodes
   return { nodes: nodes.filter((n) => !hide.has(n.id)), edges: [...joined.values()] };
 }
 
-export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup, colsTotal = 0, sensitive }: {
+export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup, colsTotal = 0, sensitive, per = 12 }: {
   nodes: DNode[]; edges: DEdge[]; picked: string[]; focus: string | null; hoverCol: number | null;
-  onFocus: (id: string) => void; onCentre: (id: string) => void; onOpenGroup?: (id: string) => void; colsTotal?: number; sensitive?: Set<string> }) {
+  onFocus: (id: string) => void; onCentre: (id: string) => void; onOpenGroup?: (id: string) => void; colsTotal?: number; sensitive?: Set<string>; per?: number }) {
   const [hover, setHover] = React.useState<string | null>(null), [scale, setScale] = React.useState(1), [fold, setFold] = React.useState(false);
   // the middle band runs from the leftmost to the rightmost picked object, with whatever lies between them
   const pl = all.filter((n) => picked.includes(n.id)).map((n) => n.level), lo = pl.length ? Math.min(...pl) : 0, hi = pl.length ? Math.max(...pl) : 0;
   const between = all.filter((n) => n.level > lo && n.level < hi && !picked.includes(n.id));
   const { nodes, edges } = fold && between.length ? foldBetween(all, allEdges, new Set(between.map((n) => n.id))) : { nodes: all, edges: allEdges };
-  const { placed, levels, rows } = place(nodes, edges), at = new Map(placed.map((n) => [n.id, n]));
+  const { placed, levels, rows } = place(nodes, edges, per), at = new Map(placed.map((n) => [n.id, n]));
   const W = PAD * 2 + (levels.length - 1) * STEP + BW, H = TOP + rows * (BH + GAP) + 8;
   // what lights up: one column's hops, or every path through the box under the pointer (or the focused one)
   const lit = React.useMemo(() => {

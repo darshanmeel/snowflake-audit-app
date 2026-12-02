@@ -26,7 +26,7 @@ import type { Row } from "../types";
 const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", FAR = 20, BIG = 40;
 const split = (s: string) => { const i = s.lastIndexOf("|"); return { t: s.slice(0, i), c: s.slice(i + 1) }; };
 const fromHash = (k: string) => (HashState.get().get(k) || "").split(",").map((x) => x.trim()).filter(Boolean);
-const FRESH_HELP: [Fresh, string][] = [["current", "loaded in the last day"], ["recent", "in 7 days"], ["stale", "in 30 days"], ["old", "longer ago"]];
+const FRESH_HELP: [Fresh, string][] = [["current", "≤1d"], ["recent", "≤7d"], ["stale", "≤30d"], ["old", ""]];
 
 /** The diagram's objects and lines in table mode, from the object links. */
 function tableGraph(picked: string[], links: Link[], max: number, kinds: Map<string, string>, asOf: string | null) {
@@ -174,7 +174,7 @@ export function LineageDiagram(p: ScreenProps) {
   }
   const objects = g.nodes.filter((n) => !starts.includes(n.id)).length, roll = !colMode && objects > ROLL ? rolled(g.nodes, g.edges, starts) : null;
   const shown = roll ? { nodes: roll.nodes, edges: roll.edges } : g, useLevels = view === "levels" || (view === "auto" && objects > BIG);
-  return { all, matches, objects, roll, shown, useLevels, starts };
+  return { all, matches, objects, roll, shown, useLevels, starts, edges: g.edges, kept: g.nodes };
   };
   const pics = raw.map((g0, i) => shape(g0, chains[i]));
   const listed = (xs: DNode[]) => xs.filter((n) => !tables.includes(n.id) && (!filtering || hit(n)));
@@ -246,8 +246,7 @@ export function LineageDiagram(p: ScreenProps) {
               {colMode && <div className="k-ldchips">{cols.map((k, i) => (
                 <button key={k} type="button" className="k-ldchip" onMouseEnter={() => setHoverCol(i)} onMouseLeave={() => setHoverCol(null)} onClick={() => flipCol(k)} title="Untick">
                   <span className="k-ldl-dot" style={{ background: colColour(i) }}>{i + 1}</span>{`${shortName(split(k).t)}.${split(k).c}`} ×</button>))}</div>}
-              <p className="k-xs k-mut">{colMode ? "Hover a column to light only its path, from first source to last use; a number on a box is a ticked column that passes it." : "Hover a box to light its path; click to see it beside; double-click to make it the centre."}
-                {" Solid line: copied by a query; dashed: declared, or read through a view; amber: the source was loaded after its target."}</p>
+              <p className="k-xs k-mut">{colMode ? "Hover a column: its path · a number on a box: a ticked column through it" : "Hover: path · click: details · double-click: centre"}</p>
               {loading ? <LoadingRows rows={8} /> : (colMode ? paths.why : q.why) && !all.length ? <Gone title="Lineage could not be read" why={String(colMode ? paths.why : q.why)} />
                 : total <= tables.length ? <p className="k-sm k-mut k-none">{colMode ? "No recorded copy into or out of the ticked columns in the last year." : "No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none."}</p>
                 : on && !matches ? <p className="k-sm k-mut k-none">No linked object matches the filters.</p>
@@ -257,11 +256,31 @@ export function LineageDiagram(p: ScreenProps) {
                   <div key={x.starts.join(",")} className="k-ldpic">
                     {pics.length > 1 && <h3 className="k-tk-h3">{`Lineage of ${x.starts.map(shortName).join(" and ")}`}</h3>}
                     {x.all.length <= x.starts.length ? <p className="k-sm k-mut k-none">{on || kd.size ? "No linked object matches the filters." : "No recorded link for it."}</p>
-                    : view === "table" ? <CxTable ariaLabel={`Lineage of ${x.starts.join(", ")}`} noun="objects" n={25} cols={[{ label: "Object", width: "minmax(220px, 2fr)" }, { label: "Type" }, { label: "Side" }, { label: "Level", num: true }, { label: "Last load", num: true }, { label: "Fresh" }]}
-                        rows={listed(x.all).sort((a, b) => a.level - b.level).map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [`${sensitive.has(n.id) ? "🔒 " : ""}${n.id}`, kindOf(n.kind)[1], n.level < 0 ? "upstream" : "downstream", n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–"] }))} />
+                    : view === "table" ? (() => {
+                        // the picture as data: its objects, then every line between them, each with a CSV
+                        const objs = listed(x.all).sort((a, b) => a.level - b.level || a.id.localeCompare(b.id)), ids = new Set([...x.starts, ...objs.map((n) => n.id)]);
+                        const lines = x.edges.filter((e) => ids.has(e.from) && ids.has(e.to)), lv = new Map(x.all.map((n) => [n.id, n.level]));
+                        const how = (e: DEdge) => (colMode ? (e.dashed ? "read through a view" : "copied by a write") : e.dashed ? "declared, or across hidden objects" : "copied by a write");
+                        const side = (n: DNode) => (x.starts.includes(n.id) ? "picked" : n.level < Math.min(...x.starts.map((s) => lv.get(s) ?? 0)) ? "upstream" : "downstream");
+                        const tag = x.starts.map(shortName).join("-");
+                        return <>
+                          <h3 className="k-tk-h3">{`Objects · ${fmtInt(objs.length)}`}</h3>
+                          <CxTable ariaLabel={`Lineage of ${x.starts.join(", ")}`} noun="objects" n={25} cols={[{ label: "Object", width: "minmax(220px, 2fr)" }, { label: "Type" }, { label: "Side" }, { label: "Level", num: true }, { label: "Last load", num: true }, { label: "Fresh" }, ...(colMode ? [{ label: "Ticked columns" }] : [])]}
+                            rows={objs.map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [`${sensitive.has(n.id) ? "🔒 " : ""}${n.id}`, kindOf(n.kind)[1], side(n), n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–", ...(colMode ? [n.dots.map((c) => c + 1).join(", ") || "–"] : [])] }))} />
+                          <CsvButton fileName={`lineage-objects-${tag}`} label={`CSV, ${n1(objs.length, "object")}`} rows={objs} columns={[
+                            { label: "object", value: (n) => n.id }, { label: "type", value: (n) => kindOf(n.kind)[1] }, { label: "side", value: (n) => side(n) }, { label: "level", value: (n) => n.level },
+                            { label: "last_load", value: (n) => n.sub.replace("last load ", "") }, { label: "fresh", value: (n) => n.fresh }, { label: "sensitive", value: (n) => (sensitive.has(n.id) ? "yes" : "") },
+                            ...(colMode ? [{ label: "ticked_columns", value: (n: DNode) => n.dots.map((c) => c + 1).join(" ") }] : [])]} />
+                          <h3 className="k-tk-h3">{`Lines · ${fmtInt(lines.length)}`}</h3>
+                          <CxTable ariaLabel={`Lines in the lineage of ${x.starts.join(", ")}`} noun="lines" n={25} cols={[{ label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Source newer" }, ...(colMode ? [{ label: "Columns" }] : [])]}
+                            rows={lines.map((e) => ({ key: `${e.from}>${e.to}`, cells: [e.from, e.to, how(e), e.amber ? "yes: may have missed a refresh" : "–", ...(colMode ? [e.cols.map((c) => c + 1).join(", ")] : [])] }))} />
+                          <CsvButton fileName={`lineage-lines-${tag}`} label={`CSV, ${n1(lines.length, "line")}`} rows={lines} columns={[
+                            { label: "from_object", value: (e) => e.from }, { label: "to_object", value: (e) => e.to }, { label: "how", value: (e) => how(e) }, { label: "source_newer", value: (e) => (e.amber ? "yes" : "") },
+                            ...(colMode ? [{ label: "columns", value: (e: DEdge) => e.cols.map((c) => c + 1).join(" ") }] : [])]} />
+                        </>; })()
                     : x.useLevels ? <Levels nodes={x.shown.nodes} picked={x.starts} focus={focus} onFocus={setFocus} />
                     : <>{x.roll && <p className="k-sm k-mut">{`${fmtInt(x.objects)} objects, shown as ${n1(x.roll.nodes.length - x.starts.length, x.roll.level === "schema" ? "schema box" : "database box", x.roll.level === "schema" ? "schema boxes" : "database boxes")}. Click a box, or a filter, to see its objects.`}</p>}
-                      <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} sensitive={sensitive} /></>}
+                      <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} sensitive={sensitive} per={on ? 40 : 12} /></>}
                   </div>))}
                   {(shared.length > 0 || sharedChains.length > 1) && (
                     <details className="k-fold" open><summary>Shared by the picked tables <small>{n1(shared.length, "object")}</small></summary><div>
@@ -274,10 +293,11 @@ export function LineageDiagram(p: ScreenProps) {
                         ...sharedChains.map((c, i) => ({ label: `level_from_${c.join("+")}`, value: (x: { lv: (number | null)[] }) => (x.lv[i] == null ? "" : x.lv[i]) }))]} />}
                     </div></details>)}</>}
               {(colMode ? paths.cut : q.cut) && <p className="k-xs k-mut">Very connected: only the first 10,000 objects are read.</p>}
-              <div className="k-ldlegend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: `color-mix(in srgb, ${c} 30%, var(--sheet))`, border: `1px solid ${c}` }} />{`${w.toLowerCase()} (fill)`}</span>)}
-                <span><i className="k-lgb-box k-lgb-me" />this object (thick border)</span><span><i className="k-lgb-box k-lgb-up" />upstream border: where it comes from</span><span><i className="k-lgb-box k-lgb-down" />downstream border: what is built on it</span>
-                <span><i className="k-lgl" />copied by a query</span><span><i className="k-lgl k-dash" />declared, read through a view, or across hidden objects</span><span><i className="k-lgl k-amb" />its source was loaded after it: may have missed a refresh</span>
-                <span>last load:</span>{FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}<span>🔒 holds sensitive columns</span></div>
+              <div className="k-ldlegend" aria-label="Legend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: `color-mix(in srgb, ${c} 30%, var(--sheet))`, border: `1px solid ${c}` }} />{w.toLowerCase()}</span>)}
+                <span><i className="k-lgb-box k-lgb-me" />this</span><span><i className="k-lgb-box k-lgb-up" />up</span><span><i className="k-lgb-box k-lgb-down" />down</span>
+                <span title="copied by a query"><i className="k-lgl" />copied</span><span title="declared, read through a view, or across hidden objects"><i className="k-lgl k-dash" />declared / view</span>
+                <span title="its source was loaded after it: it may have missed a refresh"><i className="k-lgl k-amb" />source newer</span>
+                {FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}<span>🔒 sensitive</span></div>
             </div>
             {fnode && (
               <aside className="k-ldside" aria-label="The focused object">

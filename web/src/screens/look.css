@@ -168,3 +168,4 @@
 .k-ldfrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
 .k-ldfrow>b{min-width:78px;color:var(--ink-2);font-weight:500}
 .k-ldfrow .k-lgkind small{color:var(--ink-2)}
+.k-ldlegend{gap:4px 14px;line-height:1.6}

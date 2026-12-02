@@ -46,23 +46,24 @@ export function keepPaths(name: string, near: Near[], hit: (n: string) => boolea
   return keep;
 }
 export const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : "declared");
-const PER = 7, BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
+const BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
 interface Box { name: string; sub: string; more?: boolean }
 
-function Graph({ name, up, down, links, broken, kinds, onPick, labels, subs }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; kinds: Map<string, string>; onPick: (n: string) => void;
+function Graph({ name, up, down, links, broken, kinds, onPick, labels, subs, per = 12 }: { per?: number; name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; kinds: Map<string, string>; onPick: (n: string) => void;
   labels?: Map<string, string>; subs?: Map<string, string> }) {
   const cols = new Map<number, Box[]>([[0, [{ name, sub: "this object" }]]]);
   // every step asked for gets its own column; the page scrolls sideways when there are many
   const put = (list: Near[], sign: number) => { let prev = [name]; Array.from({ length: Math.max(0, ...list.map((x) => x.d)) }, (_, i) => i + 1).forEach((d) => {
-    const all = list.filter((x) => x.d === d).sort((a, b) => Number(broken.has(b.name)) - Number(broken.has(a.name)));
+    // broken ones first, then by name, so the boxes kept read in order
+    const all = list.filter((x) => x.d === d).sort((a, b) => Number(broken.has(b.name)) - Number(broken.has(a.name)) || a.name.localeCompare(b.name));
     if (!all.length) return;
     // Each box sits level with the boxes it links to in the column nearer this object, so links run straight.
     const pos = new Map(prev.map((n, i) => [n, i]));
     const mid = (x: Near) => { const ks = links.map((l) => (sign < 0 ? (l.from === x.name ? l.to : null) : (l.to === x.name ? l.from : null))).filter((n): n is string => n != null && pos.has(n)).map((n) => pos.get(n)!); return ks.length ? ks.reduce((t, k) => t + k, 0) / ks.length : 1e9; };
-    const kept = all.slice(0, PER).sort((a, b) => mid(a) - mid(b) || a.name.localeCompare(b.name));
+    const kept = all.slice(0, per).sort((a, b) => mid(a) - mid(b) || a.name.localeCompare(b.name));
     prev = kept.map((x) => x.name);
     const top: Box[] = kept.map((x) => ({ name: x.name, sub: subs?.get(x.name) ?? `${kindOf(kinds.get(x.name) || "OTHER")[1].toLowerCase()}, ${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
-    if (all.length > PER) top.push({ name: `other ${fmtInt(all.length - PER)}`, sub: "in the list below", more: true });
+    if (all.length > per) top.push({ name: `other ${fmtInt(all.length - per)}`, sub: "in the list below", more: true });
     cols.set(sign * d, top);
   }); };
   put(up, -1); put(down, 1);
@@ -216,7 +217,7 @@ function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<st
       )}
       {(on && !matches) || (lk && !every.length) ? <p className="k-sm k-mut k-none">No linked object matches.</p> : every.length ? <>
         {roll && <p className="k-sm k-mut">{`${fmtInt(u.length + d.length)} objects, shown as ${n1(roll.groups, roll.level === "schema" ? "schema box" : "database box", roll.level === "schema" ? "schema boxes" : "database boxes")}. Pick a box, or a filter, to see its objects one by one.`}</p>}
-        <Graph name={name} up={roll ? roll.up : u} down={roll ? roll.down : d} links={roll ? roll.links : shown} broken={broken} kinds={q.kinds} onPick={pickBox} labels={roll?.labels} subs={roll?.subs} /></> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
+        <Graph per={on ? 40 : 12} name={name} up={roll ? roll.up : u} down={roll ? roll.down : d} links={roll ? roll.links : shown} broken={broken} kinds={q.kinds} onPick={pickBox} labels={roll?.labels} subs={roll?.subs} /></> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
       {q.cut && <p className="k-xs k-mut">{`Very connected: only the first ${fmtInt(MOST)} objects or links are read.`}</p>}
       {rows.length > 0 && (
         <details className="k-fold" open><summary>{on ? "The objects that match" : "Every object up and down"} <small>{`${fmtInt(rows.filter((x) => x.side === "up").length)} up, ${fmtInt(rows.filter((x) => x.side === "down").length)} down`}</small></summary><div>
