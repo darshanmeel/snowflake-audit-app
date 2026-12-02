@@ -82,6 +82,7 @@ What each one needs for the usual jobs:
 | **New export: newer data or new checks** | `python start.py --refresh` | `python tools/first_run.py` | export to a new folder, then load it |
 | Names masked | add `--mask all` | add `--mask all` | add `--mask all` to the export |
 | 90 days | add `--windows 90` | add `--windows 90` | add `--windows 90` to the export |
+| ACCESS_HISTORY and QUERY_HISTORY read once, not per check | add `--access-history shared` | add `--access-history shared` | add `--access-history shared` to the export |
 | Only the failed checks and the checks new since the last export | `python start.py --rerun` | – | – |
 | Carry on a stopped export | `python start.py --resume` | `--resume <stamp>` | `--resume` on the export, with the same `--out` |
 

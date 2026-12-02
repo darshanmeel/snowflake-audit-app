@@ -407,25 +407,30 @@ def run_shared_reads(cur, ctx: dict, needs: dict[str, int], render: Callable[[st
                      check: Callable[[str], None]) -> None:
     """Read each view once for the days the checks need, then cut SHARED_TIERS from that result, not
     from the view, and keep each result's query id in ctx["shared"][view] as (days, id). A check reads
-    the smallest that covers it (shared_swap). When a view's first read fails, its checks read the view."""
+    the smallest that covers it (shared_swap). The views are read at the same time, then all their cuts.
+    When a view's first read fails, its checks read the view."""
     ctx["shared"] = {}
-    for view, base in needs.items():
-        started, short_name, col = time.monotonic(), view.rsplit(".", 1)[1], SHARED_VIEWS[view]
-        since = lambda n: f"{col} >= DATEADD(day, -{n}, __AS_OF_DATE__)"  # noqa: E731
-        cols = "* EXCLUDE (query_text)" if view.endswith("QUERY_HISTORY") else "*"
-        base_sql = render(f"SELECT {cols} FROM {view} WHERE {since(base)}")
-        check(base_sql)
-        (base_id, err), = run_all(cur, [base_sql], f"{short_name}, read once")
+    started, views = time.monotonic(), list(needs)
+    since = lambda view, n: f"{SHARED_VIEWS[view]} >= DATEADD(day, -{n}, __AS_OF_DATE__)"  # noqa: E731
+    base_sqls = [render(f"SELECT {'* EXCLUDE (query_text)' if v.endswith('QUERY_HISTORY') else '*'} FROM {v} WHERE {since(v, needs[v])}")
+                 for v in views]
+    for x in base_sqls:
+        check(x)
+    bases = dict(zip(views, run_all(cur, base_sqls, "ACCESS_HISTORY and QUERY_HISTORY, read once")))
+    for view, (base_id, err) in bases.items():
         if not base_id:
-            print(f"warning: the shared {short_name} read failed, so its checks read the view: {err}", file=sys.stderr)
+            print(f"warning: the shared {view.rsplit('.', 1)[1]} read failed, so its checks read the view: {err}", file=sys.stderr)
+    cuts = [(v, n) for v in views if bases[v][0] for n in SHARED_TIERS if n < needs[v]]
+    cut_sqls = [render(f"SELECT * FROM TABLE(RESULT_SCAN('{bases[v][0]}')) WHERE {since(v, n)}") for v, n in cuts]
+    for x in cut_sqls:
+        check(x)
+    cut_ids = run_all(cur, cut_sqls, "smaller cuts") if cut_sqls else []
+    for view in views:
+        if not bases[view][0]:
             continue
-        cuts = [n for n in SHARED_TIERS if n < base]
-        sqls = [render(f"SELECT * FROM TABLE(RESULT_SCAN('{base_id}')) WHERE {since(n)}") for n in cuts]
-        for x in sqls:
-            check(x)
-        tiers = [(n, i) for n, (i, _) in zip(cuts, run_all(cur, sqls, f"{short_name}, smaller cuts")) if i]
-        ctx["shared"][view] = sorted(tiers) + [(base, base_id)]
-        print(f"{short_name} read once for {base} days, cut to {', '.join(str(n) for n, _ in tiers) or 'nothing'} "
+        tiers = [(n, i) for (v, n), (i, _) in zip(cuts, cut_ids) if v == view and i]
+        ctx["shared"][view] = sorted(tiers) + [(needs[view], bases[view][0])]
+        print(f"{view.rsplit('.', 1)[1]} read once for {needs[view]} days, cut to {', '.join(str(n) for n, _ in tiers) or 'nothing'} "
               f"days, {time.monotonic() - started:.1f}s", flush=True)
 
 

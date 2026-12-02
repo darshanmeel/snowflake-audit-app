@@ -1677,6 +1677,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-rows", type=int, help="rows kept per check and window (default: each check's own cap, else 50,000)")
     p.add_argument("--statement-timeout", type=int, default=DEFAULT_STATEMENT_TIMEOUT_S, metavar="SECONDS",
                    help="cancel any one statement after this long (default %(default)s)")
+    p.add_argument("--timeout-minutes", type=int, default=None, metavar="N",
+                   help="the same in minutes, as start.py and first_run.py take it; wins over --statement-timeout")
     p.add_argument("--only", nargs="+", help="run just these check ids")
     p.add_argument("--resume", action="store_true",
                    help="carry on a run that was cut short: keeps the checks <out>.tmp already holds and runs the rest, "
@@ -1718,7 +1720,7 @@ def mask_kinds(arg: str | None) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     global _statement_timeout_s
     args = build_parser().parse_args(argv)
-    _statement_timeout_s = max(int(args.statement_timeout), 1)
+    _statement_timeout_s = max(int(args.timeout_minutes) * 60 if args.timeout_minutes else int(args.statement_timeout), 1)
     if args.validate:
         try:
             summary = run_validate(args.out, windows=args.windows, only=args.only,

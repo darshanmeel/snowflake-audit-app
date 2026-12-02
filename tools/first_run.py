@@ -106,6 +106,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="run just these areas, comma-separated (cost, compute, performance, pipelines, storage, ai, governance), passed to tools/export_results.py",
     )
     ap.add_argument(
+        "--access-history", choices=["direct", "shared"], default=None,
+        help="direct: each check reads ACCESS_HISTORY and QUERY_HISTORY; shared: read each once. Passed to "
+             "tools/export_results.py (default: access_history in the settings)",
+    )
+    ap.add_argument(
         "--all-windows", action="store_true",
         help="also run the shorter windows (7 and 30 days), passed to tools/export_results.py; slower",
     )
@@ -171,6 +176,8 @@ def export_argv(out_dir: Path, args: argparse.Namespace) -> list[str]:
         cmd += ["--statement-timeout", str(int(args.timeout_minutes) * 60)]
     if args.mask is not None:
         cmd += ["--mask", args.mask]
+    if getattr(args, "access_history", None):
+        cmd += ["--access-history", args.access_history]
     if getattr(args, "resume", None):
         cmd.append("--resume")
     return cmd

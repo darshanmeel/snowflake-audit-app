@@ -67,6 +67,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--lite", action="store_true", help="only the lite checks: cost, waste and savings, performance, storage, pipelines, AI and serverless, basic audit and lineage; the fastest")
     ap.add_argument("--area", action="append", metavar="AREAS",
                     help="run just these areas, comma-separated: cost, compute, performance, pipelines, storage, ai, governance; with --rerun, run them again into the last export")
+    ap.add_argument("--access-history", choices=["direct", "shared"], default=None,
+                    help="direct: each check reads ACCESS_HISTORY and QUERY_HISTORY; shared: read each once (default: access_history in the settings)")
     ap.add_argument("--mask", default=None, metavar="KINDS",
                     help="replace these kinds of names with tokens before anything is saved, e.g. user,account,ip or all (default: privacy.mask_fields in the settings)")
     ap.add_argument("--port", type=int, default=None, help="app port (8010, or the next free one)")
@@ -402,6 +404,8 @@ def export(args: argparse.Namespace) -> int:
         cmd += ["--mask", args.mask]
     if args.timeout_minutes:
         cmd += ["--timeout-minutes", str(args.timeout_minutes)]
+    if args.access_history:
+        cmd += ["--access-history", args.access_history]
     rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "AUDIT_FROM_START": "1"}).returncode
     if not rc:
         remove_old_results()
