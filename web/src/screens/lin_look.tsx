@@ -110,7 +110,7 @@ export function useLinksOf(start: string | string[], steps: number, p: ScreenPro
         return all.flatMap((d: any) => { if (d && d.rows && d.rows_total > d.rows.length) cut = true; return (d && d.rows) || []; });
       };
       // A stream is built on its table: those links come from the stream check, read once.
-      const streams: Row[] = has(STREAMS) ? (((await Api.finding(STREAMS, p.filters.window, p.filters.accountIds, 10000, 0).catch(() => null)) as any)?.rows || [])
+      const streams: Row[] = has(STREAMS) ? (((await Api.finding(STREAMS, p.filters.window, p.filters.accountIds, 5000, 0).catch(() => null)) as any)?.rows || [])
         .filter((r: Row) => r.source_fqn && r.stream_fqn).map((r: Row) => ({ source_fqn: String(r.source_fqn).replace(/"/g, "").toUpperCase(), source_kind: "TABLE", target_fqn: String(r.stream_fqn).toUpperCase(), target_kind: "STREAM" })) : [];
       const side = async (from: string, to: string) => {
         const seen = new Set(names);

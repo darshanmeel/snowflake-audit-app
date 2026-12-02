@@ -1,0 +1,101 @@
+/* the access explorer's graph styles (MIT / Apache-2.0, same author), the rules its graph uses */
+.ae-muted { color: var(--ae-muted); }
+.ae-chip { font: inherit; font-family: var(--ae-mono); font-size: 12px; border: 1px solid var(--ae-line); background: var(--ae-sunk);
+  color: var(--ae-ink); border-radius: 6px; padding: 2px 8px; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+button.ae-chip { cursor: pointer; }
+.ae-chip-user { border-radius: 999px; background: var(--ae-k-user-bg); border-color: var(--ae-k-user-bd); }
+.ae-chip-functional { background: var(--ae-k-functional-bg); border-color: var(--ae-k-functional-bd); color: var(--ae-k-functional-ink); }
+.ae-chip-technical { background: var(--ae-k-technical-bg); border-color: var(--ae-k-technical-bd); color: var(--ae-k-technical-ink); }
+.ae-chip-group { background: var(--ae-k-group-bg); border: 1px dashed var(--ae-k-group-bd); color: var(--ae-k-group-ink); }
+.ae-chip-database_role { background: var(--ae-k-database_role-bg); border: 1px dotted var(--ae-k-database_role-bd); color: var(--ae-k-database_role-ink); border-top-right-radius: 0; }
+.ae-chip-object { background: var(--ae-k-object-bg); border-color: var(--ae-k-object-bd); }
+.ae-chip-admin, .ae-chip.ae-tone-bad { background: var(--ae-bad_bg); border-color: var(--ae-bad_bd); color: var(--ae-bad_ink); }
+.ae-chip-more { background: none; border-style: dashed; color: var(--ae-muted); }
+.ae-input { font: inherit; font-size: 13px; padding: 5px 9px; border: 1px solid var(--ae-line); border-radius: 6px;
+  background: var(--ae-panel); color: var(--ae-ink); min-width: 0; flex: 0 1 260px; }
+.ae-btn { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--ae-line); border-radius: 6px;
+  background: var(--ae-sunk); color: var(--ae-ink); cursor: pointer; }
+.ae-btn:hover { border-color: var(--ae-accent); }
+.ae-link { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left;
+  text-decoration: underline; text-decoration-color: var(--ae-line); text-underline-offset: 3px; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; }
+.ae-link:hover { text-decoration-color: var(--ae-accent); }
+/* graph */
+.ae-graph-wrap { min-width: 0; margin: 0 0 12px; }
+.ae-graph { position: relative; width: 100%; border: 1px solid var(--ae-line); border-radius: 8px; overflow: hidden; }
+.ae-graph .react-flow__node { cursor: pointer; }
+.ae-graph .react-flow__node-lane { cursor: default; pointer-events: none; }
+.ae-graph .react-flow__controls button { background: var(--ae-panel); color: var(--ae-ink); border-color: var(--ae-line); fill: var(--ae-ink); }
+.ae-lane { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; text-align: center; border-bottom: 2px solid;
+  padding-bottom: 4px; line-height: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ae-node { position: relative; width: 100%; height: 100%; padding: 7px 10px; font-family: var(--ae-mono); font-size: 12px;
+  display: flex; flex-direction: column; justify-content: center; text-align: center; line-height: 16px; }
+.ae-node-user { padding: 7px 16px; }
+.ae-node-label { position: relative; font-weight: 500; }
+.ae-node { transition: opacity .15s; }
+.ae-node-box .ae-node-badge { font-weight: 500; }
+.ae-node-sub { font-size: 10.5px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.ae-node-badge { font-size: 10px; line-height: 14px; position: relative; white-space: nowrap; }
+.ae-node-rules { position: absolute; top: -9px; right: -9px; font-size: 10px; line-height: 15px; min-width: 15px; text-align: center; padding: 0 3px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.ae-node-rules span, .ae-rule-dot { font-size: 10px; line-height: 16px; min-width: 16px; height: 16px; border-radius: 999px; padding: 0 4px; text-align: center; color: #fff; display: inline-block; }
+.ae-dbrole { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ae-lock { vertical-align: -1px; margin-right: 4px; display: inline-block; }
+.ae-handle { opacity: 0; width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; }
+.ae-edge-label { position: absolute; font-family: var(--ae-mono); font-size: 10.5px; line-height: 15px; border: 1px solid; border-radius: 999px; padding: 0 6px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.ae-graph-tip { position: absolute; z-index: 10; max-width: 290px; padding: 7px 10px; border-radius: 6px; font-size: 12px; line-height: 1.4;
+  pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.ae-graph-tip-head { font-weight: 600; }
+.ae-graph-hint { position: absolute; left: 10px; bottom: 6px; font-size: 11px; pointer-events: none; }
+.ae-graph-open { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ae-muted); margin-top: 6px; }
+.ae-graph-note { font-size: 12px; color: var(--ae-muted); margin-top: 6px; }
+.ae-graph-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; padding: 6px 10px;
+  border: 1px solid var(--ae-line); border-radius: 8px; background: var(--ae-panel); }
+.ae-graph-bar-pick { min-width: 0; overflow-wrap: anywhere; }
+/* legend */
+.ae-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; margin-top: 8px; }
+.ae-legend-item { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+@media (max-width: 480px) { .ae-legend-item { white-space: normal; flex-wrap: wrap; } }
+/* a phone: the severities line wraps */
+.ae-swatch { display: inline-block; width: 22px; height: 14px; }
+/* Findings: severity Critical (dark red) · High (red) · Medium (amber) · Low (grey) */
+.ae-sev-Critical { --sev-bg: var(--ae-bad_ink); --sev-ink: var(--ae-panel); --sev-bd: var(--ae-bad_ink); }
+.ae-sev-High { --sev-bg: var(--ae-bad_bg); --sev-ink: var(--ae-bad_ink); --sev-bd: var(--ae-bad_bd); }
+.ae-sev-Medium { --sev-bg: var(--ae-warn_bg); --sev-ink: var(--ae-warn_ink); --sev-bd: var(--ae-warn_bd); }
+.ae-sev-Low { --sev-bg: var(--ae-low_bg); --sev-ink: var(--ae-low_ink); --sev-bd: var(--ae-low_bd); }
+.ae-sevpill { font-family: var(--ae-mono); font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--sev-bg); color: var(--sev-ink); border: 1px solid var(--sev-bd); }
+.ae-fd-who .ae-chip { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+.ae-btn-s { font-size: 12px; padding: 2px 8px; }
+/* Grouped grantees and status dots: green active, grey never, amber dormant, red disabled */
+.ae-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.ae-dot-active { background: #3f8f52; }
+.ae-dot-never { background: #a39a8e; }
+.ae-dot-dormant { background: #d19a1f; }
+.ae-dot-disabled { background: #c0392b; }
+.ae-chip.ae-st-disabled { text-decoration: line-through; opacity: .8; }
+.ae-btn-s { white-space: nowrap; }
+/* ---------- redesign kit (kit.tsx) ---------- */
+.ae-mono { font-family: var(--ae-mono); }
+.ae-btn:focus-visible, .ae-seg2 button:focus-visible, .ae-pchip:focus-visible, .ae-fchip:focus-visible, .ae-link:focus-visible { outline: 2px solid var(--ae-accent); outline-offset: 2px; }
+.ae-combo-list .ae-muted { font-size: 12px; white-space: nowrap; }
+/* busy */
+.ae-spin { width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--ae-line_strong); border-top-color: var(--ae-accent); border-radius: 50%;
+  display: inline-block; flex: none; animation: ae-spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@media (prefers-reduced-motion: reduce) { .ae-spin { animation-duration: 2.4s; } }
+.ae-rulehead.ae-sev-Critical, .ae-rulehead.ae-sev-High { border-left-color: var(--ae-bad_ink); }
+.ae-rulehead.ae-sev-Medium { border-left-color: var(--ae-warn_ink); }
+.ae-rulehead-t .ae-link { margin-left: auto; }
+.ae-graph-busy { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; display: inline-flex; align-items: center; padding: 5px 12px;
+  border-radius: 999px; font-size: 12.5px; background: var(--ae-panel); color: var(--ae-ink2); border: 1px solid var(--ae-line); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
+.ae-graph .react-flow__node:focus-visible { outline: 2px solid var(--ae-accent); outline-offset: 5px; border-radius: 8px; }
+.ae-node-main { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font: 600 9.5px/1 var(--ae-sans, sans-serif);
+  text-transform: uppercase; letter-spacing: .06em; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.ae-node-fresh { position: absolute; bottom: -9px; right: 8px; display: inline-flex; gap: 4px; align-items: center; padding: 1px 6px; border: 1px solid; border-radius: 999px; font: 600 10px/1.3 var(--ae-sans, sans-serif); white-space: nowrap; }
+.ae-node-fresh i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid; }
+.ae-node-dots { position: absolute; bottom: -9px; left: 8px; display: inline-flex; gap: 3px; }
+.ae-dot { width: 16px; height: 16px; border-radius: 50%; color: #fff; font: 700 10px/16px var(--ae-sans, sans-serif); text-align: center; }
+.ae-stripe { display: inline-flex; height: 8px; border-radius: 4px; overflow: hidden; }
+.ae-stripe > span { width: 10px; height: 8px; }
+.ae-fresh-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid; margin: 0 3px 0 6px; vertical-align: -1px; }
+.ae-band { position: relative; border: 1.5px dashed; border-radius: 12px; opacity: .6; pointer-events: none; }
+.ae-band > span { position: absolute; left: 0; bottom: 0; padding: 5px 10px; font: 700 10.5px/1.2 var(--ae-sans, sans-serif); text-transform: uppercase; letter-spacing: .08em; }
+.ae-lane-band { display: block; text-align: left; white-space: nowrap; font-size: 11px; letter-spacing: .08em; margin-bottom: 2px; }

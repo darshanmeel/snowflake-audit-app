@@ -1104,3 +1104,5 @@ the committed source into `dist/source-hash.txt`, and a test fails when the two 
 
 Dual-licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
 Unless you say otherwise, any contribution you submit is licensed the same way, with no extra terms.
+
+The lineage diagram bundles dagre and React Flow (MIT) and the small libraries they use (MIT, ISC, BSD-3-Clause); [THIRD_PARTY.md](THIRD_PARTY.md) lists each with its licence text.

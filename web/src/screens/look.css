@@ -185,3 +185,4 @@
 .k-mpick-pop li small{margin-left:auto}
 .k-mpick-pop input[type=search]{width:100%}
 .k-mpick-acts{display:flex;gap:10px;margin-top:4px}
+.k-agraph{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--sheet)}

@@ -20,6 +20,7 @@ import type { ColHop, Fresh } from "./lin_data";
 import { Diagram, bandLevels, colColour } from "./lin_draw";
 import type { DEdge, DNode } from "./lin_draw";
 import { LineageSql } from "./lin_sql";
+import { ExplorerGraph } from "./lin_agraph";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -153,13 +154,16 @@ export function LineageDiagram(p: ScreenProps) {
   const [hasCol, setHasCol] = React.useState(""), [toDiagram, setToDiagram] = React.useState(true), [way, setWay] = React.useState<"both" | "up" | "down">("both"), [oneGraph, setOneGraph] = React.useState(false);
   const flipIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [colFind, setColFind] = React.useState("");
+  // the picture's look: the access explorer's graph, or our own; kept per browser
+  const [look, setLook] = React.useState<"explorer" | "classic">(() => { try { return localStorage.getItem("lineage_look") === "classic" ? "classic" : "explorer"; } catch { return "explorer"; } });
+  const pickLook = (v: "explorer" | "classic") => { setLook(v); try { localStorage.setItem("lineage_look", v); } catch { /* private window */ } };
   React.useEffect(() => { HashState.set({ lt: tables.join(",") || null, lc: cols.join(",") || null }); }, [tables, cols]);
   const max = steps === "all" ? FAR : Number(steps);
   // suggestions while nothing is picked: the most linked objects
   const top = useFindingAgg(by[COP] ? COP : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 }), top2 = useFindingAgg(by[DEC] ? DEC : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 });
   const ticked = cols.map(split), q = useLinksOf(cols.length ? [] : tables, max, p), paths = useColumnPaths(ticked, max, p), tcols = useTableColumns(tables, p);
   // tables with a sensitive column carry a lock
-  const sens = useSrc("sf_gov_sensitive_columns_unprotected", f, by, 20000), sensitive = new Set((sens.rows || []).map((r) => String(r.table_fqn || "").toUpperCase()).filter(Boolean));
+  const sens = useSrc("sf_gov_sensitive_columns_unprotected", f, by, 5000), sensitive = new Set((sens.rows || []).map((r) => String(r.table_fqn || "").toUpperCase()).filter(Boolean));
   const pick = (t: string) => setTables((was) => (was.includes(t) ? was : [...was, t].slice(-maxT)));
   const centre = (t: string) => { setTables([t]); setCols([]); setFocus(null); };
   const flipCol = (k: string) => setCols((was) => (was.includes(k) ? was.filter((x) => x !== k) : was.length >= maxC ? was : [...was, k]));
@@ -251,6 +255,7 @@ export function LineageDiagram(p: ScreenProps) {
         <div className="k-lookbar">
           {tables.length < maxT ? <LookSearch windowDays={f.window} onPick={pick} label={tables.length ? "+ Add table" : "Pick a table, view or other object"} /> : <span className="k-sm k-mut">{`${maxT} of ${maxT} tables picked: remove one to add another`}</span>}
           {tables.map((t) => <span key={t} className="k-ldchip" title={t}>{shortName(t)}<button type="button" aria-label={`Remove ${t}`} onClick={() => { setTables((w) => w.filter((x) => x !== t)); setCols((w) => w.filter((x) => split(x).t !== t)); }}>×</button></span>)}
+          {tables.length > 0 && <Seg label="Look" value={look} onPick={pickLook} options={[["explorer", "Explorer"], ["classic", "Classic"]]} />}
           {tables.length > 0 && <Seg label="View" value={view} onPick={setView} options={[["auto", "Auto"], ["map", "Graph"], ["levels", "Levels"], ["table", `Table ${fmtInt(others.length)}`]]} />}
         </div>
         {!tables.length ? (
@@ -330,6 +335,7 @@ export function LineageDiagram(p: ScreenProps) {
                             ...(colMode ? [{ label: "columns", value: (e: DEdge) => e.cols.map((c) => c + 1).join(" ") }] : [])]} />
                         </>; })()
                     : x.useLevels ? <Levels nodes={bandLevels(x.shown.nodes, x.shown.edges, x.starts)} picked={x.starts} focus={focus} onFocus={setFocus} />
+                    : look === "explorer" ? <ExplorerGraph nodes={x.kept} edges={x.edges} picked={x.starts} sensitive={sensitive} per={on ? 40 : 12} onPick={setFocus} />
                     : <>{x.roll && <p className="k-sm k-mut">{`${fmtInt(x.objects)} objects, shown as ${n1(x.roll.nodes.length - x.starts.length, x.roll.level === "schema" ? "schema box" : "database box", x.roll.level === "schema" ? "schema boxes" : "database boxes")}. Click a box, or a filter, to see its objects.`}</p>}
                       <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} sensitive={sensitive} per={on ? 40 : 12} />
                       <PathTable x={x} tag={x.starts.map(shortName).join("-")} /></>}
