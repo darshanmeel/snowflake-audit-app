@@ -131,7 +131,7 @@ export function ApLineageExplorer(p: ApPageProps) {
       )}
       {res && res.paths.length > 0 && (
         <ChartCard title={`Lineage of ${name}`} subtitle={`Arrow = feeds · under each name its DATABASE.SCHEMA · select a box to explore it${res.upstream.capped || res.downstream.capped ? ` · the first ${fmtInt(MAX_PATHS)} paths each way` : ""}`} takeaway={null}>
-          <RoleGraph key={name} paths={res.paths} focus={name} users={NO_USERS} objects={NO_USERS} onPick={(_k, n) => setPicked(n)}
+          <RoleGraph key={name} bandWords={["Upstream", "This object", "Downstream"]} paths={res.paths} focus={name} users={NO_USERS} objects={NO_USERS} onPick={(_k, n) => setPicked(n)}
             shortName={(x) => x.split(".").pop() || x} subName={(x) => x.split(".").slice(0, -1).join(".")}
             laneName={(l) => (l === 0 ? "This object" : l < 0 ? `${-l} ${l === -1 ? "step" : "steps"} up` : `${l} ${l === 1 ? "step" : "steps"} down`)} />
         </ChartCard>

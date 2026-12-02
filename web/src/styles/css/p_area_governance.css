@@ -82,3 +82,9 @@ button.ax-node:hover { border-color: var(--text-3); }
 .ax-bedge.on .ax-edge { stroke-width: 2.2; stroke-opacity: 1; }
 .act-la-head { margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; }
 .ax-gnode text.ax-gsub { font-size: 9.5px; fill: var(--text-3); }
+/* the role picture's three bands: who holds it, the picked one, what it opens */
+.ax-band-up rect{fill:color-mix(in srgb,var(--p2) 11%,transparent);stroke:color-mix(in srgb,var(--p2) 30%,transparent)}
+.ax-band-me rect{fill:color-mix(in srgb,var(--p6) 14%,transparent);stroke:var(--p6);stroke-dasharray:4 3}
+.ax-band-down rect{fill:color-mix(in srgb,var(--ok) 11%,transparent);stroke:color-mix(in srgb,var(--ok) 30%,transparent)}
+.ax-band-word{font:700 12px var(--fd);letter-spacing:.04em;text-transform:uppercase}
+.ax-band-up .ax-band-word{fill:var(--p1)}.ax-band-me .ax-band-word{fill:var(--p6)}.ax-band-down .ax-band-word{fill:var(--ok)}

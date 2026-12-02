@@ -147,3 +147,10 @@
 .k-ldl-o small{color:var(--ink-2)}
 .k-ldl-o.k-on{border-color:var(--accent)}
 .k-ld-warn{border-left:4px solid var(--p6);background:color-mix(in srgb,var(--p6) 10%,transparent);padding:8px 10px;border-radius:4px;margin:10px 0}
+/* stacked pictures breathe; a crowded level reads as its schemas */
+.k-ldpic{margin:14px 0 22px}
+.k-ldpic+.k-ldpic{border-top:1px dashed var(--line);padding-top:14px}
+.k-ld-note{border-left:4px solid var(--p2);background:color-mix(in srgb,var(--p2) 8%,transparent);padding:8px 10px;border-radius:4px}
+.k-ldl-sch{display:grid;gap:4px;margin:4px 0 10px}
+.k-ldl-sch summary{cursor:pointer;font-size:13px}
+.k-ldl-sch ul{margin:6px 0 6px 14px}

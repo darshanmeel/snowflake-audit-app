@@ -126,8 +126,8 @@ interface GBox { key: string; title: string; sub: string; sensitive?: number; mo
 interface GBoxEdge { from: string; to: string; label: string; full?: string; cls: string }
 const BW = 300, BGAP = 150, BROW = 19;
 
-export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxes, boxEdges, boxLabel, onBox, shortName, subName }: {
-  paths: string[][]; focus: string; users: Set<string>; objects: Set<string>; onPick: (kind: Kind, name: string) => void;
+export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxes, boxEdges, boxLabel, onBox, shortName, subName, bandWords }: {
+  paths: string[][]; focus: string; users: Set<string>; objects: Set<string>; onPick: (kind: Kind, name: string) => void; bandWords?: [string, string, string];
   laneName: (lane: number) => string; boxes?: GBox[]; boxEdges?: GBoxEdge[]; boxLabel?: string; onBox?: (key: string) => void;
   shortName?: (name: string) => string; subName?: (name: string) => string;
 }) {
@@ -207,7 +207,13 @@ export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxe
     bxy.set(b.key, [by, h]);
     by += h + 10;
   });
-  const width = boxes && boxes.length ? bx + BW : rolesW, height = Math.max(TOP + rows * ROW, by);
+  // a line under the picture names the three bands
+  const width = boxes && boxes.length ? bx + BW : rolesW, height = Math.max(TOP + rows * ROW, by) + 24;
+  const c0 = g.lanes.indexOf(0), laneX = (ci: number) => ci * (W + GAP), [wUp, wMe, wDown] = bandWords || ["Who holds it", "This one", "What it opens"];
+  const bands: [string, number, number, string][] = c0 < 0 ? [] : [
+    ...(c0 > 0 ? [["ax-band-up", laneX(0) - 6, laneX(c0 - 1) + W + 6, `← ${wUp}`] as [string, number, number, string]] : []),
+    ["ax-band-me", laneX(c0) - 6, laneX(c0) + W + 6, wMe],
+    ...(c0 < g.lanes.length - 1 || (boxes && boxes.length) ? [["ax-band-down", laneX(c0 + 1) - 6, (boxes && boxes.length ? bx + BW : laneX(g.lanes.length - 1) + W) + 6, `${wDown} →`] as [string, number, number, string]] : [])];
   const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
   return (
     <div className="ax-graph-box">
@@ -216,6 +222,7 @@ export function RoleGraph({ paths, focus, users, objects, onPick, laneName, boxe
           <marker id="ax-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" className="ax-arrow" /></marker>
           <marker id="ax-arrow-on" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" className="ax-arrow on" /></marker>
         </defs>
+        {bands.map(([cls, x0, x1, word]) => <g key={cls} className={cls}><rect x={x0} y={0} width={Math.max(0, x1 - x0)} height={height} rx={8} /><text className="ax-band-word" x={x0 + 10} y={height - 8}>{word}</text></g>)}
         {g.lanes.map((l, ci) => <text key={l} className="ax-lane-label" x={ci * (W + GAP)} y={12}>
           {g.cols[ci].some((x) => objects.has(x) && x !== focus) ? "Tables" : g.cols[ci].every((x) => users.has(x) && x !== focus) ? "Users" : laneName(l)}</text>)}
         {boxes && boxes.length > 0 && <text className="ax-lane-label" x={bx} y={12}>{boxLabel || "Objects"}</text>}

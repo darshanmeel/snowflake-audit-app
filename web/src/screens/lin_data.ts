@@ -9,20 +9,41 @@ import type { Row } from "../types";
 
 const COLS = "sf_lin_column_links", USED = "sf_use_table_columns", AT_ONCE = 100;
 
-/** Each object's level from the picked tables: 0 for a picked one, -n n steps up, +n n steps down. An object both up and
- * down keeps the nearer side, so a loop is drawn once. */
-export function levelsOf(starts: string[], links: Link[], max: number): Map<string, number> {
-  const out = new Map<string, number>(starts.map((s) => [s, 0]));
-  const walk = (sign: number, next: (l: Link) => [string, string]) => {
-    let edge = [...starts];
+/** From one start: each object's signed distance (-n up, +n down) and how far it is, within max steps each way. */
+/** The picked tables in chains: two share a chain when one is in the other's lineage. Tables that only meet through a
+ * shared source or target, at different distances, are drawn apart: one picture each. */
+export function chainsOf(starts: string[], links: Link[]): string[][] {
+  const root = new Map(starts.map((s) => [s, s])), find = (s: string): string => (root.get(s) === s ? s : find(root.get(s)!));
+  starts.forEach((s) => { const w = walkFrom(s, links, 20); starts.forEach((t) => { if (t !== s && w.has(t)) root.set(find(t), find(s)); }); });
+  const by = new Map<string, string[]>();
+  starts.forEach((s) => by.set(find(s), [...(by.get(find(s)) || []), s]));
+  return [...by.values()];
+}
+
+function walkFrom(start: string, links: Link[], max: number): Map<string, number> {
+  const out = new Map<string, number>([[start, 0]]);
+  ([[-1, (l: Link) => [l.to, l.from]], [1, (l: Link) => [l.from, l.to]]] as [number, (l: Link) => string[]][]).forEach(([sign, next]) => {
+    let edge = [start];
     for (let d = 1; d <= max && edge.length; d++) {
       const at = new Set(edge), then: string[] = [];
       links.forEach((l) => { const [a, b] = next(l); if (at.has(a) && (!out.has(b) || Math.abs(out.get(b)!) > d)) { out.set(b, sign * d); then.push(b); } });
       edge = then;
     }
-  };
-  walk(-1, (l) => [l.to, l.from]);
-  walk(1, (l) => [l.from, l.to]);
+  });
+  return out;
+}
+
+/** Each object's level: the first picked table is 0; another picked table in its lineage keeps its true level (+5 when five
+ * steps down), so the chain between them is drawn in order; one outside it starts at 0 too. Every other object is placed
+ * from its nearest picked table. An object both up and down keeps the nearer side, so a loop is drawn once. */
+export function levelsOf(starts: string[], links: Link[], max: number): Map<string, number> {
+  if (!starts.length) return new Map();
+  const first = walkFrom(starts[0], links, Math.max(max, 20)), offset = new Map(starts.map((s) => [s, first.get(s) ?? 0]));
+  const out = new Map<string, number>(), dist = new Map<string, number>();
+  starts.forEach((s) => walkFrom(s, links, max).forEach((l, n) => {
+    if (!dist.has(n) || Math.abs(l) < dist.get(n)!) { dist.set(n, Math.abs(l)); out.set(n, offset.get(s)! + l); }
+  }));
+  starts.forEach((s) => out.set(s, offset.get(s)!));
   return out;
 }
 

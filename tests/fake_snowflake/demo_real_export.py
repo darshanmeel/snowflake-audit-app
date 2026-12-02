@@ -107,6 +107,7 @@ def add(b) -> None:
     _grants(r)
     _people(r)
     _hub(r, core)
+    _chains(r)
     r.db("SHOP_MONITORING_APP", "APPLICATION")
     r.db("USER$ANALYST_CARA", "PERSONAL DATABASE")
 
@@ -147,6 +148,28 @@ def _hub(r: _R, core: dict) -> None:
         cols = [{"columnId": 1, "columnName": "ID", "directSources": direct, "baseSources": [src]}]
         r.query("INSERT", r.b.ts(1 + k % 20, 6), direct_objects_accessed=[view if k % 5 == 0 else core], base_objects_accessed=[core],
                 objects_modified=[{"objectDomain": "Table", "objectName": t["objectName"], "objectId": t["objectId"], "columns": cols}])
+
+
+def _chains(r: _R) -> None:
+    """Two lineage shapes for picking several tables: STEP_0 .. STEP_8 in one chain (STEP_1 and STEP_7 are six levels
+    apart), and SHARED_SRC feeding NEAR_TARGET in one hop and FAR_TARGET through six tables, so it is one level up from
+    one and seven from the other."""
+    r.db("CHAIN_DB")
+    r.schema("CHAIN_DB", "FLOW")
+
+    def copy(src: dict, dst: dict, day: int) -> None:
+        cols = [{"columnId": 1, "columnName": "ID", "directSources": [{**src, "columnName": "ID"}], "baseSources": [{**src, "columnName": "ID"}]}]
+        r.query("INSERT", r.b.ts(day, 5), direct_objects_accessed=[src], base_objects_accessed=[src],
+                objects_modified=[{"objectDomain": "Table", "objectName": dst["objectName"], "objectId": dst["objectId"], "columns": cols}])
+
+    steps = [r.table("CHAIN_DB", "FLOW", f"STEP_{k}") for k in range(9)]
+    for k in range(8):
+        copy(steps[k], steps[k + 1], 1 + k)
+    src, near, far = (r.table("CHAIN_DB", "FLOW", n) for n in ("SHARED_SRC", "NEAR_TARGET", "FAR_TARGET"))
+    copy(src, near, 2)
+    hops = [r.table("CHAIN_DB", "FLOW", f"FAR_HOP_{k}") for k in range(6)]
+    for a, b in zip([src] + hops, hops + [far]):
+        copy(a, b, 3)
 
 
 def _names(r: _R) -> None:
