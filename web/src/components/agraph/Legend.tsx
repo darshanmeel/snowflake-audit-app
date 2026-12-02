@@ -66,6 +66,7 @@ export function LineageLegend({ graph, theme = "light" }: { graph: Graph; theme?
       {graph.lanes.some((l) => /after/.test(l.label)) && <span className="ae-legend-item"><span className="ae-swatch" style={{ background: "transparent", borderColor: t.accent, borderStyle: "solid", borderWidth: 2.5, borderRadius: "6px / 5px" }} />downstream border: what is built on it</span>}
       {has("use") && <EdgeSample cls="use" label="defined: a view, dynamic table or stream reads it" theme={theme} />}
       {has("write") && <EdgeSample cls="write" label="copied by a write (hover for the statement)" theme={theme} />}
+      {has("join") && <EdgeSample cls="join" label="joined or filtered on by a write: no column came from it" theme={theme} />}
       {has("late") && <EdgeSample cls="late" label="copied, but its source was loaded later: may have missed a refresh" theme={theme} />}
       {graph.nodes.some((n) => n.fresh) && <span className="ae-legend-item">last load:{Object.entries(FRESH).map(([k, [tok, word]]) =>
         <span key={k} className="ae-legend-item" title={word}><span className="ae-fresh-key" style={{ background: k === "none" ? "transparent" : t[tok] as string, borderColor: t[tok] as string }} />{k === "none" ? "none seen" : k}</span>)}</span>}

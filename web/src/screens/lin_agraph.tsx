@@ -26,12 +26,12 @@ export function toAGraph(given: DNode[], edges: DEdge[], picked: string[], sensi
     type: n.kind, db: dbOf(n.id), schema: schemaOf(n.id).split(".").slice(1).join(".") || null, lane: lane.get(n.level)!, depth: n.level, badge: "",
     tip: `${n.title || n.id}${n.dropped ? " · dropped since" : ""}`, marks: [...(sensitive.has(n.id) ? ["sensitive" as const] : []), ...(n.dropped ? ["disabled" as const] : [])], rules: [], action: null, group: null,
     fresh: { age: n.fresh || "none", last: n.sub.startsWith("last load ") ? n.sub.slice(10) : null, days: null },
-    dots: n.dots.map((c) => c + 1), pick: picked.length > 1 && picked.includes(n.id),
+    dots: n.dots.map((c) => c + 1), pick: picked.length > 1 && picked.includes(n.id), shared: n.shared,
   }));
   const ge: GraphEdge[] = edges.filter((e) => lane.has(nodes.find((n) => n.id === e.from)?.level ?? NaN)).map((e) => ({
-    id: `${e.from}>${e.to}`, source: e.from, target: e.to, cls: e.amber ? "late" : e.dashed ? "use" : "write", privs: [], count: null, back: false,
+    id: `${e.from}>${e.to}`, source: e.from, target: e.to, cls: e.amber ? "late" : e.dotted ? "join" : e.dashed ? "use" : "write", privs: [], count: null, back: false,
     rules: [], has: null, lacks: null, ks: e.cols.map((c) => c + 1),
-    tip: `${shortName(e.from)} → ${shortName(e.to)}: ${e.amber ? "copied, but its source was loaded later" : e.dashed ? "declared, read through a view, or across hidden objects" : "copied by a write"}`,
+    tip: `${shortName(e.from)} → ${shortName(e.to)}: ${e.amber ? "copied, but its source was loaded later" : e.dotted ? "joined or filtered on by a write: no column came from it" : e.dashed ? "declared, read through a view, or across hidden objects" : "copied by a write"}`,
   }));
   const g: AGraph = {
     title: "Lineage", header: "", level: "lineage", note: null, full: true, selected: picked[0] ?? null,

@@ -15,7 +15,8 @@
 --   source_kind and target_kind are the objects' types as ACCESS_HISTORY names them (TABLE, VIEW, STAGE,
 --   EXTERNAL TABLE ...). how is columns when the write recorded which column came from which, objects when it did
 --   not (a COPY INTO from a stage, a write without column detail): then every object the query read directly is a
---   source, stages too. source_live and target_live are FALSE for a table or view dropped since (ACCOUNT_USAGE.TABLES
+--   source, stages too; joined when no written column ever came from it, only joined or filtered on (a lookup
+--   table). source_live and target_live are FALSE for a table or view dropped since (ACCOUNT_USAGE.TABLES
 --   has no live row of that name); other kinds read TRUE. columns counts the target columns written, queries the
 --   writes and writers the users behind them. The Lineage explorer walks these links with sf_lin_declared_links.
 -- healthy: n/a - inventory
@@ -41,16 +42,18 @@ edges AS (
        LATERAL FLATTEN(INPUT => IFF(ARRAY_SIZE(col.value:directSources) > 0, col.value:directSources, col.value:baseSources), OUTER => TRUE) src
   WHERE ah.query_start_time >= DATEADD(day, -:lookback_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
 ),
--- a write that recorded no column source (COPY INTO from a stage, ...): every object the query read directly
+-- every object a write read directly that no written column names as its source: all of them when the write recorded
+-- no column source (COPY INTO from a stage, ...), else the ones only joined or filtered on
 moved AS (
   SELECT ah.query_id, ah.user_name, ah.query_start_time,
+         IFF(CONTAINS(COALESCE(TO_VARCHAR(obj.value:columns), ''), 'Sources":[{'), 'joined', 'objects') AS how,
          UPPER(obj.value:objectName::VARCHAR) AS target_fqn, UPPER(obj.value:objectDomain::VARCHAR) AS target_kind,
          UPPER(src.value:objectName::VARCHAR) AS source_fqn, UPPER(src.value:objectDomain::VARCHAR) AS source_kind
   FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah,
        LATERAL FLATTEN(INPUT => ah.objects_modified) obj,
        LATERAL FLATTEN(INPUT => ah.direct_objects_accessed) src
   WHERE ah.query_start_time >= DATEADD(day, -:lookback_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
-    AND NOT CONTAINS(COALESCE(TO_VARCHAR(obj.value:columns), ''), 'Sources":[{')
+    AND NOT CONTAINS(COALESCE(TO_VARCHAR(obj.value:columns), ''), '"objectName":"' || src.value:objectName::VARCHAR || '"')
 ),
 links AS (
   SELECT source_fqn, MAX(source_kind) AS source_kind, target_fqn, MAX(target_kind) AS target_kind, 'columns' AS how,
@@ -60,13 +63,13 @@ links AS (
   WHERE source_fqn IS NOT NULL AND target_fqn IS NOT NULL AND source_column IS NOT NULL AND source_fqn <> target_fqn
   GROUP BY source_fqn, target_fqn
   UNION ALL
-  SELECT source_fqn, MAX(source_kind), target_fqn, MAX(target_kind), 'objects', 0, COUNT(DISTINCT query_id),
+  SELECT source_fqn, MAX(source_kind), target_fqn, MAX(target_kind), how, 0, COUNT(DISTINCT query_id),
          COUNT(DISTINCT user_name), MAX(query_start_time)
   FROM moved
   WHERE source_fqn IS NOT NULL AND target_fqn IS NOT NULL AND source_fqn <> target_fqn
-  GROUP BY source_fqn, target_fqn
+  GROUP BY source_fqn, target_fqn, how
 )
--- a pair with column detail keeps it; a pair only object-level reads objects
+-- one row a pair: copied with column detail first, then copied without it, joined only when it never was copied
 SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, source_fqn, source_kind, target_fqn, target_kind,
        how, columns, queries, writers, last_written,
        IFF(UPPER(source_kind) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
@@ -74,5 +77,5 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, source_fqn, source_kind, 
        IFF(UPPER(target_kind) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
          AND target_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS target_live
 FROM links
-QUALIFY ROW_NUMBER() OVER (PARTITION BY source_fqn, target_fqn ORDER BY IFF(how = 'columns', 0, 1)) = 1
+QUALIFY ROW_NUMBER() OVER (PARTITION BY source_fqn, target_fqn ORDER BY DECODE(how, 'columns', 0, 'objects', 1, 2)) = 1
 ORDER BY source_fqn, target_fqn

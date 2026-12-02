@@ -13,7 +13,7 @@ export type NodeKind =
 
 /** Privilege class (a.priv_class), used for arrows and badges. */
 export type PrivClass = "read" | "write" | "own" | "use" | "manage" | "admin";
-export type EdgeCls = "inherit" | "inherit_db" | "late" | PrivClass; // late: a lineage copy whose source was loaded after its target
+export type EdgeCls = "inherit" | "inherit_db" | "late" | "join" | PrivClass; // join: a table a write only joined or filtered on // late: a lineage copy whose source was loaded after its target
 export type Mark = "disabled" | "sensitive" | "bad" | "stack"; // stack: people with the same lines in one box
 
 /** Privileges tabs, in this order. */
@@ -105,6 +105,7 @@ export interface GraphNode {
   fresh?: Fresh | null; // lineage: when it was last loaded
   dots?: number[]; // column lineage: the ticked columns (1, 2, ...) that flow through it
   pick?: boolean; // column lineage page: one of the picked tables (drawn as the main one)
+  shared?: number; // lineage: how many picked tables have it in their lineage (2 or more)
 }
 
 /** access.freshness: how long ago an object was last loaded (none: no load seen in the lineage window). */

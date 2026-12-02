@@ -19,7 +19,8 @@
 --   PythonConnector, ODBC ...), task for tasks and no session when SESSIONS has none. statement_type is
 --   the kind of access (SELECT for a read, DML for a write, DDL) and ddl_operations
 --   the DDL operations (CREATE, ALTER, DROP, RENAME ...). user_type is the user's TYPE today (NOT_SET when
---   it has none, UNKNOWN when dropped). via names the procedure a query ran inside, or the Streamlit app whose
+--   it has none, UNKNOWN when dropped). via names the procedure a query ran inside, 'this audit' for this audit's own
+--   queries (by its query tag), 'Snowflake usage views' for reads of the SNOWFLAKE database, or the Streamlit app whose
 --   QUERY_TAG it carries; NULL for direct queries. No query text or query id is kept: the page has the SQL to list
 --   the queries of one object. Off-hours use by people is in sf_use_access_hours.
 -- healthy: status = OK on every row; this check is a log, it does not judge.

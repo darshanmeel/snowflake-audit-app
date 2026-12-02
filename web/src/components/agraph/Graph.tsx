@@ -351,6 +351,7 @@ function AeNode({ data }: NodeProps) {
   return (
     <div className={`ae-node ae-node-${n.kind}${group ? " ae-node-box" : ""}`} style={style}>
       {side === "main" && <span className="ae-node-main" style={{ background: t.ink, color: t.panel }}>this object</span>}
+      {(n.shared ?? 0) > 1 && <span className="ae-node-shared" style={{ background: t.accent, color: t.panel }} title={`In the lineage of ${n.shared} picked tables`}>{`shared · ${n.shared}`}</span>}
       {n.fresh && <span className="ae-node-fresh" style={{ background: t.panel, borderColor: t.line_strong, color: t.ink2 }}
         title={n.fresh.last ? `Last load ${n.fresh.last} (${FRESH[n.fresh.age][1]})` : "No load seen in the lineage window"}>
         <i style={{ background: n.fresh.age === "none" ? "transparent" : t[FRESH[n.fresh.age][0]] as string, borderColor: t[FRESH[n.fresh.age][0]] as string }} />{n.fresh.age === "none" ? "no load" : n.fresh.age}</span>}

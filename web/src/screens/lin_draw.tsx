@@ -7,8 +7,9 @@ import { KINDS } from "./lin_look";
 import { n1, shortName } from "./topic_kit";
 import type { Fresh } from "./lin_data";
 
-export interface DNode { id: string; level: number; label?: string; sub: string; kind: string; dots: number[]; fresh: Fresh; group?: boolean; title?: string; dropped?: boolean }
-export interface DEdge { from: string; to: string; cols: number[]; dashed: boolean; amber: boolean }
+export interface DNode { id: string; level: number; label?: string; sub: string; kind: string; dots: number[]; fresh: Fresh; group?: boolean; title?: string; dropped?: boolean; shared?: number }
+// dotted: a write only joined or filtered on its source
+export interface DEdge { from: string; to: string; cols: number[]; dashed: boolean; amber: boolean; dotted?: boolean }
 /** Ten colours a ticked column can take; past ten they repeat and the number tells them apart. */
 export const COL_COLOURS = ["var(--p1)", "var(--p3)", "var(--p6)", "var(--p5)", "var(--p4)", "var(--p2)", "var(--crit)", "var(--p8)", "var(--ok)", "var(--p7)"];
 export const colColour = (i: number) => COL_COLOURS[i % COL_COLOURS.length];
@@ -128,9 +129,9 @@ export function Diagram({ nodes: given, edges: allEdges, picked, focus, hoverCol
             return cols.map((c, k) => {
               const off = (k - (cols.length - 1) / 2) * 3, y1 = a.y + BH / 2 + off, y2 = b.y + BH / 2 + off;
               const mid = e.amber && k === 0 ? <circle key={`${e.from}>${e.to}>dot`} className="k-ld-amber" cx={(a.x + BW + b.x) / 2} cy={(y1 + y2) / 2} r={5}><title>The source was loaded after this target: the target may be behind</title></circle> : null;
-              return [mid, <path key={`${e.from}>${e.to}>${c}`} className={`k-ld-e${e.dashed ? " k-dash" : ""}${e.amber ? " k-amber" : ""}${on ? (lit ? " k-hot" : "") : " k-dim"}`}
+              return [mid, <path key={`${e.from}>${e.to}>${c}`} className={`k-ld-e${e.dotted ? " k-dot" : e.dashed ? " k-dash" : ""}${e.amber ? " k-amber" : ""}${on ? (lit ? " k-hot" : "") : " k-dim"}`}
                 style={c >= 0 ? { stroke: colColour(c) } : undefined} d={`M${a.x + BW} ${y1}C${a.x + BW + 60} ${y1} ${b.x - 60} ${y2} ${b.x} ${y2}`}>
-                <title>{`${shortName(e.from)} → ${shortName(e.to)}${e.dashed ? ", through a view, declared, or through hidden objects" : ", copied"}${e.amber ? ": the source was loaded after this target" : ""}`}</title></path>];
+                <title>{`${shortName(e.from)} → ${shortName(e.to)}${e.dotted ? ", joined or filtered on by a write" : e.dashed ? ", through a view, declared, or through hidden objects" : ", copied"}${e.amber ? ": the source was loaded after this target" : ""}`}</title></path>];
             });
           })}
           {placed.map((n) => {
@@ -145,6 +146,7 @@ export function Diagram({ nodes: given, edges: allEdges, picked, focus, hoverCol
                 {/* filled by its kind, bordered by its side: upstream, the picked ones, downstream */}
                 <rect className="k-ld-r" width={BW} height={BH} rx={6} style={n.more || n.group ? undefined : { fill: `color-mix(in srgb, ${kindColour(n.kind)} 14%, var(--sheet))` }} />
                 {isMe && <g className="k-ld-tag" transform={`translate(${BW / 2 - 40} -9)`}><rect width={80} height={15} rx={4} /><text x={40} y={11} textAnchor="middle" style={{ fill: "#fff", fontSize: 9, fontWeight: 700 }}>{picked.length > 1 ? "PICKED" : "THIS OBJECT"}</text></g>}
+                {!isMe && (n.shared ?? 0) > 1 && <g className="k-ld-tag k-ld-shared" transform={`translate(${BW - 70} -9)`}><title>{`In the lineage of ${n.shared} picked tables`}</title><rect width={62} height={15} rx={7} /><text x={31} y={11} textAnchor="middle" style={{ fill: "#fff", fontSize: 9, fontWeight: 700 }}>{`shared · ${n.shared}`}</text></g>}
                 <text className="k-ld-n" x={12} y={18}>{sensitive?.has(n.id) ? "🔒 " : ""}{name.length > 24 ? `${name.slice(0, 23)}…` : name}</text>
                 <text className="k-ld-s" x={12} y={34}>{n.more ? n.sub : n.group ? n.sub : `${kindWord(n.kind)}${n.sub ? `, ${n.sub}` : ""}`}</text>
                 {fresh && <g className={`k-ld-f k-f-${n.fresh}`} transform={`translate(${BW - 70} -8)`}><rect width={64} height={17} rx={8} /><circle cx={10} cy={8.5} r={3.5} /><text x={38} y={12.5} textAnchor="middle">{fresh}</text></g>}

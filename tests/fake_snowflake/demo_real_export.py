@@ -165,6 +165,16 @@ def _chains(r: _R) -> None:
     steps = [r.table("CHAIN_DB", "FLOW", f"STEP_{k}") for k in range(9)]
     for k in range(8):
         copy(steps[k], steps[k + 1], 1 + k)
+    # a write that also joins a lookup table: no column comes from it, a joined hop
+    lookup = r.table("CHAIN_DB", "FLOW", "STEP_LOOKUP")
+    r.query("INSERT", r.b.ts(2, 5), direct_objects_accessed=[steps[2], lookup], base_objects_accessed=[steps[2], lookup],
+            objects_modified=[{"objectDomain": "Table", "objectName": steps[3]["objectName"], "objectId": steps[3]["objectId"],
+                               "columns": [{"columnId": 1, "columnName": "ID", "directSources": [{**steps[2], "columnName": "ID"}],
+                                            "baseSources": [{**steps[2], "columnName": "ID"}]}]}])
+    # a monitoring tool reading Snowflake's own usage views: the access log marks it, never drops it
+    usage = r.obj("View", "SNOWFLAKE", "ACCOUNT_USAGE", "QUERY_HISTORY")
+    for d in (1, 2, 3):
+        r.query("SELECT", r.b.ts(d, 7), user="SVC_MONITOR", direct_objects_accessed=[usage], base_objects_accessed=[usage])
     # files loaded from a stage: COPY INTO records the stage it read and no column source, an object-level hop
     landing = r.obj("Stage", "CHAIN_DB", "FLOW", "LANDING_STAGE")
     r.query("COPY", r.b.ts(1, 4), direct_objects_accessed=[landing], base_objects_accessed=[landing],
@@ -179,6 +189,8 @@ def _chains(r: _R) -> None:
     r.needs(old, r.view("CHAIN_DB", "FLOW", "V_ON_DROPPED"))
     src, near, far = (r.table("CHAIN_DB", "FLOW", n) for n in ("SHARED_SRC", "NEAR_TARGET", "FAR_TARGET"))
     copy(src, near, 2)
+    # a report only one of the two feeds: not shared, so "only what they share" leaves it out
+    copy(near, r.table("CHAIN_DB", "FLOW", "NEAR_REPORT"), 1)
     hops = [r.table("CHAIN_DB", "FLOW", f"FAR_HOP_{k}") for k in range(6)]
     for a, b in zip([src] + hops, hops + [far]):
         copy(a, b, 3)

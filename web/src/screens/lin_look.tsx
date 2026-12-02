@@ -45,7 +45,7 @@ export function keepPaths(name: string, near: Near[], hit: (n: string) => boolea
   });
   return keep;
 }
-export const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : "declared");
+export const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : l.declared ? "declared" : "joined");
 const BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
 interface Box { name: string; sub: string; more?: boolean }
 
@@ -178,7 +178,7 @@ function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<st
   const [showDead, setShowDead] = React.useState(false);
   // `kind` is the page's own switch; `lk` the filter row's, also on a profile, where "both" means declared and copied.
   // a dropped table or view feeds nothing today: its links go unless asked for
-  const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied))
+  const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied || !!l.joined)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : lk === "joined" ? !!l.joined : l.copied))
     && (showDead || ((!q.dead.has(l.from) || l.from === name) && (!q.dead.has(l.to) || l.to === name))));
   if (q.loading) return <LoadingRows rows={6} />;
   if (q.why && !links.length) return <Gone title="Lineage could not be read" why={q.why} />;
@@ -215,7 +215,7 @@ function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<st
           <label className="k-sm">Database <select className="k-in" value={db} onChange={(e) => { setDb(e.target.value); setSch(""); }}><option value="">all</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           {q.dead.size > 0 && <label className="k-sm" title="Tables and views dropped since: OBJECT_DEPENDENCIES and old copies still name them"><input type="checkbox" checked={showDead} onChange={(e) => setShowDead(e.target.checked)} /> {`show dropped (${fmtInt(q.dead.size)})`}</label>}
-          <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>
+          <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="joined">joined or filtered only</option><option value="both">declared and copied</option></select></label>
           <label className="k-sm">Name <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="part of a name" aria-label="Linked objects whose name holds" /></label>
           <span className="k-lgkinds" role="group" aria-label="Kinds to show; none picked shows all">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
             <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => flip(k)}><i style={{ background: c }} />{`${w} ${fmtInt(kindCount.get(k)!)}`}</button>))}</span>

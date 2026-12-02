@@ -36,7 +36,9 @@ WITH -- ACCESS_HISTORY over :lookback_days (30 by default, the export window) fl
 -- ddl_operation, statement_type (SELECT for a read, DML for a write, DDL), role_name, client,
 -- user_type, via. via is 'procedure DB.S.P' when the query ran
 -- inside a CALL (the immediate one, ACCESS_HISTORY.parent_query_id; the outermost, root_query_id, when the parent
--- is not a CALL) and 'streamlit DB.S.APP' when its QUERY_TAG names a Streamlit app (only the app name is read from the tag). sf_acc_seen holds access_rows.
+-- is not a CALL), 'streamlit DB.S.APP' when its QUERY_TAG names a Streamlit app (only the app name is read from the tag),
+-- 'this audit' when the QUERY_TAG is this audit's own (settings query_source), else 'Snowflake usage views' for a read
+-- of the SNOWFLAKE database (monitoring and admin tools). sf_acc_seen holds access_rows.
 -- Only ids, names and types, never query text.
 sf_acc_ah AS (
   SELECT query_id, query_start_time, user_name, base_objects_accessed, direct_objects_accessed,
@@ -82,7 +84,8 @@ sf_acc_qh AS (
   SELECT query_id, MAX(UPPER(role_name)) AS role_name, MAX(session_id) AS session_id, MAX(query_type) AS query_type,
          -- Streamlit tags are JSON ({"StreamlitName": "DB.S.APP"}), or the older text form (streamlitName: DB.S.APP)
          MAX(UPPER(COALESCE(TRY_PARSE_JSON(query_tag):"StreamlitName"::STRING,
-                            REGEXP_SUBSTR(query_tag, 'streamlitName: ?([^,]+)', 1, 1, 'e', 1)))) AS app
+                            REGEXP_SUBSTR(query_tag, 'streamlitName: ?([^,]+)', 1, 1, 'e', 1)))) AS app,
+         BOOLOR_AGG(query_tag = 'crosshire-audit') AS is_audit
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE start_time >= DATEADD(day, -(:lookback_days + 1), __AS_OF_DATE__)
     AND query_id IN (SELECT query_id FROM sf_acc_ah)
@@ -111,7 +114,8 @@ sf_acc_rows AS (
          -- tasks run as SYSTEM with no session; other queries without one are said so, not "unknown"
          COALESCE(NULLIF(s.client, ''), IFF(r.user_name = 'SYSTEM', 'task', 'no session')) AS client,
          COALESCE(u.user_type, 'UNKNOWN') AS user_type,
-         COALESCE('procedure ' || COALESCE(pp.proc, pr.proc), 'streamlit ' || q.app) AS via
+         COALESCE('procedure ' || COALESCE(pp.proc, pr.proc), 'streamlit ' || q.app, IFF(q.is_audit, 'this audit', NULL),
+                  IFF(r.object_name LIKE 'SNOWFLAKE.%', 'Snowflake usage views', NULL)) AS via
   FROM sf_acc_raw r
   -- a MERGE or INSERT ... SELECT from itself is a write, not a read of its target
   LEFT JOIN sf_acc_raw w ON r.kind = 'read' AND w.kind = 'write' AND w.query_id = r.query_id AND w.object_id = r.object_id

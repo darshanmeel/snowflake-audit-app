@@ -17,7 +17,8 @@ const plural = (n: number, one: string) => `${fmtInt(n)} ${n === 1 ? one : `${on
 const MAX_DEPTH = 8, MAX_PATHS = 400;   // keeps a very connected object readable; the tables still list every object
 const NO_USERS = new Set<string>();
 
-export interface Link { from: string; to: string; declared: boolean; copied: boolean; columns: number; writers: number; last: string | null }
+// joined: a write only joined or filtered on from (a lookup table), no column came from it; never also copied
+export interface Link { from: string; to: string; declared: boolean; copied: boolean; joined?: boolean; columns: number; writers: number; last: string | null }
 interface Reached { name: string; depth: number; link: Link }
 
 export function buildLinks(declared: Row[], copied: Row[]): Link[] {
@@ -33,6 +34,7 @@ export function buildLinks(declared: Row[], copied: Row[]): Link[] {
   declared.filter(named).forEach((r) => { at(String(r.source_fqn), String(r.target_fqn)).declared = true; });
   copied.filter(named).forEach((r) => {
     const l = at(String(r.source_fqn), String(r.target_fqn));
+    if (r.how === "joined") { l.joined = true; return; }
     l.copied = true;
     l.columns = numOrZero(r.columns);
     l.writers = numOrZero(r.writers);
@@ -70,7 +72,7 @@ function ReachTable({ title, rows, onPick }: { title: string; rows: Reached[]; o
       rows={rows.map((r) => ({
         key: r.name,
         cells: [<button type="button" className="ax-namebtn" onClick={() => onPick(r.name)}>{r.name}</button>, fmtInt(r.depth),
-          <span>{r.link.declared && <CxChip>declared</CxChip>}{r.link.copied && <CxChip status="OK">copied</CxChip>}</span>,
+          <span>{r.link.declared && <CxChip>declared</CxChip>}{r.link.copied && <CxChip status="OK">copied</CxChip>}{r.link.joined && <CxChip>joined</CxChip>}</span>,
           r.link.copied ? fmtInt(r.link.columns) : "–", r.link.copied ? fmtInt(r.link.writers) : "–",
           r.link.last ? fmtDayShort(r.link.last.slice(0, 10)) : "–"],
       }))} />

@@ -618,7 +618,7 @@ function ProcBlocks({ name, days, tables }: { name: string; days: number; tables
         </Block>
         <Block title="Who called it" sub="User, role and client, and the procedure or app it was called from" ids={["sf_use_access_log"]}>
           {who ? <Bars aria="Callers" n={6} rows={who.map((w, i) => ({ key: String(i), label: String(w.user_name), value: num(w.calls), text: plural(num(w.calls), "call"),
-            sub: `${w.role_name || "–"} · ${w.client || "–"}${w.via ? ` · inside ${w.via}` : ""} · last ${at(w.last_at)}` }))} /> : <div className="muted">{noLog}</div>}
+            sub: `${w.role_name || "–"} · ${w.client || "–"}${w.via ? ` · ${/^(procedure|streamlit) /.test(String(w.via)) ? "inside " : ""}${w.via}` : ""} · last ${at(w.last_at)}` }))} /> : <div className="muted">{noLog}</div>}
         </Block>
         <Block title="Each call" sub="Newest first, up to 100 · compute attributed to the call and the statements it ran; idle time is not in it" ids={["sf_use_procedure_calls"]} days={days} span>
           {!runs ? <div className="muted">– Time and cost per call are not in this export. Export again to add them.</div>

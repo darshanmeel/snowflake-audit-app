@@ -34,7 +34,7 @@ function tableGraph(picked: string[], links: Link[], max: number, kinds: Map<str
   const level = levelsOf(picked, links, max), loads = lastLoads(links);
   const nodes: DNode[] = [...level].map(([id, l]) => ({ id, level: l, kind: kinds.get(id) || (picked.includes(id) ? "TABLE" : "OTHER"), dots: [], fresh: freshOf(loads.get(id), asOf),
     sub: loads.get(id) ? `last load ${fmtDayShort(loads.get(id)!.slice(0, 10))}` : "" }));
-  const edges: DEdge[] = links.filter((l) => level.has(l.from) && level.has(l.to)).map((l) => ({ from: l.from, to: l.to, cols: [], dashed: !l.copied,
+  const edges: DEdge[] = links.filter((l) => level.has(l.from) && level.has(l.to)).map((l) => ({ from: l.from, to: l.to, cols: [], dashed: !l.copied, dotted: !!l.joined && !l.copied && !l.declared,
     amber: !!(l.copied && loads.get(l.from) && loads.get(l.to) && loads.get(l.from)! > loads.get(l.to)!) }));
   return { nodes, edges };
 }
@@ -50,7 +50,7 @@ function columnGraph(picked: string[], hops: ColHop[], max: number, kinds: Map<s
   });
   const edges = [...pairs.values()].filter((e) => e.from !== e.to);
   const level = levelsOf(picked, edges.map((e) => ({ from: e.from, to: e.to, declared: e.dashed, copied: !e.dashed, columns: 0, writers: 0, last: null })), max);
-  edges.forEach((e) => { e.amber = !e.dashed && !!(loads.get(e.from) && loads.get(e.to) && loads.get(e.from)! > loads.get(e.to)!); });
+  edges.forEach((e) => { e.amber = !e.dashed && !e.dotted && !!(loads.get(e.from) && loads.get(e.to) && loads.get(e.from)! > loads.get(e.to)!); });
   const nodes: DNode[] = [...level].map(([id, l]) => ({ id, level: l, kind: kinds.get(id) || (picked.includes(id) ? "TABLE" : "OTHER"), dots: [...(dots.get(id) || [])].sort((a, b) => a - b),
     fresh: freshOf(loads.get(id), asOf), sub: loads.get(id) ? `last load ${fmtDayShort(loads.get(id)!.slice(0, 10))}` : "" }));
   return { nodes, edges: edges.filter((e) => level.has(e.from) && level.has(e.to)) };
@@ -144,6 +144,15 @@ function Levels({ nodes, picked, focus, onFocus }: { nodes: DNode[]; picked: str
   return <div className="k-ldl">{band("Upstream: where it comes from", levels.filter((l) => l < lo))}{band(picked.length > 1 ? "The picked objects and what lies between them" : "This object", levels.filter((l) => l >= lo && l <= hi))}{band("Downstream: what it feeds", levels.filter((l) => l > hi))}</div>;
 }
 
+/** The tables' whole lineage with the ticked columns on it: each box's dots and each line's columns; boxes and lines
+ * the columns only reach (through a view's base) are added. */
+function withColumns(g: { nodes: DNode[]; edges: DEdge[] }, cg: { nodes: DNode[]; edges: DEdge[] }) {
+  const cn = new Map(cg.nodes.map((n) => [n.id, n])), ce = new Map(cg.edges.map((e) => [`${e.from}>${e.to}`, e]));
+  const nodes = g.nodes.map((n) => (cn.has(n.id) ? { ...n, dots: cn.get(n.id)!.dots } : n)), have = new Set(nodes.map((n) => n.id));
+  const edges = g.edges.map((e) => { const c = ce.get(`${e.from}>${e.to}`); return c ? { ...e, cols: c.cols } : e; }), haveE = new Set(edges.map((e) => `${e.from}>${e.to}`));
+  return { nodes: [...nodes, ...cg.nodes.filter((n) => !have.has(n.id))], edges: [...edges, ...cg.edges.filter((e) => !haveE.has(`${e.from}>${e.to}`))] };
+}
+
 export function LineageDiagram(p: ScreenProps) {
   const f = p.filters, by = p.findingsById, meta: Row = p.meta || {};
   const maxT = Number(meta.lineage_max_tables) || 5, maxC = Number(meta.lineage_max_columns) || 10, asOf = meta.as_of_date ? String(meta.as_of_date) : null;
@@ -151,7 +160,9 @@ export function LineageDiagram(p: ScreenProps) {
   const [view, setView] = React.useState<"auto" | "map" | "levels" | "table">("auto"), [focus, setFocus] = React.useState<string | null>(null), [hoverCol, setHoverCol] = React.useState<number | null>(null);
   const [steps, setSteps] = React.useState("all"), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
   const [dbSel, setDbSel] = React.useState<Set<string>>(new Set()), [schSel, setSchSel] = React.useState<Set<string>>(new Set()), [exclude, setExclude] = React.useState(false);
-  const [showDropped, setShowDropped] = React.useState(false);
+  const [showDropped, setShowDropped] = React.useState(false), [common, setCommon] = React.useState(false);
+  // columns ticked: every table in the lineage with the columns on it, or only where the ticked columns go
+  const [colsOnly, setColsOnly] = React.useState(false);
   const [hasCol, setHasCol] = React.useState(""), [toDiagram, setToDiagram] = React.useState(true), [way, setWay] = React.useState<"both" | "up" | "down">("both"), [oneGraph, setOneGraph] = React.useState(false);
   const flipIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [colFind, setColFind] = React.useState("");
@@ -162,7 +173,7 @@ export function LineageDiagram(p: ScreenProps) {
   const max = steps === "all" ? FAR : Number(steps);
   // suggestions while nothing is picked: the most linked objects
   const top = useFindingAgg(by[COP] ? COP : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 }), top2 = useFindingAgg(by[DEC] ? DEC : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 });
-  const ticked = cols.map(split), q = useLinksOf(cols.length ? [] : tables, max, p), paths = useColumnPaths(ticked, max, p), tcols = useTableColumns(tables, p);
+  const ticked = cols.map(split), q = useLinksOf(cols.length && colsOnly ? [] : tables, max, p), paths = useColumnPaths(ticked, max, p), tcols = useTableColumns(tables, p);
   // tables with a sensitive column carry a lock
   const sens = useSrc("sf_gov_sensitive_columns_unprotected", f, by, 5000), sensitive = new Set((sens.rows || []).map((r) => String(r.table_fqn || "").toUpperCase()).filter(Boolean));
   const pick = (t: string) => setTables((was) => (was.includes(t) ? was : [...was, t].slice(-maxT)));
@@ -171,10 +182,10 @@ export function LineageDiagram(p: ScreenProps) {
 
   const suggest = [...(top.phase === "ready" && top.data?.groups ? top.data.groups : []), ...(top2.phase === "ready" && top2.data?.groups ? top2.data.groups : [])]
     .map((g: Row) => [String(g.key[0]), Number(g.value) || 0] as [string, number]).filter(([k]) => k && k !== "null").sort((a, b) => b[1] - a[1]).filter(([k], i, a) => a.findIndex(([x]) => x === k) === i).slice(0, 10);
-  const colMode = cols.length > 0, loading = colMode ? paths.loading : q.loading;
+  const colMode = cols.length > 0, colPath = colMode && colsOnly, loading = colMode ? paths.loading || (!colsOnly && q.loading) : q.loading;
   // Picked tables in one chain share a picture; tables that only meet through shared objects get one picture each.
-  const links = colMode ? paths.hops.map((h) => ({ from: h.from, to: h.to, declared: false, copied: true, columns: 0, writers: 0, last: null }))
-    : q.links.filter((l) => !lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied));
+  const links = colPath ? paths.hops.map((h) => ({ from: h.from, to: h.to, declared: false, copied: true, columns: 0, writers: 0, last: null }))
+    : q.links.filter((l) => !lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : lk === "joined" ? !!l.joined : l.copied));
   const chains = !tables.length || loading ? [] : oneGraph ? [tables] : chainsOf(tables, links);
   // Way keeps one side: what it comes from, or what it feeds
   const sided = (g: { nodes: DNode[]; edges: DEdge[] }, starts: string[]) => {
@@ -183,9 +194,14 @@ export function LineageDiagram(p: ScreenProps) {
     const keep = new Set(g.nodes.filter((n) => (way === "up" ? n.level <= hi : n.level >= lo)).map((n) => n.id));
     return { nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
   };
-  const dead = colMode ? paths.dead : q.dead;
+  const dead = colPath ? paths.dead : colMode ? new Set([...q.dead, ...paths.dead]) : q.dead;
   const marked = (g: { nodes: DNode[]; edges: DEdge[] }) => ({ ...g, nodes: g.nodes.map((n) => (dead.has(n.id) ? { ...n, dropped: true, sub: n.sub ? `dropped · ${n.sub}` : "dropped" } : n)) });
-  const build = (starts: string[]) => sided(marked(colMode ? columnGraph(starts, paths.hops, max, paths.kinds, asOf) : tableGraph(starts, links, max, q.kinds, asOf)), starts);
+  const base = (starts: string[]) => sided(marked(colPath ? columnGraph(starts, paths.hops, max, paths.kinds, asOf)
+    : colMode ? withColumns(tableGraph(starts, links, max, q.kinds, asOf), columnGraph(starts, paths.hops, max, paths.kinds, asOf)) : tableGraph(starts, links, max, q.kinds, asOf)), starts);
+  // shared: how many picked tables have a box in their own lineage, up or down at any level (2 or more picked)
+  const reachOf = tables.length > 1 && !loading ? tables.map((t) => new Set(base([t]).nodes.map((n) => n.id))) : [];
+  const sharedN = (id: string) => (tables.includes(id) ? 0 : reachOf.filter((s) => s.has(id)).length);
+  const build = (starts: string[]) => { const g = base(starts); return reachOf.length ? { ...g, nodes: g.nodes.map((n) => (sharedN(n.id) > 1 ? { ...n, shared: sharedN(n.id) } : n)) } : g; };
   const raw = chains.map(build), union = new Map<string, DNode>(); raw.forEach((x) => x.nodes.forEach((n) => { if (!union.has(n.id)) union.set(n.id, n); }));
   const total = union.size, kindCount = new Map<string, number>(); [...union.values()].filter((n) => !tables.includes(n.id)).forEach((n) => kindCount.set(n.kind, (kindCount.get(n.kind) || 0) + 1));
   const others = [...union.values()].filter((n) => !tables.includes(n.id));
@@ -227,6 +243,13 @@ export function LineageDiagram(p: ScreenProps) {
     g.edges.forEach((e) => { const j = joined.get(`${e.from}>${e.to}`); if (j && shownIds.has(e.from) && shownIds.has(e.to)) { j.amber = e.amber; j.dashed = e.dashed; } });
     g = { nodes: g.nodes.filter((n) => shownIds.has(n.id)), edges: [...joined.values()] };
   }
+  if (common && g.nodes.some((n) => (n.shared ?? 0) > 1)) {
+    // only what they share: the picks, the shared boxes and every box on a line between the two
+    const walk = (from: string[], fwd: boolean) => { const seen = new Set(from); let edge = [...from]; while (edge.length) { const nx: string[] = []; g.edges.forEach((e) => { const [a, b] = fwd ? [e.from, e.to] : [e.to, e.from]; if (edge.includes(a) && !seen.has(b)) { seen.add(b); nx.push(b); } }); edge = nx; } return seen; };
+    const sh = g.nodes.filter((n) => (n.shared ?? 0) > 1).map((n) => n.id), pf = walk(starts, true), pb = walk(starts, false), sf = walk(sh, true), sb = walk(sh, false);
+    const keep = new Set([...starts, ...sh, ...g.nodes.map((n) => n.id).filter((x) => (pf.has(x) && sb.has(x)) || (pb.has(x) && sf.has(x)))]);
+    g = { nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
+  }
   const all = g.nodes;
   let matches = 0;
   if (on) {
@@ -237,7 +260,7 @@ export function LineageDiagram(p: ScreenProps) {
     while (edge.length) { const nx: string[] = []; g.edges.forEach((e) => { [[e.to, e.from], [e.from, e.to]].forEach(([a, b]) => { if (edge.includes(a) && !keep.has(b) && home(b) < home(a)) { keep.add(b); nx.push(b); } }); }); edge = nx; }
     g = { nodes: all.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
   }
-  const objects = g.nodes.filter((n) => !starts.includes(n.id)).length, roll = !colMode && objects > ROLL ? rolled(g.nodes, g.edges, starts) : null;
+  const objects = g.nodes.filter((n) => !starts.includes(n.id)).length, roll = !colPath && objects > ROLL ? rolled(g.nodes, g.edges, starts) : null;
   const shown = roll ? { nodes: roll.nodes, edges: roll.edges } : g, useLevels = view === "levels" || (view === "auto" && objects > BIG);
   return { all, matches, objects, roll, shown, useLevels, starts, edges: g.edges, kept: g.nodes };
   };
@@ -295,7 +318,8 @@ export function LineageDiagram(p: ScreenProps) {
                   <label className="k-sm">Way <select className="k-in" value={way} onChange={(e) => setWay(e.target.value as "both" | "up" | "down")}><option value="both">upstream and downstream</option><option value="up">upstream only</option><option value="down">downstream only</option></select></label>
                   <label className="k-sm">Steps <select className="k-in" value={steps} onChange={(e) => setSteps(e.target.value)}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
                   {(() => { const n = [...union.values()].filter((x) => x.dropped && !tables.includes(x.id)).length; return n > 0 && <label className="k-sm" title="Tables and views dropped since: OBJECT_DEPENDENCIES and old copies still name them"><input type="checkbox" checked={showDropped} onChange={(e) => setShowDropped(e.target.checked)} /> {`show dropped (${fmtInt(n)})`}</label>; })()}
-                  {!colMode && <label className="k-sm">How <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">declared and copied</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">both at once</option></select></label>}</div>
+                  {[...union.values()].some((n) => (n.shared ?? 0) > 1) && <label className="k-sm">Show <select className="k-in" value={common ? "shared" : ""} onChange={(e) => setCommon(e.target.value === "shared")}><option value="">everything</option><option value="shared">only what they share</option></select></label>}
+                  {!colPath && <label className="k-sm">How <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">declared, copied and joined</option><option value="declared">declared</option><option value="copied">copied</option><option value="joined">joined or filtered only</option><option value="both">declared and copied at once</option></select></label>}</div>
                 <div className="k-ldfrow"><b>Types</b><span className="k-lgkinds" role="group" aria-label="Object types to show, several at once; none picked shows all; the rest are left out and their lines joined">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
                   <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => flipIn(setKd, k)}><i style={{ background: c }} />{w} <small>{fmtInt(kindCount.get(k)!)}</small></button>))}</span></div>
                 {(dbs.length > 1 || schs.length > 1) && <div className="k-ldfrow"><b>Where</b>
@@ -309,12 +333,13 @@ export function LineageDiagram(p: ScreenProps) {
                   {filtering && <span className="k-sm k-mut">{`${n1(listed([...union.values()]).length, "object")} of ${fmtInt(others.length)} match${toDiagram ? "; the objects on the way to them stay" : ": the lists and CSVs only"}`}</span>}
                   {(filtering || kd.size > 0) && <button type="button" className="k-textlink k-sm" onClick={() => { setDbSel(new Set()); setSchSel(new Set()); setPart(""); setExclude(false); setHasCol(""); setKd(new Set()); }}>Reset filters</button>}</div>
               </div>
+              {colMode && <label className="k-sm">Tables <select className="k-in" value={colsOnly ? "cols" : ""} onChange={(e) => setColsOnly(e.target.value === "cols")}><option value="">every table in their lineage</option><option value="cols">only where the ticked columns go</option></select></label>}
               {colMode && <div className="k-ldchips">{cols.map((k, i) => (
                 <button key={k} type="button" className="k-ldchip" onMouseEnter={() => setHoverCol(i)} onMouseLeave={() => setHoverCol(null)} onClick={() => flipCol(k)} title="Untick">
                   <span className="k-ldl-dot" style={{ background: colColour(i) }}>{i + 1}</span>{`${shortName(split(k).t)}.${split(k).c}`} ×</button>))}</div>}
               <p className="k-xs k-mut">{colMode ? "Hover a column: its path · a number on a box: a ticked column through it" : "Hover: path · click: details · double-click: centre"}</p>
               {loading ? <LoadingRows rows={8} /> : (colMode ? paths.why : q.why) && !all.length ? <Gone title="Lineage could not be read" why={String(colMode ? paths.why : q.why)} />
-                : total <= tables.length ? <p className="k-sm k-mut k-none">{colMode ? "No recorded copy into or out of the ticked columns in the last year." : "No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none."}</p>
+                : total <= tables.length ? <p className="k-sm k-mut k-none">{colPath ? "No recorded copy into or out of the ticked columns in the last year." : "No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none."}</p>
                 : on && !matches ? <p className="k-sm k-mut k-none">No linked object matches the filters.</p>
                 : <>{pics.length > 1 && <p className="k-sm k-ld-note">{shared.length ? `The picked tables are not in each other's lineage, so each has its own picture. They share ${n1(shared.length, "object")}, listed below with the level from each.`
                     : `These tables share no lineage: neither is in the other's, and no object is in both. Each has its own picture.`}</p>}
@@ -326,7 +351,7 @@ export function LineageDiagram(p: ScreenProps) {
                         // the picture as data: its objects, then every line between them, each with a CSV
                         const objs = listed(x.all).sort((a, b) => a.level - b.level || a.id.localeCompare(b.id)), ids = new Set([...x.starts, ...objs.map((n) => n.id)]);
                         const lines = x.edges.filter((e) => ids.has(e.from) && ids.has(e.to)), lv = new Map(x.all.map((n) => [n.id, n.level]));
-                        const how = (e: DEdge) => (colMode ? (e.dashed ? "read through a view" : "copied by a write") : e.dashed ? "declared, or across hidden objects" : "copied by a write");
+                        const how = (e: DEdge) => (colPath ? (e.dashed ? "read through a view" : "copied by a write") : e.dotted ? "joined or filtered on by a write" : e.dashed ? "declared, or across hidden objects" : "copied by a write");
                         const side = (n: DNode) => (x.starts.includes(n.id) ? "picked" : n.level < Math.min(...x.starts.map((s) => lv.get(s) ?? 0)) ? "upstream" : "downstream");
                         const tag = x.starts.map(shortName).join("-");
                         return <>
@@ -382,6 +407,7 @@ export function LineageDiagram(p: ScreenProps) {
         {tables.length > 0 && <div className="k-ldlegend" aria-label="Legend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: `color-mix(in srgb, ${c} 30%, var(--sheet))`, border: `1px solid ${c}` }} />{w.toLowerCase()}</span>)}
                 <span><i className="k-lgb-box k-lgb-me" />this</span><span><i className="k-lgb-box k-lgb-up" />up</span><span><i className="k-lgb-box k-lgb-down" />down</span>
                 <span title="copied by a query"><i className="k-lgl" />copied</span><span title="declared, read through a view, or across hidden objects"><i className="k-lgl k-dash" />declared / view</span>
+                {!colPath && <span title="a write only joined or filtered on it: no column came from it"><i className="k-lgl k-dot" />joined</span>}
                 <span title="its source was loaded after it: it may have missed a refresh"><i className="k-lgl k-amb" />source newer</span>
                 {FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}<span>🔒 sensitive</span></div>}
         {tables.length > 0 && !loading && (colMode ? hopRows.length > 0 && (
@@ -399,7 +425,7 @@ export function LineageDiagram(p: ScreenProps) {
           : all.length > tables.length && (() => {
           const objs = listed(all), ids = new Set([...tables, ...objs.map((n) => n.id)]), seen = new Set<string>();
           const lines = pics.flatMap((x) => x.edges).filter((e) => ids.has(e.from) && ids.has(e.to) && !seen.has(`${e.from}>${e.to}`) && !!seen.add(`${e.from}>${e.to}`));
-          const how = (e: DEdge) => (e.dashed ? "declared, or across hidden objects" : "copied by a write");
+          const how = (e: DEdge) => (e.dotted ? "joined or filtered on by a write" : e.dashed ? "declared, or across hidden objects" : "copied by a write");
           return <>
           <details className="k-fold" open><summary>Lines between them <small>{n1(lines.length, "line")}</small></summary><div>
             <CxTable ariaLabel="Lines between the objects" noun="lines" n={25} cols={[{ label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Source newer" }]}

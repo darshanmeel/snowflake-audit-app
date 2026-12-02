@@ -50,6 +50,7 @@ export const EDGE: Record<string, [keyof Tokens | "db", number, string, boolean]
   read: ["e_read", 1.8, "", false], write: ["e_write", 3, "", false], own: ["e_own", 4.5, "", true],
   use: ["e_use", 1.8, "5 4", false], manage: ["e_manage", 2.2, "8 3 2 3", false], admin: ["bad_ink", 2, "1 3", false],
   late: ["warn_ink", 3, "", false], // lineage: a copy whose source was loaded after its target
+  join: ["e_write", 1.6, "1 4", false], // lineage: a write only joined or filtered on it
 };
 
 export function edgeColor(t: Tokens, cls: string): string {
