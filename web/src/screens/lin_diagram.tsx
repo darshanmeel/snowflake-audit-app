@@ -70,6 +70,22 @@ function rolled(nodes: DNode[], edges: DEdge[], picked: string[]) {
   return s.nodes.length > ROLL ? by("database") : s;
 }
 
+/** A dropdown of checkboxes: several values at once, with counts, a search and all / none. */
+function MultiPick({ label, items, sel, onChange }: { label: string; items: [string, number][]; sel: Set<string>; onChange: (s: Set<string>) => void }) {
+  const [q, setQ] = React.useState(""), list = items.filter(([k]) => !q.trim() || k.toLowerCase().includes(q.trim().toLowerCase()));
+  const flip = (k: string) => { const n = new Set(sel); if (n.has(k)) n.delete(k); else n.add(k); onChange(n); };
+  return (
+    <details className="k-mpick">
+      <summary className="k-in">{`${label}: ${sel.size ? (sel.size === 1 ? [...sel][0] : `${sel.size} of ${items.length}`) : "all"}`}</summary>
+      <div className="k-mpick-pop" role="group" aria-label={label}>
+        {items.length > 8 && <input type="search" className="k-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`find a ${label.toLowerCase().replace(/s$/, "")}`} aria-label={`Find in ${label}`} />}
+        <div className="k-mpick-acts"><button type="button" className="k-textlink k-sm" onClick={() => onChange(new Set(list.map(([k]) => k)))}>all</button><button type="button" className="k-textlink k-sm" onClick={() => onChange(new Set())}>none</button></div>
+        <ul>{list.map(([k, n]) => <li key={k}><label><input type="checkbox" checked={sel.has(k)} onChange={() => flip(k)} /> {k} <small className="k-mut">{fmtInt(n)}</small></label></li>)}</ul>
+      </div>
+    </details>
+  );
+}
+
 /** How each object connects to the picked ones: its shortest path, upstream objects towards a picked table, downstream
  * ones away from it. */
 function pathsTo(nodes: DNode[], edges: DEdge[], starts: string[]): { id: string; way: string; steps: number; path: string[] }[] {
@@ -266,10 +282,9 @@ export function LineageDiagram(p: ScreenProps) {
                   {!colMode && <label className="k-sm">How <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">declared and copied</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">both at once</option></select></label>}</div>
                 <div className="k-ldfrow"><b>Types</b><span className="k-lgkinds" role="group" aria-label="Object types to show, several at once; none picked shows all; the rest are left out and their lines joined">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
                   <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => flipIn(setKd, k)}><i style={{ background: c }} />{w} <small>{fmtInt(kindCount.get(k)!)}</small></button>))}</span></div>
-                {dbs.length > 1 && <div className="k-ldfrow"><b>Databases</b>{dbs.slice(0, 30).map(([k, n]) => <button key={k} type="button" className="k-lgkind" aria-pressed={dbSel.has(k)} onClick={() => { flipIn(setDbSel, k); setSchSel(new Set()); }}>{k} <small>{fmtInt(n)}</small></button>)}
-                  <button type="button" className="k-textlink k-sm" onClick={() => setDbSel(new Set(dbs.map(([k]) => k)))}>all</button><button type="button" className="k-textlink k-sm" onClick={() => { setDbSel(new Set()); setSchSel(new Set()); }}>none</button></div>}
-                {schs.length > 1 && <div className="k-ldfrow"><b>Schemas</b>{schs.slice(0, 40).map(([k, n]) => <button key={k} type="button" className="k-lgkind" aria-pressed={schSel.has(k)} onClick={() => flipIn(setSchSel, k)}>{k} <small>{fmtInt(n)}</small></button>)}
-                  {schs.length > 40 && <span className="k-xs k-mut">{`and ${fmtInt(schs.length - 40)} more: pick a database`}</span>}</div>}
+                {(dbs.length > 1 || schs.length > 1) && <div className="k-ldfrow"><b>Where</b>
+                  {dbs.length > 1 && <MultiPick label="Databases" items={dbs} sel={dbSel} onChange={(s) => { setDbSel(s); setSchSel(new Set()); }} />}
+                  {schs.length > 1 && <MultiPick label="Schemas" items={schs} sel={schSel} onChange={setSchSel} />}</div>}
                 <div className="k-ldfrow"><b>Names</b>
                   <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="object name holds" aria-label="Objects whose name holds" />
                   <label className="k-sm"><input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} /> exclude matches</label>
@@ -330,11 +345,6 @@ export function LineageDiagram(p: ScreenProps) {
                         ...sharedChains.map((c, i) => ({ label: `level_from_${c.join("+")}`, value: (x: { lv: (number | null)[] }) => (x.lv[i] == null ? "" : x.lv[i]) }))]} />}
                     </div></details>)}</>}
               {(colMode ? paths.cut : q.cut) && <p className="k-xs k-mut">Very connected: only the first 10,000 objects are read.</p>}
-              <div className="k-ldlegend" aria-label="Legend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: `color-mix(in srgb, ${c} 30%, var(--sheet))`, border: `1px solid ${c}` }} />{w.toLowerCase()}</span>)}
-                <span><i className="k-lgb-box k-lgb-me" />this</span><span><i className="k-lgb-box k-lgb-up" />up</span><span><i className="k-lgb-box k-lgb-down" />down</span>
-                <span title="copied by a query"><i className="k-lgl" />copied</span><span title="declared, read through a view, or across hidden objects"><i className="k-lgl k-dash" />declared / view</span>
-                <span title="its source was loaded after it: it may have missed a refresh"><i className="k-lgl k-amb" />source newer</span>
-                {FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}<span>🔒 sensitive</span></div>
             </div>
             {fnode && (
               <aside className="k-ldside" aria-label="The focused object">
@@ -352,6 +362,11 @@ export function LineageDiagram(p: ScreenProps) {
               </aside>)}
           </div>
         )}
+        {tables.length > 0 && <div className="k-ldlegend" aria-label="Legend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: `color-mix(in srgb, ${c} 30%, var(--sheet))`, border: `1px solid ${c}` }} />{w.toLowerCase()}</span>)}
+                <span><i className="k-lgb-box k-lgb-me" />this</span><span><i className="k-lgb-box k-lgb-up" />up</span><span><i className="k-lgb-box k-lgb-down" />down</span>
+                <span title="copied by a query"><i className="k-lgl" />copied</span><span title="declared, read through a view, or across hidden objects"><i className="k-lgl k-dash" />declared / view</span>
+                <span title="its source was loaded after it: it may have missed a refresh"><i className="k-lgl k-amb" />source newer</span>
+                {FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}<span>🔒 sensitive</span></div>}
         {tables.length > 0 && !loading && (colMode ? hopRows.length > 0 && (
           <details className="k-fold" open><summary>Every column hop <small>{n1(hopRows.length, "hop")}</small></summary><div>
             <CxTable ariaLabel="Every column hop" noun="hops" n={25} minWidth={1100} cols={[{ label: "#" }, { label: "Ticked column", width: "minmax(170px, 1.4fr)" }, { label: "Way" }, { label: "Step", num: true }, { label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Last seen", num: true }]}
@@ -364,14 +379,24 @@ export function LineageDiagram(p: ScreenProps) {
               { label: "way", value: (x) => x.h.at[x.c]?.way || "" }, { label: "step", value: (x) => x.h.at[x.c]?.step ?? "" },
               { label: "how", value: (x) => x.h.how }, { label: "queries", value: (x) => x.h.queries }, { label: "last_seen", value: (x) => x.h.last || "" }]} />
           </div></details>)
-          : all.length > tables.length && (
-          <details className="k-fold"><summary>Every object up and down <small>{n1(all.length - tables.length, "object")}</small></summary><div>
+          : all.length > tables.length && (() => {
+          const objs = listed(all), ids = new Set([...tables, ...objs.map((n) => n.id)]), seen = new Set<string>();
+          const lines = pics.flatMap((x) => x.edges).filter((e) => ids.has(e.from) && ids.has(e.to) && !seen.has(`${e.from}>${e.to}`) && !!seen.add(`${e.from}>${e.to}`));
+          const how = (e: DEdge) => (e.dashed ? "declared, or across hidden objects" : "copied by a write");
+          return <>
+          <details className="k-fold" open><summary>Lines between them <small>{n1(lines.length, "line")}</small></summary><div>
+            <CxTable ariaLabel="Lines between the objects" noun="lines" n={25} cols={[{ label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Source newer" }]}
+              rows={lines.map((e) => ({ key: `${e.from}>${e.to}`, cells: [e.from, e.to, how(e), e.amber ? "yes" : "–"] }))} />
+            <CsvButton fileName="lineage-lines" label={`CSV, ${n1(lines.length, "line")}`} rows={lines} columns={[
+              { label: "from_object", value: (e) => e.from }, { label: "to_object", value: (e) => e.to }, { label: "how", value: (e) => how(e) }, { label: "source_newer", value: (e) => (e.amber ? "yes" : "") }]} />
+          </div></details>
+          <details className="k-fold" open><summary>Every object up and down <small>{n1(objs.length, "object")}</small></summary><div>
             <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(200px, 2fr)" }, { label: "Kind" }, { label: "Level", num: true }, { label: "Last load", num: true }, { label: "Fresh" }]}
               rows={listed(all).sort((a, b) => a.level - b.level).map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [n.id, kindOf(n.kind)[1], n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–"] }))} />
             <CsvButton fileName="table-lineage" label={`CSV, ${n1(listed(all).length, "object")}`} rows={listed(all)} columns={[
               { label: "object", value: (n) => n.id }, { label: "kind", value: (n) => kindOf(n.kind)[1] }, { label: "direction", value: (n) => (n.level < 0 ? "upstream" : "downstream") },
               { label: "level", value: (n) => n.level }, { label: "last_load", value: (n) => n.sub.replace("last load ", "") }, { label: "fresh", value: (n) => n.fresh }]} />
-          </div></details>))}
+          </div></details></>; })())}
         {tables.length > 0 && <LineageSql targets={colMode ? ticked.map((x) => ({ name: x.t, column: x.c })) : tables.map((t) => ({ name: t, kind: kindKey(q.kinds.get(t) || "TABLE") }))} />}
       </section>
     </SubTab>
