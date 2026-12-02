@@ -1,11 +1,14 @@
 # Status
 
-Last updated 1 Dec 2026.
+Last updated 2 Dec 2026.
 
 ## Where it stands
 The POC is feature-complete and on `main`. It has run on one small live trial account (3 days of use) and on the fake and demo accounts.
 
 - **Checks:** 338 in `app/queries/checks` (65 deep checks, run by default; `--standard` leaves them out), run by the exporter on `SNOWFLAKE.ACCOUNT_USAGE` and `ORGANIZATION_USAGE`.
+- **Lineage and screens (2 Dec 2026):** not yet run live.
+  - **Lineage:** copied links read 365 days of ACCESS_HISTORY (`:lookback_days`), whatever period the page shows, and name each object's kind. Streams link to their table (from `sf_stream_stale`). The picture filters by steps, database, schema, link, kind (several at once, each its own colour) and part of a name; paths to a match stay.
+  - **Screens:** storage parts show size and cost; the Storage headline reads a fall as one; a table profile shows cost a month (compute, storage, total) and names its blocks after the table; Activity counts a table busy on 3 or more days; Look at one object shows a Streamlit app's use.
 - **Checks reworked (1 Dec 2026):** from a review of every check against the docs and each other. Not yet run live; every changed check ran on the fake and demo accounts.
   - **Shared tables:** `common/sf_shared_out.sql` (shares, a share's database role, replicating databases). Unread tables, views and dynamic tables that other accounts get read OK, with no saving.
   - **One idle figure:** `common/sf_wh_idle_hours.sql`, per settled hour; the 8 checks that price idle read it.

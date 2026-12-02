@@ -617,11 +617,13 @@ def security(b: _B) -> None:
              direct_objects_accessed=[], base_objects_accessed=[],
              objects_modified=[{"objectName": f"ANALYTICS_DB.LINEAGE.{target}", "objectDomain": "Table",
                                 "columns": [{"columnName": tcol, "baseSources": [
-                                    {"objectName": f"ANALYTICS_DB.LINEAGE.{source}", "columnName": scol}]}]}])
+                                    {"objectName": f"ANALYTICS_DB.LINEAGE.{source}", "objectDomain": "Table", "columnName": scol}]}]}])
 
     lineage("01lin-warn", "TGT_UNTAGGED", "EMAIL", "SRC_TAGGED", "EMAIL", 3)
     lineage("01lin-crit", "TGT_UNMASKED", "SSN", "SRC_MASKED", "SSN", 4)
     lineage("01lin-ok", "TGT_TAGGED", "EMAIL", "SRC_TAGGED", "EMAIL", 5)
+    # a table refilled twice a year: its only copy is months old, still a lineage link
+    lineage("01lin-old", "TGT_HALF_YEARLY", "ID", "SRC_TAGGED", "ID", 200)
 
     # user state: a locked user, an expired but enabled user, an admin with MFA bypassed
     for r in b.w.rows.get(("account_usage", "USERS"), []):

@@ -2873,12 +2873,13 @@
    "domain": "governance_access",
    "tier": "deep",
    "lite": false,
-   "windowed": true,
+   "windowed": false,
    "pre": [],
    "sources": [
     "ACCOUNT_USAGE.ACCESS_HISTORY"
    ],
    "params": {
+    "lookback_days": 365,
     "row_cap": 1000000
    },
    "needs_enterprise": true
@@ -7032,5 +7033,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "e2315f241ab9f1fd5a18d4b3ce35a65180c04dac2fb3357630a19ca061512572"
+ "queries_sha256": "35dc5ffd3dfe1db081a1c3457ac25391883d4deb4939087f0723172910937e2b"
 }

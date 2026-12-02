@@ -32,6 +32,12 @@ export function reach(start: string, next: Map<string, Link[]>, other: (l: Link)
 }
 const schemaOf = (f: string) => f.split(".").slice(0, -1).join(".");
 const dbOf = (f: string) => f.split(".")[0];
+/** The kinds an object can be, as Snowflake names them, each with its word and colour; the rest are "other". */
+export const KINDS: [string, string, string][] = [["TABLE", "Table", "var(--p1)"], ["VIEW", "View", "var(--p2)"], ["MATERIALIZED VIEW", "Materialized view", "var(--p5)"],
+  ["DYNAMIC TABLE", "Dynamic table", "var(--p4)"], ["EXTERNAL TABLE", "External table", "var(--p6)"], ["STREAM", "Stream", "var(--p3)"], ["STAGE", "Stage", "var(--p8)"], ["OTHER", "Other", "var(--p7)"]];
+const KIND_OF: Record<string, string> = { "ICEBERG TABLE": "TABLE", "HYBRID TABLE": "TABLE", "EVENT TABLE": "TABLE", "SECURE VIEW": "VIEW" };
+export const kindKey = (raw: unknown) => { const k = String(raw ?? "").toUpperCase().replace(/_/g, " ").trim(); const m = KIND_OF[k] || k; return KINDS.some(([x]) => x === m) ? m : "OTHER"; };
+const kindOf = (k: string) => KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1];
 /** The objects that match, and every object on the way from `name` to one, so a path is never cut in two. */
 export function keepPaths(name: string, near: Near[], hit: (n: string) => boolean): Set<string> {
   const by = new Map(near.map((x) => [x.name, x])), keep = new Set<string>();
@@ -45,7 +51,7 @@ const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "cop
 const PER = 7, BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
 interface Box { name: string; sub: string; more?: boolean }
 
-function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; onPick: (n: string) => void }) {
+function Graph({ name, up, down, links, broken, kinds, onPick }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; kinds: Map<string, string>; onPick: (n: string) => void }) {
   const cols = new Map<number, Box[]>([[0, [{ name, sub: "this object" }]]]);
   // every step asked for gets its own column; the page scrolls sideways when there are many
   const put = (list: Near[], sign: number) => { let prev = [name]; Array.from({ length: Math.max(0, ...list.map((x) => x.d)) }, (_, i) => i + 1).forEach((d) => {
@@ -56,7 +62,7 @@ function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Ne
     const mid = (x: Near) => { const ks = links.map((l) => (sign < 0 ? (l.from === x.name ? l.to : null) : (l.to === x.name ? l.from : null))).filter((n): n is string => n != null && pos.has(n)).map((n) => pos.get(n)!); return ks.length ? ks.reduce((t, k) => t + k, 0) / ks.length : 1e9; };
     const kept = all.slice(0, PER).sort((a, b) => mid(a) - mid(b) || a.name.localeCompare(b.name));
     prev = kept.map((x) => x.name);
-    const top: Box[] = kept.map((x) => ({ name: x.name, sub: `${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
+    const top: Box[] = kept.map((x) => ({ name: x.name, sub: `${kindOf(kinds.get(x.name) || "OTHER")[1].toLowerCase()}, ${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
     if (all.length > PER) top.push({ name: `other ${fmtInt(all.length - PER)}`, sub: "in the list below", more: true });
     cols.set(sign * d, top);
   }); };
@@ -76,7 +82,7 @@ function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Ne
         return (
           <g key={`${l}|${b.name}`} className={`k-lgb${l === 0 ? " k-me" : ""}${bad ? " k-bad" : ""}${go ? " k-go" : ""}`} transform={`translate(${i * STEP + 1} ${yOf(cols.get(l)!.length, j)})`}
             {...(go ? { role: "button", tabIndex: 0, onClick: () => onPick(b.name), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(b.name); } } } : {})}>
-            <title>{b.name}</title><rect width={BW} height={BH - 1} /><text className="k-lgn" x={10} y={19}>{t.length > 23 ? `${t.slice(0, 22)}…` : t}</text><text className="k-lgs" x={10} y={36}>{bad ? "points at nothing" : b.sub}</text>
+            <title>{b.name}</title><rect width={BW} height={BH - 1} />{!b.more && <rect className="k-lgk" width={5} height={BH - 1} style={{ fill: kindOf(kinds.get(b.name) || "OTHER")[2] }} />}<text className="k-lgn" x={10} y={19}>{t.length > 23 ? `${t.slice(0, 22)}…` : t}</text><text className="k-lgs" x={10} y={36}>{bad ? "points at nothing" : b.sub}</text>
           </g>
         );
       }))}
@@ -84,11 +90,11 @@ function Graph({ name, up, down, links, broken, onPick }: { name: string; up: Ne
   );
 }
 
-const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", AT_ONCE = 100, MOST = 1500, FAR = 8;
+const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", STREAMS = "sf_stream_stale", AT_ONCE = 100, MOST = 1500, FAR = 8;
 /** The links of one object, asked from the server a step at a time: an account can hold far more links than one answer. */
-export function useLinksOf(name: string, steps: number, p: ScreenProps): { loading: boolean; links: Link[]; cut: boolean; why: string | null } {
+export function useLinksOf(name: string, steps: number, p: ScreenProps): { loading: boolean; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null } {
   const has = (id: string) => !!p.findingsById[id], key = `${name}|${steps}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}`;
-  const [st, setSt] = React.useState<{ key: string; links: Link[]; cut: boolean; why: string | null }>({ key: "", links: [], cut: false, why: null });
+  const [st, setSt] = React.useState<{ key: string; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null }>({ key: "", links: [], kinds: new Map(), cut: false, why: null });
   React.useEffect(() => {
     if (!name) return undefined;
     let gone = false;
@@ -101,11 +107,16 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
         const all = await Promise.all(parts.map((x) => Api.finding(id, p.filters.window, p.filters.accountIds, 5000, 0, undefined, null, x.map((n) => `${col}:${n}`)).catch((e: Error) => { why = e.message; return null; })));
         return all.flatMap((d: any) => { if (d && d.rows && d.rows_total > d.rows.length) cut = true; return (d && d.rows) || []; });
       };
+      // A stream is built on its table: those links come from the stream check, read once.
+      const streams: Row[] = has(STREAMS) ? (((await Api.finding(STREAMS, p.filters.window, p.filters.accountIds, 10000, 0).catch(() => null)) as any)?.rows || [])
+        .filter((r: Row) => r.source_fqn && r.stream_fqn).map((r: Row) => ({ source_fqn: String(r.source_fqn).replace(/"/g, "").toUpperCase(), source_kind: "TABLE", target_fqn: String(r.stream_fqn).toUpperCase(), target_kind: "STREAM" })) : [];
       const side = async (from: string, to: string) => {
         const seen = new Set([name]);
         let edge = [name];
         for (let d = 0; d < steps && edge.length && !gone; d++) {
           const got = await Promise.all([DEC, COP].map((id) => ask(id, from, edge)));
+          const at = new Set(edge);
+          got[0].push(...streams.filter((r) => at.has(r[from])));
           rows[DEC].push(...got[0]); rows[COP].push(...got[1]);
           let next = [...new Set(got.flat().map((r) => r[to]).filter((x) => x != null).map(String))].filter((x) => !seen.has(x));
           if (seen.size + next.length > MOST) { cut = true; next = next.slice(0, Math.max(0, MOST - seen.size)); }
@@ -114,11 +125,13 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
         }
       };
       await Promise.all([side("source_fqn", "target_fqn"), side("target_fqn", "source_fqn")]);
-      if (!gone) setSt({ key, links: buildLinks(rows[DEC], rows[COP]), cut, why });
+      const kinds = new Map<string, string>();
+      [...rows[DEC], ...rows[COP]].forEach((r) => { (["source", "target"] as const).forEach((e) => { const n = r[`${e}_fqn`], k = r[`${e}_kind`]; if (n != null && k != null && !kinds.has(String(n))) kinds.set(String(n), kindKey(k)); }); });
+      if (!gone) setSt({ key, links: buildLinks(rows[DEC], rows[COP]), kinds, cut, why });
     })();
     return () => { gone = true; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return st.key === key ? { loading: false, links: st.links, cut: st.cut, why: st.why } : { loading: !!name, links: [], cut: false, why: null };
+  return st.key === key ? { loading: false, links: st.links, kinds: st.kinds, cut: st.cut, why: st.why } : { loading: !!name, links: [], kinds: new Map(), cut: false, why: null };
 }
 
 /** One object's lineage: the figures, the graph and every object up and down. Used by the lineage page and by every story. */
@@ -127,7 +140,7 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
   const [st, setSt] = React.useState(steps);
   React.useEffect(() => setSt(steps), [steps]);
   const max = st === "all" ? FAR : Number(st), q = useLinksOf(name, max, p);
-  const [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState("");
+  const [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
   // `kind` is the page's own switch; `lk` the filter row's, also on a profile, where "both" means declared and copied.
   const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied)));
   if (q.loading) return <LoadingRows rows={6} />;
@@ -136,8 +149,10 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
   links.forEach((l) => { down.set(l.from, [...(down.get(l.from) || []), l]); upm.set(l.to, [...(upm.get(l.to) || []), l]); });
   const u0 = reach(name, upm, (l) => l.from, max), d0 = reach(name, down, (l) => l.to, max), every = [...u0, ...d0];
   // Database, schema and part of a name narrow the picture; the objects on the way to a match stay, marked as the way.
-  const word = part.trim().toLowerCase(), on = !!(db || sch || word);
-  const hit = (n: string) => (!db || dbOf(n) === db) && (!sch || schemaOf(n) === sch) && (!word || n.toLowerCase().includes(word));
+  const word = part.trim().toLowerCase(), on = !!(db || sch || word || kd.size), kindAt = (n: string) => q.kinds.get(n) || "OTHER";
+  const hit = (n: string) => (!db || dbOf(n) === db) && (!sch || schemaOf(n) === sch) && (!word || n.toLowerCase().includes(word)) && (!kd.size || kd.has(kindAt(n)));
+  const kindCount = new Map<string, number>(); every.forEach((x) => kindCount.set(kindAt(x.name), (kindCount.get(kindAt(x.name)) || 0) + 1));
+  const flip = (k: string) => setKd((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const keepU = on ? keepPaths(name, u0, hit) : null, keepD = on ? keepPaths(name, d0, hit) : null;
   const u = keepU ? u0.filter((x) => keepU.has(x.name)) : u0, d = keepD ? d0.filter((x) => keepD.has(x.name)) : d0;
   const kept = new Set([name, ...u.map((x) => x.name), ...d.map((x) => x.name)]), shown = on ? links.filter((l) => kept.has(l.from) && kept.has(l.to)) : links;
@@ -160,15 +175,17 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
           <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>
           <label className="k-sm">Name <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="part of a name" aria-label="Linked objects whose name holds" /></label>
+          <span className="k-lgkinds" role="group" aria-label="Kinds to show; none picked shows all">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
+            <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => flip(k)}><i style={{ background: c }} />{`${w} ${fmtInt(kindCount.get(k)!)}`}</button>))}</span>
           {on && <span className="k-sm k-mut">{`${n1(matches, "object")} of ${fmtInt(every.length)} match; the objects on the way to them stay`}</span>}
         </div>
       )}
-      {(on && !matches) || (lk && !every.length) ? <p className="k-sm k-mut k-none">No linked object matches.</p> : every.length ? <Graph name={name} up={u} down={d} links={shown} broken={broken} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in this period. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
+      {(on && !matches) || (lk && !every.length) ? <p className="k-sm k-mut k-none">No linked object matches.</p> : every.length ? <Graph name={name} up={u} down={d} links={shown} broken={broken} kinds={q.kinds} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
       {q.cut && <p className="k-xs k-mut">{`Very connected: only the first ${fmtInt(MOST)} objects or links are read.`}</p>}
       {rows.length > 0 && (
         <details className="k-fold" open><summary>{on ? "The objects that match" : "Every object up and down"} <small>{`${fmtInt(rows.filter((x) => x.side === "up").length)} up, ${fmtInt(rows.filter((x) => x.side === "down").length)} down`}</small></summary><div>
-          <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(180px, 2fr)" }, { label: "Schema", width: "minmax(140px, 1.5fr)" }, { label: "Where" }, { label: "Link" }, { label: "Writers", num: true }, { label: "Last written", num: true }]}
-            rows={rows.map((x) => ({ key: `${x.side}|${x.name}`, cells: [<button key="n" type="button" className="k-ob" title={x.name} onClick={() => onPick(x.name)}>{shortName(x.name)}</button>, schemaOf(x.name), `${n1(x.d, "step")} ${x.side}`, linkWord(x.link), x.link.copied ? fmtInt(x.link.writers) : "–", x.link.last ? fmtDayShort(x.link.last.slice(0, 10)) : "–"] }))} />
+          <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(180px, 2fr)" }, { label: "Schema", width: "minmax(140px, 1.5fr)" }, { label: "Kind" }, { label: "Where" }, { label: "Link" }, { label: "Writers", num: true }, { label: "Last written", num: true }]}
+            rows={rows.map((x) => ({ key: `${x.side}|${x.name}`, cells: [<button key="n" type="button" className="k-ob" title={x.name} onClick={() => onPick(x.name)}>{shortName(x.name)}</button>, schemaOf(x.name), kindOf(kindAt(x.name))[1], `${n1(x.d, "step")} ${x.side}`, linkWord(x.link), x.link.copied ? fmtInt(x.link.writers) : "–", x.link.last ? fmtDayShort(x.link.last.slice(0, 10)) : "–"] }))} />
         </div></details>
       )}
     </>

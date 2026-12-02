@@ -149,7 +149,7 @@ def _kinds(r: _R, core: dict) -> None:
            created=r.b.ts(200, 9), last_altered=r.b.ts(200, 9), owner_role_type="ROLE")
     r.needs(stage, ext)
     for kind, name in (("Stream", "PROJECT_TASKS_STREAM"), ("Function", "TASK_LABEL"), ("Task", "LOAD_TASKS_NIGHTLY"),
-                       ("Materialized view", "MV_OPEN_TASKS")):
+                       ("Materialized view", "MV_OPEN_TASKS"), ("Dynamic table", "DT_TASKS_DAILY")):
         r.needs(core, r.obj(kind, db, "CORE", name))
     r.needs(ext, r.view(db, sch, "V_TASKS_EXT"))
     for k, kind in enumerate(("Workspace", "Semantic view", "Notebook", "Directory table", "Event table", "Table function"), 1):

@@ -49,3 +49,9 @@
 .k-look .k-fact .k-v{font-size:20px;line-height:26px;white-space:normal;overflow-wrap:anywhere}
 .k-look .k-sb{min-width:0;overflow-x:auto}
 .k-joined{margin-top:26px;border-top:1px solid var(--ink)}
+/* lineage kinds: a coloured edge on each box, and the kind buttons that pick which kinds show */
+.k-lgb rect.k-lgk{stroke:none}
+.k-lgkinds{display:flex;flex-wrap:wrap;gap:6px}
+.k-lgkind{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);padding:3px 9px;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.k-lgkind i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.k-lgkind[aria-pressed="true"]{border-color:var(--ink);background:var(--sheet-2);font-weight:600}
