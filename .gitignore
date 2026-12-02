@@ -35,3 +35,6 @@ snowflake-audit-app-knowledge-graph/meta.json
 
 # Local notebooks and their outputs (can hold account data)
 /analysis/
+
+# design mocks, kept local
+/designs/
