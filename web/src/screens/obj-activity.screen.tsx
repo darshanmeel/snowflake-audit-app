@@ -35,16 +35,17 @@ const PEOPLE: Block[] = [
 const IDS = [...idsOf(OBJS, CHG, PEOPLE), DAILY, LAST, "sf_use_access_hours", "sf_use_streamlit_access"];
 
 export interface Fall { fqn: string; first: number; last: number; pct: number; uses: number[]; step: string | null }
-/** A table's use in its first and last week: at least 20 uses in the first, and the day the use changed most between the two sides. */
+/** A table's use in its first and last week: busy is 20 uses on 3 or more days of the first, so a one-off load is not a loss;
+ * the day named is the one the use changed most across, any day after the first. */
 export function fallsOf(byTable: Map<string, Map<string, number>>, days: string[]): Fall[] {
   if (days.length < 14) return [];
   const a = days.slice(0, 7), z = days.slice(-7), mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / (v.length || 1);
   return [...byTable].map(([fqn, m]): Fall => {
     const uses = days.map((d) => m.get(d) || 0), first = a.reduce((s, d) => s + (m.get(d) || 0), 0), last = z.reduce((s, d) => s + (m.get(d) || 0), 0);
     let step: string | null = null, best = 0;
-    for (let i = 3; i < days.length - 3; i += 1) { const drop = mean(uses.slice(0, i)) - mean(uses.slice(i)); if (drop > best) { best = drop; step = days[i]; } }
+    for (let i = 1; i < days.length; i += 1) { const drop = mean(uses.slice(0, i)) - mean(uses.slice(i)); if (drop > best) { best = drop; step = days[i]; } }
     return { fqn, first, last, pct: first ? (100 * (last - first)) / first : 0, uses, step };
-  }).filter((f) => f.first >= 20).sort((x, y) => x.pct - y.pct || x.fqn.localeCompare(y.fqn));
+  }).filter((f) => f.first >= 20 && f.uses.slice(0, 7).filter((v) => v > 0).length >= 3).sort((x, y) => x.pct - y.pct || x.fqn.localeCompare(y.fqn));
 }
 function useDaily(p: ScreenProps) {
   const r = useAgg(DAILY, p.filters, p.findingsById, ["table_fqn", "usage_date"], "read_queries", ["write_queries"]), dates = datesOf(p.meta, p.filters.window);
@@ -63,7 +64,7 @@ function Rows7({ list, days, goTo }: { list: Fall[]; days: string[]; goTo: Scree
   return (
     <div className="k-tk-act">
       {list.map((f) => { const max = Math.max(1, ...f.uses); return [
-        <span key={f.fqn} className="k-ell"><ObjectLink kind="table" id={f.fqn} name={shortName(f.fqn)} goTo={goTo} /></span>,
+        <span key={f.fqn} className="k-ell"><ObjectLink kind="table" id={f.fqn} name={f.fqn.split(".").slice(-2).join(".")} goTo={goTo} /></span>,
         <span key={`${f.fqn}d`} className="k-tk-actd" role="img" aria-label={`${shortName(f.fqn)}: ${fmtInt(f.first)} uses in the first week, ${fmtInt(f.last)} in the last`}>{f.uses.map((v, i) => <i key={days[i]} title={`${fmtDayShort(days[i])}: ${fmtInt(v)} uses`} style={{ background: v ? `var(--h${Math.max(1, Math.min(5, Math.ceil((5 * v) / max)))})` : undefined }} />)}</span>,
         <b key={`${f.fqn}p`} className="k-num k-r">{`${f.pct >= 0 ? "+" : "−"}${pct(Math.abs(f.pct))}${f.step ? `, ${fmtDayShort(f.step)}` : ""}`}</b>]; })}
     </div>
