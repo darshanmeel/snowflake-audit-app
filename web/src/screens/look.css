@@ -169,3 +169,8 @@
 .k-ldfrow>b{min-width:78px;color:var(--ink-2);font-weight:500}
 .k-ldfrow .k-lgkind small{color:var(--ink-2)}
 .k-ldlegend{gap:4px 14px;line-height:1.6}
+/* legend: left, each sample on the line of its word */
+.k-ldlegend{justify-content:flex-start;align-items:center}
+.k-ldlegend>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.k-ldlegend .k-lgl{height:0;width:22px;margin:0}
+.k-ldlegend i{margin-right:0}

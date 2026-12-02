@@ -17,7 +17,7 @@ import { LookSearch, Seg } from "./look_parts";
 import { KINDS, ROLL, dbOf, kindKey, kindOf, schemaOf, useLinksOf } from "./lin_look";
 import { chainsOf, freshOf, lastLoads, levelsOf, useColumnPaths, useTableColumns } from "./lin_data";
 import type { ColHop, Fresh } from "./lin_data";
-import { Diagram, colColour } from "./lin_draw";
+import { Diagram, bandLevels, colColour } from "./lin_draw";
 import type { DEdge, DNode } from "./lin_draw";
 import { LineageSql } from "./lin_sql";
 import type { ScreenProps } from "./registry";
@@ -68,6 +68,41 @@ function rolled(nodes: DNode[], edges: DEdge[], picked: string[]) {
   };
   const s = by("schema");
   return s.nodes.length > ROLL ? by("database") : s;
+}
+
+/** How each object connects to the picked ones: its shortest path, upstream objects towards a picked table, downstream
+ * ones away from it. */
+function pathsTo(nodes: DNode[], edges: DEdge[], starts: string[]): { id: string; way: string; steps: number; path: string[] }[] {
+  const walk = (fwd: boolean) => {
+    const parent = new Map<string, string>(), dist = new Map<string, number>(starts.map((s) => [s, 0]));
+    let edge = [...starts];
+    while (edge.length) {
+      const nx: string[] = [];
+      edges.forEach((e) => { const [a, b] = fwd ? [e.from, e.to] : [e.to, e.from]; if (edge.includes(a) && !dist.has(b)) { dist.set(b, dist.get(a)! + 1); parent.set(b, a); nx.push(b); } });
+      edge = nx;
+    }
+    return { parent, dist };
+  };
+  const down = walk(true), up = walk(false), chain = (id: string, w: typeof down) => { const out = [id]; let at = id; while (w.parent.has(at)) { at = w.parent.get(at)!; out.push(at); } return out; };
+  return nodes.filter((n) => !starts.includes(n.id)).map((n) => {
+    const u = up.dist.get(n.id), d = down.dist.get(n.id);
+    if (u != null && (d == null || u <= d)) return { id: n.id, way: "upstream", steps: u, path: chain(n.id, up) };
+    if (d != null) return { id: n.id, way: "downstream", steps: d, path: chain(n.id, down).reverse() };
+    return { id: n.id, way: "–", steps: 0, path: [n.id] };
+  }).sort((a, b) => a.way.localeCompare(b.way) || a.steps - b.steps || a.id.localeCompare(b.id));
+}
+
+function PathTable({ x, tag }: { x: { all: DNode[]; edges: DEdge[]; starts: string[] }; tag: string }) {
+  const rows = pathsTo(x.all, x.edges, x.starts);
+  if (!rows.length) return null;
+  return (
+    <details className="k-fold"><summary>How each object connects <small>{`${n1(rows.length, "path")} to ${x.starts.map(shortName).join(", ")}`}</small></summary><div>
+      <CxTable ariaLabel={`How each object connects to ${x.starts.join(", ")}`} noun="paths" n={25} minWidth={760} cols={[{ label: "Object", width: "minmax(180px, 1.2fr)" }, { label: "Way" }, { label: "Steps", num: true }, { label: "Path", width: "minmax(320px, 3fr)" }]}
+        rows={rows.map((r) => ({ key: r.id, cells: [shortName(r.id), r.way, fmtInt(r.steps), r.path.map(shortName).join(" → ")] }))} />
+      <CsvButton fileName={`lineage-paths-${tag}`} label={`CSV, ${n1(rows.length, "path")}`} rows={rows} columns={[
+        { label: "object", value: (r) => r.id }, { label: "way", value: (r) => r.way }, { label: "steps", value: (r) => r.steps }, { label: "path", value: (r) => r.path.join(" -> ") }]} />
+    </div></details>
+  );
 }
 
 /** Levels: the same objects as lists, one per level, in the three bands; for a lineage too big to draw. */
@@ -274,13 +309,15 @@ export function LineageDiagram(p: ScreenProps) {
                           <h3 className="k-tk-h3">{`Lines · ${fmtInt(lines.length)}`}</h3>
                           <CxTable ariaLabel={`Lines in the lineage of ${x.starts.join(", ")}`} noun="lines" n={25} cols={[{ label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Source newer" }, ...(colMode ? [{ label: "Columns" }] : [])]}
                             rows={lines.map((e) => ({ key: `${e.from}>${e.to}`, cells: [e.from, e.to, how(e), e.amber ? "yes: may have missed a refresh" : "–", ...(colMode ? [e.cols.map((c) => c + 1).join(", ")] : [])] }))} />
+                          <PathTable x={x} tag={tag} />
                           <CsvButton fileName={`lineage-lines-${tag}`} label={`CSV, ${n1(lines.length, "line")}`} rows={lines} columns={[
                             { label: "from_object", value: (e) => e.from }, { label: "to_object", value: (e) => e.to }, { label: "how", value: (e) => how(e) }, { label: "source_newer", value: (e) => (e.amber ? "yes" : "") },
                             ...(colMode ? [{ label: "columns", value: (e: DEdge) => e.cols.map((c) => c + 1).join(" ") }] : [])]} />
                         </>; })()
-                    : x.useLevels ? <Levels nodes={x.shown.nodes} picked={x.starts} focus={focus} onFocus={setFocus} />
+                    : x.useLevels ? <Levels nodes={bandLevels(x.shown.nodes, x.shown.edges, x.starts)} picked={x.starts} focus={focus} onFocus={setFocus} />
                     : <>{x.roll && <p className="k-sm k-mut">{`${fmtInt(x.objects)} objects, shown as ${n1(x.roll.nodes.length - x.starts.length, x.roll.level === "schema" ? "schema box" : "database box", x.roll.level === "schema" ? "schema boxes" : "database boxes")}. Click a box, or a filter, to see its objects.`}</p>}
-                      <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} sensitive={sensitive} per={on ? 40 : 12} /></>}
+                      <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} sensitive={sensitive} per={on ? 40 : 12} />
+                      <PathTable x={x} tag={x.starts.map(shortName).join("-")} /></>}
                   </div>))}
                   {(shared.length > 0 || sharedChains.length > 1) && (
                     <details className="k-fold" open><summary>Shared by the picked tables <small>{n1(shared.length, "object")}</small></summary><div>

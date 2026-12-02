@@ -52,10 +52,34 @@ function foldBetween(nodes: DNode[], edges: DEdge[], hide: Set<string>): { nodes
   return { nodes: nodes.filter((n) => !hide.has(n.id)), edges: [...joined.values()] };
 }
 
-export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup, colsTotal = 0, sensitive, per = 12 }: {
+/** Where each box is drawn: the picked ones and what lies on a path between them keep their levels, in the middle
+ * band; every other object goes outside it, upstream if it feeds a picked one, downstream if fed by one, counted from
+ * the nearest picked one. So an object beside a picked table never sits among the picked. */
+export function bandLevels(nodes: DNode[], edges: DEdge[], picked: string[]): DNode[] {
+  const pl = nodes.filter((n) => picked.includes(n.id)).map((n) => n.level);
+  if (pl.length < 2 || Math.min(...pl) === Math.max(...pl)) return nodes;
+  const lo = Math.min(...pl), hi = Math.max(...pl);
+  const dist = (fwd: boolean) => {
+    const d = new Map<string, number>(picked.map((s) => [s, 0]));
+    let edge = [...picked];
+    while (edge.length) { const nx: string[] = []; edges.forEach((e) => { const [a, b] = fwd ? [e.from, e.to] : [e.to, e.from]; if (edge.includes(a) && !d.has(b)) { d.set(b, d.get(a)! + 1); nx.push(b); } }); edge = nx; }
+    return d;
+  };
+  const down = dist(true), up = dist(false);
+  return nodes.map((n) => {
+    if (picked.includes(n.id)) return n;
+    const between = down.has(n.id) && up.has(n.id) && n.level > lo && n.level < hi;
+    if (between) return n;
+    const d = down.get(n.id), u = up.get(n.id);
+    return { ...n, level: d != null && (u == null || d <= u) ? hi + d : u != null ? lo - u : n.level };
+  });
+}
+
+export function Diagram({ nodes: given, edges: allEdges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup, colsTotal = 0, sensitive, per = 12 }: {
   nodes: DNode[]; edges: DEdge[]; picked: string[]; focus: string | null; hoverCol: number | null;
   onFocus: (id: string) => void; onCentre: (id: string) => void; onOpenGroup?: (id: string) => void; colsTotal?: number; sensitive?: Set<string>; per?: number }) {
   const [hover, setHover] = React.useState<string | null>(null), [scale, setScale] = React.useState(1), [fold, setFold] = React.useState(false);
+  const all = bandLevels(given, allEdges, picked);
   // the middle band runs from the leftmost to the rightmost picked object, with whatever lies between them
   const pl = all.filter((n) => picked.includes(n.id)).map((n) => n.level), lo = pl.length ? Math.min(...pl) : 0, hi = pl.length ? Math.max(...pl) : 0;
   const between = all.filter((n) => n.level > lo && n.level < hi && !picked.includes(n.id));
@@ -120,7 +144,7 @@ export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, 
                 <title>{`${n.title || n.id}${sensitive?.has(n.id) ? " · holds sensitive columns" : ""}`}</title>
                 {/* filled by its kind, bordered by its side: upstream, the picked ones, downstream */}
                 <rect className="k-ld-r" width={BW} height={BH} rx={6} style={n.more || n.group ? undefined : { fill: `color-mix(in srgb, ${kindColour(n.kind)} 14%, var(--sheet))` }} />
-                {isMe && <g className="k-ld-tag" transform={`translate(${BW / 2 - 40} -9)`}><rect width={80} height={15} rx={4} /><text x={40} y={11} textAnchor="middle">{picked.length > 1 ? "PICKED" : "THIS OBJECT"}</text></g>}
+                {isMe && <g className="k-ld-tag" transform={`translate(${BW / 2 - 40} -9)`}><rect width={80} height={15} rx={4} /><text x={40} y={11} textAnchor="middle" style={{ fill: "#fff", fontSize: 9, fontWeight: 700 }}>{picked.length > 1 ? "PICKED" : "THIS OBJECT"}</text></g>}
                 <text className="k-ld-n" x={12} y={18}>{sensitive?.has(n.id) ? "🔒 " : ""}{name.length > 24 ? `${name.slice(0, 23)}…` : name}</text>
                 <text className="k-ld-s" x={12} y={34}>{n.more ? n.sub : n.group ? n.sub : `${kindWord(n.kind)}${n.sub ? `, ${n.sub}` : ""}`}</text>
                 {fresh && <g className={`k-ld-f k-f-${n.fresh}`} transform={`translate(${BW - 70} -8)`}><rect width={64} height={17} rx={8} /><circle cx={10} cy={8.5} r={3.5} /><text x={38} y={12.5} textAnchor="middle">{fresh}</text></g>}
