@@ -31,6 +31,16 @@ export function reach(start: string, next: Map<string, Link[]>, other: (l: Link)
   return [...seen.values()].sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
 }
 const schemaOf = (f: string) => f.split(".").slice(0, -1).join(".");
+const dbOf = (f: string) => f.split(".")[0];
+/** The objects that match, and every object on the way from `name` to one, so a path is never cut in two. */
+export function keepPaths(name: string, near: Near[], hit: (n: string) => boolean): Set<string> {
+  const by = new Map(near.map((x) => [x.name, x])), keep = new Set<string>();
+  near.filter((x) => hit(x.name)).forEach((x) => {
+    let at: Near | undefined = x;
+    while (at && !keep.has(at.name)) { keep.add(at.name); const back: string = at.link.from === at.name ? at.link.to : at.link.from; at = back === name ? undefined : by.get(back); }
+  });
+  return keep;
+}
 const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : "declared");
 const PER = 7, BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
 interface Box { name: string; sub: string; more?: boolean }
@@ -114,25 +124,45 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
 /** One object's lineage: the figures, the graph and every object up and down. Used by the lineage page and by every story. */
 export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set<string>(), onPick }: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
   const max = steps === "all" ? FAR : Number(steps), q = useLinksOf(name, max, p);
-  const links = q.links.filter((l) => kind === "all" || (kind === "declared" ? l.declared : l.copied));
+  const [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState("");
+  // `kind` is the page's own switch; `lk` the filter row's, also on a profile, where "both" means declared and copied.
+  const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied)));
   if (q.loading) return <LoadingRows rows={6} />;
   if (q.why && !links.length) return <Gone title="Lineage could not be read" why={q.why} />;
   const down = new Map<string, Link[]>(), upm = new Map<string, Link[]>();
   links.forEach((l) => { down.set(l.from, [...(down.get(l.from) || []), l]); upm.set(l.to, [...(upm.get(l.to) || []), l]); });
-  const u = reach(name, upm, (l) => l.from, max), d = reach(name, down, (l) => l.to, max), rows = [...u.map((x) => ({ ...x, side: "up" })), ...d.map((x) => ({ ...x, side: "down" }))];
+  const u0 = reach(name, upm, (l) => l.from, max), d0 = reach(name, down, (l) => l.to, max), every = [...u0, ...d0];
+  // Database, schema and part of a name narrow the picture; the objects on the way to a match stay, marked as the way.
+  const word = part.trim().toLowerCase(), on = !!(db || sch || word);
+  const hit = (n: string) => (!db || dbOf(n) === db) && (!sch || schemaOf(n) === sch) && (!word || n.toLowerCase().includes(word));
+  const keepU = on ? keepPaths(name, u0, hit) : null, keepD = on ? keepPaths(name, d0, hit) : null;
+  const u = keepU ? u0.filter((x) => keepU.has(x.name)) : u0, d = keepD ? d0.filter((x) => keepD.has(x.name)) : d0;
+  const kept = new Set([name, ...u.map((x) => x.name), ...d.map((x) => x.name)]), shown = on ? links.filter((l) => kept.has(l.from) && kept.has(l.to)) : links;
+  const matches = on ? [...u, ...d].filter((x) => hit(x.name)).length : 0;
+  const rows = [...u.map((x) => ({ ...x, side: "up" })), ...d.map((x) => ({ ...x, side: "down" }))].filter((x) => !on || hit(x.name));
+  const dbs = [...new Set(every.map((x) => dbOf(x.name)))].sort(), schs = [...new Set(every.filter((x) => !db || dbOf(x.name) === db).map((x) => schemaOf(x.name)))].sort();
   const ran = (id: string) => !!p.findingsById[id];
   return (
     <>
       <div className="k-facts">
-        <Fact k="Built from" v={n1(u.length, "object")} n={`${fmtInt(u.filter((x) => x.d === 1).length)} directly`} />
-        <Fact k="Feeds" v={n1(d.length, "object")} n={`${fmtInt(d.filter((x) => x.d === 1).length)} directly`} />
-        <Fact k="Furthest" v={n1(Math.max(0, ...rows.map((x) => x.d)), "step")} n={steps === "all" ? `looked up to ${FAR} steps` : `looked ${n1(max, "step")} each way`} />
+        <Fact k="Built from" v={n1(u0.length, "object")} n={`${fmtInt(u0.filter((x) => x.d === 1).length)} directly`} />
+        <Fact k="Feeds" v={n1(d0.length, "object")} n={`${fmtInt(d0.filter((x) => x.d === 1).length)} directly`} />
+        <Fact k="Furthest" v={n1(Math.max(0, ...every.map((x) => x.d)), "step")} n={steps === "all" ? `looked up to ${FAR} steps` : `looked ${n1(max, "step")} each way`} />
       </div>
       {(!ran(DEC) || !ran(COP)) && <p className="k-xs k-mut">{!ran(DEC) && !ran(COP) ? "No lineage check is in this export." : `${ran(DEC) ? "Declared" : "Copied"} links only: the other check is not in this export.`}</p>}
-      {rows.length ? <Graph name={name} up={u} down={d} links={links} broken={broken} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in this period. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
+      {(q.links.length > 1 || lk) && (
+        <div className="k-lookbar k-lgf">
+          <label className="k-sm">Database <select className="k-in" value={db} onChange={(e) => { setDb(e.target.value); setSch(""); }}><option value="">all</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>
+          <label className="k-sm">Name <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="part of a name" aria-label="Linked objects whose name holds" /></label>
+          {on && <span className="k-sm k-mut">{`${n1(matches, "object")} of ${fmtInt(every.length)} match; the objects on the way to them stay`}</span>}
+        </div>
+      )}
+      {(on && !matches) || (lk && !every.length) ? <p className="k-sm k-mut k-none">No linked object matches.</p> : every.length ? <Graph name={name} up={u} down={d} links={shown} broken={broken} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in this period. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
       {q.cut && <p className="k-xs k-mut">{`Very connected: only the first ${fmtInt(MOST)} objects or links are read.`}</p>}
       {rows.length > 0 && (
-        <details className="k-fold" open><summary>Every object up and down <small>{`${fmtInt(u.length)} up, ${fmtInt(d.length)} down`}</small></summary><div>
+        <details className="k-fold" open><summary>{on ? "The objects that match" : "Every object up and down"} <small>{`${fmtInt(rows.filter((x) => x.side === "up").length)} up, ${fmtInt(rows.filter((x) => x.side === "down").length)} down`}</small></summary><div>
           <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(180px, 2fr)" }, { label: "Schema", width: "minmax(140px, 1.5fr)" }, { label: "Where" }, { label: "Link" }, { label: "Writers", num: true }, { label: "Last written", num: true }]}
             rows={rows.map((x) => ({ key: `${x.side}|${x.name}`, cells: [<button key="n" type="button" className="k-ob" title={x.name} onClick={() => onPick(x.name)}>{shortName(x.name)}</button>, schemaOf(x.name), `${n1(x.d, "step")} ${x.side}`, linkWord(x.link), x.link.copied ? fmtInt(x.link.writers) : "–", x.link.last ? fmtDayShort(x.link.last.slice(0, 10)) : "–"] }))} />
         </div></details>
