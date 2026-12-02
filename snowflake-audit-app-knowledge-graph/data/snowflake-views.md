@@ -67,7 +67,7 @@ flowchart LR
 | view | checks reading it (SQL) | in `reads:` | edition | visibility | latency |
 |---|---|---|---|---|---|
 | AU.QUERY_HISTORY | 96 | 96 | All | GOVERNANCE_VIEWER; whole account | 45 min |
-| AU.ACCESS_HISTORY | 49 | 49 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
+| AU.ACCESS_HISTORY | 50 | 50 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
 | AU.TABLES | 47 | 47 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
 | AU.QUERY_ATTRIBUTION_HISTORY | 45 | 45 | All | USAGE_VIEWER or GOVERNANCE_VIEWER | up to 8h |
 | AU.WAREHOUSE_METERING_HISTORY | 45 | 45 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |

@@ -29,6 +29,7 @@ import type { ScreenPart, ScreenProps } from "./registry";
 import type { Finding, Row } from "../types";
 import { SubSummary } from "./sub_summary";
 import "./topic.css";
+import { csvAllowed } from "../components/csv";
 
 // ─────────── Reading a row
 /** A money column after the discount. */
@@ -267,7 +268,7 @@ export function Rows({ p, s, cols, rows, sort, n = 12, noun = "rows", empty, min
       {src.length > 8 && (
         <div className="k-tk-tools">
           <label className="k-sm">Find <input type="search" className="k-in" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Find in ${noun}`} /></label>
-          <Btn small onClick={csv}>{`CSV, ${n1(list.length, "row")}`}</Btn>
+          {csvAllowed() && <Btn small onClick={csv}>{`CSV, ${n1(list.length, "row")}`}</Btn>}
         </div>
       )}
       <CxTable ariaLabel={getCheckLabel(s.id).title} noun={noun} n={n} minWidth={minWidth ?? (have.length > 7 ? Math.max(1080, have.length * 100) : undefined)} empty={words ? "Nothing found." : undefined}

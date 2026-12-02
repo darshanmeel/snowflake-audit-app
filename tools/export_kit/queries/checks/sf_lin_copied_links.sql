@@ -14,8 +14,7 @@
 --   The page's period does not shorten it, so a table refilled every few months still links.
 --   source_kind and target_kind are the objects' types as ACCESS_HISTORY names them (TABLE, VIEW, STAGE,
 --   EXTERNAL TABLE ...). columns counts the target columns written, queries the writes and writers the
---   users behind them. The
---   Lineage explorer walks these links with sf_lin_declared_links.
+--   users behind them. The Lineage explorer walks these links with sf_lin_declared_links.
 -- healthy: n/a - inventory
 -- investigate_if: n/a - inventory
 -- actions: n/a - inventory, nothing to act on

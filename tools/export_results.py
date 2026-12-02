@@ -33,9 +33,9 @@ from app.core import masking as app_masking  # noqa: E402
 from app.core import reasons as app_reasons  # noqa: E402
 from app.core import registry as app_registry  # noqa: E402
 from tools.export_shared import (  # noqa: E402
-    QUERY_FEED_SCANS, _item_sql, _literal, account_privileges, ah_swap, error_code, fallback_blocked, has_monitor_usage,
+    QUERY_FEED_SCANS, _item_sql, _literal, account_privileges, error_code, fallback_blocked, has_monitor_usage,
     info_schema_db, normalise, not_assessed_rows, query_feed_gap, rate_sheet_sql, row_cap, run_cost,
-    run_access_history_feed, run_cost_lines, run_query_feed,
+    run_cost_lines, run_query_feed, run_shared_reads, shared_needs, shared_swap,
     run_shims, shim_gap_note, shims_in, short,
 )
 from tools.common import (  # noqa: E402
@@ -252,6 +252,17 @@ def with_window(qid: str, params: dict, windows: int) -> dict:
     return {**params, "lookback_days": int(windows)} if qid in LOOKBACK_FOLLOWS_WINDOW else params
 
 
+def _rendered(checks: dict, plan, thresholds: dict, ctx: dict, sql_dir: Path, windows: int):
+    """Every check as it will run, at each window: what the shared reads must cover."""
+    for qid, text in checks.items():
+        params = with_window(qid, params_for(qid, thresholds), windows)
+        for w, d in plan:
+            try:
+                yield render(text, days=max(int(w), int(d)), params=params, ctx=ctx, sql_dir=sql_dir)
+            except Exception:  # noqa: BLE001 -- a check that cannot render fails on its own run, not here
+                continue
+
+
 def render(text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path = SQL_DIR) -> str:
     """Resolve includes, context placeholders and :params into one runnable statement."""
     def include(m):
@@ -296,7 +307,7 @@ def render(text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path = SQL
     leftover = _PARAM_RE.findall(_COMMENT_RE.sub("", sql))
     if leftover:
         raise ExportConfigError(f"unresolved parameter(s): {sorted(set(leftover))}")
-    return ah_swap(app_config.apply_sources(sql, _SOURCES).strip().rstrip(";"), ctx)
+    return shared_swap(app_config.apply_sources(sql, _SOURCES).strip().rstrip(";"), ctx)
 
 
 def assert_read_only(sql: str) -> None:
@@ -1269,11 +1280,13 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             run_shims(cur, ctx, sorted({v for fb in to_run for v in shims_in(fb)}), load_shims(sql_dir),
                       render7, assert_read_only)
         lap("edition_and_fallbacks")
-        # "shared": ACCESS_HISTORY is read once and every check reads that result; "direct" reads the view.
+        # "shared": ACCESS_HISTORY and QUERY_HISTORY are each read once, as far back as the checks run need,
+        # and every check reads that result; "direct" reads the views.
         if access_history == "shared" and checks:
-            step("reading ACCESS_HISTORY once for every check")
-            run_access_history_feed(cur, ctx, render7, assert_read_only)
-            lap("access_history_feed")
+            step("reading ACCESS_HISTORY and QUERY_HISTORY once for every check")
+            run_shared_reads(cur, ctx, shared_needs(_rendered({q: t for q, t in checks.items() if not left_out(q) and q not in kept}, plan, thresholds, ctx, sql_dir, windows)),
+                             render7, assert_read_only)
+            lap("shared_reads")
         findings: dict[str, dict] = {}
         total_checks = len([q for q in checks if q not in kept])  # kept results are not run again, so not counted
         step(f"running {total_checks} checks, {workers} at a time" + (f"; {len(kept)} kept from before" if kept else ""))
@@ -1649,8 +1662,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
     p.add_argument("--access-history", choices=["direct", "shared"], default=None,
-                   help="direct: each check reads ACCESS_HISTORY (the default); shared: read it once, then each check "
-                        "reads that result. Run both ways once to see which is faster on the account")
+                   help="direct: each check reads ACCESS_HISTORY and QUERY_HISTORY (the default); shared: read each once, "
+                        "then each check reads that result. Run both ways once to see which is faster on the account")
     p.add_argument("--lite", action="store_true", help="only the checks in queries/lite.txt: cost, waste, performance, storage, pipelines, AI and basic audit; the fastest")
     p.add_argument("--area", action="append", metavar="AREAS", help="run just these areas, comma-separated: " + ", ".join(AREAS))
     p.add_argument("--all-windows", action="store_true",

@@ -46,6 +46,7 @@ import "./tabs/tab_waste";
 import "./tabs/tab_actions";
 import "./tabs/tab_coverage";
 import type { Filters, Finding, GoTo, Meta, Row, TagFilter } from "./types";
+import { setCsvAllowed } from "./components/csv";
 
 interface RefreshStatus { running?: boolean; elapsed_s?: number | null; step?: string; error?: string | null; [key: string]: any }
 interface NavState { tab: string; subtab: string | null; domain: string | null; focusQueryId: string | null }
@@ -528,6 +529,7 @@ export function App() {
       // A link to a window the export never ran (w=7 on a 30-day export) opens on open_window too.
       const linked = initHashWindow && (m.windows || []).some((w: WindowOpt) => w.days === initHashWindow && w.available);
       if (!linked) setWindow_(m.open_window != null ? m.open_window : m.default_window);
+      setCsvAllowed(m.csv_download !== false);
       if (m.brand && m.brand.name) document.title = m.brand.name;
     }).catch((e) => setLoadError(String(e)));
     Api.accounts().then((list: Row[]) => {

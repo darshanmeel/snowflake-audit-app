@@ -55,3 +55,18 @@
 .k-lgkind{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);padding:3px 9px;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .k-lgkind i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .k-lgkind[aria-pressed="true"]{border-color:var(--ink);background:var(--sheet-2);font-weight:600}
+/* column lineage: one column per box, its kind as the left edge, hop by hop left to right */
+.k-lcol-flow{display:flex;align-items:center;gap:0;overflow-x:auto;padding:6px 0 10px}
+.k-lcol{display:flex;flex-direction:column;align-items:flex-start;min-width:180px;max-width:240px;text-align:left;font:inherit;border:1px solid var(--line-2);border-left:5px solid var(--p1);background:var(--sheet);color:var(--ink);border-radius:4px;padding:5px 9px;cursor:pointer}
+.k-lcol b{font:600 13px/18px var(--fd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.k-lcol small{font-size:12px;color:var(--ink-2)}
+.k-lcol.k-me{border-color:var(--accent);border-width:2px 2px 2px 5px;border-left-color:var(--accent);cursor:default}
+.k-lcol-arrow{font-size:12px;color:var(--ink-2);padding:0 8px;white-space:nowrap}
+.k-lcol-list{display:flex;flex-direction:column;gap:6px}
+.k-tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;white-space:nowrap}
+.k-tag.k-crit{background:var(--crit-soft);color:var(--crit)}
+.k-tag.k-warn{background:var(--warn-soft);color:var(--warn)}
+/* SQL to run yourself: a heading with a copy button over the statement */
+.k-sqlrun{border:1px solid var(--line);border-radius:6px;margin:8px 0;background:var(--sheet)}
+.k-sqlrun-head{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}
+.k-sqlrun pre{margin:0;padding:10px;overflow-x:auto;font:12px/1.5 Consolas,Menlo,monospace;color:var(--ink);white-space:pre}

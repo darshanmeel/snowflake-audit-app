@@ -7860,6 +7860,58 @@
       "sql_url": "app/queries/checks/sf_lin_blast_radius.sql"
     },
     {
+      "query_id": "sf_lin_column_links",
+      "title": "Every column written from another column in the last year: which column came from which",
+      "domain": "governance_access",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": false,
+      "pre": [],
+      "empty_if": [
+        "edition_too_low",
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "column links",
+        "columns": [
+          "target_fqn",
+          "target_column"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition",
+      "params": [
+        {
+          "name": "lookback_days",
+          "default": 365,
+          "meaning": "days of ACCESS_HISTORY it reads, counted back from the export date"
+        },
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one column (target_fqn.target_column) a query wrote from another column in lookback_days. is_direct means the query named the source (a view, when it read through one); is_base means the source is the base column behind it. A column written from a view has both: the view's column and the table column behind it. source_kind and target_kind are the objects' types as ACCESS_HISTORY names them. queries counts the writes, writers the users behind them. The Lineage page follows these hop by hop to each column's first source and its last use.",
+      "healthy": "n/a - inventory",
+      "investigate_if": "n/a - inventory",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_secx_sensitive_lineage_untagged",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_lin_column_links.sql"
+    },
+    {
       "query_id": "sf_lin_copied_links",
       "title": "Every copy between objects in the last year: which object was written from which",
       "domain": "governance_access",

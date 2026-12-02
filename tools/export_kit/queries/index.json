@@ -2869,6 +2869,21 @@
    },
    "needs_enterprise": false
   },
+  "sf_lin_column_links": {
+   "domain": "governance_access",
+   "tier": "deep",
+   "lite": false,
+   "windowed": false,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.ACCESS_HISTORY"
+   ],
+   "params": {
+    "lookback_days": 365,
+    "row_cap": 1000000
+   },
+   "needs_enterprise": true
+  },
   "sf_lin_copied_links": {
    "domain": "governance_access",
    "tier": "deep",
@@ -7033,5 +7048,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "35dc5ffd3dfe1db081a1c3457ac25391883d4deb4939087f0723172910937e2b"
+ "queries_sha256": "317141a85a61cce123a057726959b56acce1ca75eae41f623c0545691cad1d34"
 }

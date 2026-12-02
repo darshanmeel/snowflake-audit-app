@@ -11,6 +11,7 @@ directory, then os.replace().
     default_window: int                    # one of 7, 30, 90
     include_today: bool                    # the export keeps today's partial day
     access_history: str                    # direct, or shared: one ACCESS_HISTORY read for every check
+    csv_download: bool                     # the CSV buttons show
     include_snowflake_tasks: bool          # task health checks keep Snowflake's own tasks
     ui: {max_rows, max_chart_categories}   # row cap per read; charts group the rest into "Other"
     tag_share_floor / tag_coverage_floor   # floors for the tag-attribute inference, in [0, 1]
@@ -131,6 +132,7 @@ SETTINGS_KEYS = {
     "include_today",  # export today's partial day too
     "include_snowflake_tasks",  # task health checks keep the SNOWFLAKE database's own tasks
     "access_history",  # direct, or shared: the export reads ACCESS_HISTORY once
+    "csv_download",  # the CSV buttons show on every page
     "credit_price_usd",  # USD per credit for the export when the org billing view is unreadable
     "ai_credit_price_usd",  # USD per AI credit, same
     "storage_price_usd_tb_month",  # USD per TB-month, same
@@ -172,6 +174,7 @@ DEFAULT_SETTINGS: dict = {
     "include_today": True,
     "include_snowflake_tasks": False,
     "access_history": "direct",
+    "csv_download": True,
     # no price in code: without settings.yml a figure reads unpriced, never an invented price
     "credit_price_usd": None,
     "ai_credit_price_usd": None,
@@ -275,6 +278,8 @@ def _validate_settings(settings: dict) -> dict:
     out["required_tag_keys"] = [k.strip() for k in required]
     if not isinstance(out["include_today"], bool):
         raise SettingsError("include_today must be true or false", key="include_today")
+    if not isinstance(out["csv_download"], bool):
+        raise SettingsError("csv_download must be true or false", key="csv_download")
     if out["access_history"] not in ("direct", "shared"):
         raise SettingsError("access_history must be direct or shared", key="access_history")
     if not isinstance(out["include_snowflake_tasks"], bool):

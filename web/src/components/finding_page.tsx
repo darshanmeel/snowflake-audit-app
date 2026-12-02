@@ -32,6 +32,7 @@ import { RunInSnowflakeButton } from "./run_in_snowflake";
 import { homeForQuery } from "./tab_registry";
 import { noDataText } from "./primitives";
 import type { Filters, Finding, GoToFn, Meta, Row } from "../types";
+import { csvAllowed } from "./csv";
 
 export const FINDING_TABS: [string, string][] = [["main", "Overview"], ["rows", "All rows"], ["do", "What to do"], ["judged", "How it is judged"], ["trust", "Can I trust it"]];
 const SIZES = [50, 200];
@@ -206,7 +207,7 @@ function RowsTable({ id, finding, filters, meta, match, first }: { id: string; f
         </div>
         <div>
           <span className="k-keys"><span><span className="k-kbd">J</span><span className="k-kbd">K</span> row</span><span><span className="k-kbd">Enter</span> open here</span></span>
-          <Btn onClick={download} disabled={!total}>{`CSV, ${fmtInt(total)} rows`}</Btn>
+          {csvAllowed() && <Btn onClick={download} disabled={!total}>{`CSV, ${fmtInt(total)} rows`}</Btn>}
           {csv && <span className="k-xs k-mut">{csv}</span>}
         </div>
       </div>

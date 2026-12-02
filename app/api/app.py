@@ -536,6 +536,7 @@ def get_meta() -> dict:
         "export_days": max(exported_coverage.values()) if exported_coverage else None,
         "window_options": list(service.WINDOW_CHOICES),
         "default_window": settings["default_window"],
+        "csv_download": settings["csv_download"],
         # each WINDOW_CHOICES label's real availability under THIS db (an export may not have run
         # every one); open_window is the window the app should open on.
         "windows": windows,

@@ -106,6 +106,7 @@ def add(b) -> None:
     _queries(r)
     _grants(r)
     _people(r)
+    _hub(r, core)
     r.db("SHOP_MONITORING_APP", "APPLICATION")
     r.db("USER$ANALYST_CARA", "PERSONAL DATABASE")
 
@@ -129,6 +130,23 @@ def _copies(r: _R) -> tuple:
         r.query("SELECT", r.b.ts(k, 9, 30), user="ANALYST_CARA", role="ANALYST_ROLE", direct_objects_accessed=[view],
                 base_objects_accessed=[core])
     return raw, core
+
+
+def _hub(r: _R, core: dict) -> None:
+    """A table copied into 240 tables over 3 databases and 24 schemas: lineage rolls it up by schema. Each copy
+    names its column, through a view for every fifth, so column lineage has direct and through-a-view hops."""
+    src = {**core, "columnName": "ID"}
+    view = r.view("REPORTING", "SALES", "V_TASKS_FOR_HUB")
+    for k in range(240):
+        db, sch = f"HUB_{'ABC'[k % 3]}", f"FEED_{k % 24:02d}"
+        if k < 24:
+            r.db(db) if k < 3 else None
+            r.schema(db, sch)
+        t = r.table(db, sch, f"TASKS_COPY_{k:03d}")
+        direct = [{"objectDomain": "View", "objectName": view["objectName"], "objectId": view["objectId"], "columnName": "ID"}] if k % 5 == 0 else [src]
+        cols = [{"columnId": 1, "columnName": "ID", "directSources": direct, "baseSources": [src]}]
+        r.query("INSERT", r.b.ts(1 + k % 20, 6), direct_objects_accessed=[view if k % 5 == 0 else core], base_objects_accessed=[core],
+                objects_modified=[{"objectDomain": "Table", "objectName": t["objectName"], "objectId": t["objectId"], "columns": cols}])
 
 
 def _names(r: _R) -> None:

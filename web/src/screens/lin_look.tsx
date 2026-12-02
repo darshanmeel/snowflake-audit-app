@@ -14,6 +14,9 @@ import { SubTab, n1, shortName } from "./topic_kit";
 import { useSrc } from "./totals";
 import { LookList, LookSearch, LookStory, Seg } from "./look_parts";
 import { num } from "./today_data";
+import { ColumnsOf } from "./lin_columns";
+import { CsvButton } from "../components/csv";
+import { LineageSql } from "./lin_sql";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -51,7 +54,8 @@ const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "cop
 const PER = 7, BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
 interface Box { name: string; sub: string; more?: boolean }
 
-function Graph({ name, up, down, links, broken, kinds, onPick }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; kinds: Map<string, string>; onPick: (n: string) => void }) {
+function Graph({ name, up, down, links, broken, kinds, onPick, labels, subs }: { name: string; up: Near[]; down: Near[]; links: Link[]; broken: Set<string>; kinds: Map<string, string>; onPick: (n: string) => void;
+  labels?: Map<string, string>; subs?: Map<string, string> }) {
   const cols = new Map<number, Box[]>([[0, [{ name, sub: "this object" }]]]);
   // every step asked for gets its own column; the page scrolls sideways when there are many
   const put = (list: Near[], sign: number) => { let prev = [name]; Array.from({ length: Math.max(0, ...list.map((x) => x.d)) }, (_, i) => i + 1).forEach((d) => {
@@ -62,7 +66,7 @@ function Graph({ name, up, down, links, broken, kinds, onPick }: { name: string;
     const mid = (x: Near) => { const ks = links.map((l) => (sign < 0 ? (l.from === x.name ? l.to : null) : (l.to === x.name ? l.from : null))).filter((n): n is string => n != null && pos.has(n)).map((n) => pos.get(n)!); return ks.length ? ks.reduce((t, k) => t + k, 0) / ks.length : 1e9; };
     const kept = all.slice(0, PER).sort((a, b) => mid(a) - mid(b) || a.name.localeCompare(b.name));
     prev = kept.map((x) => x.name);
-    const top: Box[] = kept.map((x) => ({ name: x.name, sub: `${kindOf(kinds.get(x.name) || "OTHER")[1].toLowerCase()}, ${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
+    const top: Box[] = kept.map((x) => ({ name: x.name, sub: subs?.get(x.name) ?? `${kindOf(kinds.get(x.name) || "OTHER")[1].toLowerCase()}, ${linkWord(x.link)}${x.link.last ? `, last ${fmtDayShort(x.link.last.slice(0, 10))}` : ""}` }));
     if (all.length > PER) top.push({ name: `other ${fmtInt(all.length - PER)}`, sub: "in the list below", more: true });
     cols.set(sign * d, top);
   }); };
@@ -78,7 +82,7 @@ function Graph({ name, up, down, links, broken, kinds, onPick }: { name: string;
       {lanes.map((l, i) => <text key={l} x={i * STEP} y={14}>{l === 0 ? "This object" : `${n1(Math.abs(l), "step")} ${l < 0 ? "up" : "down"}`}</text>)}
       {links.map((l) => { const a = at.get(l.from), b = at.get(l.to); return a && b && b.x > a.x ? <path key={`${l.from}>${l.to}`} d={`M${a.x + BW} ${a.y + BH / 2}C${a.x + BW + 40} ${a.y + BH / 2} ${b.x - 40} ${b.y + BH / 2} ${b.x} ${b.y + BH / 2}`} /> : null; })}
       {lanes.flatMap((l, i) => cols.get(l)!.map((b, j) => {
-        const t = b.more ? b.name : shortName(b.name), go = !b.more && l !== 0, bad = broken.has(b.name);
+        const t = b.more ? b.name : labels?.get(b.name) ?? shortName(b.name), go = !b.more && l !== 0, bad = broken.has(b.name);
         return (
           <g key={`${l}|${b.name}`} className={`k-lgb${l === 0 ? " k-me" : ""}${bad ? " k-bad" : ""}${go ? " k-go" : ""}`} transform={`translate(${i * STEP + 1} ${yOf(cols.get(l)!.length, j)})`}
             {...(go ? { role: "button", tabIndex: 0, onClick: () => onPick(b.name), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(b.name); } } } : {})}>
@@ -90,7 +94,7 @@ function Graph({ name, up, down, links, broken, kinds, onPick }: { name: string;
   );
 }
 
-const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", STREAMS = "sf_stream_stale", AT_ONCE = 100, MOST = 1500, FAR = 8;
+const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", STREAMS = "sf_stream_stale", AT_ONCE = 100, MOST = 10000, FAR = 20;
 /** The links of one object, asked from the server a step at a time: an account can hold far more links than one answer. */
 export function useLinksOf(name: string, steps: number, p: ScreenProps): { loading: boolean; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null } {
   const has = (id: string) => !!p.findingsById[id], key = `${name}|${steps}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}`;
@@ -134,8 +138,36 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
   return st.key === key ? { loading: false, links: st.links, kinds: st.kinds, cut: st.cut, why: st.why } : { loading: !!name, links: [], kinds: new Map(), cut: false, why: null };
 }
 
-/** One object's lineage: the figures, the graph and every object up and down. Used by the lineage page and by every story. */
-export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set<string>(), onPick }: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
+const ROLL = 200;
+/** Over ROLL objects one box each stops being read: one box per schema at each step, or per database when the
+ * schemas are over ROLL too. A box's name carries its step, so a schema up and down is two boxes. */
+function rollup(level: "schema" | "database", name: string, u: Near[], d: Near[], links: Link[]) {
+  const keyOf = (n: string) => (level === "schema" ? schemaOf(n) : dbOf(n)), node = new Map<string, string>([[name, name]]);
+  const labels = new Map<string, string>(), subs = new Map<string, string>(), count = new Map<string, number>();
+  const group = (list: Near[], side: string) => {
+    const by = new Map<string, Near>();
+    list.forEach((x) => { const g = `${keyOf(x.name)}@${side}${x.d}`; node.set(x.name, g); count.set(g, (count.get(g) || 0) + 1); if (!by.has(g)) by.set(g, { ...x, name: g }); labels.set(g, keyOf(x.name)); });
+    return [...by.values()];
+  };
+  const up = group(u, "u"), down = group(d, "d"), seen = new Set<string>(), out: Link[] = [];
+  links.forEach((l) => { const f = node.get(l.from), t = node.get(l.to); if (f && t && f !== t && !seen.has(`${f}>${t}`)) { seen.add(`${f}>${t}`); out.push({ ...l, from: f, to: t }); } });
+  count.forEach((n, g) => subs.set(g, n1(n, "object")));
+  return { up, down, links: out, labels, subs, groups: up.length + down.length };
+}
+
+/** One object's lineage by object or by column. Used by the lineage page and by every story. */
+export function LineageOf(props: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
+  const [by, setBy] = React.useState<"objects" | "columns">("objects");
+  return (
+    <>
+      <div className="k-mb"><Seg label="Lineage by" value={by} onPick={setBy} options={[["objects", "Objects"], ["columns", "Columns"]]} /></div>
+      {by === "objects" ? <ObjectLineage {...props} /> : <ColumnsOf p={props.p} name={props.name} onPick={props.onPick} />}
+    </>
+  );
+}
+
+/** One object's lineage: the figures, the graph and every object up and down. */
+function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<string>(), onPick }: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
   // The filter row's own steps, for a profile without the page's switch; the page's switch resets it.
   const [st, setSt] = React.useState(steps);
   React.useEffect(() => setSt(steps), [steps]);
@@ -160,6 +192,10 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
   const rows = [...u.map((x) => ({ ...x, side: "up" })), ...d.map((x) => ({ ...x, side: "down" }))].filter((x) => !on || hit(x.name));
   const dbs = [...new Set(every.map((x) => dbOf(x.name)))].sort(), schs = [...new Set(every.filter((x) => !db || dbOf(x.name) === db).map((x) => schemaOf(x.name)))].sort();
   const ran = (id: string) => !!p.findingsById[id];
+  const bySchema = u.length + d.length > ROLL ? rollup("schema", name, u, d, shown) : null;
+  const roll = bySchema && bySchema.groups > ROLL ? { ...rollup("database", name, u, d, shown), level: "database" } : bySchema ? { ...bySchema, level: "schema" } : null;
+  // A rolled-up box opens its schema or database through the filters, down to one box per object.
+  const pickBox = (n: string) => { if (!roll || !n.includes("@")) { onPick(n); return; } const k = n.slice(0, n.lastIndexOf("@")); if (roll.level === "schema") { setDb(dbOf(k)); setSch(k); } else { setDb(k); setSch(""); } };
   return (
     <>
       <div className="k-facts">
@@ -180,14 +216,21 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
           {on && <span className="k-sm k-mut">{`${n1(matches, "object")} of ${fmtInt(every.length)} match; the objects on the way to them stay`}</span>}
         </div>
       )}
-      {(on && !matches) || (lk && !every.length) ? <p className="k-sm k-mut k-none">No linked object matches.</p> : every.length ? <Graph name={name} up={u} down={d} links={shown} broken={broken} kinds={q.kinds} onPick={onPick} /> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
+      {(on && !matches) || (lk && !every.length) ? <p className="k-sm k-mut k-none">No linked object matches.</p> : every.length ? <>
+        {roll && <p className="k-sm k-mut">{`${fmtInt(u.length + d.length)} objects, shown as ${n1(roll.groups, roll.level === "schema" ? "schema box" : "database box", roll.level === "schema" ? "schema boxes" : "database boxes")}. Pick a box, or a filter, to see its objects one by one.`}</p>}
+        <Graph name={name} up={roll ? roll.up : u} down={roll ? roll.down : d} links={roll ? roll.links : shown} broken={broken} kinds={q.kinds} onPick={pickBox} labels={roll?.labels} subs={roll?.subs} /></> : <p className="k-sm k-mut k-none">No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none.</p>}
       {q.cut && <p className="k-xs k-mut">{`Very connected: only the first ${fmtInt(MOST)} objects or links are read.`}</p>}
       {rows.length > 0 && (
         <details className="k-fold" open><summary>{on ? "The objects that match" : "Every object up and down"} <small>{`${fmtInt(rows.filter((x) => x.side === "up").length)} up, ${fmtInt(rows.filter((x) => x.side === "down").length)} down`}</small></summary><div>
           <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(180px, 2fr)" }, { label: "Schema", width: "minmax(140px, 1.5fr)" }, { label: "Kind" }, { label: "Where" }, { label: "Link" }, { label: "Writers", num: true }, { label: "Last written", num: true }]}
             rows={rows.map((x) => ({ key: `${x.side}|${x.name}`, cells: [<button key="n" type="button" className="k-ob" title={x.name} onClick={() => onPick(x.name)}>{shortName(x.name)}</button>, schemaOf(x.name), kindOf(kindAt(x.name))[1], `${n1(x.d, "step")} ${x.side}`, linkWord(x.link), x.link.copied ? fmtInt(x.link.writers) : "–", x.link.last ? fmtDayShort(x.link.last.slice(0, 10)) : "–"] }))} />
+          <CsvButton fileName={`lineage-${shortName(name)}`} label={`CSV, ${n1(rows.length, "object")}`} rows={rows} columns={[
+            { label: "object", value: (x) => x.name }, { label: "kind", value: (x) => kindOf(kindAt(x.name))[1] }, { label: "direction", value: (x) => x.side },
+            { label: "steps", value: (x) => x.d }, { label: "link", value: (x) => linkWord(x.link) }, { label: "writers", value: (x) => (x.link.copied ? x.link.writers : "") },
+            { label: "last_written", value: (x) => x.link.last || "" }]} />
         </div></details>
       )}
+      <LineageSql name={name} kind={q.kinds.get(name)} />
     </>
   );
 }

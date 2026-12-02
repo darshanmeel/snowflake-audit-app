@@ -19,6 +19,7 @@ import { cellRefKind } from "./finding_detail";
 import { resolveName, useNames } from "./names";
 import { PROFILE_COLS } from "./profile";
 import { shapeNameOf, useShapeCache } from "./shapes";
+import { csvAllowed } from "./csv";
 
 export const LIST_RANK: Record<string, number> = { CRITICAL: 0, WARN: 1, NOT_ASSESSED: 2, ERROR: 2, OK: 3, RANKED: 3, EMPTY_WINDOW: 4, EMPTY_FILTERS: 4, INVENTORY: 5 };
 
@@ -179,8 +180,8 @@ export function ChecksList({ findings, refIds, filters, meta, goTo, openId, titl
       <div className="ck-head">
         <div className="card-title">{listTitle}</div>
         <div className="cx-ck-links">
-          <button type="button" className="ck-link" onClick={() => downloadChecksCsv(rows.map((r) => ({ row: r.f, band: r.band })), filters, meta)}
-            title="Download these checks as a CSV file.">CSV</button>
+          {csvAllowed() && <button type="button" className="ck-link" onClick={() => downloadChecksCsv(rows.map((r) => ({ row: r.f, band: r.band })), filters, meta)}
+            title="Download these checks as a CSV file.">CSV</button>}
           {goTo && <button type="button" className="ck-link" onClick={() => goTo({ tab: "findings" })}>{"All findings →"}</button>}
         </div>
       </div>

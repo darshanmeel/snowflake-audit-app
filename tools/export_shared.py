@@ -366,16 +366,19 @@ def run_query_feed(cur, ctx: dict, queries: Path, render: Callable[[str], str],
           f"slices, {time.monotonic() - started:.1f}s", flush=True)
 
 
-ACCESS_HISTORY = "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
-AH_BASE_DAYS = 366  # all the history the view keeps, so no check ever reads less than it asks for
-AH_TIERS = (30, 90)  # smaller results cut from the base one: most checks look back no further
+# Large views a check can read from one saved result: the view and the time column it is cut on. A
+# statement that reads QUERY_TEXT stays on the view, so no saved result ever holds query text.
+SHARED_VIEWS = {"SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY": "query_start_time",
+                "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY": "start_time"}
+SHARED_MAX_DAYS = 366  # both views keep a year
+SHARED_TIERS = (30, 90)  # smaller results cut from the first one: most checks look back no further
 _DAYS_BACK_RE = re.compile(r"DATEADD\(\s*'?(day|week|month|hour)'?\s*,\s*-\s*([0-9+\-*\s]+?)\s*,", re.IGNORECASE)
 _PER_DAY = {"day": 1.0, "week": 7.0, "month": 31.0, "hour": 1 / 24}
 
 
-def ah_days_needed(sql: str) -> int | None:
+def days_needed(sql: str) -> int | None:
     """How many days back a rendered statement reads: the furthest DATEADD back it holds. None when it
-    holds none (it reads every row), so it gets the whole history."""
+    holds none (it may read every row)."""
     need = None
     for unit, expr in _DAYS_BACK_RE.findall(sql):
         if not re.fullmatch(r"[0-9+\-*\s]+", expr):
@@ -385,37 +388,60 @@ def ah_days_needed(sql: str) -> int | None:
     return need
 
 
-def run_access_history_feed(cur, ctx: dict, render: Callable[[str], str], check: Callable[[str], None]) -> None:
-    """Read ACCESS_HISTORY once for its whole history, then cut the smaller AH_TIERS from that result,
-    not from the view, and keep each result's query id in ctx["ah_feed"] as (days, id). Each check then
-    reads the smallest that covers it (ah_swap). When the base read fails, every check reads the view."""
-    started = time.monotonic()
-    ctx["ah_feed"] = []
-    since = lambda n: f"query_start_time >= DATEADD(day, -{n}, __AS_OF_DATE__)"  # noqa: E731
-    base_sql = render(f"SELECT * FROM {ACCESS_HISTORY} WHERE {since(AH_BASE_DAYS)}")
-    check(base_sql)
-    (base_id, err), = run_all(cur, [base_sql], "ACCESS_HISTORY, read once")
-    if not base_id:
-        print(f"warning: the shared ACCESS_HISTORY read failed, so each check reads the view: {err}", file=sys.stderr)
-        return
-    sqls = [render(f"SELECT * FROM TABLE(RESULT_SCAN('{base_id}')) WHERE {since(n)}") for n in AH_TIERS]
-    for s in sqls:
-        check(s)
-    tiers = [(n, i) for n, (i, _) in zip(AH_TIERS, run_all(cur, sqls, "ACCESS_HISTORY, smaller cuts")) if i]
-    ctx["ah_feed"] = sorted(tiers) + [(AH_BASE_DAYS, base_id)]
-    print(f"ACCESS_HISTORY read once for {AH_BASE_DAYS} days, cut to {', '.join(str(n) for n, _ in tiers) or 'nothing'} "
-          f"days, {time.monotonic() - started:.1f}s", flush=True)
+def _shareable(view: str, sql: str) -> bool:
+    up = sql.upper()
+    return view in up and not (view.endswith("QUERY_HISTORY") and "QUERY_TEXT" in up)
 
 
-def ah_swap(sql: str, ctx: dict) -> str:
-    """With the shared read on, point the statement's ACCESS_HISTORY at the smallest saved result that
-    covers the days it reads; otherwise leave it on the view."""
-    feed = ctx.get("ah_feed")
-    if not feed or ACCESS_HISTORY not in sql.upper():
-        return sql
-    need = ah_days_needed(sql)
-    qid = next((i for n, i in feed if need is not None and n >= need), feed[-1][1])
-    return re.sub(re.escape(ACCESS_HISTORY), f"(SELECT * FROM TABLE(RESULT_SCAN('{qid}')))", sql, flags=re.IGNORECASE)
+def shared_needs(sqls) -> dict[str, int]:
+    """Per shared view, the most days any of these rendered statements reads from it (a year at most)."""
+    out: dict[str, int] = {}
+    for sql in sqls:
+        for view in SHARED_VIEWS:
+            if _shareable(view, sql):
+                out[view] = min(SHARED_MAX_DAYS, max(out.get(view, 0), days_needed(sql) or SHARED_MAX_DAYS))
+    return out
+
+
+def run_shared_reads(cur, ctx: dict, needs: dict[str, int], render: Callable[[str], str],
+                     check: Callable[[str], None]) -> None:
+    """Read each view once for the days the checks need, then cut SHARED_TIERS from that result, not
+    from the view, and keep each result's query id in ctx["shared"][view] as (days, id). A check reads
+    the smallest that covers it (shared_swap). When a view's first read fails, its checks read the view."""
+    ctx["shared"] = {}
+    for view, base in needs.items():
+        started, short_name, col = time.monotonic(), view.rsplit(".", 1)[1], SHARED_VIEWS[view]
+        since = lambda n: f"{col} >= DATEADD(day, -{n}, __AS_OF_DATE__)"  # noqa: E731
+        cols = "* EXCLUDE (query_text)" if view.endswith("QUERY_HISTORY") else "*"
+        base_sql = render(f"SELECT {cols} FROM {view} WHERE {since(base)}")
+        check(base_sql)
+        (base_id, err), = run_all(cur, [base_sql], f"{short_name}, read once")
+        if not base_id:
+            print(f"warning: the shared {short_name} read failed, so its checks read the view: {err}", file=sys.stderr)
+            continue
+        cuts = [n for n in SHARED_TIERS if n < base]
+        sqls = [render(f"SELECT * FROM TABLE(RESULT_SCAN('{base_id}')) WHERE {since(n)}") for n in cuts]
+        for x in sqls:
+            check(x)
+        tiers = [(n, i) for n, (i, _) in zip(cuts, run_all(cur, sqls, f"{short_name}, smaller cuts")) if i]
+        ctx["shared"][view] = sorted(tiers) + [(base, base_id)]
+        print(f"{short_name} read once for {base} days, cut to {', '.join(str(n) for n, _ in tiers) or 'nothing'} "
+              f"days, {time.monotonic() - started:.1f}s", flush=True)
+
+
+def shared_swap(sql: str, ctx: dict) -> str:
+    """Point each shared view the statement reads at the smallest saved result that covers its days. A
+    statement that reads further back than the first read, or whose days cannot be read, stays on the view."""
+    for view, feed in (ctx.get("shared") or {}).items():
+        if not _shareable(view, sql):
+            continue
+        need = days_needed(sql)
+        if need is None and feed[-1][0] < SHARED_MAX_DAYS:
+            continue
+        qid = next((i for n, i in feed if n >= (need or SHARED_MAX_DAYS)), None)
+        if qid:
+            sql = re.sub(re.escape(view), f"(SELECT * FROM TABLE(RESULT_SCAN('{qid}')))", sql, flags=re.IGNORECASE)
+    return sql
 
 
 def run_shims(cur, ctx: dict, views: list[str], shims: dict[str, tuple[dict, str]],
