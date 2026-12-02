@@ -6,6 +6,7 @@ import { fmtDayShort, fmtInt } from "../format";
 import { useFindingAgg } from "../components/hooks";
 import { CxTable } from "../components/cx";
 import { LoadingRows } from "../components/kit";
+import { useSrc } from "./totals";
 import { openProfile } from "../components/profile";
 import { HashState } from "../components/hash_state";
 import { CsvButton } from "../components/csv";
@@ -95,18 +96,22 @@ export function LineageDiagram(p: ScreenProps) {
   const f = p.filters, by = p.findingsById, meta: Row = p.meta || {};
   const maxT = Number(meta.lineage_max_tables) || 5, maxC = Number(meta.lineage_max_columns) || 10, asOf = meta.as_of_date ? String(meta.as_of_date) : null;
   const [tables, setTables] = React.useState<string[]>(() => fromHash("lt").slice(0, maxT)), [cols, setCols] = React.useState<string[]>(() => fromHash("lc").slice(0, maxC));
-  const [view, setView] = React.useState<"auto" | "map" | "levels">("auto"), [focus, setFocus] = React.useState<string | null>(null), [hoverCol, setHoverCol] = React.useState<number | null>(null);
-  const [steps, setSteps] = React.useState("all"), [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
+  const [view, setView] = React.useState<"auto" | "map" | "levels" | "table">("auto"), [focus, setFocus] = React.useState<string | null>(null), [hoverCol, setHoverCol] = React.useState<number | null>(null);
+  const [steps, setSteps] = React.useState("all"), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
+  const [dbSel, setDbSel] = React.useState<Set<string>>(new Set()), [schSel, setSchSel] = React.useState<Set<string>>(new Set()), [exclude, setExclude] = React.useState(false);
+  const [hasCol, setHasCol] = React.useState(""), [toDiagram, setToDiagram] = React.useState(true), [way, setWay] = React.useState<"both" | "up" | "down">("both"), [oneGraph, setOneGraph] = React.useState(false);
+  const flipIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [colFind, setColFind] = React.useState("");
   React.useEffect(() => { HashState.set({ lt: tables.join(",") || null, lc: cols.join(",") || null }); }, [tables, cols]);
   const max = steps === "all" ? FAR : Number(steps);
   // suggestions while nothing is picked: the most linked objects
   const top = useFindingAgg(by[COP] ? COP : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 }), top2 = useFindingAgg(by[DEC] ? DEC : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 });
   const ticked = cols.map(split), q = useLinksOf(cols.length ? [] : tables, max, p), paths = useColumnPaths(ticked, max, p), tcols = useTableColumns(tables, p);
+  // tables with a sensitive column carry a lock
+  const sens = useSrc("sf_gov_sensitive_columns_unprotected", f, by, 20000), sensitive = new Set((sens.rows || []).map((r) => String(r.table_fqn || "").toUpperCase()).filter(Boolean));
   const pick = (t: string) => setTables((was) => (was.includes(t) ? was : [...was, t].slice(-maxT)));
   const centre = (t: string) => { setTables([t]); setCols([]); setFocus(null); };
   const flipCol = (k: string) => setCols((was) => (was.includes(k) ? was.filter((x) => x !== k) : was.length >= maxC ? was : [...was, k]));
-  if (!by[DEC] && !by[COP]) return <SubTab p={p} title="Lineage is not shown"><Gone title="Lineage is not shown" why="the lineage checks are not in this export" /></SubTab>;
 
   const suggest = [...(top.phase === "ready" && top.data?.groups ? top.data.groups : []), ...(top2.phase === "ready" && top2.data?.groups ? top2.data.groups : [])]
     .map((g: Row) => [String(g.key[0]), Number(g.value) || 0] as [string, number]).filter(([k]) => k && k !== "null").sort((a, b) => b[1] - a[1]).filter(([k], i, a) => a.findIndex(([x]) => x === k) === i).slice(0, 10);
@@ -114,13 +119,28 @@ export function LineageDiagram(p: ScreenProps) {
   // Picked tables in one chain share a picture; tables that only meet through shared objects get one picture each.
   const links = colMode ? paths.hops.map((h) => ({ from: h.from, to: h.to, declared: false, copied: true, columns: 0, writers: 0, last: null }))
     : q.links.filter((l) => !lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied));
-  const chains = !tables.length || loading ? [] : chainsOf(tables, links);
-  const build = (starts: string[]) => (colMode ? columnGraph(starts, paths.hops, max, paths.kinds, asOf) : tableGraph(starts, links, max, q.kinds, asOf));
+  const chains = !tables.length || loading ? [] : oneGraph ? [tables] : chainsOf(tables, links);
+  // Way keeps one side: what it comes from, or what it feeds
+  const sided = (g: { nodes: DNode[]; edges: DEdge[] }, starts: string[]) => {
+    if (way === "both") return g;
+    const pl = g.nodes.filter((n) => starts.includes(n.id)).map((n) => n.level), lo = Math.min(0, ...pl), hi = Math.max(0, ...pl);
+    const keep = new Set(g.nodes.filter((n) => (way === "up" ? n.level <= hi : n.level >= lo)).map((n) => n.id));
+    return { nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
+  };
+  const build = (starts: string[]) => sided(colMode ? columnGraph(starts, paths.hops, max, paths.kinds, asOf) : tableGraph(starts, links, max, q.kinds, asOf), starts);
   const raw = chains.map(build), union = new Map<string, DNode>(); raw.forEach((x) => x.nodes.forEach((n) => { if (!union.has(n.id)) union.set(n.id, n); }));
   const total = union.size, kindCount = new Map<string, number>(); [...union.values()].filter((n) => !tables.includes(n.id)).forEach((n) => kindCount.set(n.kind, (kindCount.get(n.kind) || 0) + 1));
-  const word = part.trim().toLowerCase(), on = !!(db || sch || word);
-  const hit = (n: DNode) => (!db || dbOf(n.id) === db) && (!sch || schemaOf(n.id) === sch) && (!word || n.id.toLowerCase().includes(word));
-  const dbs = [...new Set([...union.values()].filter((n) => !tables.includes(n.id)).map((n) => dbOf(n.id)))].sort(), schs = [...new Set([...union.values()].filter((n) => !tables.includes(n.id) && (!db || dbOf(n.id) === db)).map((n) => schemaOf(n.id)))].sort();
+  const others = [...union.values()].filter((n) => !tables.includes(n.id));
+  const count = (key: (n: DNode) => string, xs: DNode[]) => { const m = new Map<string, number>(); xs.forEach((n) => m.set(key(n), (m.get(key(n)) || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+  const dbs = count((n) => dbOf(n.id), others), schs = count((n) => schemaOf(n.id), others.filter((n) => !dbSel.size || dbSel.has(dbOf(n.id))));
+  const word = part.trim().toLowerCase(), colWord = hasCol.trim().toUpperCase(), filtering = !!(dbSel.size || schSel.size || word || colWord);
+  // Has a column: the objects whose lineage shows a column of that name
+  const withCol = new Set<string>(); if (colWord) { (colMode ? paths.hops : []).forEach((h) => { if (h.fromCol.includes(colWord)) withCol.add(h.from); if (h.toCol.includes(colWord)) withCol.add(h.to); }); }
+  const colLists = useTableColumns(colWord && !colMode ? others.slice(0, 400).map((n) => n.id) : [], p);
+  colLists?.forEach((cs, t) => { if (cs.some((c) => c.c.includes(colWord))) withCol.add(t); });
+  const hit = (n: DNode) => (!dbSel.size || dbSel.has(dbOf(n.id))) && (!schSel.size || schSel.has(schemaOf(n.id)))
+    && (!word || n.id.toLowerCase().includes(word) !== exclude) && (!colWord || withCol.has(n.id));
+  const on = filtering && toDiagram;
   /** One chain's picture after the type filter, the other filters and the rollup. */
   const shape = (g0: { nodes: DNode[]; edges: DEdge[] }, starts: string[]) => {
   let g = g0;
@@ -157,17 +177,21 @@ export function LineageDiagram(p: ScreenProps) {
   return { all, matches, objects, roll, shown, useLevels, starts };
   };
   const pics = raw.map((g0, i) => shape(g0, chains[i]));
+  const listed = (xs: DNode[]) => xs.filter((n) => !tables.includes(n.id) && (!filtering || hit(n)));
   // the objects more than one picture holds, each with its level from every picked table that reaches it
   const levelIn = raw.map((x) => new Map(x.nodes.map((n) => [n.id, n.level])));
-  const shared = chains.length > 1 ? [...union.values()].filter((n) => !tables.includes(n.id) && levelIn.filter((m) => m.has(n.id)).length > 1)
-    .map((n) => ({ n, at: chains.map((c, i) => (levelIn[i].has(n.id) ? `${c.map(shortName).join(" + ")}: ${levelIn[i].get(n.id)! > 0 ? "+" : ""}${levelIn[i].get(n.id)}` : "")).filter(Boolean).join("; ") })) : [];
+  const sharedChains = oneGraph ? chainsOf(tables, links) : chains, sharedIn = oneGraph ? sharedChains.map((c) => new Map(build(c).nodes.map((n) => [n.id, n.level]))) : levelIn;
+  const shared = sharedChains.length > 1 ? listed([...union.values()]).filter((n) => sharedIn.filter((m) => m.has(n.id)).length > 1)
+    .map((n) => ({ n, lv: sharedChains.map((_c, i) => (sharedIn[i].has(n.id) ? sharedIn[i].get(n.id)! : null)) })) : [];
+  const signed = (v: number | null) => (v == null ? "–" : v > 0 ? `+${v}` : String(v));
   const all = [...union.values()], matches = pics.reduce((a, x) => a + x.matches, 0);
   const nUp = all.filter((n) => n.level < 0).length, nDown = all.filter((n) => n.level > 0 && !tables.includes(n.id)).length, far = Math.max(0, ...all.map((n) => Math.abs(n.level)));
   const say = !tables.length ? "Pick a table to see where it comes from and where it goes."
     : colMode ? `${n1(cols.length, "column")} ${cols.length === 1 ? "flows" : "flow"} through ${n1(all.length - tables.length, "other object")}, up to ${n1(far, "level")} away.`
     : `${tables.length > 1 ? `The ${tables.length} picked tables get` : "Gets"} data from ${n1(nUp, "object")} and ${tables.length > 1 ? "feed" : "feeds"} ${fmtInt(nDown)}, up to ${n1(far, "level")} away.`;
   const fnode = focus ? all.find((n) => n.id === focus) : null;
-  const openGroup = (level: string | undefined) => (id: string) => { const k = id.slice(0, id.lastIndexOf("@")); if (level === "schema") { setDb(dbOf(k)); setSch(k); } else { setDb(k); setSch(""); } };
+  const openGroup = (level: string | undefined) => (id: string) => { const k = id.slice(0, id.lastIndexOf("@")); if (level === "schema") { setDbSel(new Set([dbOf(k)])); setSchSel(new Set([k])); } else { setDbSel(new Set([k])); setSchSel(new Set()); } };
+  if (!by[DEC] && !by[COP]) return <SubTab p={p} title="Lineage is not shown"><Gone title="Lineage is not shown" why="the lineage checks are not in this export" /></SubTab>;
   const hopRows = colMode ? paths.hops.flatMap((h) => h.cols.map((c) => ({ c, h }))).sort((a, b) => a.c - b.c) : [];
 
   return (
@@ -176,7 +200,7 @@ export function LineageDiagram(p: ScreenProps) {
         <div className="k-lookbar">
           {tables.length < maxT ? <LookSearch windowDays={f.window} onPick={pick} label={tables.length ? "+ Add table" : "Pick a table, view or other object"} /> : <span className="k-sm k-mut">{`${maxT} of ${maxT} tables picked: remove one to add another`}</span>}
           {tables.map((t) => <span key={t} className="k-ldchip" title={t}>{shortName(t)}<button type="button" aria-label={`Remove ${t}`} onClick={() => { setTables((w) => w.filter((x) => x !== t)); setCols((w) => w.filter((x) => split(x).t !== t)); }}>×</button></span>)}
-          {tables.length > 0 && <Seg label="View" value={view} onPick={setView} options={[["auto", "Auto"], ["map", "Map"], ["levels", "Levels"]]} />}
+          {tables.length > 0 && <Seg label="View" value={view} onPick={setView} options={[["auto", "Auto"], ["map", "Graph"], ["levels", "Levels"], ["table", `Table ${fmtInt(others.length)}`]]} />}
         </div>
         {!tables.length ? (
           <div><p className="k-sm k-mut">Search by any part of a name. Then tick none of its columns for the table lineage, or up to {maxC} to follow only those, across every table they pass.</p>
@@ -200,15 +224,24 @@ export function LineageDiagram(p: ScreenProps) {
                   </div>); })}
             </aside>
             <div className="k-ldmain">
-              <div className="k-lookbar k-lgf">
-                <label className="k-sm">Steps <select className="k-in" value={steps} onChange={(e) => setSteps(e.target.value)}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
-                <label className="k-sm">Database <select className="k-in" value={db} onChange={(e) => { setDb(e.target.value); setSch(""); }}><option value="">all</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
-                <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
-                {!colMode && <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>}
-                <label className="k-sm">Name <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="part of a name" aria-label="Objects whose name holds" /></label>
-                <span className="k-lgkinds" role="group" aria-label="Object types to show, several at once; none picked shows all; the rest are left out and their lines joined">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
-                  <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => setKd((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; })}><i style={{ background: c }} />{`${w} ${fmtInt(kindCount.get(k)!)}`}</button>))}</span>
-                {on && <span className="k-sm k-mut">{`${n1(matches, "object")} match; the objects on the way to them stay`}</span>}
+              <div className="k-ldfilters" role="group" aria-label="Filters">
+                <div className="k-ldfrow"><b>Show</b>
+                  <label className="k-sm">Way <select className="k-in" value={way} onChange={(e) => setWay(e.target.value as "both" | "up" | "down")}><option value="both">upstream and downstream</option><option value="up">upstream only</option><option value="down">downstream only</option></select></label>
+                  <label className="k-sm">Steps <select className="k-in" value={steps} onChange={(e) => setSteps(e.target.value)}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
+                  {!colMode && <label className="k-sm">How <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">declared and copied</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">both at once</option></select></label>}</div>
+                <div className="k-ldfrow"><b>Types</b><span className="k-lgkinds" role="group" aria-label="Object types to show, several at once; none picked shows all; the rest are left out and their lines joined">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
+                  <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => flipIn(setKd, k)}><i style={{ background: c }} />{w} <small>{fmtInt(kindCount.get(k)!)}</small></button>))}</span></div>
+                {dbs.length > 1 && <div className="k-ldfrow"><b>Databases</b>{dbs.slice(0, 30).map(([k, n]) => <button key={k} type="button" className="k-lgkind" aria-pressed={dbSel.has(k)} onClick={() => { flipIn(setDbSel, k); setSchSel(new Set()); }}>{k} <small>{fmtInt(n)}</small></button>)}
+                  <button type="button" className="k-textlink k-sm" onClick={() => setDbSel(new Set(dbs.map(([k]) => k)))}>all</button><button type="button" className="k-textlink k-sm" onClick={() => { setDbSel(new Set()); setSchSel(new Set()); }}>none</button></div>}
+                {schs.length > 1 && <div className="k-ldfrow"><b>Schemas</b>{schs.slice(0, 40).map(([k, n]) => <button key={k} type="button" className="k-lgkind" aria-pressed={schSel.has(k)} onClick={() => flipIn(setSchSel, k)}>{k} <small>{fmtInt(n)}</small></button>)}
+                  {schs.length > 40 && <span className="k-xs k-mut">{`and ${fmtInt(schs.length - 40)} more: pick a database`}</span>}</div>}
+                <div className="k-ldfrow"><b>Names</b>
+                  <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="object name holds" aria-label="Objects whose name holds" />
+                  <label className="k-sm"><input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} /> exclude matches</label>
+                  <input type="search" className="k-in" value={hasCol} onChange={(e) => setHasCol(e.target.value)} placeholder="has a column" aria-label="Objects with a column whose name holds" />
+                  <label className="k-sm"><input type="checkbox" checked={toDiagram} onChange={(e) => setToDiagram(e.target.checked)} /> apply to the diagram (hidden objects are bridged)</label>
+                  {filtering && <span className="k-sm k-mut">{`${n1(listed([...union.values()]).length, "object")} of ${fmtInt(others.length)} match${toDiagram ? "; the objects on the way to them stay" : ": the lists and CSVs only"}`}</span>}
+                  {(filtering || kd.size > 0) && <button type="button" className="k-textlink k-sm" onClick={() => { setDbSel(new Set()); setSchSel(new Set()); setPart(""); setExclude(false); setHasCol(""); setKd(new Set()); }}>Reset filters</button>}</div>
               </div>
               {colMode && <div className="k-ldchips">{cols.map((k, i) => (
                 <button key={k} type="button" className="k-ldchip" onMouseEnter={() => setHoverCol(i)} onMouseLeave={() => setHoverCol(null)} onClick={() => flipCol(k)} title="Untick">
@@ -224,20 +257,27 @@ export function LineageDiagram(p: ScreenProps) {
                   <div key={x.starts.join(",")} className="k-ldpic">
                     {pics.length > 1 && <h3 className="k-tk-h3">{`Lineage of ${x.starts.map(shortName).join(" and ")}`}</h3>}
                     {x.all.length <= x.starts.length ? <p className="k-sm k-mut k-none">{on || kd.size ? "No linked object matches the filters." : "No recorded link for it."}</p>
+                    : view === "table" ? <CxTable ariaLabel={`Lineage of ${x.starts.join(", ")}`} noun="objects" n={25} cols={[{ label: "Object", width: "minmax(220px, 2fr)" }, { label: "Type" }, { label: "Side" }, { label: "Level", num: true }, { label: "Last load", num: true }, { label: "Fresh" }]}
+                        rows={listed(x.all).sort((a, b) => a.level - b.level).map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [`${sensitive.has(n.id) ? "🔒 " : ""}${n.id}`, kindOf(n.kind)[1], n.level < 0 ? "upstream" : "downstream", n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–"] }))} />
                     : x.useLevels ? <Levels nodes={x.shown.nodes} picked={x.starts} focus={focus} onFocus={setFocus} />
                     : <>{x.roll && <p className="k-sm k-mut">{`${fmtInt(x.objects)} objects, shown as ${n1(x.roll.nodes.length - x.starts.length, x.roll.level === "schema" ? "schema box" : "database box", x.roll.level === "schema" ? "schema boxes" : "database boxes")}. Click a box, or a filter, to see its objects.`}</p>}
-                      <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} /></>}
+                      <Diagram nodes={x.shown.nodes} edges={x.shown.edges} picked={x.starts} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup(x.roll?.level)} colsTotal={cols.length} sensitive={sensitive} /></>}
                   </div>))}
-                  {shared.length > 0 && (
+                  {(shared.length > 0 || sharedChains.length > 1) && (
                     <details className="k-fold" open><summary>Shared by the picked tables <small>{n1(shared.length, "object")}</small></summary><div>
-                      <CxTable ariaLabel="Objects in more than one picked table's lineage" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(200px, 2fr)" }, { label: "Kind" }, { label: "Level from each picked table", width: "minmax(220px, 2fr)" }, { label: "Last load", num: true }]}
-                        rows={shared.map(({ n, at }) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [n.id, kindOf(n.kind)[1], at, n.sub.replace("last load ", "") || "–"] }))} />
-                      <CsvButton fileName="lineage-shared" label={`CSV, ${n1(shared.length, "object")}`} rows={shared} columns={[
-                        { label: "object", value: (x) => x.n.id }, { label: "kind", value: (x) => kindOf(x.n.kind)[1] }, { label: "levels", value: (x) => x.at }, { label: "last_load", value: (x) => x.n.sub.replace("last load ", "") }]} />
+                      <button type="button" className="k-btn k-sm2" aria-pressed={oneGraph} onClick={() => setOneGraph((x) => !x)}>{oneGraph ? "Show a graph per table" : "Show as one graph"}</button>
+                      {shared.length > 0 && <CxTable ariaLabel="Objects in more than one picked table's lineage" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(200px, 2fr)" }, { label: "Type" }, { label: "Last load", num: true },
+                        ...sharedChains.map((c) => ({ label: `Level from ${c.map(shortName).join(" + ")}`, num: true }))]}
+                        rows={shared.map(({ n, lv }) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [n.id, kindOf(n.kind)[1], n.sub.replace("last load ", "") || "–", ...lv.map(signed)] }))} />}
+                      {shared.length > 0 && <CsvButton fileName="lineage-shared" label={`CSV, ${n1(shared.length, "object")}`} rows={shared} columns={[
+                        { label: "object", value: (x) => x.n.id }, { label: "type", value: (x) => kindOf(x.n.kind)[1] }, { label: "last_load", value: (x) => x.n.sub.replace("last load ", "") },
+                        ...sharedChains.map((c, i) => ({ label: `level_from_${c.join("+")}`, value: (x: { lv: (number | null)[] }) => (x.lv[i] == null ? "" : x.lv[i]) }))]} />}
                     </div></details>)}</>}
               {(colMode ? paths.cut : q.cut) && <p className="k-xs k-mut">Very connected: only the first 10,000 objects are read.</p>}
-              <div className="k-ldlegend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: c }} />{w.toLowerCase()}</span>)}
-                {FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}</div>
+              <div className="k-ldlegend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: `color-mix(in srgb, ${c} 30%, var(--sheet))`, border: `1px solid ${c}` }} />{`${w.toLowerCase()} (fill)`}</span>)}
+                <span><i className="k-lgb-box k-lgb-me" />this object (thick border)</span><span><i className="k-lgb-box k-lgb-up" />upstream border: where it comes from</span><span><i className="k-lgb-box k-lgb-down" />downstream border: what is built on it</span>
+                <span><i className="k-lgl" />copied by a query</span><span><i className="k-lgl k-dash" />declared, read through a view, or across hidden objects</span><span><i className="k-lgl k-amb" />its source was loaded after it: may have missed a refresh</span>
+                <span>last load:</span>{FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}<span>🔒 holds sensitive columns</span></div>
             </div>
             {fnode && (
               <aside className="k-ldside" aria-label="The focused object">
@@ -257,19 +297,21 @@ export function LineageDiagram(p: ScreenProps) {
         )}
         {tables.length > 0 && !loading && (colMode ? hopRows.length > 0 && (
           <details className="k-fold" open><summary>Every column hop <small>{n1(hopRows.length, "hop")}</small></summary><div>
-            <CxTable ariaLabel="Every column hop" noun="hops" n={25} minWidth={980} cols={[{ label: "#" }, { label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Queries", num: true }, { label: "Last seen", num: true }]}
+            <CxTable ariaLabel="Every column hop" noun="hops" n={25} minWidth={1100} cols={[{ label: "#" }, { label: "Ticked column", width: "minmax(170px, 1.4fr)" }, { label: "Way" }, { label: "Step", num: true }, { label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Last seen", num: true }]}
               rows={hopRows.map(({ c, h }) => ({ key: `${c}|${h.from}.${h.fromCol}>${h.to}.${h.toCol}`, cells: [<span key="d" className="k-ldl-dot" style={{ background: colColour(c) }}>{c + 1}</span>,
-                `${shortName(h.from)}.${h.fromCol}`, `${shortName(h.to)}.${h.toCol}`, h.how === "view" ? "through a view" : "copied", h.queries ? fmtInt(h.queries) : "–", h.last ? fmtDayShort(h.last.slice(0, 10)) : "–"] }))} />
+                cols[c] ? `${shortName(split(cols[c]).t)}.${split(cols[c]).c}` : "–", h.at[c]?.way || "–", h.at[c] ? fmtInt(h.at[c].step) : "–",
+                `${shortName(h.from)}.${h.fromCol}`, `${shortName(h.to)}.${h.toCol}`, h.how === "view" ? "read through a view" : "copied by a write", h.last ? fmtDayShort(h.last.slice(0, 10)) : "–"] }))} />
             <CsvButton fileName="column-lineage" label={`CSV, ${n1(hopRows.length, "hop")}`} rows={hopRows} columns={[
               { label: "column_number", value: (x) => x.c + 1 }, { label: "ticked_column", value: (x) => cols[x.c] ? cols[x.c].replace("|", ".") : "" },
               { label: "from_object", value: (x) => x.h.from }, { label: "from_column", value: (x) => x.h.fromCol }, { label: "to_object", value: (x) => x.h.to }, { label: "to_column", value: (x) => x.h.toCol },
+              { label: "way", value: (x) => x.h.at[x.c]?.way || "" }, { label: "step", value: (x) => x.h.at[x.c]?.step ?? "" },
               { label: "how", value: (x) => x.h.how }, { label: "queries", value: (x) => x.h.queries }, { label: "last_seen", value: (x) => x.h.last || "" }]} />
           </div></details>)
           : all.length > tables.length && (
           <details className="k-fold"><summary>Every object up and down <small>{n1(all.length - tables.length, "object")}</small></summary><div>
             <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(200px, 2fr)" }, { label: "Kind" }, { label: "Level", num: true }, { label: "Last load", num: true }, { label: "Fresh" }]}
-              rows={all.filter((n) => !tables.includes(n.id)).sort((a, b) => a.level - b.level).map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [n.id, kindOf(n.kind)[1], n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–"] }))} />
-            <CsvButton fileName="table-lineage" label={`CSV, ${n1(all.length - tables.length, "object")}`} rows={all.filter((n) => !tables.includes(n.id))} columns={[
+              rows={listed(all).sort((a, b) => a.level - b.level).map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [n.id, kindOf(n.kind)[1], n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–"] }))} />
+            <CsvButton fileName="table-lineage" label={`CSV, ${n1(listed(all).length, "object")}`} rows={listed(all)} columns={[
               { label: "object", value: (n) => n.id }, { label: "kind", value: (n) => kindOf(n.kind)[1] }, { label: "direction", value: (n) => (n.level < 0 ? "upstream" : "downstream") },
               { label: "level", value: (n) => n.level }, { label: "last_load", value: (n) => n.sub.replace("last load ", "") }, { label: "fresh", value: (n) => n.fresh }]} />
           </div></details>))}

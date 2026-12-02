@@ -52,9 +52,9 @@ function foldBetween(nodes: DNode[], edges: DEdge[], hide: Set<string>): { nodes
   return { nodes: nodes.filter((n) => !hide.has(n.id)), edges: [...joined.values()] };
 }
 
-export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup, colsTotal = 0 }: {
+export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup, colsTotal = 0, sensitive }: {
   nodes: DNode[]; edges: DEdge[]; picked: string[]; focus: string | null; hoverCol: number | null;
-  onFocus: (id: string) => void; onCentre: (id: string) => void; onOpenGroup?: (id: string) => void; colsTotal?: number }) {
+  onFocus: (id: string) => void; onCentre: (id: string) => void; onOpenGroup?: (id: string) => void; colsTotal?: number; sensitive?: Set<string> }) {
   const [hover, setHover] = React.useState<string | null>(null), [scale, setScale] = React.useState(1), [fold, setFold] = React.useState(false);
   // the middle band runs from the leftmost to the rightmost picked object, with whatever lies between them
   const pl = all.filter((n) => picked.includes(n.id)).map((n) => n.level), lo = pl.length ? Math.min(...pl) : 0, hi = pl.length ? Math.max(...pl) : 0;
@@ -95,7 +95,7 @@ export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, 
           {levels.map((l, i) => {
             // picked columns read "step k of n"; the rest of the middle band none; outside it, the level
             const k = [...new Set(pl)].sort((a, b) => a - b).indexOf(l);
-            const word = l < lo || l > hi ? `level ${l > 0 ? "+" : ""}${l}` : picked.length > 1 && k >= 0 ? `step ${k + 1} of ${new Set(pl).size}` : "";
+            const word = l < lo ? n1(lo - l, "step") + " before" : l > hi ? n1(l - hi, "step") + " after" : picked.length > 1 && k >= 0 ? `step ${k + 1} of ${new Set(pl).size}` : "";
             return word && <text key={l} className="k-ld-lv" x={PAD + i * STEP} y={50}>{word.toUpperCase()}</text>; })}
           {edges.map((e) => {
             const a = at.get(e.from), b = at.get(e.to);
@@ -110,17 +110,18 @@ export function Diagram({ nodes: all, edges: allEdges, picked, focus, hoverCol, 
             });
           })}
           {placed.map((n) => {
-            const on = !lit || lit.n.has(n.id), isMe = n.level === 0 && picked.includes(n.id), fresh = FRESH_WORD[n.fresh];
+            const on = !lit || lit.n.has(n.id), isMe = picked.includes(n.id), fresh = FRESH_WORD[n.fresh], side = isMe ? "me" : n.level < lo ? "up" : n.level > hi ? "down" : "mid";
             const act = n.more ? {} : { role: "button", tabIndex: 0, onMouseEnter: () => setHover(n.id), onFocus: () => setHover(n.id),
               onClick: () => (n.group && onOpenGroup ? onOpenGroup(n.id) : onFocus(n.id)), onDoubleClick: () => !n.group && onCentre(n.id),
               onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === "Enter") onFocus(n.id); } };
             const name = n.more ? `other ${fmtInt(n.more)}` : n.label ?? shortName(n.id);
             return (
-              <g key={n.id} className={`k-ld-b${isMe ? " k-me" : ""}${focus === n.id ? " k-focus" : ""}${n.group ? " k-group" : ""}${on ? "" : " k-dim"}`} transform={`translate(${n.x} ${n.y})`} {...act}>
-                <title>{n.title || n.id}</title>
-                <rect className="k-ld-r" width={BW} height={BH} rx={4} />
-                {!n.more && <rect width={5} height={BH} style={{ fill: kindColour(n.kind) }} />}
-                <text className="k-ld-n" x={12} y={18}>{name.length > 24 ? `${name.slice(0, 23)}…` : name}</text>
+              <g key={n.id} className={`k-ld-b k-side-${side}${isMe ? " k-me" : ""}${focus === n.id ? " k-focus" : ""}${n.group ? " k-group" : ""}${on ? "" : " k-dim"}`} transform={`translate(${n.x} ${n.y})`} {...act}>
+                <title>{`${n.title || n.id}${sensitive?.has(n.id) ? " · holds sensitive columns" : ""}`}</title>
+                {/* filled by its kind, bordered by its side: upstream, the picked ones, downstream */}
+                <rect className="k-ld-r" width={BW} height={BH} rx={6} style={n.more || n.group ? undefined : { fill: `color-mix(in srgb, ${kindColour(n.kind)} 14%, var(--sheet))` }} />
+                {isMe && <g className="k-ld-tag" transform={`translate(${BW / 2 - 40} -9)`}><rect width={80} height={15} rx={4} /><text x={40} y={11} textAnchor="middle">{picked.length > 1 ? "PICKED" : "THIS OBJECT"}</text></g>}
+                <text className="k-ld-n" x={12} y={18}>{sensitive?.has(n.id) ? "🔒 " : ""}{name.length > 24 ? `${name.slice(0, 23)}…` : name}</text>
                 <text className="k-ld-s" x={12} y={34}>{n.more ? n.sub : n.group ? n.sub : `${kindWord(n.kind)}${n.sub ? `, ${n.sub}` : ""}`}</text>
                 {fresh && <g className={`k-ld-f k-f-${n.fresh}`} transform={`translate(${BW - 70} -8)`}><rect width={64} height={17} rx={8} /><circle cx={10} cy={8.5} r={3.5} /><text x={38} y={12.5} textAnchor="middle">{fresh}</text></g>}
                 {n.dots.length > 0 && n.dots.length <= 4 && n.dots.map((c, k) => (

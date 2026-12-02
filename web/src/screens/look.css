@@ -154,3 +154,17 @@
 .k-ldl-sch{display:grid;gap:4px;margin:4px 0 10px}
 .k-ldl-sch summary{cursor:pointer;font-size:13px}
 .k-ldl-sch ul{margin:6px 0 6px 14px}
+/* boxes: border by side (upstream brown, downstream blue, picked thick), the picked tag */
+.k-ld-b.k-side-up .k-ld-r{stroke:var(--p6);stroke-width:1.6}
+.k-ld-b.k-side-down .k-ld-r{stroke:var(--p1);stroke-width:1.6}
+.k-ld-b.k-side-mid .k-ld-r{stroke:var(--line-2)}
+.k-ld-b.k-me .k-ld-r{stroke:var(--ink);stroke-width:3}
+.k-ld-tag rect{fill:var(--ink)}.k-ld-tag text{font:700 9px var(--fd);fill:var(--sheet);letter-spacing:.06em}
+.k-ldlegend .k-lgb-box{display:inline-block;width:18px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1.6px solid var(--line-2);background:var(--sheet)}
+.k-ldlegend .k-lgb-up{border-color:var(--p6)}.k-ldlegend .k-lgb-down{border-color:var(--p1)}.k-ldlegend .k-lgb-me{border:3px solid var(--ink)}
+.k-ldlegend .k-lgl{display:inline-block;width:22px;border-top:2px solid var(--p2);margin-right:4px;vertical-align:3px}
+.k-ldlegend .k-lgl.k-dash{border-top-style:dashed}.k-ldlegend .k-lgl.k-amb{border-top-color:var(--p6)}
+.k-ldfilters{border:1px solid var(--line);border-radius:8px;background:var(--sheet);padding:8px 10px;margin:6px 0 10px;display:grid;gap:6px}
+.k-ldfrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.k-ldfrow>b{min-width:78px;color:var(--ink-2);font-weight:500}
+.k-ldfrow .k-lgkind small{color:var(--ink-2)}

@@ -95,7 +95,10 @@ export function useTableColumns(tables: string[], p: ScreenProps): Map<string, T
   return st && st.k === k ? st.m : null;
 }
 
-export interface ColHop { from: string; fromCol: string; to: string; toCol: string; cols: number[]; how: "copied" | "view"; queries: number; last: string | null }
+/** One column hop; `at` says, for each ticked column it carries, whether it is on the way in (source) or out (use), and
+ * how many steps from that column. */
+export interface ColHop { from: string; fromCol: string; to: string; toCol: string; cols: number[]; how: "copied" | "view"; queries: number; last: string | null;
+  at: Record<number, { way: "source" | "use"; step: number }> }
 export interface ColPaths { loading: boolean; hops: ColHop[]; kinds: Map<string, string>; cut: boolean; why: string | null }
 const ck = (t: string, c: string) => `${t}|${c}`;
 
@@ -115,9 +118,10 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
         (await ask(p, COLS, col, need, on)).forEach((r) => { const t = String(r[col]); cache.set(t, [...(cache.get(t) || []), r]); });
       };
       const hops = new Map<string, ColHop>(), kinds = new Map<string, string>();
-      const add = (from: string, fromCol: string, to: string, toCol: string, i: number, how: ColHop["how"], r: Row) => {
-        const key = `${ck(from, fromCol)}>${ck(to, toCol)}`, h = hops.get(key) || { from, fromCol, to, toCol, cols: [], how, queries: 0, last: null };
+      const add = (from: string, fromCol: string, to: string, toCol: string, i: number, how: ColHop["how"], r: Row, way: "source" | "use", step: number) => {
+        const key = `${ck(from, fromCol)}>${ck(to, toCol)}`, h = hops.get(key) || { from, fromCol, to, toCol, cols: [], how, queries: 0, last: null, at: {} };
         if (!h.cols.includes(i)) h.cols.push(i);
+        if (!h.at[i] || h.at[i].step > step) h.at[i] = { way, step };
         h.queries = Math.max(h.queries, Number(r.queries) || 0);
         if (r.last_written && (!h.last || String(r.last_written) > h.last)) h.last = String(r.last_written);
         hops.set(key, h);
@@ -134,11 +138,11 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
           const rows = (into.get(x.t) || []).filter((r) => r.target_column === x.c), direct = rows.filter((r) => r.is_direct), base = rows.filter((r) => r.is_base && !r.is_direct);
           (direct.length ? direct : rows).forEach((r) => {
             const via = viewish(r) && direct.length;
-            add(String(r.source_fqn), String(r.source_column), x.t, x.c, x.i, via ? "view" : "copied", r);
+            add(String(r.source_fqn), String(r.source_column), x.t, x.c, x.i, via ? "view" : "copied", r, "source", d + 1);
             // through a view: the table column behind it feeds the view column; the walk goes on from the table
             const behind = via ? base : [r];
             behind.forEach((b) => {
-              if (via) add(String(b.source_fqn), String(b.source_column), String(r.source_fqn), String(r.source_column), x.i, "view", b);
+              if (via) add(String(b.source_fqn), String(b.source_column), String(r.source_fqn), String(r.source_column), x.i, "view", b, "source", d + 2);
               const s = `${x.i}|${ck(String(b.source_fqn), String(b.source_column))}`;
               if (!seenUp.has(s)) { seenUp.add(s); next.push({ t: String(b.source_fqn), c: String(b.source_column), i: x.i }); }
             });
@@ -153,7 +157,7 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
         const next: typeof down = [];
         down.forEach((x) => {
           (outOf.get(x.t) || []).filter((r) => r.source_column === x.c).forEach((r) => {
-            add(x.t, x.c, String(r.target_fqn), String(r.target_column), x.i, r.is_direct ? "copied" : "view", r);
+            add(x.t, x.c, String(r.target_fqn), String(r.target_column), x.i, r.is_direct ? "copied" : "view", r, "use", d + 1);
             const s = `${x.i}|${ck(String(r.target_fqn), String(r.target_column))}`;
             if (!seenDown.has(s)) { seenDown.add(s); next.push({ t: String(r.target_fqn), c: String(r.target_column), i: x.i }); }
           });
