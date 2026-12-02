@@ -537,6 +537,8 @@ def get_meta() -> dict:
         "window_options": list(service.WINDOW_CHOICES),
         "default_window": settings["default_window"],
         "csv_download": settings["csv_download"],
+        "lineage_max_tables": settings["lineage_max_tables"],
+        "lineage_max_columns": settings["lineage_max_columns"],
         # each WINDOW_CHOICES label's real availability under THIS db (an export may not have run
         # every one); open_window is the window the app should open on.
         "windows": windows,

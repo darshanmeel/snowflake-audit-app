@@ -17,6 +17,7 @@ import type { Block, Col } from "./topic_kit";
 import { isOn } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
+import { LineageSql } from "./lin_sql";
 
 const TOPIC = "obj-cleanup";
 const T: Col = { k: "table_fqn", label: "Table", link: "table", width: "minmax(180px, 2fr)" };
@@ -134,6 +135,7 @@ function Year(p: ScreenProps) {
     <SubTab p={p} title={all ? `${fmtInt(all)} objects not used for over 360 days: ${gbText(allGb)}` : "Every object was used in the last 360 days"}>
       <section className="k-sec">
         <p className="k-sm k-mut k-mb">Use goes back 365 days at most. Reads through shares and streams are not recorded: ask the owner before deleting.</p>
+        <p className="k-sm k-ld-warn">Before you drop a database or schema, check its tables with Snowflake's own GET_LINEAGE: open a table and its Lineage tab gives the statement to run.</p>
         <CxBars ariaLabel="Objects not used for over 360 days, by kind" layout="grid" labelWidth={260} n={10} noun="kinds" emptyText={noData(p)} items={kinds.map((k) => ({ key: k.kind, label: k.kind, value: k.n, valueText: fmtInt(k.n), share: k.gb > 0 ? gbText(k.gb) : undefined }))} />
       </section>
       <section className="k-sec">
@@ -149,6 +151,6 @@ function Year(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "what", label: "What it is", View: What }, { key: "dbs", label: "Unused databases & schemas", View: Unused, ids: ["sf_use_database_activity", "sf_storage_monthly_by_type"] }, { key: "year", label: "Not used for a year", View: Year, ids: [LAST, "sf_storage_monthly_by_type"] }, tab("unread", "Unread tables", UNREAD), tab("fill", "Still filled", FILL), tab("more", "Other tables", MORE), tab("vs", "Schemas and views", VS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "what", label: "What it is", View: What }, { key: "dbs", label: "Unused databases & schemas", View: Unused, ids: ["sf_use_database_activity", "sf_storage_monthly_by_type"] }, { key: "year", label: "Not used for a year", View: Year, ids: [LAST, "sf_storage_monthly_by_type"] }, tab("unread", "Unread tables", UNREAD, undefined, (_p, s) => <LineageSql targets={(s.rows || []).filter((r) => r.status === "CRITICAL" || r.status === "WARN").map((r) => ({ name: String(r.table_fqn || r.table_full_name || "") })).filter((t) => t.name).slice(0, 20)} />), tab("fill", "Still filled", FILL), tab("more", "Other tables", MORE), tab("vs", "Schemas and views", VS), checksPart(TOPIC, IDS)],
   replaces: { "storage.unused": "main" },
 };

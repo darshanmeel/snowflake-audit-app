@@ -3,18 +3,13 @@
 import React from "react";
 import { Api } from "../api";
 import { fmtDayShort, fmtInt } from "../format";
-import { useFindingAgg } from "../components/hooks";
 import { CxTable } from "../components/cx";
 import { LoadingRows } from "../components/kit";
-import { openProfile } from "../components/profile";
 import { buildLinks } from "../components/area_lineage_explorer";
 import type { Link } from "../components/area_lineage_explorer";
 import { Fact, Gone } from "./cost_kit";
-import { SubTab, n1, shortName } from "./topic_kit";
-import { useSrc } from "./totals";
-import { LookList, LookSearch, LookStory, Seg } from "./look_parts";
-import { num } from "./today_data";
-import { ColumnsOf } from "./lin_columns";
+import { n1, shortName } from "./topic_kit";
+import { HashState } from "../components/hash_state";
 import { CsvButton } from "../components/csv";
 import { LineageSql } from "./lin_sql";
 import type { ScreenProps } from "./registry";
@@ -33,14 +28,14 @@ export function reach(start: string, next: Map<string, Link[]>, other: (l: Link)
   }
   return [...seen.values()].sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
 }
-const schemaOf = (f: string) => f.split(".").slice(0, -1).join(".");
-const dbOf = (f: string) => f.split(".")[0];
+export const schemaOf = (f: string) => f.split(".").slice(0, -1).join(".");
+export const dbOf = (f: string) => f.split(".")[0];
 /** The kinds an object can be, as Snowflake names them, each with its word and colour; the rest are "other". */
 export const KINDS: [string, string, string][] = [["TABLE", "Table", "var(--p1)"], ["VIEW", "View", "var(--p2)"], ["MATERIALIZED VIEW", "Materialized view", "var(--p5)"],
   ["DYNAMIC TABLE", "Dynamic table", "var(--p4)"], ["EXTERNAL TABLE", "External table", "var(--p6)"], ["STREAM", "Stream", "var(--p3)"], ["STAGE", "Stage", "var(--p8)"], ["OTHER", "Other", "var(--p7)"]];
 const KIND_OF: Record<string, string> = { "ICEBERG TABLE": "TABLE", "HYBRID TABLE": "TABLE", "EVENT TABLE": "TABLE", "SECURE VIEW": "VIEW" };
 export const kindKey = (raw: unknown) => { const k = String(raw ?? "").toUpperCase().replace(/_/g, " ").trim(); const m = KIND_OF[k] || k; return KINDS.some(([x]) => x === m) ? m : "OTHER"; };
-const kindOf = (k: string) => KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1];
+export const kindOf = (k: string) => KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1];
 /** The objects that match, and every object on the way from `name` to one, so a path is never cut in two. */
 export function keepPaths(name: string, near: Near[], hit: (n: string) => boolean): Set<string> {
   const by = new Map(near.map((x) => [x.name, x])), keep = new Set<string>();
@@ -50,7 +45,7 @@ export function keepPaths(name: string, near: Near[], hit: (n: string) => boolea
   });
   return keep;
 }
-const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : "declared");
+export const linkWord = (l: Link) => (l.declared && l.copied ? "both" : l.copied ? "copied" : "declared");
 const PER = 7, BW = 190, BH = 46, GAP = 12, STEP = 270, TOP = 26;
 interface Box { name: string; sub: string; more?: boolean }
 
@@ -95,8 +90,10 @@ function Graph({ name, up, down, links, broken, kinds, onPick, labels, subs }: {
 }
 
 const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", STREAMS = "sf_stream_stale", AT_ONCE = 100, MOST = 10000, FAR = 20;
-/** The links of one object, asked from the server a step at a time: an account can hold far more links than one answer. */
-export function useLinksOf(name: string, steps: number, p: ScreenProps): { loading: boolean; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null } {
+/** The links of one object, or of several walked together, asked from the server a step at a time: an account can hold
+ * far more links than one answer. */
+export function useLinksOf(start: string | string[], steps: number, p: ScreenProps): { loading: boolean; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null } {
+  const names = (Array.isArray(start) ? start : [start]).filter(Boolean), name = names.join(",");
   const has = (id: string) => !!p.findingsById[id], key = `${name}|${steps}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}`;
   const [st, setSt] = React.useState<{ key: string; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null }>({ key: "", links: [], kinds: new Map(), cut: false, why: null });
   React.useEffect(() => {
@@ -115,8 +112,8 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
       const streams: Row[] = has(STREAMS) ? (((await Api.finding(STREAMS, p.filters.window, p.filters.accountIds, 10000, 0).catch(() => null)) as any)?.rows || [])
         .filter((r: Row) => r.source_fqn && r.stream_fqn).map((r: Row) => ({ source_fqn: String(r.source_fqn).replace(/"/g, "").toUpperCase(), source_kind: "TABLE", target_fqn: String(r.stream_fqn).toUpperCase(), target_kind: "STREAM" })) : [];
       const side = async (from: string, to: string) => {
-        const seen = new Set([name]);
-        let edge = [name];
+        const seen = new Set(names);
+        let edge = [...names];
         for (let d = 0; d < steps && edge.length && !gone; d++) {
           const got = await Promise.all([DEC, COP].map((id) => ask(id, from, edge)));
           const at = new Set(edge);
@@ -138,10 +135,10 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
   return st.key === key ? { loading: false, links: st.links, kinds: st.kinds, cut: st.cut, why: st.why } : { loading: !!name, links: [], kinds: new Map(), cut: false, why: null };
 }
 
-const ROLL = 200;
+export const ROLL = 200;
 /** Over ROLL objects one box each stops being read: one box per schema at each step, or per database when the
  * schemas are over ROLL too. A box's name carries its step, so a schema up and down is two boxes. */
-function rollup(level: "schema" | "database", name: string, u: Near[], d: Near[], links: Link[]) {
+export function rollup(level: "schema" | "database", name: string, u: Near[], d: Near[], links: Link[]) {
   const keyOf = (n: string) => (level === "schema" ? schemaOf(n) : dbOf(n)), node = new Map<string, string>([[name, name]]);
   const labels = new Map<string, string>(), subs = new Map<string, string>(), count = new Map<string, number>();
   const group = (list: Near[], side: string) => {
@@ -157,11 +154,12 @@ function rollup(level: "schema" | "database", name: string, u: Near[], d: Near[]
 
 /** One object's lineage by object or by column. Used by the lineage page and by every story. */
 export function LineageOf(props: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
-  const [by, setBy] = React.useState<"objects" | "columns">("objects");
+  // The diagram page picks the table from the link: lt for tables, lc for ticked columns.
+  const open = () => { HashState.set({ lt: props.name, lc: null }); props.p.goTo({ tab: "obj-lineage", subtab: "explorer" }); };
   return (
     <>
-      <div className="k-mb"><Seg label="Lineage by" value={by} onPick={setBy} options={[["objects", "Objects"], ["columns", "Columns"]]} /></div>
-      {by === "objects" ? <ObjectLineage {...props} /> : <ColumnsOf p={props.p} name={props.name} onPick={props.onPick} />}
+      <div className="k-mb"><button type="button" className="k-textlink" onClick={open}>Open as diagram, with its columns →</button></div>
+      <ObjectLineage {...props} />
     </>
   );
 }
@@ -232,39 +230,5 @@ function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<st
       )}
       <LineageSql name={name} kind={q.kinds.get(name)} />
     </>
-  );
-}
-
-export function LineageLook(p: ScreenProps) {
-  const f = p.filters, by = p.findingsById, bv = useSrc("sf_obj_broken_views", f, by, 5000);
-  const top = (id: string, col: string) => useFindingAgg(by[id] ? id : null, f.window, f.accountIds, [col], "count", null, { top: 40 }); // eslint-disable-line react-hooks/rules-of-hooks
-  const a = top(DEC, "source_fqn"), b = top(COP, "source_fqn"), c = top(DEC, "target_fqn"), d = top(COP, "target_fqn");
-  const [kind, setKind] = React.useState<Kind>("all"), [steps, setSteps] = React.useState<"1" | "2" | "all">("2"), [picked, setPicked] = React.useState("");
-  const list = (id: string, st: { phase: string; data: any }, word: string) => ((by[id] && st.phase === "ready" && st.data && st.data.groups) || []).filter((g: Row) => g.key[0] != null).map((g: Row) => ({ key: String(g.key[0]), name: shortName(g.key[0]), value: fmtInt(Number(g.value) || 0), note: `${word}, ${schemaOf(String(g.key[0]))}` }));
-  const badRows = (bv.rows || []).filter((r) => r.status === "CRITICAL" || r.status === "WARN"), broken = new Set(badRows.map((r) => String(r.object_fqn)));
-  const groups = [
-    { title: "Points at nothing", unit: "missing", n: 3, rows: badRows.map((r) => ({ key: String(r.object_fqn), name: shortName(r.object_fqn), value: fmtInt(num(r.missing_count) ?? 0), note: schemaOf(String(r.object_fqn)) })) },
-    { title: "Copied into the most", unit: "objects", n: 4, rows: list(COP, b, "copied") }, { title: "Most built on it", unit: "objects", n: 4, rows: list(DEC, a, "declared") },
-    { title: "Copied from the most", unit: "objects", n: 3, rows: list(COP, d, "copied") }, { title: "Built from the most", unit: "objects", n: 3, rows: list(DEC, c, "declared") },
-  ];
-  const name = picked || (groups.slice(1).find((g) => g.rows.length) || groups[0]).rows[0]?.key || "", loading = [[DEC, a], [COP, b]].some(([id, st]: any) => by[id] && st.phase === "loading");
-  return (
-    <SubTab p={p} title={loading ? "…" : name ? `What feeds ${shortName(name)}, and what it feeds` : "No link between two objects in this export"}>
-      {loading ? <LoadingRows rows={8} /> : !name ? <Gone title="Lineage is not shown" why={!by[DEC] && !by[COP] ? "the lineage checks are not in this export" : "no link between two objects in this export"} /> : (
-        <>
-          <div className="k-lookbar">
-            <LookSearch windowDays={f.window} onPick={setPicked} label="Any table, view or other object" />
-            <Seg label="Links" value={kind} onPick={setKind} options={[["all", "All links"], ["declared", "Declared"], ["copied", "Copied"]]} />
-            <Seg label="Steps" value={steps} onPick={setSteps} options={[["1", "1 step"], ["2", "2 steps"], ["all", "All"]]} />
-          </div>
-          <div className="k-look">
-            <LookList label="Objects" groups={groups} value={name} onPick={setPicked} />
-            <LookStory title={shortName(name)} sub={schemaOf(name)} acts={<button type="button" className="k-btn k-p" onClick={() => openProfile(p.goTo, "table", name)}>Full story</button>}>
-              <LineageOf p={p} name={name} kind={kind} steps={steps} broken={broken} onPick={setPicked} />
-            </LookStory>
-          </div>
-        </>
-      )}
-    </SubTab>
   );
 }

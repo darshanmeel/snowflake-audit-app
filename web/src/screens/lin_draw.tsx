@@ -1,0 +1,110 @@
+// web/src/screens/lin_draw.tsx -- the lineage diagram: three bands (upstream, the picked objects, downstream), one box
+// per object with its kind, freshness and the numbered ticked columns that pass it, and lines in those columns' colours.
+// Hover lights one path, click focuses a box, double-click makes it the centre.
+import React from "react";
+import { fmtInt } from "../format";
+import { KINDS } from "./lin_look";
+import { n1, shortName } from "./topic_kit";
+import type { Fresh } from "./lin_data";
+
+export interface DNode { id: string; level: number; label?: string; sub: string; kind: string; dots: number[]; fresh: Fresh; group?: boolean; title?: string }
+export interface DEdge { from: string; to: string; cols: number[]; dashed: boolean; amber: boolean }
+/** Ten colours a ticked column can take; past ten they repeat and the number tells them apart. */
+export const COL_COLOURS = ["var(--p1)", "var(--p3)", "var(--p6)", "var(--p5)", "var(--p4)", "var(--p2)", "var(--crit)", "var(--p8)", "var(--ok)", "var(--p7)"];
+export const colColour = (i: number) => COL_COLOURS[i % COL_COLOURS.length];
+const FRESH_WORD: Record<string, string> = { current: "current", recent: "recent", stale: "stale", old: "old" };
+const PER = 12, BW = 210, BH = 58, GAP = 12, STEP = 290, TOP = 52, PAD = 14;
+const kindColour = (k: string) => (KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1])[2];
+const kindWord = (k: string) => (KINDS.find(([x]) => x === k) || KINDS[KINDS.length - 1])[1].toLowerCase();
+
+interface Placed extends DNode { x: number; y: number; more?: number }
+/** Columns by level; in each, boxes sit level with what they link to nearer the centre, so lines run straight. */
+function place(nodes: DNode[], edges: DEdge[]): { placed: Placed[]; levels: number[]; rows: number } {
+  const levels = [...new Set(nodes.map((n) => n.level))].sort((a, b) => a - b), pos = new Map<string, number>(), lanes = new Map<number, Placed[]>();
+  const order = [0, ...levels.filter((l) => l > 0), ...levels.filter((l) => l < 0).reverse()];
+  order.forEach((l) => {
+    const all = nodes.filter((n) => n.level === l);
+    const mid = (n: DNode) => { const ks = edges.map((e) => (l < 0 ? (e.from === n.id ? e.to : null) : (e.to === n.id ? e.from : null))).filter((x): x is string => x != null && pos.has(x)).map((x) => pos.get(x)!); return ks.length ? ks.reduce((a, b) => a + b, 0) / ks.length : 1e9; };
+    const kept = [...all].sort((a, b) => mid(a) - mid(b) || a.id.localeCompare(b.id)).slice(0, PER).map((n) => ({ ...n, x: 0, y: 0 }) as Placed);
+    if (all.length > PER) kept.push({ id: `more@${l}`, level: l, sub: "in the list below", kind: "OTHER", dots: [], fresh: "", x: 0, y: 0, more: all.length - PER });
+    kept.forEach((n, i) => pos.set(n.id, i));
+    lanes.set(l, kept);
+  });
+  const rows = Math.max(1, ...[...lanes.values()].map((x) => x.length));
+  levels.forEach((l, i) => (lanes.get(l) || []).forEach((n, j, a) => { n.x = PAD + i * STEP; n.y = TOP + ((rows - a.length) * (BH + GAP)) / 2 + j * (BH + GAP); }));
+  return { placed: [...lanes.values()].flat(), levels, rows };
+}
+
+export function Diagram({ nodes, edges, picked, focus, hoverCol, onFocus, onCentre, onOpenGroup }: {
+  nodes: DNode[]; edges: DEdge[]; picked: string[]; focus: string | null; hoverCol: number | null;
+  onFocus: (id: string) => void; onCentre: (id: string) => void; onOpenGroup?: (id: string) => void }) {
+  const [hover, setHover] = React.useState<string | null>(null), [scale, setScale] = React.useState(1);
+  const { placed, levels, rows } = place(nodes, edges), at = new Map(placed.map((n) => [n.id, n]));
+  const W = PAD * 2 + (levels.length - 1) * STEP + BW, H = TOP + rows * (BH + GAP) + 8;
+  // what lights up: one column's hops, or every path through the box under the pointer (or the focused one)
+  const lit = React.useMemo(() => {
+    if (hoverCol != null) { const es = edges.filter((e) => e.cols.includes(hoverCol)); return { e: new Set(es), n: new Set(es.flatMap((e) => [e.from, e.to])) }; }
+    const from = hover || focus;
+    if (!from) return null;
+    const n = new Set([from]), walk = (fwd: boolean) => { let edge = [from]; for (let i = 0; i < 40 && edge.length; i++) { const nx: string[] = []; edges.forEach((e) => { const [a, b] = fwd ? [e.from, e.to] : [e.to, e.from]; if (edge.includes(a) && !n.has(b)) { n.add(b); nx.push(b); } }); edge = nx; } };
+    walk(true); walk(false);
+    return { e: new Set(edges.filter((e) => n.has(e.from) && n.has(e.to))), n };
+  }, [edges, hover, focus, hoverCol]);
+  const band = (from: number, to: number) => { const xs = placed.filter((n) => n.level >= from && n.level <= to).map((n) => n.x); return xs.length ? [Math.min(...xs) - PAD / 2, Math.max(...xs) + BW + PAD / 2] : null; };
+  const up = band(-999, -1), me = band(0, 0), down = band(1, 999);
+  const count = (f: (l: number) => boolean) => nodes.filter((n) => f(n.level)).length, deep = (f: (l: number) => boolean) => Math.max(0, ...nodes.filter((n) => f(n.level)).map((n) => Math.abs(n.level)));
+  const bands: [number[] | null, string, string, string][] = [
+    [up, "k-ldb-up", "Upstream: where it comes from", count((l) => l < 0) ? `${n1(count((l) => l < 0), "object")}, ${n1(deep((l) => l < 0), "level")}` : "nothing upstream"],
+    [me, "k-ldb-me", picked.length > 1 ? `The ${picked.length} picked objects` : "This object", picked.length === 1 ? shortName(picked[0]) : ""],
+    [down, "k-ldb-down", "Downstream: what it feeds", count((l) => l > 0) ? `${n1(count((l) => l > 0), "object")}, ${n1(deep((l) => l > 0), "level")}` : "nothing downstream"]];
+  return (
+    <div className="k-ld">
+      <div className="k-ld-tools" role="group" aria-label="Zoom">
+        <button type="button" className="k-btn k-sm2" onClick={() => setScale((s) => Math.max(0.4, s / 1.25))}>Zoom out</button>
+        <button type="button" className="k-btn k-sm2" onClick={() => setScale((s) => Math.min(2, s * 1.25))}>Zoom in</button>
+        <button type="button" className="k-btn k-sm2" onClick={() => setScale(1)}>Actual size</button>
+      </div>
+      <div className="k-ld-view">
+        <svg width={W * scale} height={H * scale} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Lineage: ${n1(nodes.length, "object")}`} onMouseLeave={() => setHover(null)}>
+          {bands.map(([b, cls, head, sub]) => b && (
+            <g key={cls} className={cls}><rect x={b[0]} y={0} width={b[1] - b[0]} height={H} rx={8} />
+              <text className="k-ld-bh" x={b[0] + 10} y={18}>{head}</text><text className="k-ld-bs" x={b[0] + 10} y={34}>{sub}</text></g>))}
+          {levels.map((l, i) => l !== 0 && <text key={l} className="k-ld-lv" x={PAD + i * STEP + BW - 4} y={34} textAnchor="end">{l > 0 ? `+${l}` : l}</text>)}
+          {edges.map((e) => {
+            const a = at.get(e.from), b = at.get(e.to);
+            if (!a || !b || b.x <= a.x) return null;
+            const on = !lit || lit.e.has(e), cols = e.cols.length ? e.cols : [-1];
+            return cols.map((c, k) => {
+              const off = (k - (cols.length - 1) / 2) * 3, y1 = a.y + BH / 2 + off, y2 = b.y + BH / 2 + off;
+              const mid = e.amber && k === 0 ? <circle key={`${e.from}>${e.to}>dot`} className="k-ld-amber" cx={(a.x + BW + b.x) / 2} cy={(y1 + y2) / 2} r={5}><title>The source was loaded after this target: the target may be behind</title></circle> : null;
+              return [mid, <path key={`${e.from}>${e.to}>${c}`} className={`k-ld-e${e.dashed ? " k-dash" : ""}${e.amber ? " k-amber" : ""}${on ? (lit ? " k-hot" : "") : " k-dim"}`}
+                style={c >= 0 ? { stroke: colColour(c) } : undefined} d={`M${a.x + BW} ${y1}C${a.x + BW + 60} ${y1} ${b.x - 60} ${y2} ${b.x} ${y2}`}>
+                <title>{`${shortName(e.from)} → ${shortName(e.to)}${e.dashed ? ", through a view, declared, or through hidden objects" : ", copied"}${e.amber ? ": the source was loaded after this target" : ""}`}</title></path>];
+            });
+          })}
+          {placed.map((n) => {
+            const on = !lit || lit.n.has(n.id), isMe = n.level === 0 && picked.includes(n.id), fresh = FRESH_WORD[n.fresh];
+            const act = n.more ? {} : { role: "button", tabIndex: 0, onMouseEnter: () => setHover(n.id), onFocus: () => setHover(n.id),
+              onClick: () => (n.group && onOpenGroup ? onOpenGroup(n.id) : onFocus(n.id)), onDoubleClick: () => !n.group && onCentre(n.id),
+              onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === "Enter") onFocus(n.id); } };
+            const name = n.more ? `other ${fmtInt(n.more)}` : n.label ?? shortName(n.id);
+            return (
+              <g key={n.id} className={`k-ld-b${isMe ? " k-me" : ""}${focus === n.id ? " k-focus" : ""}${n.group ? " k-group" : ""}${on ? "" : " k-dim"}`} transform={`translate(${n.x} ${n.y})`} {...act}>
+                <title>{n.title || n.id}</title>
+                <rect className="k-ld-r" width={BW} height={BH} rx={4} />
+                {!n.more && <rect width={5} height={BH} style={{ fill: kindColour(n.kind) }} />}
+                <text className="k-ld-n" x={12} y={18}>{name.length > 24 ? `${name.slice(0, 23)}…` : name}</text>
+                <text className="k-ld-s" x={12} y={34}>{n.more ? n.sub : n.group ? n.sub : `${kindWord(n.kind)}${n.sub ? `, ${n.sub}` : ""}`}</text>
+                {fresh && <g className={`k-ld-f k-f-${n.fresh}`} transform={`translate(${BW - 70} -8)`}><rect width={64} height={17} rx={8} /><circle cx={10} cy={8.5} r={3.5} /><text x={38} y={12.5} textAnchor="middle">{fresh}</text></g>}
+                {n.dots.length > 0 && n.dots.length <= 4 && n.dots.map((c, k) => (
+                  <g key={c} transform={`translate(${14 + k * 18} 47)`}><circle r={7} style={{ fill: colColour(c) }} /><text className="k-ld-dn" y={3.5} textAnchor="middle">{c + 1}</text></g>))}
+                {n.dots.length > 4 && <g transform="translate(8 41)">{n.dots.map((c, k) => <rect key={c} x={(k * 70) / n.dots.length} width={70 / n.dots.length} height={10} style={{ fill: colColour(c) }} />)}
+                  <text className="k-ld-s" x={76} y={9}>{`${n.dots.length} columns`}</text></g>}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}

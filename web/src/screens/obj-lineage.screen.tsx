@@ -8,7 +8,7 @@ import { missing } from "./headline";
 import { useSrc } from "./totals";
 import { B, GoPart, MainTab, checksPart, idsOf, n1, say, shortName, tab } from "./topic_kit";
 import type { Block, Col } from "./topic_kit";
-import { LineageLook } from "./lin_look";
+import { LineageDiagram } from "./lin_diagram";
 import { num } from "./today_data";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
@@ -51,6 +51,6 @@ function Main(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "explorer", label: "Look at one object", View: LineageLook }, tab("breaks", "What breaks", BREAKS), tab("links", "All links", LINKS), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "explorer", label: "Look at one object", View: LineageDiagram }, tab("breaks", "What breaks", BREAKS), tab("links", "All links", LINKS), checksPart(TOPIC, IDS)],
   replaces: { "lineage.summary": "main", "lineage.explorer": "explorer", "lineage.dependencies": "breaks" },
 };

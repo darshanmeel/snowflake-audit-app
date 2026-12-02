@@ -18,6 +18,10 @@ include_snowflake_tasks: false
 access_history: direct
 # Show the CSV buttons that download a list. false hides them on every page. Page refresh.
 csv_download: true
+# Lineage diagram: how many tables can be picked together, and how many columns ticked across them. Past
+# about 12 columns the colours look alike; the numbers still tell them apart. Page refresh.
+lineage_max_tables: 5
+lineage_max_columns: 10
 # USD per credit, per AI credit (Cortex AI, Copilot) and per TB-month of storage. The export reads
 # your real rates from the organization billing view first; these are used only when that view is
 # not readable or has no rows yet. 3.00 is Enterprise list price; AI credits are 2.00 (global routing).

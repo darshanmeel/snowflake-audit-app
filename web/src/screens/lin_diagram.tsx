@@ -1,0 +1,246 @@
+// web/src/screens/lin_diagram.tsx -- Objects > Lineage > Look at one object: pick one or more tables, tick none (table
+// lineage) or up to N columns (column lineage across every table they pass), and read it as a map or as levels.
+// The picked tables and columns live in the link (lt, lc), so a copied link opens the same picture.
+import React from "react";
+import { fmtDayShort, fmtInt } from "../format";
+import { useFindingAgg } from "../components/hooks";
+import { CxTable } from "../components/cx";
+import { LoadingRows } from "../components/kit";
+import { openProfile } from "../components/profile";
+import { HashState } from "../components/hash_state";
+import { CsvButton } from "../components/csv";
+import type { Link } from "../components/area_lineage_explorer";
+import { Gone } from "./cost_kit";
+import { SubTab, n1, shortName } from "./topic_kit";
+import { LookSearch, Seg } from "./look_parts";
+import { KINDS, ROLL, dbOf, kindKey, kindOf, schemaOf, useLinksOf } from "./lin_look";
+import { freshOf, lastLoads, levelsOf, useColumnPaths, useTableColumns } from "./lin_data";
+import type { ColHop, Fresh } from "./lin_data";
+import { Diagram, colColour } from "./lin_draw";
+import type { DEdge, DNode } from "./lin_draw";
+import { LineageSql } from "./lin_sql";
+import type { ScreenProps } from "./registry";
+import type { Row } from "../types";
+
+const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", FAR = 20, BIG = 40;
+const split = (s: string) => { const i = s.lastIndexOf("|"); return { t: s.slice(0, i), c: s.slice(i + 1) }; };
+const fromHash = (k: string) => (HashState.get().get(k) || "").split(",").map((x) => x.trim()).filter(Boolean);
+const FRESH_HELP: [Fresh, string][] = [["current", "loaded in the last day"], ["recent", "in 7 days"], ["stale", "in 30 days"], ["old", "longer ago"]];
+
+/** The diagram's objects and lines in table mode, from the object links. */
+function tableGraph(picked: string[], links: Link[], max: number, kinds: Map<string, string>, asOf: string | null) {
+  const level = levelsOf(picked, links, max), loads = lastLoads(links);
+  const nodes: DNode[] = [...level].map(([id, l]) => ({ id, level: l, kind: kinds.get(id) || (picked.includes(id) ? "TABLE" : "OTHER"), dots: [], fresh: freshOf(loads.get(id), asOf),
+    sub: loads.get(id) ? `last load ${fmtDayShort(loads.get(id)!.slice(0, 10))}` : "" }));
+  const edges: DEdge[] = links.filter((l) => level.has(l.from) && level.has(l.to)).map((l) => ({ from: l.from, to: l.to, cols: [], dashed: !l.copied,
+    amber: !!(l.copied && loads.get(l.from) && loads.get(l.to) && loads.get(l.from)! > loads.get(l.to)!) }));
+  return { nodes, edges };
+}
+
+/** The diagram's objects and lines in column mode: one box per object a ticked column passes, its numbers as dots. */
+function columnGraph(picked: string[], hops: ColHop[], max: number, kinds: Map<string, string>, asOf: string | null) {
+  const pairs = new Map<string, DEdge>(), dots = new Map<string, Set<number>>(), loads = new Map<string, string>();
+  hops.forEach((h) => {
+    const k = `${h.from}>${h.to}`, e = pairs.get(k) || { from: h.from, to: h.to, cols: [], dashed: h.how === "view", amber: false };
+    h.cols.forEach((c) => { if (!e.cols.includes(c)) e.cols.push(c); [h.from, h.to].forEach((n) => dots.set(n, (dots.get(n) || new Set()).add(c))); });
+    pairs.set(k, e);
+    if (h.how === "copied" && h.last && (!loads.has(h.to) || h.last > loads.get(h.to)!)) loads.set(h.to, h.last);
+  });
+  const edges = [...pairs.values()].filter((e) => e.from !== e.to);
+  const level = levelsOf(picked, edges.map((e) => ({ from: e.from, to: e.to, declared: e.dashed, copied: !e.dashed, columns: 0, writers: 0, last: null })), max);
+  edges.forEach((e) => { e.amber = !e.dashed && !!(loads.get(e.from) && loads.get(e.to) && loads.get(e.from)! > loads.get(e.to)!); });
+  const nodes: DNode[] = [...level].map(([id, l]) => ({ id, level: l, kind: kinds.get(id) || (picked.includes(id) ? "TABLE" : "OTHER"), dots: [...(dots.get(id) || [])].sort((a, b) => a - b),
+    fresh: freshOf(loads.get(id), asOf), sub: loads.get(id) ? `last load ${fmtDayShort(loads.get(id)!.slice(0, 10))}` : "" }));
+  return { nodes, edges: edges.filter((e) => level.has(e.from) && level.has(e.to)) };
+}
+
+/** Past ROLL objects: one box per schema at each level, or per database past ROLL schemas. */
+function rolled(nodes: DNode[], edges: DEdge[], picked: string[]) {
+  const by = (lvl: "schema" | "database") => {
+    const key = (n: DNode) => (picked.includes(n.id) ? n.id : `${lvl === "schema" ? schemaOf(n.id) : dbOf(n.id)}@${n.level}`), groups = new Map<string, DNode>(), of = new Map<string, string>();
+    nodes.forEach((n) => { const g = key(n); of.set(n.id, g); const x = groups.get(g); if (picked.includes(n.id)) groups.set(g, n);
+      else groups.set(g, x ? { ...x, title: `${x.title} · ${n.id}`.slice(0, 400), sub: `${n1(Number(x.sub.split(" ")[0]) + 1, "object")}` }
+        : { id: g, level: n.level, label: g.slice(0, g.lastIndexOf("@")), sub: "1 object", kind: "OTHER", dots: [], fresh: "", group: true, title: n.id }); });
+    const seen = new Set<string>(), es: DEdge[] = [];
+    edges.forEach((e) => { const f = of.get(e.from)!, t = of.get(e.to)!; if (f !== t && !seen.has(`${f}>${t}`)) { seen.add(`${f}>${t}`); es.push({ ...e, from: f, to: t, amber: false }); } });
+    return { nodes: [...groups.values()], edges: es, level: lvl };
+  };
+  const s = by("schema");
+  return s.nodes.length > ROLL ? by("database") : s;
+}
+
+/** Levels: the same objects as lists, one per level, in the three bands; for a lineage too big to draw. */
+function Levels({ nodes, picked, focus, onFocus }: { nodes: DNode[]; picked: string[]; focus: string | null; onFocus: (id: string) => void }) {
+  const levels = [...new Set(nodes.map((n) => n.level))].sort((a, b) => a - b);
+  const band = (title: string, ls: number[]) => ls.length > 0 && (
+    <section className="k-ldl-band"><h3 className="k-tk-h3">{title}</h3>
+      {ls.map((l) => { const list = nodes.filter((n) => n.level === l); return (
+        <div key={l} className="k-ldl-lv"><b>{l === 0 ? (picked.length > 1 ? "The picked objects" : "This object") : `Level ${l > 0 ? "+" : ""}${l}`} <small className="k-mut">{n1(list.length, "object")}</small></b>
+          <ul>{list.slice(0, 200).map((n) => (
+            <li key={n.id}><button type="button" className={`k-ldl-o${focus === n.id ? " k-on" : ""}`} onClick={() => onFocus(n.id)} title={n.id}>
+              <i style={{ background: kindOf(n.kind)[2] }} />{n.label ?? shortName(n.id)}<small>{` ${kindOf(n.kind)[1].toLowerCase()}${n.fresh ? ` · ${n.fresh}` : ""}`}</small>
+              {n.dots.slice(0, 6).map((c) => <span key={c} className="k-ldl-dot" style={{ background: colColour(c) }}>{c + 1}</span>)}</button></li>))}
+            {list.length > 200 && <li className="k-mut">{`and ${fmtInt(list.length - 200)} more: narrow with the filters`}</li>}</ul></div>); })}
+    </section>);
+  return <div className="k-ldl">{band("Upstream: where it comes from", levels.filter((l) => l < 0))}{band(picked.length > 1 ? "The picked objects" : "This object", [0])}{band("Downstream: what it feeds", levels.filter((l) => l > 0))}</div>;
+}
+
+export function LineageDiagram(p: ScreenProps) {
+  const f = p.filters, by = p.findingsById, meta: Row = p.meta || {};
+  const maxT = Number(meta.lineage_max_tables) || 5, maxC = Number(meta.lineage_max_columns) || 10, asOf = meta.as_of_date ? String(meta.as_of_date) : null;
+  const [tables, setTables] = React.useState<string[]>(() => fromHash("lt").slice(0, maxT)), [cols, setCols] = React.useState<string[]>(() => fromHash("lc").slice(0, maxC));
+  const [view, setView] = React.useState<"auto" | "map" | "levels">("auto"), [focus, setFocus] = React.useState<string | null>(null), [hoverCol, setHoverCol] = React.useState<number | null>(null);
+  const [steps, setSteps] = React.useState("all"), [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
+  const [colFind, setColFind] = React.useState("");
+  React.useEffect(() => { HashState.set({ lt: tables.join(",") || null, lc: cols.join(",") || null }); }, [tables, cols]);
+  const max = steps === "all" ? FAR : Number(steps);
+  // suggestions while nothing is picked: the most linked objects
+  const top = useFindingAgg(by[COP] ? COP : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 }), top2 = useFindingAgg(by[DEC] ? DEC : null, f.window, f.accountIds, ["source_fqn"], "count", null, { top: 12 });
+  const ticked = cols.map(split), q = useLinksOf(cols.length ? [] : tables, max, p), paths = useColumnPaths(ticked, max, p), tcols = useTableColumns(tables, p);
+  const pick = (t: string) => setTables((was) => (was.includes(t) ? was : [...was, t].slice(-maxT)));
+  const centre = (t: string) => { setTables([t]); setCols([]); setFocus(null); };
+  const flipCol = (k: string) => setCols((was) => (was.includes(k) ? was.filter((x) => x !== k) : was.length >= maxC ? was : [...was, k]));
+  if (!by[DEC] && !by[COP]) return <SubTab p={p} title="Lineage is not shown"><Gone title="Lineage is not shown" why="the lineage checks are not in this export" /></SubTab>;
+
+  const suggest = [...(top.phase === "ready" && top.data?.groups ? top.data.groups : []), ...(top2.phase === "ready" && top2.data?.groups ? top2.data.groups : [])]
+    .map((g: Row) => [String(g.key[0]), Number(g.value) || 0] as [string, number]).filter(([k]) => k && k !== "null").sort((a, b) => b[1] - a[1]).filter(([k], i, a) => a.findIndex(([x]) => x === k) === i).slice(0, 10);
+  const colMode = cols.length > 0, loading = colMode ? paths.loading : q.loading;
+  // the graph, then the filters (table mode), then the rollup
+  let g = !tables.length || loading ? { nodes: [] as DNode[], edges: [] as DEdge[] } : colMode ? columnGraph(tables, paths.hops, max, paths.kinds, asOf)
+    : tableGraph(tables, q.links.filter((l) => !lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied)), max, q.kinds, asOf);
+  const total = g.nodes.length, kindCount = new Map<string, number>(); g.nodes.filter((n) => n.level !== 0).forEach((n) => kindCount.set(n.kind, (kindCount.get(n.kind) || 0) + 1));
+  if (kd.size) {
+    // kinds left out go entirely, and their lines join across them: TABLE -> stage -> TABLE reads TABLE -> TABLE, dashed
+    const shownIds = new Set(g.nodes.filter((n) => n.level === 0 || kd.has(n.kind)).map((n) => n.id)), out = new Map<string, DEdge[]>();
+    g.edges.forEach((e) => out.set(e.from, [...(out.get(e.from) || []), e]));
+    const joined = new Map<string, DEdge>();
+    shownIds.forEach((s0) => {
+      const stack: [string, number[], boolean][] = (out.get(s0) || []).map((e) => [e.to, e.cols, e.dashed]), seen = new Set<string>();
+      while (stack.length) {
+        const [at, cs, dashed] = stack.pop()!;
+        if (seen.has(at)) continue;
+        seen.add(at);
+        if (shownIds.has(at)) { const k = `${s0}>${at}`, was = joined.get(k); joined.set(k, { from: s0, to: at, cols: [...new Set([...(was?.cols || []), ...cs])], dashed: was ? was.dashed && dashed : dashed, amber: false }); continue; }
+        (out.get(at) || []).forEach((e) => stack.push([e.to, e.cols.filter((c) => cs.length === 0 || cs.includes(c)), true]));
+      }
+    });
+    g.edges.forEach((e) => { const j = joined.get(`${e.from}>${e.to}`); if (j && shownIds.has(e.from) && shownIds.has(e.to)) { j.amber = e.amber; j.dashed = e.dashed; } });
+    g = { nodes: g.nodes.filter((n) => shownIds.has(n.id)), edges: [...joined.values()] };
+  }
+  const word = part.trim().toLowerCase(), on = !!(db || sch || word);
+  const hit = (n: DNode) => (!db || dbOf(n.id) === db) && (!sch || schemaOf(n.id) === sch) && (!word || n.id.toLowerCase().includes(word));
+  const all = g.nodes, dbs = [...new Set(all.filter((n) => n.level !== 0).map((n) => dbOf(n.id)))].sort(), schs = [...new Set(all.filter((n) => n.level !== 0 && (!db || dbOf(n.id) === db)).map((n) => schemaOf(n.id)))].sort();
+  let matches = 0;
+  if (on) {
+    // a match keeps every object on its way back to the picked ones
+    const keep = new Set(all.filter((n) => n.level === 0).map((n) => n.id)), lv = new Map(all.map((n) => [n.id, n.level]));
+    let edge = all.filter((n) => n.level !== 0 && hit(n)).map((n) => n.id); matches = edge.length;
+    edge.forEach((x) => keep.add(x));
+    while (edge.length) { const nx: string[] = []; g.edges.forEach((e) => { [[e.to, e.from], [e.from, e.to]].forEach(([a, b]) => { if (edge.includes(a) && !keep.has(b) && Math.abs(lv.get(b) ?? 99) < Math.abs(lv.get(a) ?? 0)) { keep.add(b); nx.push(b); } }); }); edge = nx; }
+    g = { nodes: all.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
+  }
+  const objects = g.nodes.filter((n) => n.level !== 0).length, roll = !colMode && objects > ROLL ? rolled(g.nodes, g.edges, tables) : null;
+  const shown = roll ? { nodes: roll.nodes, edges: roll.edges } : g, useLevels = view === "levels" || (view === "auto" && objects > BIG);
+  const nUp = all.filter((n) => n.level < 0).length, nDown = all.filter((n) => n.level > 0).length, far = Math.max(0, ...all.map((n) => Math.abs(n.level)));
+  const say = !tables.length ? "Pick a table to see where it comes from and where it goes."
+    : colMode ? `${n1(cols.length, "column")} ${cols.length === 1 ? "flows" : "flow"} through ${n1(all.length - tables.length, "other object")}, up to ${n1(far, "level")} away.`
+    : `${tables.length > 1 ? `The ${tables.length} picked tables get` : "Gets"} data from ${n1(nUp, "object")} and ${tables.length > 1 ? "feed" : "feeds"} ${fmtInt(nDown)}, up to ${n1(far, "level")} away.`;
+  const fnode = focus ? all.find((n) => n.id === focus) : null;
+  const openGroup = (id: string) => { const k = id.slice(0, id.lastIndexOf("@")); if (roll?.level === "schema") { setDb(dbOf(k)); setSch(k); } else { setDb(k); setSch(""); } };
+  const hopRows = colMode ? paths.hops.flatMap((h) => h.cols.map((c) => ({ c, h }))).sort((a, b) => a.c - b.c) : [];
+
+  return (
+    <SubTab p={p} title={say}>
+      <section className="k-sec k-ldp">
+        <div className="k-lookbar">
+          {tables.length < maxT ? <LookSearch windowDays={f.window} onPick={pick} label={tables.length ? "+ Add table" : "Pick a table, view or other object"} /> : <span className="k-sm k-mut">{`${maxT} of ${maxT} tables picked: remove one to add another`}</span>}
+          {tables.map((t) => <span key={t} className="k-ldchip" title={t}>{shortName(t)}<button type="button" aria-label={`Remove ${t}`} onClick={() => { setTables((w) => w.filter((x) => x !== t)); setCols((w) => w.filter((x) => split(x).t !== t)); }}>×</button></span>)}
+          {tables.length > 0 && <Seg label="View" value={view} onPick={setView} options={[["auto", "Auto"], ["map", "Map"], ["levels", "Levels"]]} />}
+        </div>
+        {!tables.length ? (
+          <div><p className="k-sm k-mut">Search by any part of a name. Then tick none of its columns for the table lineage, or up to {maxC} to follow only those, across every table they pass.</p>
+            {suggest.length > 0 && <div className="k-ldsuggest"><span className="k-sm k-mut">Most linked:</span>{suggest.map(([k, n]) => <button key={k} type="button" className="k-ldchip k-go" onClick={() => pick(k)} title={k}>{`${shortName(k)} · ${fmtInt(n)}`}</button>)}</div>}</div>
+        ) : (
+          <div className="k-ldgrid">
+            <aside className="k-ldcols" aria-label="Columns of the picked tables">
+              <div className="k-ldcols-tools"><input type="search" className="k-in" value={colFind} onChange={(e) => setColFind(e.target.value)} placeholder="column name" aria-label="Columns whose name holds" />
+                <span className="k-xs k-mut">{`${cols.length} of ${maxC} ticked`}</span></div>
+              {tables.map((t) => { const list = (tcols?.get(t) || []).filter((c) => !colFind.trim() || c.c.toLowerCase().includes(colFind.trim().toLowerCase())), withLin = list.filter((c) => c.inn + c.out > 0);
+                return (
+                  <div key={t} className="k-ldcols-t"><b title={t}>{shortName(t)}</b>
+                    <div className="k-ldcols-btns"><button type="button" className="k-btn k-sm2" disabled={!withLin.length || cols.length >= maxC} onClick={() => setCols((w) => [...w, ...withLin.map((c) => `${t}|${c.c}`).filter((k) => !w.includes(k))].slice(0, maxC))}>Tick all with lineage</button>
+                      <button type="button" className="k-btn k-sm2" disabled={!cols.some((k) => split(k).t === t)} onClick={() => setCols((w) => w.filter((k) => split(k).t !== t))}>Untick all</button></div>
+                    {!tcols ? <LoadingRows rows={3} /> : !list.length ? <p className="k-xs k-mut">No column recorded for it.</p> : (
+                      <ul>{list.slice(0, 80).map((c) => { const k = `${t}|${c.c}`, i = cols.indexOf(k), lin = c.inn + c.out > 0;
+                        return <li key={k}><button type="button" className={`k-ldcol${i >= 0 ? " k-on" : ""}`} aria-pressed={i >= 0} disabled={!lin || (i < 0 && cols.length >= maxC)}
+                          onClick={() => flipCol(k)} onMouseEnter={() => i >= 0 && setHoverCol(i)} onMouseLeave={() => setHoverCol(null)}>
+                          {i >= 0 && <span className="k-ldl-dot" style={{ background: colColour(i) }}>{i + 1}</span>}<span className="k-ldcol-n">{c.c}</span><small>{lin ? `${c.inn} in · ${c.out} out` : "no lineage"}</small></button></li>; })}
+                        {list.length > 80 && <li className="k-xs k-mut">{`and ${fmtInt(list.length - 80)} more: type part of a name`}</li>}</ul>)}
+                  </div>); })}
+            </aside>
+            <div className="k-ldmain">
+              <div className="k-lookbar k-lgf">
+                <label className="k-sm">Steps <select className="k-in" value={steps} onChange={(e) => setSteps(e.target.value)}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
+                <label className="k-sm">Database <select className="k-in" value={db} onChange={(e) => { setDb(e.target.value); setSch(""); }}><option value="">all</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+                <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+                {!colMode && <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>}
+                <label className="k-sm">Name <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="part of a name" aria-label="Objects whose name holds" /></label>
+                <span className="k-lgkinds" role="group" aria-label="Object types to show, several at once; none picked shows all; the rest are left out and their lines joined">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
+                  <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => setKd((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; })}><i style={{ background: c }} />{`${w} ${fmtInt(kindCount.get(k)!)}`}</button>))}</span>
+                {on && <span className="k-sm k-mut">{`${n1(matches, "object")} match; the objects on the way to them stay`}</span>}
+              </div>
+              {colMode && <div className="k-ldchips">{cols.map((k, i) => (
+                <button key={k} type="button" className="k-ldchip" onMouseEnter={() => setHoverCol(i)} onMouseLeave={() => setHoverCol(null)} onClick={() => flipCol(k)} title="Untick">
+                  <span className="k-ldl-dot" style={{ background: colColour(i) }}>{i + 1}</span>{`${shortName(split(k).t)}.${split(k).c}`} ×</button>))}</div>}
+              <p className="k-xs k-mut">{colMode ? "Hover a column to light only its path, from first source to last use; a number on a box is a ticked column that passes it." : "Hover a box to light its path; click to see it beside; double-click to make it the centre."}
+                {" Solid line: copied by a query; dashed: declared, or read through a view; amber: the source was loaded after its target."}</p>
+              {loading ? <LoadingRows rows={8} /> : (colMode ? paths.why : q.why) && !all.length ? <Gone title="Lineage could not be read" why={String(colMode ? paths.why : q.why)} />
+                : total <= tables.length ? <p className="k-sm k-mut k-none">{colMode ? "No recorded copy into or out of the ticked columns in the last year." : "No recorded link: nothing declared on it, and no query copied it in the last year. A table filled by a pipe, a stage or a tool outside Snowflake has none."}</p>
+                : (on && !matches) || all.length <= tables.length ? <p className="k-sm k-mut k-none">No linked object matches the filters.</p>
+                : useLevels ? <Levels nodes={shown.nodes} picked={tables} focus={focus} onFocus={setFocus} />
+                : <>{roll && <p className="k-sm k-mut">{`${fmtInt(objects)} objects, shown as ${n1(roll.nodes.length - tables.length, roll.level === "schema" ? "schema box" : "database box", roll.level === "schema" ? "schema boxes" : "database boxes")}. Click a box, or a filter, to see its objects.`}</p>}
+                  <Diagram nodes={shown.nodes} edges={shown.edges} picked={tables} focus={focus} hoverCol={hoverCol} onFocus={setFocus} onCentre={centre} onOpenGroup={openGroup} /></>}
+              {(colMode ? paths.cut : q.cut) && <p className="k-xs k-mut">Very connected: only the first 10,000 objects are read.</p>}
+              <div className="k-ldlegend">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => <span key={k}><i style={{ background: c }} />{w.toLowerCase()}</span>)}
+                {FRESH_HELP.map(([k, w]) => <span key={k}><b className={`k-ldfresh k-f-${k}`}>{k}</b>{w}</span>)}</div>
+            </div>
+            {fnode && (
+              <aside className="k-ldside" aria-label="The focused object">
+                <h3 title={fnode.id}>{fnode.label ?? shortName(fnode.id)}</h3>
+                <p className="k-xs k-mut">{fnode.group ? fnode.sub : `${schemaOf(fnode.id)} · ${kindOf(fnode.kind)[1].toLowerCase()}`}</p>
+                <dl><dt>Where</dt><dd>{fnode.level === 0 ? "picked" : `${n1(Math.abs(fnode.level), "level")} ${fnode.level < 0 ? "up" : "down"}`}</dd>
+                  <dt>Last load</dt><dd>{fnode.sub && !fnode.group ? fnode.sub.replace("last load ", "") : "none recorded"}{fnode.fresh ? ` (${fnode.fresh})` : ""}</dd>
+                  {colMode && <><dt>Ticked columns</dt><dd>{fnode.dots.length ? fnode.dots.map((c) => c + 1).join(", ") : "none"}</dd></>}</dl>
+                {!fnode.group && <div className="k-ldside-acts">
+                  <button type="button" className="k-btn k-sm2" onClick={() => centre(fnode.id)}>Make it the centre</button>
+                  {!tables.includes(fnode.id) && <button type="button" className="k-btn k-sm2" disabled={tables.length >= maxT} onClick={() => pick(fnode.id)}>Add as a picked table</button>}
+                  <button type="button" className="k-btn k-sm2" onClick={() => openProfile(p.goTo, "table", fnode.id)}>Its profile</button>
+                </div>}
+                <button type="button" className="k-textlink k-sm" onClick={() => setFocus(null)}>Close</button>
+              </aside>)}
+          </div>
+        )}
+        {tables.length > 0 && !loading && (colMode ? hopRows.length > 0 && (
+          <details className="k-fold" open><summary>Every column hop <small>{n1(hopRows.length, "hop")}</small></summary><div>
+            <CxTable ariaLabel="Every column hop" noun="hops" n={25} minWidth={980} cols={[{ label: "#" }, { label: "From", width: "minmax(200px, 2fr)" }, { label: "To", width: "minmax(200px, 2fr)" }, { label: "How" }, { label: "Queries", num: true }, { label: "Last seen", num: true }]}
+              rows={hopRows.map(({ c, h }) => ({ key: `${c}|${h.from}.${h.fromCol}>${h.to}.${h.toCol}`, cells: [<span key="d" className="k-ldl-dot" style={{ background: colColour(c) }}>{c + 1}</span>,
+                `${shortName(h.from)}.${h.fromCol}`, `${shortName(h.to)}.${h.toCol}`, h.how === "view" ? "through a view" : "copied", h.queries ? fmtInt(h.queries) : "–", h.last ? fmtDayShort(h.last.slice(0, 10)) : "–"] }))} />
+            <CsvButton fileName="column-lineage" label={`CSV, ${n1(hopRows.length, "hop")}`} rows={hopRows} columns={[
+              { label: "column_number", value: (x) => x.c + 1 }, { label: "ticked_column", value: (x) => cols[x.c] ? cols[x.c].replace("|", ".") : "" },
+              { label: "from_object", value: (x) => x.h.from }, { label: "from_column", value: (x) => x.h.fromCol }, { label: "to_object", value: (x) => x.h.to }, { label: "to_column", value: (x) => x.h.toCol },
+              { label: "how", value: (x) => x.h.how }, { label: "queries", value: (x) => x.h.queries }, { label: "last_seen", value: (x) => x.h.last || "" }]} />
+          </div></details>)
+          : all.length > tables.length && (
+          <details className="k-fold"><summary>Every object up and down <small>{n1(all.length - tables.length, "object")}</small></summary><div>
+            <CxTable ariaLabel="Every object up and down" noun="objects" n={25} cols={[{ label: "Object", width: "minmax(200px, 2fr)" }, { label: "Kind" }, { label: "Level", num: true }, { label: "Last load", num: true }, { label: "Fresh" }]}
+              rows={g.nodes.filter((n) => n.level !== 0).sort((a, b) => a.level - b.level).map((n) => ({ key: n.id, onOpen: () => setFocus(n.id), cells: [n.id, kindOf(n.kind)[1], n.level > 0 ? `+${n.level}` : String(n.level), n.sub.replace("last load ", "") || "–", n.fresh || "–"] }))} />
+            <CsvButton fileName="table-lineage" label={`CSV, ${n1(all.length - tables.length, "object")}`} rows={g.nodes.filter((n) => n.level !== 0)} columns={[
+              { label: "object", value: (n) => n.id }, { label: "kind", value: (n) => kindOf(n.kind)[1] }, { label: "direction", value: (n) => (n.level < 0 ? "upstream" : "downstream") },
+              { label: "level", value: (n) => n.level }, { label: "last_load", value: (n) => n.sub.replace("last load ", "") }, { label: "fresh", value: (n) => n.fresh }]} />
+          </div></details>))}
+        {tables.length > 0 && <LineageSql targets={colMode ? ticked.map((x) => ({ name: x.t, column: x.c })) : tables.map((t) => ({ name: t, kind: kindKey(q.kinds.get(t) || "TABLE") }))} />}
+      </section>
+    </SubTab>
+  );
+}
+

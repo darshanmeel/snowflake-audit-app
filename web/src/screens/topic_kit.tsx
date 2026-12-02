@@ -454,7 +454,8 @@ export function AutoPic({ p, b, s }: { p: ScreenProps; b: Block; s: Src }) {
     </div>
   );
 }
-export function tab(key: string, label: string, blocks: Block[], roles?: string[]): ScreenPart {
+/** A sub-tab of blocks; `after` adds something under them, from the first block's rows. */
+export function tab(key: string, label: string, blocks: Block[], roles?: string[], after?: (p: ScreenProps, s: Src) => React.ReactNode): ScreenPart {
   function View(p: ScreenProps) {
     // The number of blocks never changes for a sub-tab, so the order of the hooks is fixed.
     const src = blocks.map((b) => useSrc(b.id, p.filters, p.findingsById)); // eslint-disable-line react-hooks/rules-of-hooks
@@ -462,6 +463,7 @@ export function tab(key: string, label: string, blocks: Block[], roles?: string[
       <SubTab p={p} title={blockTitle(blocks[0], src[0])}>
         <section className="k-sec">{!blocks[0].pic && <AutoPic p={p} b={blocks[0]} s={src[0]} />}<BlockBody p={p} b={blocks[0]} s={src[0]} /></section>
         {blocks.slice(1).map((b, i) => <Section key={b.id + i} title={blockTitle(b, src[i + 1])}><BlockBody p={p} b={b} s={src[i + 1]} /></Section>)}
+        {after && <section className="k-sec">{after(p, src[0])}</section>}
       </SubTab>
     );
   }
