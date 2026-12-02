@@ -89,7 +89,7 @@ const USE_WORD: Record<Use, string> = { idle: "not read, not written", written: 
 export const useOf = (reads: number | null, writes: number | null, rows: number | null): Use => (reads == null ? "unknown" : reads > 0 ? "read" : (writes || 0) > 0 || (rows || 0) > 0 ? "written" : "idle");
 /** Databases and schemas by what they hold against how they are used: the large and unused first. */
 function Unused(p: ScreenProps) {
-  const [lvl, setLvl] = React.useState<"database" | "schema">("schema"), [only, setOnly] = React.useState<"no" | "all">("no");
+  const [lvl, setLvl] = React.useState<"database" | "schema">("schema");
   const act = useSrc("sf_use_database_activity", p.filters, p.findingsById, 5000), id = "sf_storage_monthly_by_type", present = !!p.findingsById[id];
   const st = useFindingData(present ? id : null, p.filters.window, p.filters.accountIds, 5000, null, true, ["row_kind:schema"]), mix = srcOf(id, st, present), days = datesOf(p.meta, p.filters.window).days;
   if (act.loading || mix.loading) return <SubTab p={p} title="…"><span /></SubTab>;
@@ -97,13 +97,14 @@ function Unused(p: ScreenProps) {
   const m = mixOf(mix.rows, mix.disc), use = new Map(act.rows.map((r) => [`${r.row_level}|${r.row_level === "schema" ? `${r.database_name}.${r.schema_name}` : r.database_name}`, r]));
   const n = (v: unknown) => (v == null ? null : Number(v));
   const all = (lvl === "schema" ? m.schemas : m.dbs).map((x) => { const u = use.get(`${lvl}|${x.name}`); return { x, u, gb: x.a + x.t + x.f + x.c, use: useOf(n(u && u.read_queries), n(u && u.write_queries), n(u && u.dml_rows)) }; }).filter((y) => y.gb > 0);
-  const not = all.filter((y) => y.use === "idle" || y.use === "written"), list = only === "no" ? not : all, $ = (l: typeof all) => { const v = l.map((y) => y.x.usd).filter((v): v is number => v != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+  // Only the unused: every database and schema with its parts is on Storage, By database & schema.
+  const not = all.filter((y) => y.use === "idle" || y.use === "written"), list = not, $ = (l: typeof all) => { const v = l.map((y) => y.x.usd).filter((v): v is number => v != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
   const no$ = $(not), gbs = not.reduce((a, y) => a + y.gb, 0), word = lvl === "schema" ? ["schema", "schemas"] : ["database", "databases"], cells = (x: (typeof all)[0]["x"]) => [x.a, x.t, x.f, x.c].map((v) => (v > 0 ? gbText(v) : "0"));
   return (
     <SubTab p={p} title={not.length ? `${fmtInt(not.length)} of ${n1(all.length, word[0], word[1])} nobody read in ${fmtInt(days)} days: ${gbText(gbs)}${no$ != null ? `, ${cash(no$)} a month` : ""}` : `Every ${word[0]} that holds data was read in ${fmtInt(days)} days`}>
       <section className="k-sec">
-        <div className="k-mb" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}><Seg label="Level" value={lvl} options={[["schema", "Schemas"], ["database", "Databases"]]} onPick={setLvl} /><Seg label="Which" value={only} options={[["no", "Nobody reads"], ["all", "All"]]} onPick={setOnly} /></div>
-        <p className="k-sm k-mut k-mb">{`Reads include reads through views. "Written, never read" is work for nobody. A period of ${fmtInt(days)} days can miss monthly or yearly use: ask the owner before deleting.`}</p>
+        <div className="k-mb" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}><Seg label="Level" value={lvl} options={[["schema", "Schemas"], ["database", "Databases"]]} onPick={setLvl} /></div>
+        <p className="k-sm k-mut k-mb">{`Reads include reads through views. "Written, never read" is work for nobody. A period of ${fmtInt(days)} days can miss monthly or yearly use: ask the owner before deleting. Every ${word[0]} with its parts: Storage, By database & schema.`}</p>
         <CxBars ariaLabel="Storage nobody reads" layout="grid" labelWidth={320} n={8} noun={word[1]} emptyText="None." items={[...list].sort((a, b) => b.gb - a.gb).slice(0, 8).map((y) => ({ key: y.x.name, label: y.x.name, value: y.gb, valueText: gbText(y.gb), share: `${y.x.usd != null ? `${cash(y.x.usd)} a month, ` : ""}${USE_WORD[y.use]}`, tone: y.use === "idle" ? "hatch" as const : "c1" as const }))} foot="Striped: neither read nor written." />
         <CxTable ariaLabel={`Storage and use of ${word[1]}`} noun={word[1]} n={20} minWidth={1120} empty="None."
           cols={[{ label: lvl === "schema" ? "Schema" : "Database", width: "minmax(200px, 2fr)" }, { label: "Use", width: "150px" }, { label: "A month", num: true }, { label: "In all", num: true }, { label: "Reads", num: true }, { label: "Writes", num: true }, { label: "Rows changed", num: true }, { label: "Tables", num: true }, { label: "Live", num: true }, { label: "Time Travel", num: true }, { label: "Fail-safe", num: true }, { label: "For clones", num: true }]}
