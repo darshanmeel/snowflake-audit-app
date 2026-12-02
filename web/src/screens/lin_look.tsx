@@ -123,7 +123,10 @@ export function useLinksOf(name: string, steps: number, p: ScreenProps): { loadi
 
 /** One object's lineage: the figures, the graph and every object up and down. Used by the lineage page and by every story. */
 export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set<string>(), onPick }: { p: ScreenProps; name: string; kind?: Kind; steps?: "1" | "2" | "all"; broken?: Set<string>; onPick: (n: string) => void }) {
-  const max = steps === "all" ? FAR : Number(steps), q = useLinksOf(name, max, p);
+  // The filter row's own steps, for a profile without the page's switch; the page's switch resets it.
+  const [st, setSt] = React.useState(steps);
+  React.useEffect(() => setSt(steps), [steps]);
+  const max = st === "all" ? FAR : Number(st), q = useLinksOf(name, max, p);
   const [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState("");
   // `kind` is the page's own switch; `lk` the filter row's, also on a profile, where "both" means declared and copied.
   const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied)));
@@ -147,11 +150,12 @@ export function LineageOf({ p, name, kind = "all", steps = "2", broken = new Set
       <div className="k-facts">
         <Fact k="Built from" v={n1(u0.length, "object")} n={`${fmtInt(u0.filter((x) => x.d === 1).length)} directly`} />
         <Fact k="Feeds" v={n1(d0.length, "object")} n={`${fmtInt(d0.filter((x) => x.d === 1).length)} directly`} />
-        <Fact k="Furthest" v={n1(Math.max(0, ...every.map((x) => x.d)), "step")} n={steps === "all" ? `looked up to ${FAR} steps` : `looked ${n1(max, "step")} each way`} />
+        <Fact k="Furthest" v={n1(Math.max(0, ...every.map((x) => x.d)), "step")} n={st === "all" ? `looked up to ${FAR} steps` : `looked ${n1(max, "step")} each way`} />
       </div>
       {(!ran(DEC) || !ran(COP)) && <p className="k-xs k-mut">{!ran(DEC) && !ran(COP) ? "No lineage check is in this export." : `${ran(DEC) ? "Declared" : "Copied"} links only: the other check is not in this export.`}</p>}
-      {(q.links.length > 1 || lk) && (
+      {(q.links.length > 1 || lk || st !== steps) && (
         <div className="k-lookbar k-lgf">
+          <label className="k-sm">Steps <select className="k-in" value={st} onChange={(e) => setSt(e.target.value as "1" | "2" | "all")}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
           <label className="k-sm">Database <select className="k-in" value={db} onChange={(e) => { setDb(e.target.value); setSch(""); }}><option value="">all</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>
