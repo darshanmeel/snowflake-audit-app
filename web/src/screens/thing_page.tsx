@@ -91,8 +91,11 @@ function Tab({ t, c, match }: { t: ThingTab; c: ThingCtx; match: string[] }) {
 function OneBlock({ b, c, match }: { b: Block; c: ThingCtx; match: string[] }) {
   const s = useThingSrc(b.id, c.named, match, c.p), n = c.named.find((x) => x.query_id === b.id);
   const own = { ...b, title: b.title || ((rows: Row[]) => (rows.length ? `${getCheckLabel(b.id).title}${rows.length > 1 ? `: ${fmtInt(rows.length)} ${b.noun ? b.noun[1] : "rows"}` : ""}` : null)) };
-  if (s.rows && !s.rows.length) return <p className="k-sm k-mut k-none">{`${getCheckLabel(b.id).title}: nothing found`}</p>;
-  return <Section title={blockTitle(own, s)} go={n && n.match_col ? <button type="button" className="k-textlink" onClick={() => DrawerBus.open({ id: b.id, col: n.match_col!, val: valueOf(match, n.match_col), label: c.id } as any)}>Open the check</button> : undefined}><BlockBody p={c.p} b={{ ...b, empty: "The check ran and has no row for it." }} s={s} /></Section>;
+  // A block named for this object keeps that name when it is empty or missing too.
+  let label = getCheckLabel(b.id).title;
+  try { label = (b.title && b.title([], s)) || label; } catch (e) { /* a title that needs rows */ }
+  if (s.rows && !s.rows.length) return <p className="k-sm k-mut k-none">{`${label}: nothing found`}</p>;
+  return <Section title={blockTitle(own, s, label)} go={n && n.match_col ? <button type="button" className="k-textlink" onClick={() => DrawerBus.open({ id: b.id, col: n.match_col!, val: valueOf(match, n.match_col), label: c.id } as any)}>Open the check</button> : undefined}>{b.about && <p className="k-sm k-mut k-mb">{b.about}</p>}<BlockBody p={c.p} b={{ ...b, about: undefined, empty: "The check ran and has no row for it." }} s={s} /></Section>;
 }
 const KIND_WORD: Record<string, string> = { spend: "spend", spend_month: "spend a month", waste: "waste", saving_month: "saving a month", change: "change", context: "of the idle spend", balance: "balance" };
 /** Its $ with what kind of money it is; "–" when no row of it could be judged, never $0. */

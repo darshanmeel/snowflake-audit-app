@@ -413,8 +413,9 @@ export interface Block {
   pic?: (rows: Row[], s: Src, p: ScreenProps) => React.ReactNode;
 }
 /** What a block found, when it names nothing better: how many are flagged, of how many. */
-export function blockTitle(b: Block, s: Src): string {
-  const name = getCheckLabel(b.id).title;
+/** `label` replaces the check's own title, as a profile names its blocks after the one object. */
+export function blockTitle(b: Block, s: Src, label?: string): string {
+  const name = label || getCheckLabel(b.id).title;
   if (s.loading) return "…";
   if (!s.rows) return `${name === b.id ? "A check this export does not have" : name}: not shown`;
   const rows = b.keep ? s.rows.filter(b.keep) : s.rows;
