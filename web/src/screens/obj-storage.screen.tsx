@@ -113,8 +113,12 @@ function Main(p: ScreenProps) {
   // What the growth already costs: the price a byte has now, times the bytes that came.
   const now$ = totalOf(g, (r) => usd(r, "est_storage_usd_month")), grow$ = now$ != null && end && grew != null ? (now$ * grew) / end : null;
   const top = rows[0], topG = top ? num(top.growth_bytes) ?? 0 : 0, s0 = (st.rows || [])[0], hist = totalOf(tt, (r) => num(r.time_travel_bytes)), live = totalOf(tt, (r) => num(r.active_bytes));
-  const up = grew != null && start != null && grew > 0.02 * start;
-  const h = end == null || start == null ? missing("Stored data", g.why || "the list is cut") : up ? say("Stored data grew from ", B(tb(start / TIB)), " to ", B(tb(end / TIB)), ...(grow$ ? [": ", B(cash(grow$)), " more each month"] : []), ".") : say("Stored data is ", B(tb(end / TIB)), ", about the same as before.");
+  // Bytes move slowly, so 2% either way is a change; a fall reads as one too, never as "about the same".
+  const moved = grew != null && start != null && Math.abs(grew) > 0.02 * start, up = moved && grew! > 0;
+  const change = (s: number) => [{ t: "; " }, { t: `${up ? "up" : "down"} ${tb(Math.abs(grew!) / TIB)}, ${pct((100 * Math.abs(grew!)) / s)}`, b: true, tone: up ? "up" as const : "down" as const }, { t: " in this period" }];
+  const h = end == null || start == null ? missing("Stored data", g.why || "the list is cut")
+    : moved ? say(`Stored data ${up ? "grew" : "fell"} from `, B(tb(start / TIB)), " to ", B(tb(end / TIB)), ...change(start), ...(up && grow$ ? [{ t: "; " }, B(cash(grow$)), { t: " more each month" }] : []), ".")
+    : say("Stored data is ", B(tb(end / TIB)), "; about the same as at the start of this period.");
   const shown = rows.filter((r) => (num(r.growth_bytes) ?? 0) > 0).slice(0, 6), rest = rows.filter((r) => !shown.includes(r)), restG = rest.reduce((a, r) => a + (num(r.growth_bytes) ?? 0), 0), max = Math.max(1, ...shown.map((r) => num(r.growth_bytes)!), numOrZero(s0 && s0.growth_bytes));
   const per = (b: number) => (now$ != null && end ? cash((now$ * b) / end) : "–");
   const bar = (v: number, hot: boolean, t: string) => <span className="k-tk-segbar"><i style={{ width: `${(70 * Math.max(0, v)) / max}%`, background: hot ? "var(--accent)" : undefined }} /><b className="k-num">{t}</b></span>;
