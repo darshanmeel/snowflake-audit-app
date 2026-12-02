@@ -253,12 +253,13 @@ def with_window(qid: str, params: dict, windows: int) -> dict:
 
 
 def _rendered(checks: dict, plan, thresholds: dict, ctx: dict, sql_dir: Path, windows: int):
-    """Every check as it will run, at each window: what the shared reads must cover."""
+    """Every check as it will run: at the days each window reads (a 90 label filled from 30 days runs at
+    30), what the shared reads must cover."""
     for qid, text in checks.items():
         params = with_window(qid, params_for(qid, thresholds), windows)
-        for w, d in plan:
+        for _label, d in window_sources(plan):
             try:
-                yield render(text, days=max(int(w), int(d)), params=params, ctx=ctx, sql_dir=sql_dir)
+                yield render(text, days=int(d), params=params, ctx=ctx, sql_dir=sql_dir)
             except Exception:  # noqa: BLE001 -- a check that cannot render fails on its own run, not here
                 continue
 
@@ -1280,11 +1281,12 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             run_shims(cur, ctx, sorted({v for fb in to_run for v in shims_in(fb)}), load_shims(sql_dir),
                       render7, assert_read_only)
         lap("edition_and_fallbacks")
-        # "shared": ACCESS_HISTORY and QUERY_HISTORY are each read once, as far back as the checks run need,
-        # and every check reads that result; "direct" reads the views.
+        # "shared": ACCESS_HISTORY and QUERY_HISTORY are each read once, as far back as the checks need
+        # within the export's window, and those checks read that result; a check reading further back, and
+        # "direct", read the views.
         if access_history == "shared" and checks:
             step("reading ACCESS_HISTORY and QUERY_HISTORY once for every check")
-            run_shared_reads(cur, ctx, shared_needs(_rendered({q: t for q, t in checks.items() if not left_out(q) and q not in kept}, plan, thresholds, ctx, sql_dir, windows)),
+            run_shared_reads(cur, ctx, shared_needs(_rendered({q: t for q, t in checks.items() if not left_out(q) and q not in kept}, plan, thresholds, ctx, sql_dir, windows), cap=int(windows) + 1),
                              render7, assert_read_only)
             lap("shared_reads")
         findings: dict[str, dict] = {}

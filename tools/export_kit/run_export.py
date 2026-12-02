@@ -1011,8 +1011,9 @@ def run_query_feed(cur, ctx: dict, queries: Path, render: Callable[[str], str],
 # statement that reads QUERY_TEXT stays on the view, so no saved result ever holds query text.
 SHARED_VIEWS = {"SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY": "query_start_time",
                 "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY": "start_time"}
-SHARED_MAX_DAYS = 366  # both views keep a year
-SHARED_TIERS = (30, 90)  # smaller results cut from the first one: most checks look back no further
+SHARED_TIERS = (30, 90)  # smaller results cut from the first one, when it reads further back
+# where one read of a view ends: its WHERE stops at the next FROM, GROUP BY, QUALIFY, UNION or closing line
+_VIEW_END = re.compile(r"\bFROM\b|\bGROUP\s+BY\b|\bQUALIFY\b|\bUNION\b|\n\)", re.IGNORECASE)
 _DAYS_BACK_RE = re.compile(r"DATEADD\(\s*'?(day|week|month|hour)'?\s*,\s*-\s*([0-9+\-*\s]+?)\s*,", re.IGNORECASE)
 _PER_DAY = {"day": 1.0, "week": 7.0, "month": 31.0, "hour": 1 / 24}
 
@@ -1029,18 +1030,35 @@ def days_needed(sql: str) -> int | None:
     return need
 
 
+def view_days(view: str, sql: str) -> int | None:
+    """How many days back a statement reads this view: the furthest DATEADD in the WHERE after each FROM of
+    it, not elsewhere (a year of metering in the same statement says nothing about it). None when one read
+    of it has no date bound that can be told: it then reads the view itself."""
+    body = re.sub(r"--[^\n]*", "", sql)  # a header comment names the view too
+    need = 0
+    for m in re.finditer(re.escape(view), body, re.IGNORECASE):
+        days = days_needed(_VIEW_END.split(body[m.end():], maxsplit=1)[0])
+        if days is None:
+            return None
+        need = max(need, days)
+    return need or None
+
+
 def _shareable(view: str, sql: str) -> bool:
     up = sql.upper()
     return view in up and not (view.endswith("QUERY_HISTORY") and "QUERY_TEXT" in up)
 
 
-def shared_needs(sqls) -> dict[str, int]:
-    """Per shared view, the most days any of these rendered statements reads from it (a year at most)."""
+def shared_needs(sqls, cap: int) -> dict[str, int]:
+    """Per shared view, the most days any of these rendered statements reads from it, at most cap (the
+    export's window): one check reading a year must not make every check wait on a year. A statement that
+    reads further back, or has no date bound, reads the view itself."""
     out: dict[str, int] = {}
     for sql in sqls:
         for view in SHARED_VIEWS:
-            if _shareable(view, sql):
-                out[view] = min(SHARED_MAX_DAYS, max(out.get(view, 0), days_needed(sql) or SHARED_MAX_DAYS))
+            days = view_days(view, sql) if _shareable(view, sql) else None
+            if days is not None and days <= cap:
+                out[view] = max(out.get(view, 0), days)
     return out
 
 
@@ -1081,10 +1099,10 @@ def shared_swap(sql: str, ctx: dict) -> str:
     for view, feed in (ctx.get("shared") or {}).items():
         if not _shareable(view, sql):
             continue
-        need = days_needed(sql)
-        if need is None and feed[-1][0] < SHARED_MAX_DAYS:
+        need = view_days(view, sql)
+        if need is None:
             continue
-        qid = next((i for n, i in feed if n >= (need or SHARED_MAX_DAYS)), None)
+        qid = next((i for n, i in feed if n >= need), None)
         if qid:
             sql = re.sub(re.escape(view), f"(SELECT * FROM TABLE(RESULT_SCAN('{qid}')))", sql, flags=re.IGNORECASE)
     return sql
