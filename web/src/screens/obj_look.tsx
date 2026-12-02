@@ -3,6 +3,8 @@ import React from "react";
 import { Api } from "../api";
 import { fmtDayShort, fmtInt } from "../format";
 import { LoadingRows } from "../components/kit";
+import { CxTable } from "../components/cx";
+import { useFindingData } from "../components/hooks";
 import { openProfile } from "../components/profile";
 import type { ProfileKind } from "../components/profile";
 import { Fact, Gone } from "./cost_kit";
@@ -12,6 +14,7 @@ import { LookList, LookStory, Seg } from "./look_parts";
 import { SubTab, gb, shortName } from "./topic_kit";
 import { SIZE_PARTS, partGb, sizeKey, useTableSizes } from "./table_size";
 import { num } from "./today_data";
+import { srcOf } from "./totals";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
@@ -70,6 +73,36 @@ function useObjects(kind: (typeof KINDS)[number], q: string, p: ScreenProps) {
   return { loading: st.key !== key, ...st, present: present.length > 0 };
 }
 const dayOf = (v: unknown) => (v ? fmtDayShort(String(v).slice(0, 10)) : null);
+const OPENS = "sf_use_streamlit_access";
+
+/** A Streamlit app's use: who opened it and the queries it ran, from the queries Snowflake tags with its name. An app is no table,
+ * so the table sections (queries on it, lineage) never fit it. */
+function AppUse({ name, p }: { name: string; p: ScreenProps }) {
+  const on = !!p.findingsById[OPENS], s = srcOf(OPENS, useFindingData(on ? OPENS : null, p.filters.window, p.filters.accountIds, 2000, null, true, [`app_name:${name.toUpperCase()}`]), on);
+  if (s.loading) return <LoadingRows rows={3} />;
+  // The check ran, with no row for this app: nobody used it in that history.
+  const idle = "No query names this app in the history this export keeps. Not proof that nobody used it: an app that sets its own query tag is not seen.";
+  if (!s.rows) return <p className="k-sm k-mut">{/no rows under/.test(s.why || "") ? idle : `Who opened it: – ${s.why}`}</p>;
+  const rows = s.rows, sum = (k: string) => rows.filter((r) => r.kind === k).reduce((a, r) => a + (num(r.queries) || 0), 0);
+  const by = new Map<string, { opens: number; runs: number; last: string }>();
+  rows.forEach((r) => { const u = String(r.user_name ?? "–"), x = by.get(u) || { opens: 0, runs: 0, last: "" }, n = num(r.queries) || 0;
+    if (r.kind === "open") x.opens += n; else x.runs += n;
+    x.last = [x.last, String(r.last_at ?? "")].sort().pop()!; by.set(u, x); });
+  const viewers = new Set(rows.filter((r) => r.kind === "open").map((r) => r.user_name)).size, days = new Set(rows.map((r) => String(r.usage_date).slice(0, 10))).size;
+  const last = rows.map((r) => String(r.last_at ?? "")).sort().pop();
+  if (!rows.length) return <p className="k-sm k-mut">{idle}</p>;
+  return (
+    <>
+      <div className="k-facts">
+        <Fact k="Opened" v={`${fmtInt(sum("open"))} times`} n={`by ${fmtInt(viewers)} ${viewers === 1 ? "person" : "people"}, on ${fmtInt(days)} ${days === 1 ? "day" : "days"}`} />
+        <Fact k="Queries it ran" v={fmtInt(sum("app_query"))} n="as its owner role, which reads and writes for it" />
+        <Fact k="Last used" v={dayOf(last) || "not recorded"} />
+      </div>
+      <CxTable ariaLabel="Who used the app" noun="people" n={10} cols={[{ label: "Who" }, { label: "Opened", num: true }, { label: "Its queries", num: true }, { label: "Last", num: true }]}
+        rows={[...by].sort((a, b) => b[1].opens + b[1].runs - a[1].opens - a[1].runs).map(([u, x]) => ({ key: u, cells: [u, fmtInt(x.opens), fmtInt(x.runs), dayOf(x.last) || "–"] }))} />
+    </>
+  );
+}
 
 export function ObjectLook(p: ScreenProps) {
   const [key, setKey] = React.useState("table"), [q, setQ] = React.useState(""), [picked, setPicked] = React.useState("");
@@ -100,10 +133,12 @@ export function ObjectLook(p: ScreenProps) {
               {r.source_fqn && <Fact k="Of table" v={shortName(r.source_fqn)} n={r.is_stale ? "lost: it cannot be read any more" : undefined} />}
               {r.query_warehouse && <Fact k="Runs on" v={String(r.query_warehouse)} n={r.granted_roles ? `open to ${r.granted_roles}` : undefined} />}
             </div>
+            {kind.key === "streamlit" ? <><h3 className="k-tk-h3">Who used it and what it ran</h3><AppUse key={cur.fqn} name={cur.fqn} p={p} /></>
+              : kind.key === "notebook" ? <p className="k-sm k-mut">Who ran a notebook is not in this export; its owner, warehouse and access are above.</p> : <>
             <h3 className="k-tk-h3">Its use, its queries and what they cost <button type="button" className="k-textlink k-sm" onClick={() => p.goTo({ tab: "obj-activity", subtab: "one" })}>More by day, user and tool: Activity</button></h3>
             <UsedBy key={cur.fqn} name={cur.fqn} p={p} />
             <h3 className="k-tk-h3">What feeds it and what it feeds</h3>
-            <LineageOf p={p} name={cur.fqn} onPick={go} />
+            <LineageOf p={p} name={cur.fqn} onPick={go} /></>}
           </LookStory>
         </div>
       )}
