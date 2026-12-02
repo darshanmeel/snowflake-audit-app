@@ -613,6 +613,7 @@ def security(b: _B) -> None:
          policy_status="ACTIVE")
 
     def lineage(qid, target, tcol, source, scol, back):
+        _catalogue(b, "ANALYTICS_DB", "LINEAGE", target); _catalogue(b, "ANALYTICS_DB", "LINEAGE", source)
         b.au("ACCESS_HISTORY", query_id=qid, query_start_time=_ts(b.back(back), 11), user_name="SVC_ETL",
              direct_objects_accessed=[], base_objects_accessed=[],
              objects_modified=[{"objectName": f"ANALYTICS_DB.LINEAGE.{target}", "objectDomain": "Table",
@@ -725,6 +726,20 @@ def loading(b: _B) -> None:
 # ---------------------------------------------------------------------------------------------------------------------------
 # Lineage and audit
 # ---------------------------------------------------------------------------------------------------------------------------
+def _catalogue(b: _B, db: str, sch: str, name: str, view: bool = False) -> None:
+    """A live TABLES (or VIEWS) row for an object the lineage fakes invent, once, so lineage never reads it as dropped."""
+    key = ("account_usage", "VIEWS" if view else "TABLES")
+    if any(r.get("table_catalog") == db and r.get("table_schema") == sch and r.get("table_name") == name for r in b.w.rows.get(key, [])):
+        return
+    row = dict(table_id=9_300_000 + len(b.w.rows.get(key, [])), table_name=name, table_schema=sch, table_catalog=db,
+               table_schema_id=b.w.schema_id.get((db, sch)), table_catalog_id=b.w.dbs.get(db), table_owner="SYSADMIN",
+               created=_ts(b.back(300), 9), last_altered=_ts(b.back(2), 9), deleted=None)
+    if view:
+        b.au("VIEWS", **row, is_secure="NO")
+    else:
+        b.au("TABLES", **row, table_type="BASE TABLE", is_transient="NO", row_count=1000, bytes=1_000_000)
+
+
 def lineage_audit(b: _B) -> None:
     tab = {(t["db"], t["schema"], t["name"]): t for t in b.w.tables}
     orders = tab[("ANALYTICS_DB", "CORE", "ORDERS")]
@@ -738,6 +753,7 @@ def lineage_audit(b: _B) -> None:
              referencing_database=db, referencing_schema="MARTS", referencing_object_name=f"{name}_{n}",
              referencing_object_id=9_100_000 + len(b.w.rows.get(("account_usage", "OBJECT_DEPENDENCIES"), [])),
              referencing_object_domain="VIEW", dependency_type="BY_ID")
+        _catalogue(b, db, "MARTS", f"{name}_{n}", view=True)
 
     for n in range(12):
         dep(orders, "V_LIN_ORD", n)
@@ -749,6 +765,7 @@ def lineage_audit(b: _B) -> None:
     # table flows: one hub feeds 15 tables (CRITICAL), one feeds 5 (WARN), one feeds 1 (OK); a target built
     # from 10 sources reads WARN on fan-in
     def flow(qid, target, source, back, user="SVC_ETL", cols=("ID", "AMOUNT")):
+        _catalogue(b, "ANALYTICS_DB", "LINEAGE", target); _catalogue(b, "ANALYTICS_DB", "LINEAGE", source)
         b.au("ACCESS_HISTORY", query_id=qid, query_start_time=_ts(b.back(back), 3), user_name=user,
              direct_objects_accessed=[], base_objects_accessed=[],
              objects_modified=[{"objectName": f"ANALYTICS_DB.LINEAGE.{target}", "objectDomain": "Table",

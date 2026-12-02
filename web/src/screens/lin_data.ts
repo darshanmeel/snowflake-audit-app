@@ -7,7 +7,7 @@ import { kindKey } from "./lin_look";
 import type { ScreenProps } from "./registry";
 import type { Row } from "../types";
 
-const COLS = "sf_lin_column_links", USED = "sf_use_table_columns", AT_ONCE = 100;
+const COLS = "sf_lin_column_links", USED = "sf_use_table_columns", LIST = "sf_obj_column_list", DECL = "sf_lin_declared_links", AT_ONCE = 100;
 
 /** From one start: each object's signed distance (-n up, +n down) and how far it is, within max steps each way. */
 /** The picked tables in chains: two share a chain when one is in the other's lineage. Tables that only meet through a
@@ -79,13 +79,15 @@ export function useTableColumns(tables: string[], p: ScreenProps): Map<string, T
     let gone = false;
     (async () => {
       const on = { cut: false, why: null as string | null };
-      const [inn, out, used] = await Promise.all([ask(p, COLS, "target_fqn", tables, on), ask(p, COLS, "source_fqn", tables, on), ask(p, USED, "table_fqn", tables, on)]);
+      // with lineage first; then every other column the account lists (sf_obj_column_list), else those queries use
+      const [inn, out, used, all] = await Promise.all([ask(p, COLS, "target_fqn", tables, on), ask(p, COLS, "source_fqn", tables, on), ask(p, USED, "table_fqn", tables, on), ask(p, LIST, "table_fqn", tables, on)]);
       const m = new Map<string, TableCol[]>();
       tables.forEach((t) => {
         const by = new Map<string, TableCol>(), get = (c: string) => by.get(c) || by.set(c, { c, inn: 0, out: 0 }).get(c)!;
         inn.filter((r) => r.target_fqn === t).forEach((r) => { get(String(r.target_column)).inn += 1; });
         out.filter((r) => r.source_fqn === t).forEach((r) => { get(String(r.source_column)).out += 1; });
         used.filter((r) => String(r.table_fqn).toUpperCase() === t).forEach((r) => get(String(r.column_name).toUpperCase()));
+        all.filter((r) => String(r.table_fqn).toUpperCase() === t).forEach((r) => String(r.column_list || "").split(", ").filter(Boolean).forEach((c) => get(c)));
         m.set(t, [...by.values()].sort((a, b) => Number(b.inn + b.out > 0) - Number(a.inn + a.out > 0) || a.c.localeCompare(b.c)));
       });
       if (!gone) setSt({ k, m });
@@ -99,7 +101,7 @@ export function useTableColumns(tables: string[], p: ScreenProps): Map<string, T
  * how many steps from that column. */
 export interface ColHop { from: string; fromCol: string; to: string; toCol: string; cols: number[]; how: "copied" | "view"; queries: number; last: string | null;
   at: Record<number, { way: "source" | "use"; step: number }> }
-export interface ColPaths { loading: boolean; hops: ColHop[]; kinds: Map<string, string>; cut: boolean; why: string | null }
+export interface ColPaths { loading: boolean; hops: ColHop[]; kinds: Map<string, string>; dead: Set<string>; cut: boolean; why: string | null }
 const ck = (t: string, c: string) => `${t}|${c}`;
 
 /** Every hop of each ticked column, up to its first source and down to its last use, `max` hops each way. A query that
@@ -117,7 +119,7 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
         need.forEach((t) => cache.set(t, []));
         (await ask(p, COLS, col, need, on)).forEach((r) => { const t = String(r[col]); cache.set(t, [...(cache.get(t) || []), r]); });
       };
-      const hops = new Map<string, ColHop>(), kinds = new Map<string, string>();
+      const hops = new Map<string, ColHop>(), kinds = new Map<string, string>(), dead = new Set<string>();
       const add = (from: string, fromCol: string, to: string, toCol: string, i: number, how: ColHop["how"], r: Row, way: "source" | "use", step: number) => {
         const key = `${ck(from, fromCol)}>${ck(to, toCol)}`, h = hops.get(key) || { from, fromCol, to, toCol, cols: [], how, queries: 0, last: null, at: {} };
         if (!h.cols.includes(i)) h.cols.push(i);
@@ -125,6 +127,8 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
         h.queries = Math.max(h.queries, Number(r.queries) || 0);
         if (r.last_written && (!h.last || String(r.last_written) > h.last)) h.last = String(r.last_written);
         hops.set(key, h);
+        if (r.source_live === false && r.source_fqn === from) dead.add(from);
+        if (r.target_live === false && r.target_fqn === to) dead.add(to);
         if (r.source_kind && r.source_fqn === from) kinds.set(from, kindKey(r.source_kind));
         if (r.target_kind && r.target_fqn === to) kinds.set(to, kindKey(r.target_kind));
       };
@@ -137,7 +141,7 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
         up.forEach((x) => {
           const rows = (into.get(x.t) || []).filter((r) => r.target_column === x.c), direct = rows.filter((r) => r.is_direct), base = rows.filter((r) => r.is_base && !r.is_direct);
           (direct.length ? direct : rows).forEach((r) => {
-            const via = viewish(r) && direct.length;
+            const via = (viewish(r) && direct.length) || r.is_view_read;
             add(String(r.source_fqn), String(r.source_column), x.t, x.c, x.i, via ? "view" : "copied", r, "source", d + 1);
             // through a view: the table column behind it feeds the view column; the walk goes on from the table
             const behind = via ? base : [r];
@@ -149,6 +153,12 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
           });
         });
         up = next;
+      }
+      // A view's column has no recorded source (a view is never written): one level to what its definition reads.
+      const bare = ticked.map((x, i) => ({ ...x, i })).filter((x) => ![...hops.values()].some((h) => h.to === x.t && h.toCol === x.c));
+      if (bare.length) {
+        const defs = await ask(p, DECL, "target_fqn", [...new Set(bare.map((x) => x.t))], on);
+        bare.forEach((x) => defs.filter((r) => r.target_fqn === x.t).forEach((r) => add(String(r.source_fqn), "(its definition)", x.t, x.c, x.i, "view", { ...r, queries: 0 }, "source", 1)));
       }
       // down: what each column was written into
       let down = ticked.map((x, i) => ({ t: x.t, c: x.c, i })), seenDown = new Set(down.map((x) => `${x.i}|${ck(x.t, x.c)}`));
@@ -165,9 +175,9 @@ export function useColumnPaths(ticked: { t: string; c: string }[], max: number, 
         down = next;
         if (into.size + outOf.size > 10000) { on.cut = true; break; }
       }
-      if (!gone) setSt({ k, loading: false, hops: [...hops.values()], kinds, cut: on.cut, why: on.why });
+      if (!gone) setSt({ k, loading: false, hops: [...hops.values()], kinds, dead, cut: on.cut, why: on.why });
     })();
     return () => { gone = true; };
   }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
-  return st && st.k === k ? st : { loading: ticked.length > 0, hops: [], kinds: new Map(), cut: false, why: null };
+  return st && st.k === k ? st : { loading: ticked.length > 0, hops: [], kinds: new Map(), dead: new Set(), cut: false, why: null };
 }

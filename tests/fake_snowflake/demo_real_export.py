@@ -165,6 +165,18 @@ def _chains(r: _R) -> None:
     steps = [r.table("CHAIN_DB", "FLOW", f"STEP_{k}") for k in range(9)]
     for k in range(8):
         copy(steps[k], steps[k + 1], 1 + k)
+    # files loaded from a stage: COPY INTO records the stage it read and no column source, an object-level hop
+    landing = r.obj("Stage", "CHAIN_DB", "FLOW", "LANDING_STAGE")
+    r.query("COPY", r.b.ts(1, 4), direct_objects_accessed=[landing], base_objects_accessed=[landing],
+            objects_modified=[{"objectDomain": "Table", "objectName": steps[0]["objectName"], "objectId": steps[0]["objectId"],
+                               "columns": [{"columnId": 1, "columnName": "ID"}]}])
+    # a table dropped since: a copy into it and a view built on it still name it
+    old = r.table("CHAIN_DB", "FLOW", "STEP_9_DROPPED")
+    for row in r.w.rows[("account_usage", "TABLES")]:
+        if row.get("table_name") == "STEP_9_DROPPED":
+            row["deleted"] = r.b.ts(5, 9)
+    copy(steps[8], old, 20)
+    r.needs(old, r.view("CHAIN_DB", "FLOW", "V_ON_DROPPED"))
     src, near, far = (r.table("CHAIN_DB", "FLOW", n) for n in ("SHARED_SRC", "NEAR_TARGET", "FAR_TARGET"))
     copy(src, near, 2)
     hops = [r.table("CHAIN_DB", "FLOW", f"FAR_HOP_{k}") for k in range(6)]

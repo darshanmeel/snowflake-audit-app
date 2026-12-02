@@ -2876,7 +2876,9 @@
    "windowed": false,
    "pre": [],
    "sources": [
-    "ACCOUNT_USAGE.ACCESS_HISTORY"
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.TABLES",
+    "ACCOUNT_USAGE.VIEWS"
    ],
    "params": {
     "lookback_days": 365,
@@ -2891,7 +2893,9 @@
    "windowed": false,
    "pre": [],
    "sources": [
-    "ACCOUNT_USAGE.ACCESS_HISTORY"
+    "ACCOUNT_USAGE.ACCESS_HISTORY",
+    "ACCOUNT_USAGE.TABLES",
+    "ACCOUNT_USAGE.VIEWS"
    ],
    "params": {
     "lookback_days": 365,
@@ -2906,7 +2910,9 @@
    "windowed": false,
    "pre": [],
    "sources": [
-    "ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
+    "ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
+    "ACCOUNT_USAGE.TABLES",
+    "ACCOUNT_USAGE.VIEWS"
    ],
    "params": {
     "row_cap": 1000000
@@ -3136,6 +3142,20 @@
     "warn_increase_pct": 50
    },
    "needs_enterprise": true
+  },
+  "sf_obj_column_list": {
+   "domain": "governance_access",
+   "tier": "deep",
+   "lite": false,
+   "windowed": false,
+   "pre": [],
+   "sources": [
+    "ACCOUNT_USAGE.COLUMNS"
+   ],
+   "params": {
+    "row_cap": 1000000
+   },
+   "needs_enterprise": false
   },
   "sf_obj_external_tables": {
    "domain": "storage",
@@ -7048,5 +7068,5 @@
   "dim_user",
   "dim_warehouse"
  ],
- "queries_sha256": "317141a85a61cce123a057726959b56acce1ca75eae41f623c0545691cad1d34"
+ "queries_sha256": "5abc27d2fec2866411d6052d4570e24b5a38a711db2056ba9c35d3fcfe267c68"
 }

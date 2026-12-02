@@ -22,9 +22,9 @@ export function toAGraph(given: DNode[], edges: DEdge[], picked: string[], sensi
   // the lane's name sets its band: "before" upstream, "after" downstream, "Between" between, anything else the picked
   const label = (l: number) => (l < lo ? `${steps(lo - l)} before` : l > hi ? `${steps(l - hi)} after` : pl.includes(l) ? "Picked" : `Between +${l - lo}`);
   const gn: GraphNode[] = nodes.map((n) => ({
-    id: n.id, name: n.id, label: n.label ?? shortName(n.id), sub: `${word(n.kind)} · ${schemaOf(n.id)}`, kind: "object", raw_kind: n.kind,
+    id: n.id, name: n.id, label: n.label ?? shortName(n.id), sub: `${n.dropped ? "dropped · " : ""}${word(n.kind)} · ${schemaOf(n.id)}`, kind: "object", raw_kind: n.kind,
     type: n.kind, db: dbOf(n.id), schema: schemaOf(n.id).split(".").slice(1).join(".") || null, lane: lane.get(n.level)!, depth: n.level, badge: "",
-    tip: n.title || n.id, marks: sensitive.has(n.id) ? ["sensitive"] : [], rules: [], action: null, group: null,
+    tip: `${n.title || n.id}${n.dropped ? " · dropped since" : ""}`, marks: [...(sensitive.has(n.id) ? ["sensitive" as const] : []), ...(n.dropped ? ["disabled" as const] : [])], rules: [], action: null, group: null,
     fresh: { age: n.fresh || "none", last: n.sub.startsWith("last load ") ? n.sub.slice(10) : null, days: null },
     dots: n.dots.map((c) => c + 1), pick: picked.length > 1 && picked.includes(n.id),
   }));

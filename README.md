@@ -420,7 +420,7 @@ Then open `http://127.0.0.1:8010/`. `python -m app.api --port 8020` picks anothe
 |---|---|---|
 | Deep (default) | Standard plus the deep checks: the full role hierarchy (roles users get through other roles), tags and sensitive data, data quality, lineage, who reads what (the access log), and the object profile's readers, columns and procedures | Every run. Each statement stops after 5 minutes. It takes longer on accounts with many roles, tags or queries. |
 | Standard (`--standard`) | Cost, waste, compute, queries, pipelines, storage, AI, sharing, and the user and admin security checks | A quick look at cost on a very large account. |
-| Lite (`--lite`) | 206 of the 339 checks: cost (chargeback by user, role and tag, budgets, invoice), warehouses and waste, query performance by warehouse, user and role, storage and unused tables, dynamic tables, tasks, pipes and loads, AI and serverless, and a basic audit: broken views, declared lineage, admin holders, MFA, sign-ins, grant and DDL changes. The list is `app/queries/lite.txt`. | A first look, or a short window on a busy account. |
+| Lite (`--lite`) | 206 of the 340 checks: cost (chargeback by user, role and tag, budgets, invoice), warehouses and waste, query performance by warehouse, user and role, storage and unused tables, dynamic tables, tasks, pipes and loads, AI and serverless, and a basic audit: broken views, declared lineage, admin holders, MFA, sign-ins, grant and DDL changes. The list is `app/queries/lite.txt`. | A first look, or a short window on a busy account. |
 
 In a standard run the deep checks read "a deep check: this export ran with --standard" in the app, never as
 clean; in a lite run the others read "not in a lite export". Each level holds the one before it.

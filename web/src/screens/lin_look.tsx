@@ -93,10 +93,10 @@ function Graph({ name, up, down, links, broken, kinds, onPick, labels, subs, per
 const DEC = "sf_lin_declared_links", COP = "sf_lin_copied_links", STREAMS = "sf_stream_stale", AT_ONCE = 100, MOST = 10000, FAR = 20;
 /** The links of one object, or of several walked together, asked from the server a step at a time: an account can hold
  * far more links than one answer. */
-export function useLinksOf(start: string | string[], steps: number, p: ScreenProps): { loading: boolean; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null } {
+export function useLinksOf(start: string | string[], steps: number, p: ScreenProps): { loading: boolean; links: Link[]; kinds: Map<string, string>; dead: Set<string>; cut: boolean; why: string | null } {
   const names = (Array.isArray(start) ? start : [start]).filter(Boolean), name = names.join(",");
   const has = (id: string) => !!p.findingsById[id], key = `${name}|${steps}|${p.filters.window}|${JSON.stringify(p.filters.accountIds)}`;
-  const [st, setSt] = React.useState<{ key: string; links: Link[]; kinds: Map<string, string>; cut: boolean; why: string | null }>({ key: "", links: [], kinds: new Map(), cut: false, why: null });
+  const [st, setSt] = React.useState<{ key: string; links: Link[]; kinds: Map<string, string>; dead: Set<string>; cut: boolean; why: string | null }>({ key: "", links: [], kinds: new Map(), dead: new Set(), cut: false, why: null });
   React.useEffect(() => {
     if (!name) return undefined;
     let gone = false;
@@ -129,11 +129,14 @@ export function useLinksOf(start: string | string[], steps: number, p: ScreenPro
       await Promise.all([side("source_fqn", "target_fqn"), side("target_fqn", "source_fqn")]);
       const kinds = new Map<string, string>();
       [...rows[DEC], ...rows[COP]].forEach((r) => { (["source", "target"] as const).forEach((e) => { const n = r[`${e}_fqn`], k = r[`${e}_kind`]; if (n != null && k != null && !kinds.has(String(n))) kinds.set(String(n), kindKey(k)); }); });
-      if (!gone) setSt({ key, links: buildLinks(rows[DEC], rows[COP]), kinds, cut, why });
+      // a table or view dropped since: the export marks its end not live
+      const dead = new Set<string>();
+      [...rows[DEC], ...rows[COP]].forEach((r) => { if (r.source_live === false) dead.add(String(r.source_fqn)); if (r.target_live === false) dead.add(String(r.target_fqn)); });
+      if (!gone) setSt({ key, links: buildLinks(rows[DEC], rows[COP]), kinds, dead, cut, why });
     })();
     return () => { gone = true; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return st.key === key ? { loading: false, links: st.links, kinds: st.kinds, cut: st.cut, why: st.why } : { loading: !!name, links: [], kinds: new Map(), cut: false, why: null };
+  return st.key === key ? { loading: false, links: st.links, kinds: st.kinds, dead: st.dead, cut: st.cut, why: st.why } : { loading: !!name, links: [], kinds: new Map(), dead: new Set(), cut: false, why: null };
 }
 
 export const ROLL = 200;
@@ -172,8 +175,11 @@ function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<st
   React.useEffect(() => setSt(steps), [steps]);
   const max = st === "all" ? FAR : Number(st), q = useLinksOf(name, max, p);
   const [db, setDb] = React.useState(""), [sch, setSch] = React.useState(""), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
+  const [showDead, setShowDead] = React.useState(false);
   // `kind` is the page's own switch; `lk` the filter row's, also on a profile, where "both" means declared and copied.
-  const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied)));
+  // a dropped table or view feeds nothing today: its links go unless asked for
+  const links = q.links.filter((l) => (kind === "all" || (kind === "declared" ? l.declared : l.copied)) && (!lk || (lk === "both" ? l.declared && l.copied : lk === "declared" ? l.declared : l.copied))
+    && (showDead || ((!q.dead.has(l.from) || l.from === name) && (!q.dead.has(l.to) || l.to === name))));
   if (q.loading) return <LoadingRows rows={6} />;
   if (q.why && !links.length) return <Gone title="Lineage could not be read" why={q.why} />;
   const down = new Map<string, Link[]>(), upm = new Map<string, Link[]>();
@@ -208,6 +214,7 @@ function ObjectLineage({ p, name, kind = "all", steps = "2", broken = new Set<st
           <label className="k-sm">Steps <select className="k-in" value={st} onChange={(e) => setSt(e.target.value as "1" | "2" | "all")}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
           <label className="k-sm">Database <select className="k-in" value={db} onChange={(e) => { setDb(e.target.value); setSch(""); }}><option value="">all</option>{dbs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <label className="k-sm">Schema <select className="k-in" value={sch} onChange={(e) => setSch(e.target.value)}><option value="">all</option>{schs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          {q.dead.size > 0 && <label className="k-sm" title="Tables and views dropped since: OBJECT_DEPENDENCIES and old copies still name them"><input type="checkbox" checked={showDead} onChange={(e) => setShowDead(e.target.checked)} /> {`show dropped (${fmtInt(q.dead.size)})`}</label>}
           <label className="k-sm">Link <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">any</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">declared and copied</option></select></label>
           <label className="k-sm">Name <input type="search" className="k-in" value={part} onChange={(e) => setPart(e.target.value)} placeholder="part of a name" aria-label="Linked objects whose name holds" /></label>
           <span className="k-lgkinds" role="group" aria-label="Kinds to show; none picked shows all">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (

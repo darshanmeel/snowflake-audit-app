@@ -7882,7 +7882,9 @@
       },
       "fix_sql": null,
       "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
+        "SNOWFLAKE.ACCOUNT_USAGE.VIEWS"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition",
       "params": [
@@ -7899,7 +7901,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one column (target_fqn.target_column) a query wrote from another column in lookback_days. is_direct means the query named the source (a view, when it read through one); is_base means the source is the base column behind it. A column written from a view has both: the view's column and the table column behind it. source_kind and target_kind are the objects' types as ACCESS_HISTORY names them. queries counts the writes, writers the users behind them. The Lineage page follows these hop by hop to each column's first source and its last use.",
+      "read_this": "one row = one column (target_fqn.target_column) a query wrote from another column in lookback_days. is_direct means the query named the source (a view, when it read through one); is_base means the source is the base column behind it. A column written from a view has both: the view's column and the table column behind it. is_view_read: a query read one column of a view, and the base columns it read are that view column's sources (a view is never written, so this is how its columns get any). source_kind and target_kind are the objects' types as ACCESS_HISTORY names them. queries counts the writes, writers the users behind them. source_live and target_live are FALSE for a table or view since dropped. The Lineage page follows these hop by hop to each column's first source and its last use.",
       "healthy": "n/a - inventory",
       "investigate_if": "n/a - inventory",
       "actions": [],
@@ -7934,7 +7936,9 @@
       },
       "fix_sql": null,
       "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+        "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
+        "SNOWFLAKE.ACCOUNT_USAGE.VIEWS"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (GOVERNANCE_VIEWER); Enterprise edition",
       "params": [
@@ -7951,7 +7955,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one object (target_fqn) that a query wrote from another (source_fqn) in lookback_days. The page's period does not shorten it, so a table refilled every few months still links. source_kind and target_kind are the objects' types as ACCESS_HISTORY names them (TABLE, VIEW, STAGE, EXTERNAL TABLE ...). columns counts the target columns written, queries the writes and writers the users behind them. The Lineage explorer walks these links with sf_lin_declared_links.",
+      "read_this": "one row = one object (target_fqn) that a query wrote from another (source_fqn) in lookback_days. The page's period does not shorten it, so a table refilled every few months still links. source_kind and target_kind are the objects' types as ACCESS_HISTORY names them (TABLE, VIEW, STAGE, EXTERNAL TABLE ...). how is columns when the write recorded which column came from which, objects when it did not (a COPY INTO from a stage, a write without column detail): then every object the query read directly is a source, stages too. source_live and target_live are FALSE for a table or view dropped since (ACCOUNT_USAGE.TABLES has no live row of that name); other kinds read TRUE. columns counts the target columns written, queries the writes and writers the users behind them. The Lineage explorer walks these links with sf_lin_declared_links.",
       "healthy": "n/a - inventory",
       "investigate_if": "n/a - inventory",
       "actions": [],
@@ -7985,7 +7989,9 @@
       },
       "fix_sql": null,
       "reads": [
-        "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES"
+        "SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES",
+        "SNOWFLAKE.ACCOUNT_USAGE.TABLES",
+        "SNOWFLAKE.ACCOUNT_USAGE.VIEWS"
       ],
       "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database (OBJECT_VIEWER)",
       "params": [
@@ -7997,7 +8003,7 @@
       ],
       "confidence": "needs_confirmation",
       "confidence_note": "Not yet run on a live account.",
-      "read_this": "one row = one object (target_fqn) built on another (source_fqn), as Snowflake records it. The Lineage explorer walks these links with sf_lin_copied_links to show everything upstream and downstream of one table.",
+      "read_this": "one row = one object (target_fqn) built on another (source_fqn), as Snowflake records it. The Lineage explorer walks these links with sf_lin_copied_links to show everything upstream and downstream of one table. source_live and target_live are FALSE for a table or view since dropped: OBJECT_DEPENDENCIES keeps such rows, so the picture hides them unless asked.",
       "healthy": "n/a - inventory",
       "investigate_if": "n/a - inventory",
       "actions": [],
@@ -8165,6 +8171,51 @@
       ],
       "next": [],
       "sql_url": "app/queries/checks/sf_obj_broken_views.sql"
+    },
+    {
+      "query_id": "sf_obj_column_list",
+      "title": "Every column of every table and view, in order: the lineage picker lists them all",
+      "domain": "governance_access",
+      "tier": "deep",
+      "runnable": true,
+      "windowed": false,
+      "pre": [],
+      "empty_if": [
+        "role_cannot_see",
+        "no_activity"
+      ],
+      "money": null,
+      "entity": {
+        "noun": "tables and views",
+        "columns": [
+          "table_fqn"
+        ]
+      },
+      "fix_sql": null,
+      "reads": [
+        "SNOWFLAKE.ACCOUNT_USAGE.COLUMNS"
+      ],
+      "requires": "IMPORTED PRIVILEGES on the SNOWFLAKE database",
+      "params": [
+        {
+          "name": "row_cap",
+          "default": 1000000,
+          "meaning": "rows: the export keeps at most this many rows per window"
+        }
+      ],
+      "confidence": "needs_confirmation",
+      "confidence_note": "Not yet run on a live account.",
+      "read_this": "one row = one live table or view and its columns: columns counts them, column_list names them in their order, comma-separated. The lineage page lists every column of a picked table from it, not only those with a recorded copy.",
+      "healthy": "n/a - inventory",
+      "investigate_if": "n/a - inventory",
+      "actions": [],
+      "next": [
+        {
+          "query_id": "sf_lin_column_links",
+          "if": ""
+        }
+      ],
+      "sql_url": "app/queries/checks/sf_obj_column_list.sql"
     },
     {
       "query_id": "sf_obj_streamlit_notebooks",

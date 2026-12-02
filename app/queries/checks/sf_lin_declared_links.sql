@@ -3,7 +3,7 @@
 -- domain: governance_access   tier: deep
 -- entity: lineage links = source_fqn, target_fqn
 -- windowed: no
--- reads: SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
+-- reads: SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES, SNOWFLAKE.ACCOUNT_USAGE.TABLES, SNOWFLAKE.ACCOUNT_USAGE.VIEWS
 -- requires: IMPORTED PRIVILEGES on the SNOWFLAKE database (OBJECT_VIEWER)
 -- params: :row_cap (default 1000000) rows: the export keeps at most this many rows per window
 -- empty_if: role_cannot_see, no_activity
@@ -11,7 +11,8 @@
 -- confidence_note: Not yet run on a live account.
 -- read_this: one row = one object (target_fqn) built on another (source_fqn), as Snowflake records it. The
 --   Lineage explorer walks these links with sf_lin_copied_links to show everything upstream and downstream
---   of one table.
+--   of one table. source_live and target_live are FALSE for a table or view since dropped: OBJECT_DEPENDENCIES
+--   keeps such rows, so the picture hides them unless asked.
 -- healthy: n/a - inventory
 -- investigate_if: n/a - inventory
 -- actions: n/a - inventory, nothing to act on
@@ -19,11 +20,19 @@
 -- caveats: covers views, materialized views, dynamic tables and functions, not a table loaded by a task or
 --   a tool; sf_lin_copied_links has those. Shows only objects the role can see and lags up to 3 hours. On a
 --   very large account the export row cap can cut this list.
-SELECT DISTINCT 0 AS window_days, __ACCOUNT_ID__ AS account_id,
-       UPPER(referenced_database || '.' || referenced_schema || '.' || referenced_object_name) AS source_fqn,
-       referenced_object_domain AS source_kind,
-       UPPER(referencing_database || '.' || referencing_schema || '.' || referencing_object_name) AS target_fqn,
-       referencing_object_domain AS target_kind
-FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
-WHERE referenced_object_name IS NOT NULL AND referencing_object_name IS NOT NULL
+WITH __INCLUDE_sf_live_objects__,
+deps AS (
+  SELECT DISTINCT UPPER(referenced_database || '.' || referenced_schema || '.' || referenced_object_name) AS source_fqn,
+         referenced_object_domain AS source_kind,
+         UPPER(referencing_database || '.' || referencing_schema || '.' || referencing_object_name) AS target_fqn,
+         referencing_object_domain AS target_kind
+  FROM SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
+  WHERE referenced_object_name IS NOT NULL AND referencing_object_name IS NOT NULL
+)
+SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, source_fqn, source_kind, target_fqn, target_kind,
+       IFF(UPPER(source_kind) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
+         AND source_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS source_live,
+       IFF(UPPER(target_kind) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
+         AND target_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS target_live
+FROM deps
 ORDER BY source_fqn, target_fqn

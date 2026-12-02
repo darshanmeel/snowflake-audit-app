@@ -38,7 +38,8 @@ WITH edges AS (
   FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah,
        LATERAL FLATTEN(INPUT => ah.objects_modified, OUTER => TRUE) obj,
        LATERAL FLATTEN(INPUT => obj.value:columns, OUTER => TRUE) col,
-       LATERAL FLATTEN(INPUT => col.value:baseSources, OUTER => TRUE) src
+       -- the object a written column was copied from as the query named it; base when only that is kept
+       LATERAL FLATTEN(INPUT => IFF(ARRAY_SIZE(col.value:directSources) > 0, col.value:directSources, col.value:baseSources), OUTER => TRUE) src
   WHERE ah.query_start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND ah.query_start_time < __AS_OF_DATE__
 ),
 paths AS (

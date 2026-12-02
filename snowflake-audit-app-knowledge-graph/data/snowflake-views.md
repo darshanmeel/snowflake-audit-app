@@ -68,7 +68,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | AU.QUERY_HISTORY | 96 | 96 | All | GOVERNANCE_VIEWER; whole account | 45 min |
 | AU.ACCESS_HISTORY | 50 | 50 | Enterprise+ | GOVERNANCE_VIEWER | 3h |
-| AU.TABLES | 47 | 47 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
+| AU.TABLES | 50 | 50 | All | OBJECT_VIEWER; ignores MANAGE GRANTS | 90 min |
 | AU.QUERY_ATTRIBUTION_HISTORY | 45 | 45 | All | USAGE_VIEWER or GOVERNANCE_VIEWER | up to 8h |
 | AU.WAREHOUSE_METERING_HISTORY | 45 | 45 | All | USAGE_VIEWER; whole account | 3h; cloud services 6h |
 | AU.GRANTS_TO_ROLES | 43 | 43 | All | SECURITY_VIEWER | 2h |
@@ -91,6 +91,7 @@ flowchart LR
 | AU.PIPES | 8 | 8 | All | Role-filtered; ignores MANAGE GRANTS | 3h |
 | AU.PIPE_USAGE_HISTORY | 8 | 8 | All | USAGE_VIEWER | 3h |
 | AU.DATABASES | 7 | 7 | All | OBJECT_VIEWER; all databases; ignores MANAGE GRANTS | 3h |
+| AU.VIEWS | 7 | 7 | All | OBJECT_VIEWER | 90 min |
 | AU.AUTOMATIC_CLUSTERING_HISTORY | 6 | 6 | All | USAGE_VIEWER; whole account | 3h |
 | AU.COPY_HISTORY | 6 | 6 | All | Role-filtered | 2h (up to 2 days) |
 | AU.OBJECT_DEPENDENCIES | 6 | 6 | All | OBJECT_VIEWER | 3h |
@@ -112,8 +113,8 @@ flowchart LR
 | AU.PROCEDURES | 4 | 4 | All | Role-filtered | 2h |
 | AU.ROW_ACCESS_POLICIES | 4 | 4 | Enterprise+ | GOVERNANCE_VIEWER | 2h |
 | AU.STAGES | 4 | 4 | All | Role-filtered; ignores MANAGE GRANTS | 2h |
-| AU.VIEWS | 4 | 4 | All | OBJECT_VIEWER | 90 min |
 | AU.APPLICATION_DAILY_USAGE_HISTORY | 3 | 3 | All | USAGE_VIEWER | 24h |
+| AU.COLUMNS | 3 | 3 | not stated | not stated | up to 90 min |
 | AU.CORTEX_SEARCH_DAILY_USAGE_HISTORY | 3 | 3 | not stated | not stated | not stated |
 | AU.DATA_METRIC_FUNCTION_REFERENCES | 3 | 3 | Enterprise+ | GOVERNANCE_VIEWER or USAGE_VIEWER | up to 3h |
 | AU.DATA_QUALITY_MONITORING_USAGE_HISTORY | 3 | 3 | Enterprise+ | USAGE_VIEWER | 3h |
@@ -122,7 +123,6 @@ flowchart LR
 | AU.TASKS | 3 | 3 | All | Role-filtered | not stated |
 | AU.ALERT_HISTORY | 2 | 2 | All | Not stated | 45 min (index says 3h; use 3h) |
 | AU.BACKUP_SETS | 2 | 2 | All (retention lock and legal hold need Business Critical) | not stated | up to 6h |
-| AU.COLUMNS | 2 | 2 | not stated | not stated | up to 90 min |
 | AU.COMPUTE_POOLS | 2 | 2 | All (Snowpark Container Services regions) | not stated | up to 3h |
 | AU.CORTEX_AGENT_USAGE_HISTORY | 2 | 2 | not stated | not stated | up to 1h; sql_query_credits and sql_query_warehouses up to 8h more |
 | AU.CORTEX_ANALYST_USAGE_HISTORY | 2 | 2 | All | USAGE_VIEWER | 1h |

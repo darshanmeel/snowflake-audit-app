@@ -151,6 +151,7 @@ export function LineageDiagram(p: ScreenProps) {
   const [view, setView] = React.useState<"auto" | "map" | "levels" | "table">("auto"), [focus, setFocus] = React.useState<string | null>(null), [hoverCol, setHoverCol] = React.useState<number | null>(null);
   const [steps, setSteps] = React.useState("all"), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
   const [dbSel, setDbSel] = React.useState<Set<string>>(new Set()), [schSel, setSchSel] = React.useState<Set<string>>(new Set()), [exclude, setExclude] = React.useState(false);
+  const [showDropped, setShowDropped] = React.useState(false);
   const [hasCol, setHasCol] = React.useState(""), [toDiagram, setToDiagram] = React.useState(true), [way, setWay] = React.useState<"both" | "up" | "down">("both"), [oneGraph, setOneGraph] = React.useState(false);
   const flipIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [colFind, setColFind] = React.useState("");
@@ -182,7 +183,9 @@ export function LineageDiagram(p: ScreenProps) {
     const keep = new Set(g.nodes.filter((n) => (way === "up" ? n.level <= hi : n.level >= lo)).map((n) => n.id));
     return { nodes: g.nodes.filter((n) => keep.has(n.id)), edges: g.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
   };
-  const build = (starts: string[]) => sided(colMode ? columnGraph(starts, paths.hops, max, paths.kinds, asOf) : tableGraph(starts, links, max, q.kinds, asOf), starts);
+  const dead = colMode ? paths.dead : q.dead;
+  const marked = (g: { nodes: DNode[]; edges: DEdge[] }) => ({ ...g, nodes: g.nodes.map((n) => (dead.has(n.id) ? { ...n, dropped: true, sub: n.sub ? `dropped · ${n.sub}` : "dropped" } : n)) });
+  const build = (starts: string[]) => sided(marked(colMode ? columnGraph(starts, paths.hops, max, paths.kinds, asOf) : tableGraph(starts, links, max, q.kinds, asOf)), starts);
   const raw = chains.map(build), union = new Map<string, DNode>(); raw.forEach((x) => x.nodes.forEach((n) => { if (!union.has(n.id)) union.set(n.id, n); }));
   const total = union.size, kindCount = new Map<string, number>(); [...union.values()].filter((n) => !tables.includes(n.id)).forEach((n) => kindCount.set(n.kind, (kindCount.get(n.kind) || 0) + 1));
   const others = [...union.values()].filter((n) => !tables.includes(n.id));
@@ -199,6 +202,13 @@ export function LineageDiagram(p: ScreenProps) {
   /** One chain's picture after the type filter, the other filters and the rollup. */
   const shape = (g0: { nodes: DNode[]; edges: DEdge[] }, starts: string[]) => {
   let g = g0;
+  if (!showDropped && g.nodes.some((n) => n.dropped && !starts.includes(n.id))) {
+    // A dropped table feeds nothing today: it goes with its lines, and so does whatever only it linked to the picked ones.
+    const live = new Set(g.nodes.filter((n) => starts.includes(n.id) || !n.dropped).map((n) => n.id)), es = g.edges.filter((e) => live.has(e.from) && live.has(e.to));
+    const keep = new Set(starts);
+    ([true, false] as const).forEach((fwd) => { let edge = [...starts]; while (edge.length) { const nx: string[] = []; es.forEach((e) => { const [a, b] = fwd ? [e.from, e.to] : [e.to, e.from]; if (edge.includes(a) && !keep.has(b)) { keep.add(b); nx.push(b); } }); edge = nx; } });
+    g = { nodes: g.nodes.filter((n) => keep.has(n.id)), edges: es.filter((e) => keep.has(e.from) && keep.has(e.to)) };
+  }
   if (kd.size) {
     // kinds left out go entirely, and their lines join across them: TABLE -> stage -> TABLE reads TABLE -> TABLE, dashed
     const shownIds = new Set(g.nodes.filter((n) => starts.includes(n.id) || kd.has(n.kind)).map((n) => n.id)), out = new Map<string, DEdge[]>();
@@ -284,6 +294,7 @@ export function LineageDiagram(p: ScreenProps) {
                 <div className="k-ldfrow"><b>Show</b>
                   <label className="k-sm">Way <select className="k-in" value={way} onChange={(e) => setWay(e.target.value as "both" | "up" | "down")}><option value="both">upstream and downstream</option><option value="up">upstream only</option><option value="down">downstream only</option></select></label>
                   <label className="k-sm">Steps <select className="k-in" value={steps} onChange={(e) => setSteps(e.target.value)}><option value="1">1 each way</option><option value="2">2 each way</option><option value="all">{`all, up to ${FAR}`}</option></select></label>
+                  {(() => { const n = [...union.values()].filter((x) => x.dropped && !tables.includes(x.id)).length; return n > 0 && <label className="k-sm" title="Tables and views dropped since: OBJECT_DEPENDENCIES and old copies still name them"><input type="checkbox" checked={showDropped} onChange={(e) => setShowDropped(e.target.checked)} /> {`show dropped (${fmtInt(n)})`}</label>; })()}
                   {!colMode && <label className="k-sm">How <select className="k-in" value={lk} onChange={(e) => setLk(e.target.value)}><option value="">declared and copied</option><option value="declared">declared</option><option value="copied">copied</option><option value="both">both at once</option></select></label>}</div>
                 <div className="k-ldfrow"><b>Types</b><span className="k-lgkinds" role="group" aria-label="Object types to show, several at once; none picked shows all; the rest are left out and their lines joined">{KINDS.filter(([k]) => kindCount.has(k)).map(([k, w, c]) => (
                   <button key={k} type="button" className="k-lgkind" aria-pressed={kd.has(k)} onClick={() => flipIn(setKd, k)}><i style={{ background: c }} />{w} <small>{fmtInt(kindCount.get(k)!)}</small></button>))}</span></div>

@@ -7,7 +7,7 @@ import { KINDS } from "./lin_look";
 import { n1, shortName } from "./topic_kit";
 import type { Fresh } from "./lin_data";
 
-export interface DNode { id: string; level: number; label?: string; sub: string; kind: string; dots: number[]; fresh: Fresh; group?: boolean; title?: string }
+export interface DNode { id: string; level: number; label?: string; sub: string; kind: string; dots: number[]; fresh: Fresh; group?: boolean; title?: string; dropped?: boolean }
 export interface DEdge { from: string; to: string; cols: number[]; dashed: boolean; amber: boolean }
 /** Ten colours a ticked column can take; past ten they repeat and the number tells them apart. */
 export const COL_COLOURS = ["var(--p1)", "var(--p3)", "var(--p6)", "var(--p5)", "var(--p4)", "var(--p2)", "var(--crit)", "var(--p8)", "var(--ok)", "var(--p7)"];
