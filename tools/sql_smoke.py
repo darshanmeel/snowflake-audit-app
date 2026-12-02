@@ -36,6 +36,8 @@ from tests.fake_snowflake import schema as fake_schema  # noqa: E402
 from tools import export_results as ex  # noqa: E402
 
 DEFAULT_OUT = ROOT / "data" / "sql_smoke.md"
+# RESULT_SCAN of a query id: the fake replays the statement that id ran, as Snowflake reads its saved result.
+_SCAN_BY_ID_RE = re.compile(r"TABLE\(\s*RESULT_SCAN\(\s*'([^']+)'\s*\)\s*\)", re.I)
 _RESULT_SCAN_RE = re.compile(r"TABLE\(\s*RESULT_SCAN\(\s*LAST_QUERY_ID\(\s*(-?\d*)\s*\)\s*\)\s*\)", re.I)
 _SHOW_RE = re.compile(r"^\s*SHOW\s+(.*?)\s*$", re.I | re.S)
 _LIKE_RE = re.compile(r"\s+LIKE\s+'([^']*)'", re.I)
@@ -314,6 +316,9 @@ def show_source(stmt: str) -> str:
 # ------------------------------------------------------------------------------------------
 
 
+_RAN: dict[str, str] = {}  # query id -> the statement it ran, for RESULT_SCAN('<id>') in any session
+
+
 class FakeCursor:
     """Just enough of a snowflake.connector cursor: SHOW is remembered, anything else runs in DuckDB.
 
@@ -329,14 +334,18 @@ class FakeCursor:
         self._result = None
         self._last_was_show = False
         self._cache: dict[tuple, str] = {}
+        self.sfqid: str | None = None
 
     def execute(self, sql: str):
         body = ex._COMMENT_RE.sub("", sql).strip()
+        sql = _SCAN_BY_ID_RE.sub(lambda m: f"({_RAN[m.group(1)]})", sql)
         if _SHOW_RE.match(body):
             self._last_was_show = True
             self.shows.append(show_source(body))
             self._result = self.con.execute(self.shows[-1])
             self.description = self._result.description
+            self.sfqid = f"fake-{len(_RAN) + 1}"
+            _RAN[self.sfqid] = self.shows[-1]
             return self
         self._last_was_show = False
         key = (sql, tuple(self.shows[-4:]))
@@ -346,6 +355,8 @@ class FakeCursor:
             duck = self._cache[key] = to_duckdb(sql, self.shows[:-1], self.strict)
         self._result = self.con.execute(duck)
         self.description = self._result.description
+        self.sfqid = f"fake-{len(_RAN) + 1}"
+        _RAN[self.sfqid] = ex._COMMENT_RE.sub("", sql).strip().rstrip(";")
         return self
 
     def fetch_arrow_all(self) -> pa.Table:
@@ -415,7 +426,7 @@ def hint(error: str) -> str:
 
 def run_smoke(*, windows: int = 90, only: list[str] | None = None,
               export_to: Path | None = None, lenient: bool = False, demo: bool = False,
-              scenario: str | None = None) -> dict:
+              scenario: str | None = None, access_history: str = "direct") -> dict:
     """Run the checks and dims through export_results.run_export on the fake account.
 
     Returns {"manifest", "status_counts": {qid: {status: n}}, "export_dir"}.
@@ -438,6 +449,7 @@ def run_smoke(*, windows: int = 90, only: list[str] | None = None,
     try:
         # every window, so the demo and the test fixtures fill each window button
         manifest = ex.run_export(out, windows=windows, only=only, connect_fn=connect, all_windows=all_windows, deep=True,
+                                 access_history=access_history,
                                  include_today=include_today, now=now)
         counts = {qid: _status_counts(out / "findings" / f"{qid}.parquet")
                   for qid, f in manifest["findings"].items() if f["status"] != "failed"}

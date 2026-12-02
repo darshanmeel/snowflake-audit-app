@@ -441,6 +441,7 @@ The same flags work on `start.py` and `tools/first_run.py`:
 | `--lite` | Only the lite checks (see the table above): the fastest |
 | `--area AREAS` | Only these parts: `cost`, `compute`, `performance`, `pipelines`, `storage`, `ai`, `governance`, one or several, comma-separated |
 | `--workers N` | Checks at once (default 4; 1 with browser sign-in). With browser sign-in, each session signs in once, one browser tab after another. 3 or 4 suit an X-Small warehouse. |
+| `--access-history MODE` | `direct` (default): each check reads `ACCESS_HISTORY`. `shared`: it is read once for a year, cut to 90 and 30 days from that result, and each check reads the smallest cut that covers it, through `RESULT_SCAN`. Also `access_history` in `config/settings.yml`. Run once each way to see which is faster on an account. |
 | `--timeout-minutes N` | Stop any one statement after N minutes (default 5; 10 or 15 for a large account) |
 | `--resume [STAMP]` | Carry on an export that was stopped (Ctrl+C, sleep, network): the checks it finished are kept and the rest run, with its own window, deep setting and cut-off. Alone it takes the latest stopped export; `--resume 20261117T162742Z` names another. A failed or timed-out check runs again. |
 | `--mask KINDS` | Names become tokens before anything is saved: `all`, or kinds such as `user,account,domain,ip` (see "Masking names"). Without it, the kinds in `privacy.mask_fields` are masked (none by default). |

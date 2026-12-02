@@ -1007,6 +1007,58 @@ def run_query_feed(cur, ctx: dict, queries: Path, render: Callable[[str], str],
           f"slices, {time.monotonic() - started:.1f}s", flush=True)
 
 
+ACCESS_HISTORY = "SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY"
+AH_BASE_DAYS = 366  # all the history the view keeps, so no check ever reads less than it asks for
+AH_TIERS = (30, 90)  # smaller results cut from the base one: most checks look back no further
+_DAYS_BACK_RE = re.compile(r"DATEADD\(\s*'?(day|week|month|hour)'?\s*,\s*-\s*([0-9+\-*\s]+?)\s*,", re.IGNORECASE)
+_PER_DAY = {"day": 1.0, "week": 7.0, "month": 31.0, "hour": 1 / 24}
+
+
+def ah_days_needed(sql: str) -> int | None:
+    """How many days back a rendered statement reads: the furthest DATEADD back it holds. None when it
+    holds none (it reads every row), so it gets the whole history."""
+    need = None
+    for unit, expr in _DAYS_BACK_RE.findall(sql):
+        if not re.fullmatch(r"[0-9+\-*\s]+", expr):
+            return None
+        days = eval(expr, {"__builtins__": {}}) * _PER_DAY[unit.lower()]  # digits and + - * only, checked above
+        need = max(need or 0, int(days) + 1)
+    return need
+
+
+def run_access_history_feed(cur, ctx: dict, render: Callable[[str], str], check: Callable[[str], None]) -> None:
+    """Read ACCESS_HISTORY once for its whole history, then cut the smaller AH_TIERS from that result,
+    not from the view, and keep each result's query id in ctx["ah_feed"] as (days, id). Each check then
+    reads the smallest that covers it (ah_swap). When the base read fails, every check reads the view."""
+    started = time.monotonic()
+    ctx["ah_feed"] = []
+    since = lambda n: f"query_start_time >= DATEADD(day, -{n}, __AS_OF_DATE__)"  # noqa: E731
+    base_sql = render(f"SELECT * FROM {ACCESS_HISTORY} WHERE {since(AH_BASE_DAYS)}")
+    check(base_sql)
+    (base_id, err), = run_all(cur, [base_sql], "ACCESS_HISTORY, read once")
+    if not base_id:
+        print(f"warning: the shared ACCESS_HISTORY read failed, so each check reads the view: {err}", file=sys.stderr)
+        return
+    sqls = [render(f"SELECT * FROM TABLE(RESULT_SCAN('{base_id}')) WHERE {since(n)}") for n in AH_TIERS]
+    for s in sqls:
+        check(s)
+    tiers = [(n, i) for n, (i, _) in zip(AH_TIERS, run_all(cur, sqls, "ACCESS_HISTORY, smaller cuts")) if i]
+    ctx["ah_feed"] = sorted(tiers) + [(AH_BASE_DAYS, base_id)]
+    print(f"ACCESS_HISTORY read once for {AH_BASE_DAYS} days, cut to {', '.join(str(n) for n, _ in tiers) or 'nothing'} "
+          f"days, {time.monotonic() - started:.1f}s", flush=True)
+
+
+def ah_swap(sql: str, ctx: dict) -> str:
+    """With the shared read on, point the statement's ACCESS_HISTORY at the smallest saved result that
+    covers the days it reads; otherwise leave it on the view."""
+    feed = ctx.get("ah_feed")
+    if not feed or ACCESS_HISTORY not in sql.upper():
+        return sql
+    need = ah_days_needed(sql)
+    qid = next((i for n, i in feed if need is not None and n >= need), feed[-1][1])
+    return re.sub(re.escape(ACCESS_HISTORY), f"(SELECT * FROM TABLE(RESULT_SCAN('{qid}')))", sql, flags=re.IGNORECASE)
+
+
 def run_shims(cur, ctx: dict, views: list[str], shims: dict[str, tuple[dict, str]],
               render: Callable[[str], str], check: Callable[[str], None]) -> None:
     """Run each shim the fallbacks need once, all at once, and keep its query id in ctx["shim_ids"], so
@@ -1301,7 +1353,7 @@ def render(text: str, *, days: int, params: dict, ctx: dict) -> str:
     leftover = _PARAM_RE.findall(_COMMENT_RE.sub("", sql))
     if leftover:
         raise StopExport(f"unresolved parameter(s): {sorted(set(leftover))}")
-    return apply_sources(sql, _SOURCES).strip().rstrip(";")
+    return ah_swap(apply_sources(sql, _SOURCES).strip().rstrip(";"), ctx)
 
 
 def assert_read_only(sql: str) -> None:
@@ -1694,7 +1746,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                storage_price=None, ai_credit_price=None, use_fallbacks: bool = False, only=None, include_today: bool | None = None, timeout_s: int = 300,
                connect_fn=None, now: dt.datetime | None = None, queries: Path = QUERIES,
                mask=None, mask_salt: str | None = None, sources=None, all_windows: bool = False,
-               deep: bool = False, lite: bool = False, areas=None) -> dict:
+               deep: bool = False, lite: bool = False, areas=None, access_history: str = "direct") -> dict:
     """Run every check, tag source and dim into out_dir; one failure is recorded and the rest go on.
     `mask` lists the kinds of names to replace with tokens before the manifest and report are written.
     `sources` maps SNOWFLAKE views or schemas to your copies ({"ACCOUNT_USAGE": "MY_DB.AU_COPY"})."""
@@ -1779,6 +1831,9 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
         if ctx["info_schema_db"]:
             run_shims(cur, ctx, sorted({v for fb in to_run for v in fb.get("shims") or []}), load_shims(queries),
                       render7, assert_read_only)
+        # "shared": ACCESS_HISTORY is read once and every check reads that result; "direct" reads the view.
+        if access_history == "shared" and checks:
+            run_access_history_feed(cur, ctx, render7, assert_read_only)
         findings: dict = {}
         stopped = False
         for i, (qid, meta) in enumerate(checks.items(), start=1):
@@ -1968,6 +2023,9 @@ def main(argv=None) -> int:
     p.add_argument("--all-windows", action="store_true", help="also run the shorter windows (7 and 30 days): slower")
     p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    p.add_argument("--access-history", choices=["direct", "shared"], default="direct",
+                   help="direct: each check reads ACCESS_HISTORY (the default); shared: read it once, then each check "
+                        "reads that result. Run both ways once to see which is faster on the account")
     p.add_argument("--lite", action="store_true", help="only the lite checks: cost, waste, performance, storage, pipelines, AI and basic audit; the fastest")
     p.add_argument("--area", action="append", metavar="AREAS", help="run just these areas, comma-separated: " + ", ".join(AREAS))
     p.add_argument("--credit-price", type=float, help="USD per credit, when the org billing view is not readable")
@@ -1997,7 +2055,7 @@ def main(argv=None) -> int:
                               ai_credit_price=args.ai_credit_price, use_fallbacks=args.use_fallbacks,
                               only=args.only, timeout_s=max(args.statement_timeout, 1),
                               mask=args.mask, mask_salt=args.mask_salt, all_windows=args.all_windows, deep=args.deep,
-                              lite=args.lite, areas=args.area, sources=dict(x.split("=", 1) for x in args.source))
+                              lite=args.lite, areas=args.area, access_history=args.access_history, sources=dict(x.split("=", 1) for x in args.source))
     except StopExport as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

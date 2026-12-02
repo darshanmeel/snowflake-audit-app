@@ -33,9 +33,9 @@ from app.core import masking as app_masking  # noqa: E402
 from app.core import reasons as app_reasons  # noqa: E402
 from app.core import registry as app_registry  # noqa: E402
 from tools.export_shared import (  # noqa: E402
-    QUERY_FEED_SCANS, _item_sql, _literal, account_privileges, error_code, fallback_blocked, has_monitor_usage,
+    QUERY_FEED_SCANS, _item_sql, _literal, account_privileges, ah_swap, error_code, fallback_blocked, has_monitor_usage,
     info_schema_db, normalise, not_assessed_rows, query_feed_gap, rate_sheet_sql, row_cap, run_cost,
-    run_cost_lines, run_query_feed,
+    run_access_history_feed, run_cost_lines, run_query_feed,
     run_shims, shim_gap_note, shims_in, short,
 )
 from tools.common import (  # noqa: E402
@@ -296,7 +296,7 @@ def render(text: str, *, days: int, params: dict, ctx: dict, sql_dir: Path = SQL
     leftover = _PARAM_RE.findall(_COMMENT_RE.sub("", sql))
     if leftover:
         raise ExportConfigError(f"unresolved parameter(s): {sorted(set(leftover))}")
-    return app_config.apply_sources(sql, _SOURCES).strip().rstrip(";")
+    return ah_swap(app_config.apply_sources(sql, _SOURCES).strip().rstrip(";"), ctx)
 
 
 def assert_read_only(sql: str) -> None:
@@ -947,6 +947,14 @@ def _run_source(cur, name: str, text: str, *, windows: int, ctx: dict, max_rows:
     return pa.concat_tables(tables, promote_options="permissive"), cut
 
 
+def access_history_setting() -> str:
+    """config/settings.yml's access_history: direct, or shared (ACCESS_HISTORY read once)."""
+    try:
+        return str(app_config.load_settings()["access_history"])
+    except Exception:  # noqa: BLE001 -- an unreadable settings file must not block the export
+        return "direct"
+
+
 def include_today_setting() -> bool:
     """config/settings.yml's include_today: keep today's partial day in the export."""
     try:
@@ -1142,6 +1150,7 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                connect_fn=None, workers: int = 1,
                include_today: bool = False, progress=None, all_windows: bool = False,
                deep: bool = False, lite: bool = False, areas: list | None = None, resume: bool = False,
+               access_history: str = "direct",
                now: dt.datetime | None = None, sql_dir: Path = SQL_DIR) -> dict:
     """Run every check into out_dir; a failed check is recorded, never fatal. `progress(i, n, qid, entry)`
     is called after each check. `workers` sessions run checks at once. `mask` lists the kinds of names to mask (app/core/masking.py); the files
@@ -1260,6 +1269,11 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
             run_shims(cur, ctx, sorted({v for fb in to_run for v in shims_in(fb)}), load_shims(sql_dir),
                       render7, assert_read_only)
         lap("edition_and_fallbacks")
+        # "shared": ACCESS_HISTORY is read once and every check reads that result; "direct" reads the view.
+        if access_history == "shared" and checks:
+            step("reading ACCESS_HISTORY once for every check")
+            run_access_history_feed(cur, ctx, render7, assert_read_only)
+            lap("access_history_feed")
         findings: dict[str, dict] = {}
         total_checks = len([q for q in checks if q not in kept])  # kept results are not run again, so not counted
         step(f"running {total_checks} checks, {workers} at a time" + (f"; {len(kept)} kept from before" if kept else ""))
@@ -1634,6 +1648,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--windows", type=int, default=30, help="days of history, run once (default 30)")
     p.add_argument("--deep", action="store_true", default=True, help="run the deep checks too: role hierarchy, tags and sensitive data, lineage, who reads what (the default)")
     p.add_argument("--standard", dest="deep", action="store_false", help="leave the deep checks out (role hierarchy, tags and sensitive data, lineage, who reads what): faster on a large account")
+    p.add_argument("--access-history", choices=["direct", "shared"], default=None,
+                   help="direct: each check reads ACCESS_HISTORY (the default); shared: read it once, then each check "
+                        "reads that result. Run both ways once to see which is faster on the account")
     p.add_argument("--lite", action="store_true", help="only the checks in queries/lite.txt: cost, waste, performance, storage, pipelines, AI and basic audit; the fastest")
     p.add_argument("--area", action="append", metavar="AREAS", help="run just these areas, comma-separated: " + ", ".join(AREAS))
     p.add_argument("--all-windows", action="store_true",
@@ -1731,6 +1748,7 @@ def main(argv: list[str] | None = None) -> int:
                               only=args.only, mask=mask_kinds(args.mask), mask_salt=args.mask_salt,
                               workers=max(int(args.workers or default_workers()), 1), include_today=include_today_setting(), progress=_print_progress,
                               all_windows=args.all_windows, deep=args.deep, lite=args.lite, areas=args.area,
+                              access_history=args.access_history or access_history_setting(),
                               resume=bool(args.resume), now=resume_now)
     except ExportConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)

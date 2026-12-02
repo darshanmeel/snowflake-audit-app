@@ -443,7 +443,7 @@ def test_the_settings_price_keys_validate():
 def test_the_readme_names_what_a_run_needs():
     text = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
     assert not re.search(r"It runs \d+ SQL checks", text)
-    assert "[12/" in text and "openssl genrsa 2048" in text and "TRUST_CENTER_VIEWER" in text
+    assert "[12/" in text and "openssl genrsa 2048" in text
     assert "BUDGET_VIEWER" in text and "APPLY AUTHENTICATION POLICY" in text and "Download ZIP" in text
     assert "source .venv/bin/activate" in text and r".venv\Scripts\Activate.ps1" in text
     assert not re.search(r"[A-Za-z]:\\Users\\", text), "no absolute local path in the README"

@@ -83,7 +83,26 @@ def output_columns(qid: str) -> list[str]:
            "cloud": "AWS", "credit_price_usd": fake_data.CREDIT_PRICE, "storage_price_usd_tb_month": 23.0}
     sql = ex.render(ex.load_checks()[qid], days=30, params=ex.params_for(qid, app_config.load_thresholds()),
                     ctx=ctx)
-    names = sqlglot.parse_one(sql, read="snowflake").named_selects
+    tree = sqlglot.parse_one(sql, read="snowflake")
+    ctes = {c.alias_or_name.lower(): c.this for c in tree.find_all(sqlglot.exp.CTE)}
+    node, names = tree, tree.named_selects
+    # SELECT * FROM (a UNION b) or FROM a CTE: follow the * to the first branch that names its columns
+    for _ in range(6):
+        if names and "*" not in names:
+            break
+        while isinstance(node, sqlglot.exp.Union):
+            node = node.this
+        frm = node.args.get("from_") or node.args.get("from")
+        src = frm.this if frm else None
+        if isinstance(src, sqlglot.exp.Subquery):
+            node = src.this
+        elif isinstance(src, sqlglot.exp.Table) and src.name.lower() in ctes:
+            node = ctes[src.name.lower()]
+        else:
+            break
+        while isinstance(node, sqlglot.exp.Union):
+            node = node.this
+        names = node.named_selects
     if not names or "*" in names:
         raise ValueError(f"{qid}: cannot read its output columns from the SQL")
     return [n.lower() for n in names]
