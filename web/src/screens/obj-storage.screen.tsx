@@ -17,7 +17,7 @@ import { MixTable, StorageMix, mixOf } from "../components/storage_mix";
 import type { Screen, ScreenProps } from "./registry";
 import type { Row } from "../types";
 
-const TOPIC = "obj-storage", TIB = 1024 ** 4;
+const TOPIC = "obj-storage", TIB = 1024 ** 4, GIB = 1024 ** 3;
 const T: Col = { k: "table_fqn", label: "Table", link: "table", width: "minmax(180px, 2fr)" };
 const TN: Col = { k: "table_name", label: "Table", link: "table", width: "minmax(160px, 1.6fr)", render: (r) => <span className="k-ob">{`${r.database_name}.${r.schema_name}.${r.table_name}`}</span>, value: (r) => `${r.database_name}.${r.schema_name}.${r.table_name}` };
 const bad = (r: Row) => r.status === "CRITICAL" || r.status === "WARN";
@@ -109,10 +109,13 @@ const StorageMixBox = (p: ScreenProps) => <StorageMix {...({ filters: p.filters,
 function Main(p: ScreenProps) {
   const f = p.filters, by = p.findingsById;
   const g = useSrc("sf_storage_growth_by_database", f, by), st = useSrc("sf_storage_stage_bytes", f, by), tt = useSrc("sf_storage_time_travel_heavy", f, by);
+  // The account's Time Travel, live data and Fail-safe: the same schema rows as the storage card below, so the figures agree.
+  const mixId = "sf_storage_monthly_by_type", mixOn = !!by[mixId], mix = srcOf(mixId, useFindingData(mixOn ? mixId : null, f.window, f.accountIds, 5000, null, true, ["row_kind:schema"]), mixOn);
+  const acct = mix.rows && mix.rows.length ? mixOf(mix.rows, mix.disc).all : null;
   const rows = [...(g.rows || [])].sort(byValue((r) => num(r.growth_bytes))), start = totalOf(g, (r) => num(r.start_bytes)), end = totalOf(g, (r) => num(r.end_bytes)), grew = totalOf(g, (r) => num(r.growth_bytes)), add = totalOf(g, (r) => usd(r, "projected_added_usd_month"));
   // What the growth already costs: the price a byte has now, times the bytes that came.
   const now$ = totalOf(g, (r) => usd(r, "est_storage_usd_month")), grow$ = now$ != null && end && grew != null ? (now$ * grew) / end : null;
-  const top = rows[0], topG = top ? num(top.growth_bytes) ?? 0 : 0, s0 = (st.rows || [])[0], hist = totalOf(tt, (r) => num(r.time_travel_bytes)), live = totalOf(tt, (r) => num(r.active_bytes));
+  const top = rows[0], topG = top ? num(top.growth_bytes) ?? 0 : 0, s0 = (st.rows || [])[0], hist = acct ? acct.t * GIB : null, live = acct ? acct.a * GIB : null, fsafe = acct ? acct.f * GIB : null;
   // Bytes move slowly, so 2% either way is a change; a fall reads as one too, never as "about the same".
   const moved = grew != null && start != null && Math.abs(grew) > 0.02 * start, up = moved && grew! > 0;
   const change = (s: number) => [{ t: "; " }, { t: `${up ? "up" : "down"} ${tb(Math.abs(grew!) / TIB)}, ${pct((100 * Math.abs(grew!)) / s)}`, b: true, tone: up ? "up" as const : "down" as const }, { t: " in this period" }];
@@ -123,11 +126,11 @@ function Main(p: ScreenProps) {
   const per = (b: number) => (now$ != null && end ? cash((now$ * b) / end) : "–");
   const bar = (v: number, hot: boolean, t: string) => <span className="k-tk-segbar"><i style={{ width: `${(70 * Math.max(0, v)) / max}%`, background: hot ? "var(--accent)" : undefined }} /><b className="k-num">{t}</b></span>;
   return (
-    <MainTab p={p} topic={TOPIC} ids={IDS} loading={g.loading || st.loading || tt.loading} h={h} rule="money first, per month; then the rules that do not run. Not added up: the same bytes can be in two rows."
+    <MainTab p={p} topic={TOPIC} ids={IDS} loading={g.loading || st.loading || tt.loading || mix.loading} h={h} rule="money first, per month; then the rules that do not run. Not added up: the same bytes can be in two rows."
       facts={<>
         <Fact k={top ? `Database ${top.database_name}` : "Largest growth"} v={top && topG > 0 ? `+${tb(topG / TIB)}` : g.rows ? "no growth" : money(null, g.why)} n={top && topG > 0 ? `+${per(topG)} a month` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "why" })} />
         <Fact k="Files in stages, counted apart" v={s0 ? `${tb(numOrZero(s0.start_stage_bytes) / TIB)} to ${tb(numOrZero(s0.end_stage_bytes) / TIB)}` : money(null, st.why)} n={s0 && usd(s0, "est_storage_usd_month") != null ? `${cash(usd(s0, "est_storage_usd_month")!)} a month in all` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "stages" })} />
-        <Fact k="Old versions, not live data" v={hist != null && live != null ? `${tb(hist / TIB)} beside ${tb(live / TIB)}` : money(null, tt.why || "the list is cut")} n={tt.rows ? `${n1(tt.rows.length, "table")} with the most` : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hist" })} />
+        <Fact k="Time Travel, beside live data" v={hist != null && live != null ? `${tb(hist / TIB)} beside ${tb(live / TIB)}` : money(null, mix.why || "no per-schema storage")} n={tt.rows || fsafe ? [tt.rows ? `${n1(tt.rows.length, "table")} keep old versions` : null, fsafe ? `Fail-safe ${tb(fsafe / TIB)} more` : null].filter(Boolean).join("; ") : undefined} onClick={() => p.goTo({ tab: TOPIC, subtab: "hist" })} />
       </>}
       title={top && grew && topG > 0 ? growthTitle(String(top.database_name), topG, grew, rows.reduce((a, r) => a + Math.min(0, num(r.growth_bytes) ?? 0), 0)) : topG > 0 ? `${top.database_name} grew by ${tb(topG / TIB)}, the most` : "No database grew"} go={<GoPart p={p} topic={TOPIC} part="why">Why it grew</GoPart>}
       picture={<><div className="k-oldblock">{StorageMixBox(p)}</div>{!g.rows ? <Gone title="Growth is not shown" why={g.why} /> : (
