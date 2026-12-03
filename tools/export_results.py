@@ -252,6 +252,29 @@ def with_window(qid: str, params: dict, windows: int) -> dict:
     return {**params, "lookback_days": int(windows)} if qid in LOOKBACK_FOLLOWS_WINDOW else params
 
 
+def longest_first(checks: dict, out_dir: Path, thresholds: dict) -> dict:
+    """The checks in the order to start them, longest first, so a slow one never starts last while the other
+    workers sit idle: by the time each took in the newest earlier export in the same folder, else a long
+    lookback (180 days or more) first."""
+    took: dict[str, float] = {}
+    done = sorted((p for p in out_dir.parent.glob("*/manifest.json") if p.parent != out_dir),
+                  key=lambda p: p.stat().st_mtime)
+    if done:
+        try:
+            took = {q: float(f.get("duration_s") or 0) for q, f in json.loads(done[-1].read_text(encoding="utf-8"))["findings"].items()}
+        except (OSError, ValueError, KeyError, AttributeError):
+            took = {}
+
+    def guess(q: str) -> float:
+        if q in took:
+            return took[q]
+        try:
+            return 300.0 if int(params_for(q, thresholds).get("lookback_days") or 0) >= 180 else 0.0
+        except (KeyError, ValueError, TypeError):
+            return 0.0
+    return dict(sorted(checks.items(), key=lambda kv: -guess(kv[0])))
+
+
 def _rendered(checks: dict, plan, thresholds: dict, ctx: dict, sql_dir: Path, windows: int):
     """Every check as it will run: at the days each window reads (a 90 label filled from 30 days runs at
     30), what the shared reads must cover."""
@@ -1423,13 +1446,14 @@ def run_export(out_dir: Path, *, windows: int = 30, max_rows: int | None = None,
                     if progress:
                         progress(done[0], total_checks, qid, entry)
 
+        ordered = longest_first(checks, out_dir, thresholds)
         try:
             if workers <= 1:
-                for qid, text in checks.items():
+                for qid, text in ordered.items():
                     run_one(qid, text)
             else:
                 with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="worker") as pool:
-                    for f in [pool.submit(run_one, q, t) for q, t in checks.items()]:
+                    for f in [pool.submit(run_one, q, t) for q, t in ordered.items()]:
                         f.result()
         finally:
             session_ids = [getattr(conn, "session_id", None)] + [getattr(c, "session_id", None) for c in extra_conns]
