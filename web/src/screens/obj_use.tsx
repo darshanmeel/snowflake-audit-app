@@ -115,13 +115,13 @@ const LOG = "sf_use_access_log";
 // what a read of each kind is, and which table-only parts say nothing about it, in one line
 const READ_WORD: Record<string, string> = { view: "Reads", procedure: "Calls", function: "Calls", stage: "Reads and loads", stream: "Reads", pipe: "Loads", task: "Uses" };
 export const NOT_FOR: Record<string, string> = {
-  view: "A view holds no data and is never written: it has no writes, DML or storage. Snowflake prices a query, not the view; the cost, query patterns and columns sit on the tables behind it (Lineage).",
-  procedure: "A procedure is called, not read or written: what it reads and writes is on those tables, and its runs below are its calls.",
-  function: "A function is called inside queries: it has no writes, storage or columns of its own.",
-  stage: "A stage holds files, not rows: no DML, query patterns or columns; loads from it show on the tables they fill (Lineage).",
-  stream: "A stream is read to consume changes; its table is written, not the stream. Staleness is under Pipelines.",
-  pipe: "A pipe loads files into a table: its loads show on that table and under Pipelines.",
-  task: "A task runs statements: its runs, failures and cost are under Pipelines; what it reads and writes is on those tables.",
+  view: "No data of its own, never written: no DML or storage. Cost and columns sit on its tables (Lineage).",
+  procedure: "Called, not read or written. What it touches shows on those tables.",
+  function: "Called inside queries: no writes, storage or columns.",
+  stage: "Holds files: no DML or columns. Loads show on the tables they fill.",
+  stream: "Read to consume changes; its table is the one written.",
+  pipe: "Loads files into a table: see that table and Pipelines.",
+  task: "Runs, failures and cost are under Pipelines.",
 };
 
 /** Any object's use from the access log: totals, a month at a time, reads, writes and DDL a day, and who. */
@@ -152,7 +152,8 @@ export function ObjectActivity({ name, kind, p }: { name: string; kind: string; 
         <Fact k="A month" v={[...month].sort().map(([k, v]) => `${k}: ${fmtInt(v)}`).join(" · ")} n="all uses" />
       </div>
       <StackDays days={days} fmt={fmtInt} height={110} partial={partial} label={`${read}, writes and DDL a day`} series={series} />
-      {users.length > 0 && <p className="k-sm">{`Most use by: ${users.slice(0, 5).map((g) => `${String(g.key[0])} (${fmtInt(numOrZero(g.value) + numOrZero(g.also && g.also.write_queries) + numOrZero(g.also && g.also.ddl_queries))})`).join(", ")}${users.length > 5 ? " …" : ""}.`}</p>}
+      {users.length > 0 && <><h3 className="k-tk-h3">Most use</h3><ul className="k-sm k-plain">{users.slice(0, 5).map((g) => (
+        <li key={String(g.key[0])}>{`${String(g.key[0])} · ${fmtInt(numOrZero(g.value) + numOrZero(g.also && g.also.write_queries) + numOrZero(g.also && g.also.ddl_queries))}`}</li>))}</ul></>}
       {NOT_FOR[kind] && <p className="k-sm k-mut">{NOT_FOR[kind]}</p>}
     </div>
   );
