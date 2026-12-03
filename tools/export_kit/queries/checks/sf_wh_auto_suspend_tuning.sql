@@ -552,7 +552,7 @@ warehouse_config AS (
     GROUP BY warehouse_name
   ) ids ON ids.warehouse_name = s."name"
 ),
-    ev AS (
+    churn_ev AS (
       -- level 0 = the warehouse, n = extra cluster n; one action can write a STARTED and a COMPLETED row
       SELECT warehouse_name, timestamp, event_reason, user_name,
              IFF(event_name IN ('RESUME_WAREHOUSE', 'SUSPEND_WAREHOUSE'), 0, cluster_number) AS lvl,
@@ -564,8 +564,8 @@ warehouse_config AS (
              OR (event_name IN ('RESUME_CLUSTER', 'SUSPEND_CLUSTER') AND cluster_number > 1))
     ),
     seq AS (
-      SELECT ev.*, LAG(kind) OVER (PARTITION BY warehouse_name, lvl ORDER BY timestamp, state_order) AS prev_kind
-      FROM ev
+      SELECT churn_ev.*, LAG(kind) OVER (PARTITION BY warehouse_name, lvl ORDER BY timestamp, state_order) AS prev_kind
+      FROM churn_ev
     ),
     edges AS (
       -- the first row of each resume or suspend: a repeat of the same kind is the same action
@@ -583,7 +583,7 @@ warehouse_config AS (
       FROM edges
       WHERE kind = 'R' AND next_kind = 'S'
     ),
-    rs AS (
+    churn_rs AS (
       SELECT warehouse_name, COUNT(*) AS runs, COUNT_IF(run_s < 60) AS short_runs,
              MEDIAN(IFF(run_s < 60, run_s, NULL)) AS median_short_run_s,
              SUM(IFF(run_s < 60, 60 - run_s, 0)) AS minimum_billed_s,
@@ -601,32 +601,32 @@ warehouse_config AS (
       GROUP BY 1, 2
       QUALIFY ROW_NUMBER() OVER (PARTITION BY warehouse_name ORDER BY COUNT(*) DESC, end_user) = 1
     ),
-    m AS (
+    churn_m AS (
       SELECT warehouse_name, SUM(credits_used_compute) AS compute_credits,
              SUM(credits_used_compute) - SUM(credits_attributed_compute_queries) AS idle_credits
       FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
       WHERE start_time >= DATEADD(day, -:period_days, __AS_OF_DATE__) AND start_time < __AS_OF_DATE__
       GROUP BY 1
     ),
-    r AS (
+    churn_r AS (
       SELECT c.warehouse_id, c.warehouse_name, c.warehouse_size, c.warehouse_type, c.credits_per_hour,
              CAST(c.max_clusters AS INTEGER) AS max_clusters, CAST(c.auto_stop_minutes * 60 AS INTEGER) AS auto_suspend_s,
-             COALESCE(rs.runs, 0) AS runs, COALESCE(rs.short_runs, 0) AS short_runs, rs.median_short_run_s,
-             COALESCE(rs.minimum_billed_s, 0) AS minimum_billed_s, COALESCE(rs.by_manual, 0) AS by_manual,
-             COALESCE(rs.by_auto, 0) AS by_auto, COALESCE(rs.by_monitor, 0) AS by_monitor,
-             COALESCE(rs.by_cluster, 0) AS by_cluster, who.top_suspend_user_name, who.top_suspend_user_runs,
-             m.compute_credits, m.idle_credits
+             COALESCE(churn_rs.runs, 0) AS runs, COALESCE(churn_rs.short_runs, 0) AS short_runs, churn_rs.median_short_run_s,
+             COALESCE(churn_rs.minimum_billed_s, 0) AS minimum_billed_s, COALESCE(churn_rs.by_manual, 0) AS by_manual,
+             COALESCE(churn_rs.by_auto, 0) AS by_auto, COALESCE(churn_rs.by_monitor, 0) AS by_monitor,
+             COALESCE(churn_rs.by_cluster, 0) AS by_cluster, who.top_suspend_user_name, who.top_suspend_user_runs,
+             churn_m.compute_credits, churn_m.idle_credits
       FROM warehouse_config c
-      LEFT JOIN rs ON rs.warehouse_name = c.warehouse_name
+      LEFT JOIN churn_rs ON churn_rs.warehouse_name = c.warehouse_name
       LEFT JOIN who ON who.warehouse_name = c.warehouse_name
-      LEFT JOIN m ON m.warehouse_name = c.warehouse_name
+      LEFT JOIN churn_m ON churn_m.warehouse_name = c.warehouse_name
     ),
-    f AS (
+    churn_f AS (
       -- billed with no query running, so part of the idle credits and never more than them
-      SELECT r.*,
+      SELECT churn_r.*,
              LEAST(minimum_billed_s / 3600 * credits_per_hour,
                    IFF(idle_credits IS NULL, minimum_billed_s / 3600 * credits_per_hour, GREATEST(idle_credits, 0))) AS minimum_credits
-      FROM r
+      FROM churn_r
     )
     SELECT :period_days AS window_days, __ACCOUNT_ID__ AS account_id, warehouse_id, warehouse_name, warehouse_size,
            COALESCE(warehouse_type, 'STANDARD') AS warehouse_type, max_clusters, credits_per_hour, auto_suspend_s,
@@ -644,7 +644,7 @@ warehouse_config AS (
              WHEN short_runs >= :min_short_runs AND 100 * short_runs / NULLIF(runs, 0) >= :warn_short_pct THEN 'WARN'
              ELSE 'OK'
            END AS status
-    FROM f
+    FROM churn_f
     ORDER BY minimum_credits DESC NULLS LAST, warehouse_name
 ),
 -- what sf_wh_short_cycles read: short bursts whose pause after them is billed
@@ -782,7 +782,7 @@ warehouse_config AS (
       GROUP BY 1, 2
       QUALIFY ROW_NUMBER() OVER (PARTITION BY bs.warehouse_name ORDER BY SUM(bs.bursts) DESC, ld.warehouse_name) = 1
     ),
-    m AS (
+    cyc_m AS (
       SELECT warehouse_name,
              IFF(COUNT(credits_attributed_compute_queries) = 0, NULL,
                  GREATEST(SUM(IFF(credits_attributed_compute_queries IS NOT NULL, credits_used_compute, 0)) - SUM(credits_attributed_compute_queries), 0)) AS idle_credits
@@ -798,14 +798,14 @@ warehouse_config AS (
              100 * g.billed_pause_min / NULLIF(g.billed_pause_min + g.busy_min, 0) AS pause_pct, g.regular_pct,
              o.opener_user, o.opener_hash, o.opener_type, 100 * o.opens / NULLIF(g.bursts, 0) AS opener_pct,
              hb.host_name, 100 * hb.host_bursts / NULLIF(g.bursts, 0) AS host_pct,
-             LEAST(g.billed_pause_min / 60 * c.credits_per_hour, m.idle_credits) AS idle_credits,
+             LEAST(g.billed_pause_min / 60 * c.credits_per_hour, cyc_m.idle_credits) AS idle_credits,
              UPPER(COALESCE(c.warehouse_type, 'STANDARD')) IN ('STANDARD', '')
                AND UPPER(REPLACE(COALESCE(c.warehouse_size, ''), '-', '')) NOT IN ('5XLARGE', '6XLARGE', 'X5LARGE', 'X6LARGE') AS can_be_adaptive
       FROM g
       JOIN warehouse_config c ON c.warehouse_name = g.warehouse_name
       LEFT JOIN o ON o.warehouse_name = g.warehouse_name
       LEFT JOIN hb ON hb.warehouse_name = g.warehouse_name
-      LEFT JOIN m ON m.warehouse_name = g.warehouse_name
+      LEFT JOIN cyc_m ON cyc_m.warehouse_name = g.warehouse_name
     ),
     v AS (
       SELECT j.*,
