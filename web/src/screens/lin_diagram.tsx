@@ -203,7 +203,13 @@ export function LineageDiagram(p: ScreenProps) {
   const base = (starts: string[]) => sided(marked(colPath ? columnGraph(starts, paths.hops, max, paths.kinds, asOf)
     : colMode ? withColumns(tableGraph(starts, links, max, q.kinds, asOf), columnGraph(starts, paths.hops, max, paths.kinds, asOf)) : tableGraph(starts, links, max, q.kinds, asOf)), starts);
   // shared: how many picked tables have a box in their own lineage, up or down at any level (2 or more picked)
-  const reachOf = tables.length > 1 && !loading ? tables.map((t) => new Set(base([t]).nodes.map((n) => n.id))) : [];
+  // what each pick reaches on its own: up and down, never through another pick, so a view and the table it is built
+  // on do not share everything behind the table
+  const reachOf = tables.length > 1 && !loading ? tables.map((t) => {
+    const g = base([t]), stop = new Set(tables.filter((x) => x !== t)), seen = new Set<string>([t]);
+    ([true, false] as const).forEach((fwd) => { let edge = [t]; while (edge.length) { const nx: string[] = []; g.edges.forEach((e) => { const [a1, b1] = fwd ? [e.from, e.to] : [e.to, e.from]; if (edge.includes(a1) && !seen.has(b1) && !stop.has(b1)) { seen.add(b1); nx.push(b1); } }); edge = nx; } });
+    return seen;
+  }) : [];
   const sharedN = (id: string) => (tables.includes(id) ? 0 : reachOf.filter((s) => s.has(id)).length);
   const build = (starts: string[]) => { const g = base(starts); return reachOf.length ? { ...g, nodes: g.nodes.map((n) => (sharedN(n.id) > 1 ? { ...n, shared: sharedN(n.id) } : n)) } : g; };
   const raw = chains.map(build), union = new Map<string, DNode>(); raw.forEach((x) => x.nodes.forEach((n) => { if (!union.has(n.id)) union.set(n.id, n); }));
