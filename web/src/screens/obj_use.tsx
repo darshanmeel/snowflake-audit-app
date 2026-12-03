@@ -3,7 +3,7 @@
 import React from "react";
 import { Api } from "../api";
 import { fmtDayShort, fmtInt } from "../format";
-import { numOrZero, useFindingData } from "../components/hooks";
+import { numOrZero, useFindingAgg, useFindingData } from "../components/hooks";
 import { LoadingRows } from "../components/kit";
 import { Fact } from "./cost_kit";
 import { Rows, cash, n1, pct, secs, usd } from "./topic_kit";
@@ -107,6 +107,53 @@ export function UsedBy({ name, p }: { name: string; p: ScreenProps }) {
       {!tk.rows && byTask.length > 0 && <p className="k-sm">{`Tasks seen in its queries: ${byTask.slice(0, 5).map((t) => t.split(".").pop()).join(", ")}${byTask.length > 5 ? ` and ${fmtInt(byTask.length - 5)} more` : ""}.`}</p>}
       <Part title="Its columns, as queries use them" s={col}><Rows p={p} s={col} sort="queries" n={10} noun="columns" cols={[{ k: "column_name", label: "Column" }, { k: "access_type", label: "Used in" }, { k: "queries", label: "Queries" }, { k: "prune_pct", label: "Partitions skipped" }]} /></Part>
       {calls.rows && calls.rows.length > 0 && <Part title="Its calls" s={calls} open><Rows p={p} s={calls} sort="started_at" n={10} noun="calls" cols={[{ k: "started_at", label: "When", kind: "text" }, U, { k: "warehouse_name", label: "Warehouse", link: "warehouse" }, { k: "elapsed_s", label: "Took" }, { k: "est_usd_list", label: "Spend" }]} /></Part>}
+    </div>
+  );
+}
+
+const LOG = "sf_use_access_log";
+// what a read of each kind is, and which table-only parts say nothing about it, in one line
+const READ_WORD: Record<string, string> = { view: "Reads", procedure: "Calls", function: "Calls", stage: "Reads and loads", stream: "Reads", pipe: "Loads", task: "Uses" };
+export const NOT_FOR: Record<string, string> = {
+  view: "A view holds no data and is never written: it has no writes, DML or storage. Snowflake prices a query, not the view; the cost, query patterns and columns sit on the tables behind it (Lineage).",
+  procedure: "A procedure is called, not read or written: what it reads and writes is on those tables, and its runs below are its calls.",
+  function: "A function is called inside queries: it has no writes, storage or columns of its own.",
+  stage: "A stage holds files, not rows: no DML, query patterns or columns; loads from it show on the tables they fill (Lineage).",
+  stream: "A stream is read to consume changes; its table is written, not the stream. Staleness is under Pipelines.",
+  pipe: "A pipe loads files into a table: its loads show on that table and under Pipelines.",
+  task: "A task runs statements: its runs, failures and cost are under Pipelines; what it reads and writes is on those tables.",
+};
+
+/** Any object's use from the access log: totals, a month at a time, reads, writes and DDL a day, and who. */
+export function ObjectActivity({ name, kind, p }: { name: string; kind: string; p: ScreenProps }) {
+  const m = { match: [`object_fqn:${name}`], also: ["write_queries", "ddl_queries"] };
+  const byDay = useFindingAgg(p.findingsById[LOG] ? LOG : null, p.filters.window, p.filters.accountIds, ["bucket_start"], "sum", "read_queries", m);
+  const byUser = useFindingAgg(p.findingsById[LOG] ? LOG : null, p.filters.window, p.filters.accountIds, ["user_name"], "sum", "read_queries", { ...m, top: 10 });
+  if (!p.findingsById[LOG]) return <p className="k-sm k-mut">Its use is not in this export: the access log (sf_use_access_log) did not run.</p>;
+  if (byDay.phase === "loading") return <LoadingRows rows={3} />;
+  const groups: Row[] = (byDay.data && byDay.data.groups) || [];
+  if (!groups.length) return <p className="k-sm k-mut">{`No use of it recorded in the access log in this period.`}</p>;
+  const day = new Map<string, { r: number; w: number; d: number }>();
+  groups.forEach((g) => { const k = String(g.key[0]).slice(0, 10), x = day.get(k) || { r: 0, w: 0, d: 0 }; x.r += numOrZero(g.value); x.w += numOrZero(g.also && g.also.write_queries); x.d += numOrZero(g.also && g.also.ddl_queries); day.set(k, x); });
+  const days = windowDayList(p.meta, p.filters.window, day.keys()), partial = datesOf(p.meta, p.filters.window).partialDay;
+  const tot = [...day.values()].reduce((a, x) => ({ r: a.r + x.r, w: a.w + x.w, d: a.d + x.d }), { r: 0, w: 0, d: 0 });
+  const month = new Map<string, number>(); day.forEach((x, k) => month.set(k.slice(0, 7), (month.get(k.slice(0, 7)) || 0) + x.r + x.w + x.d));
+  const read = READ_WORD[kind] || "Reads", writable = kind === "table";
+  const users: Row[] = (byUser.data && byUser.data.groups) || [];
+  const series = [{ key: "r", label: read.toLowerCase(), color: "var(--p4)", values: days.map((d) => day.get(d)?.r ?? null) },
+    ...(writable || tot.w ? [{ key: "w", label: "writes (DML)", color: "var(--p6)", values: days.map((d) => day.get(d)?.w ?? null) }] : []),
+    { key: "d", label: "DDL", color: "var(--p5)", values: days.map((d) => day.get(d)?.d ?? null) }];
+  return (
+    <div>
+      <div className="k-facts">
+        <Fact k={read} v={fmtInt(tot.r)} n="from the access log" />
+        {(writable || tot.w > 0) && <Fact k="Written (DML)" v={fmtInt(tot.w)} />}
+        <Fact k="Changed (DDL)" v={fmtInt(tot.d)} />
+        <Fact k="A month" v={[...month].sort().map(([k, v]) => `${k}: ${fmtInt(v)}`).join(" · ")} n="all uses" />
+      </div>
+      <StackDays days={days} fmt={fmtInt} height={110} partial={partial} label={`${read}, writes and DDL a day`} series={series} />
+      {users.length > 0 && <p className="k-sm">{`Most use by: ${users.slice(0, 5).map((g) => `${String(g.key[0])} (${fmtInt(numOrZero(g.value) + numOrZero(g.also && g.also.write_queries) + numOrZero(g.also && g.also.ddl_queries))})`).join(", ")}${users.length > 5 ? " …" : ""}.`}</p>}
+      {NOT_FOR[kind] && <p className="k-sm k-mut">{NOT_FOR[kind]}</p>}
     </div>
   );
 }

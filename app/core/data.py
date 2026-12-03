@@ -1524,6 +1524,7 @@ def aggregate_finding(
     also: list[str] | None = None,
     pick: list[str] | None = None,
     totals_only: bool = False,
+    match: "list[tuple[str, str]] | None" = None,
 ) -> AggregateResult:
     """`SELECT <group...>, <agg>("<value>") AS agg_value, count(*) AS row_count FROM
     findings."f_<query_id>" WHERE <read_finding's own filter set, minus the row LIMIT>
@@ -1598,7 +1599,7 @@ def aggregate_finding(
         base_where_sql, base_params, _base_tag_app = _build_filters(
             window_days, account_ids, env, None, has_account_id, has_tag, attributes,
             tag_filter=tag_filter, table_sql=table, col_names=col_names, domain=spec.domain,
-            query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims,
+            query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims, match=match,
         )
         rows_total = int(con.execute(f"SELECT count(*) FROM {table} WHERE {base_where_sql}", base_params).fetchone()[0])
 
@@ -1606,7 +1607,7 @@ def aggregate_finding(
             window_days, account_ids, env, None, has_account_id, has_tag, attributes,
             statuses=statuses, has_status=has_status,
             tag_filter=tag_filter, table_sql=table, col_names=col_names, domain=spec.domain,
-            query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims,
+            query_id=query_id, con=con, owner=owner, tag_prefiltered=spend_table is not None, dims=dims, match=match,
         )
         if below_floor:
             below_expr = app_materiality.below_floor_expr(query_id, col_names)
@@ -2507,3 +2508,60 @@ def finding_visibility(spec: "registry.QuerySpec", summary: dict | None) -> dict
         return None
     return {"limited": True, "note": summary["warehouses"]["note"], "billed": summary["warehouses"]["billed"],
             "visible": summary["warehouses"]["visible"], "unit": "warehouses"}
+
+
+def table_use_falls(window_days: int, days: list[str], account_ids: list[str] | None = None, show: int = 7) -> dict | None:
+    """Busy tables whose reads and writes fell or rose most from the first week of `days` (the full days,
+    oldest first) to the last: busy is 20 uses on 3 or more days of the first week, so a one-off load is no
+    loss. Returns the table count, the busy count, the lost (a third or more) count by the day each changed
+    most, and the `show` biggest moves with their uses a day. None when sf_use_table_daily is not loaded."""
+    qid = "sf_use_table_daily"
+    con = _connect()
+    try:
+        cols = [n for n, _ in _table_columns(con, qid)]
+        if not cols:
+            return None
+        table = f'findings."f_{qid}" t'
+        where, params, _ = _build_filters(window_days, account_ids, None, None, account_filterable(cols), False,
+                                          table_sql=table, col_names=cols, query_id=qid, con=con)
+        per = con.execute(
+            f"""SELECT table_fqn, CAST(usage_date AS DATE)::VARCHAR AS d,
+                       SUM(COALESCE(read_queries, 0) + COALESCE(write_queries, 0)) AS u
+                FROM {table} WHERE {where} AND table_fqn IS NOT NULL GROUP BY 1, 2""", params).fetchall()
+    finally:
+        con.close()
+    tables = len({t for t, _, _ in per})
+    if len(days) < 14:
+        return {"tables": tables, "busy": 0, "lost": 0, "lost_by_day": {}, "show": []}
+    at = {d: i for i, d in enumerate(days)}
+    uses: dict[str, list[float]] = {}
+    for t, d, u in per:
+        if d in at:
+            uses.setdefault(t, [0.0] * len(days))[at[d]] += float(u or 0)
+    falls = falls_of(uses, days)
+    lost = [f for f in falls if f["pct"] <= -33]
+    by_day: dict[str, int] = {}
+    for f in lost:
+        if f["step"]:
+            by_day[f["step"]] = by_day.get(f["step"], 0) + 1
+    shown = (lost[:5] + [f for f in falls if f["pct"] >= 100][-2:])[:show]
+    return {"tables": tables, "busy": len(falls), "lost": len(lost), "lost_by_day": by_day, "show": shown}
+
+
+def falls_of(uses: dict[str, list[float]], days: list[str]) -> list[dict]:
+    """Per busy table (20 uses on 3 or more days of the first week), its first and last week, the change and the
+    day its use changed most across (any day after the first); the biggest fall first."""
+    if len(days) < 14:
+        return []
+    falls = []
+    for fqn, u in uses.items():
+        first, last = sum(u[:7]), sum(u[-7:])
+        if first < 20 or sum(1 for v in u[:7] if v > 0) < 3:
+            continue
+        step, best = None, 0.0
+        for i in range(1, len(u)):
+            drop = sum(u[:i]) / i - sum(u[i:]) / (len(u) - i)
+            if drop > best:
+                step, best = days[i], drop
+        falls.append({"fqn": fqn, "first": first, "last": last, "pct": 100 * (last - first) / first, "uses": u, "step": step})
+    return sorted(falls, key=lambda f: (f["pct"], f["fqn"]))

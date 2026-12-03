@@ -1,11 +1,13 @@
 // web/src/screens/obj-activity.screen.tsx -- Objects > Activity: which tables lost or gained use, what is read and what is written, who uses it
 // and when. A fall compares the first with the last full week of the period; a cause is not proven.
+import React from "react";
 import { fmtDayShort, fmtInt } from "../format";
 import { CxTable } from "../components/cx";
 import { DayBars, HeatGrid } from "../components/pics";
 import { DrawerBus } from "../components/drawer";
 import { LoadingRows, ObjectLink } from "../components/kit";
 import { numOrZero, useFindingData } from "../components/hooks";
+import { Api } from "../api";
 import { Fact, Gone, money } from "./cost_kit";
 import { missing } from "./headline";
 import { datesOf, srcOf, useAgg, useSrc, windowDayList } from "./totals";
@@ -35,30 +37,27 @@ const PEOPLE: Block[] = [
 const IDS = [...idsOf(OBJS, CHG, PEOPLE), DAILY, LAST, "sf_use_access_hours", "sf_use_streamlit_access"];
 
 export interface Fall { fqn: string; first: number; last: number; pct: number; uses: number[]; step: string | null }
-/** A table's use in its first and last week: busy is 20 uses on 3 or more days of the first, so a one-off load is not a loss;
- * the day named is the one the use changed most across, any day after the first. */
-export function fallsOf(byTable: Map<string, Map<string, number>>, days: string[]): Fall[] {
-  if (days.length < 14) return [];
-  const a = days.slice(0, 7), z = days.slice(-7), mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / (v.length || 1);
-  return [...byTable].map(([fqn, m]): Fall => {
-    const uses = days.map((d) => m.get(d) || 0), first = a.reduce((s, d) => s + (m.get(d) || 0), 0), last = z.reduce((s, d) => s + (m.get(d) || 0), 0);
-    let step: string | null = null, best = 0;
-    for (let i = 1; i < days.length; i += 1) { const drop = mean(uses.slice(0, i)) - mean(uses.slice(i)); if (drop > best) { best = drop; step = days[i]; } }
-    return { fqn, first, last, pct: first ? (100 * (last - first)) / first : 0, uses, step };
-  }).filter((f) => f.first >= 20 && f.uses.slice(0, 7).filter((v) => v > 0).length >= 3).sort((x, y) => x.pct - y.pct || x.fqn.localeCompare(y.fqn));
-}
+interface Falls { tables: number; busy: number; lost: number; lost_by_day: Record<string, number>; show: Fall[] }
+/** Reads and writes a day, and the busy tables that fell or rose most: the server works those out, as every table x
+ * day is far too many rows to send (a large account holds hundreds of thousands). */
 function useDaily(p: ScreenProps) {
-  const r = useAgg(DAILY, p.filters, p.findingsById, ["table_fqn", "usage_date"], "read_queries", ["write_queries"]), dates = datesOf(p.meta, p.filters.window);
-  const by = new Map<string, Map<string, number>>(), reads = new Map<string, number>(), writes = new Map<string, number>();
+  const r = useAgg(DAILY, p.filters, p.findingsById, ["usage_date"], "read_queries", ["write_queries"]), dates = datesOf(p.meta, p.filters.window);
+  const reads = new Map<string, number>(), writes = new Map<string, number>();
   (r.groups || []).forEach((g) => {
-    const t = String(g.key[0]), d = String(g.key[1]).slice(0, 10), rd = numOrZero(g.value), wr = numOrZero(g.also && g.also.write_queries);
-    if (!by.has(t)) by.set(t, new Map());
-    by.get(t)!.set(d, (by.get(t)!.get(d) || 0) + rd + wr); reads.set(d, (reads.get(d) || 0) + rd); writes.set(d, (writes.get(d) || 0) + wr);
+    const d = String(g.key[0]).slice(0, 10);
+    reads.set(d, (reads.get(d) || 0) + numOrZero(g.value)); writes.set(d, (writes.get(d) || 0) + numOrZero(g.also && g.also.write_queries));
   });
   const days = windowDayList(p.meta, p.filters.window, reads.keys()), full = days.filter((d) => d !== dates.partialDay);
-  return { r, days, reads, writes, falls: fallsOf(by, full), full, partial: dates.partialDay, tables: by.size };
+  const key = `${p.filters.window}|${JSON.stringify(p.filters.accountIds)}|${full.join(",")}`, [fl, setFl] = React.useState<{ key: string; v: Falls | null } | null>(null);
+  React.useEffect(() => {
+    if (!r.groups || !full.length) return undefined;
+    let gone = false;
+    Api.tableFalls(p.filters.window, p.filters.accountIds, full).then((v: Falls) => { if (!gone) setFl({ key, v }); }).catch(() => { if (!gone) setFl({ key, v: null }); });
+    return () => { gone = true; };
+  }, [key, !!r.groups]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const f = fl && fl.key === key ? fl.v : null;
+  return { r, days, reads, writes, f, waiting: !!r.groups && (!fl || fl.key !== key), full, partial: dates.partialDay, tables: f ? f.tables : 0 };
 }
-const LOST = -33;
 /** Dark is a busy day of that table, pale a quiet one, empty no use. */
 function Rows7({ list, days, goTo }: { list: Fall[]; days: string[]; goTo: ScreenProps["goTo"] }) {
   return (
@@ -72,19 +71,19 @@ function Rows7({ list, days, goTo }: { list: Fall[]; days: string[]; goTo: Scree
 }
 function Main(p: ScreenProps) {
   const d = useDaily(p), last = useAgg(LAST, p.filters, p.findingsById, ["use_pattern"], "use_pattern", undefined, "count"), hrs = useSrc("sf_use_access_hours", p.filters, p.findingsById);
-  const lost = d.falls.filter((f) => f.pct <= LOST), step = new Map<string, number>(); lost.forEach((f) => f.step && step.set(f.step, (step.get(f.step) || 0) + 1));
+  const lostN = d.f ? d.f.lost : 0, step = new Map<string, number>(Object.entries(d.f ? d.f.lost_by_day : {}));
   const day = [...step].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0], sum = (l: string[], m: Map<string, number>) => l.reduce((a, x) => a + (m.get(x) || 0), 0), a = sum(d.full.slice(0, 7), d.reads), z = sum(d.full.slice(-7), d.reads);
   const wnr = Number(((last.groups || []).find((x) => x.key[0] === "written_not_read") || { value: 0 }).value) || 0;
-  const h = !d.r.groups ? missing("The use of tables", d.r.why) : d.full.length < 14 ? say(`${fmtInt(d.tables)} tables were used; the period is too short to compare two weeks.`) : lost.length && day && day[1] >= 2 ? say(B(n1(day[1], "table")), " lost a third or more of their use on ", B(fmtDayShort(day[0])), ".") : lost.length ? say(B(n1(lost.length, "table")), " lost a third or more of their use.") : say("No busy table lost a third of its use.");
-  const show = [...lost.slice(0, 5), ...d.falls.filter((f) => f.pct >= 100).slice(-2)].slice(0, 7);
+  const h = !d.r.groups ? missing("The use of tables", d.r.why) : d.full.length < 14 ? say(`${fmtInt(d.tables)} tables were used; the period is too short to compare two weeks.`) : lostN && day && day[1] >= 2 ? say(B(n1(day[1], "table")), " lost a third or more of their use on ", B(fmtDayShort(day[0])), ".") : lostN ? say(B(n1(lostN, "table")), " lost a third or more of their use.") : say("No busy table lost a third of its use.");
+  const show = d.f ? d.f.show : [];
   return (
-    <MainTab p={p} topic={TOPIC} ids={IDS} loading={d.r.loading || last.loading} h={h}
+    <MainTab p={p} topic={TOPIC} ids={IDS} loading={d.r.loading || d.waiting || last.loading} h={h}
       facts={<>
         <Fact k={d.full.length >= 14 ? `Reads, last week against the first` : "Reads"} v={a ? `${z >= a ? "+" : "−"}${pct(Math.abs((100 * (z - a)) / a))}` : d.r.groups ? fmtInt(z) : money(null, d.r.why)} n={`${fmtInt(d.tables)} busiest tables`} />
         <Fact k="Written, never read" v={last.groups ? n1(wnr, "object") : money(null, last.why)} n="over all the history kept" onClick={() => p.goTo({ tab: TOPIC, subtab: "rw" })} />
         <Fact k="Hours with the most use" v={hrs.rows ? "see Who, when" : money(null, hrs.why)} n="by weekday and hour, UTC" onClick={() => p.goTo({ tab: TOPIC, subtab: "people" })} />
       </>}
-      title={lost.length ? `${fmtInt(lost.length)} of ${fmtInt(d.falls.length)} busy tables lost a third or more; the day each changed most is named` : "Use of the busiest tables, a day"} of="Same day as something else is not proof of a cause" go={<><GoPart p={p} topic={TOPIC} part="rw">Read or written</GoPart> <GoPart p={p} topic="obj-find" part="profile">Open any name</GoPart></>}
+      title={lostN ? `${fmtInt(lostN)} of ${fmtInt(d.f ? d.f.busy : 0)} busy tables lost a third or more; the day each changed most is named` : "Use of the busiest tables, a day"} of="Same day as something else is not proof of a cause" go={<><GoPart p={p} topic={TOPIC} part="rw">Read or written</GoPart> <GoPart p={p} topic="obj-find" part="profile">Open any name</GoPart></>}
       picture={!d.r.groups ? <Gone title="Use is not shown" why={d.r.why} /> : <>
         <DayBars days={d.days.map((x) => ({ day: x, value: d.reads.get(x) ?? null }))} unit="reads of the busiest tables" partial={d.partial} label="Reads a day" height={70} />
         {show.length > 0 && <Rows7 list={show} days={d.full} goTo={p.goTo} />}</>} />
@@ -122,6 +121,6 @@ function People(p: ScreenProps) {
 
 export const screen: Screen = {
   topic: TOPIC,
-  parts: [{ key: "main", label: "Overview", View: Main }, { key: "rw", label: "Read or written", View: ReadWritten }, { key: "people", label: "Who, when, tool", View: People }, tab("objs", "Objects", OBJS), tab("chg", "Changes", CHG), { key: "one", label: "Look at one object", View: ObjectLook }, explorerPart("names", "Tables, day by day", "activity", "tables", "Pick a table: who uses it, when and with what"), checksPart(TOPIC, IDS)],
+  parts: [{ key: "main", label: "Overview", View: Main }, { key: "rw", label: "Read or written", View: ReadWritten }, { key: "people", label: "Who, when, tool", View: People }, tab("objs", "Objects", OBJS), tab("chg", "Changes", CHG), { key: "one", label: "Look at one object", View: (p: ScreenProps) => <ObjectLook {...p} activity /> }, explorerPart("names", "Tables, day by day", "activity", "tables", "Pick a table: who uses it, when and with what"), checksPart(TOPIC, IDS)],
   replaces: { "activity.summary": "main", "activity.tables": "names", "activity.users": "people" },
 };

@@ -6,10 +6,13 @@ import { LoadingRows } from "../components/kit";
 import { CxTable } from "../components/cx";
 import { useFindingData } from "../components/hooks";
 import { openProfile } from "../components/profile";
+import { openInAccessLog } from "../components/access_log_page";
+import { HashState } from "../components/hash_state";
+import type { ApPageProps } from "../components/area_pages";
 import type { ProfileKind } from "../components/profile";
 import { Fact, Gone } from "./cost_kit";
 import { LineageOf } from "./lin_look";
-import { UsedBy } from "./obj_use";
+import { ObjectActivity, UsedBy } from "./obj_use";
 import { LookList, LookStory, Seg } from "./look_parts";
 import { SubTab, gb, shortName } from "./topic_kit";
 import { SIZE_PARTS, partGb, sizeKey, useTableSizes } from "./table_size";
@@ -104,7 +107,7 @@ function AppUse({ name, p }: { name: string; p: ScreenProps }) {
   );
 }
 
-export function ObjectLook(p: ScreenProps) {
+export function ObjectLook(p: ScreenProps & { activity?: boolean }) {
   const [key, setKey] = React.useState("table"), [q, setQ] = React.useState(""), [picked, setPicked] = React.useState("");
   const chosen = KINDS.find((k) => k.key === key)!, o = useObjects(chosen, q.trim(), p), others = useOthers(key, q.trim(), p);
   // A name in two kinds is picked with its kind.
@@ -135,10 +138,11 @@ export function ObjectLook(p: ScreenProps) {
             </div>
             {kind.key === "streamlit" ? <><h3 className="k-tk-h3">Who used it and what it ran</h3><AppUse key={cur.fqn} name={cur.fqn} p={p} /></>
               : kind.key === "notebook" ? <p className="k-sm k-mut">Who ran a notebook is not in this export; its owner, warehouse and access are above.</p> : <>
-            <h3 className="k-tk-h3">Its use, its queries and what they cost <button type="button" className="k-textlink k-sm" onClick={() => p.goTo({ tab: "obj-activity", subtab: "one" })}>More by day, user and tool: Activity</button></h3>
-            <UsedBy key={cur.fqn} name={cur.fqn} p={p} />
-            <h3 className="k-tk-h3">What feeds it and what it feeds</h3>
-            <LineageOf p={p} name={cur.fqn} onPick={go} /></>}
+            <h3 className="k-tk-h3">Its use, its queries and what they cost <button type="button" className="k-textlink k-sm" onClick={() => openInAccessLog(p as unknown as ApPageProps, cur.fqn)}>By day, user and tool: Access log</button></h3>
+            {kind.key === "table" ? <UsedBy key={cur.fqn} name={cur.fqn} p={p} /> : <ObjectActivity key={cur.fqn} name={cur.fqn} kind={kind.key} p={p} />}
+            {p.activity ? <p className="k-sm"><button type="button" className="k-textlink" onClick={() => { HashState.set({ lt: cur.fqn, lc: null }); p.goTo({ tab: "obj-lineage", subtab: "explorer" }); }}>What feeds it and what it feeds: Lineage</button></p> : <>
+              <h3 className="k-tk-h3">What feeds it and what it feeds</h3>
+              <LineageOf p={p} name={cur.fqn} onPick={go} /></>}</>}
           </LookStory>
         </div>
       )}

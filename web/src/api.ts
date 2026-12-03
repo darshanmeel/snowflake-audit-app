@@ -278,10 +278,13 @@ export const Api = {
       ...(taskId ? {} : { ..._tagParams(), ..._ownerParams() }),
       ..._dimParams(),
     }),
+  // The Activity overview's busy tables that fell or rose most, worked out on the server.
+  tableFalls: (window_: number, accountIds: AccountIds, days: string[]) =>
+    getJson(`/api/activity/table-falls`, { window: window_, [ACCOUNT_PARAM]: accountIds, days: days.join(",") }),
   // A server-side GROUP BY/SUM (or COUNT/COUNT DISTINCT) over every row matching the filters, with
   // no row cap before the aggregation. `group` is 0-6 real column names; `opts` is {statuses, top,
   // belowFloor, also, pick}.
-  aggregate: (queryId: string, window_: number, accountIds: AccountIds, group?: string[] | string | null, agg?: string | null, value?: string | null, opts?: { statuses?: string[] | null; top?: number | null; belowFloor?: any; also?: string[] | null; pick?: string[] | null; totalsOnly?: boolean } | null) => {
+  aggregate: (queryId: string, window_: number, accountIds: AccountIds, group?: string[] | string | null, agg?: string | null, value?: string | null, opts?: { statuses?: string[] | null; top?: number | null; belowFloor?: any; also?: string[] | null; pick?: string[] | null; totalsOnly?: boolean; match?: string[] | null } | null) => {
     const o = opts || {};
 
     return getJson(`/api/finding/${encodeURIComponent(queryId)}/aggregate`, {
@@ -297,6 +300,7 @@ export const Api = {
       // more columns summed per group, and columns read off each group's largest row
       also: o.also,
       pick: o.pick,
+      match: o.match || undefined,
       ..._tagParams(),
       ..._ownerParams(),
       ..._dimParams(),

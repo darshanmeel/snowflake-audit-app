@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { pageForLink, partsOf, TOPICS } from "../components/frame_nav";
 import { MERGE, MOST_PARTS } from "../screens/merge_parts";
 import { stillOpen } from "../screens/audit.screen";
-import { fallsOf } from "../screens/obj-activity.screen";
 import { canGo } from "../screens/obj-cleanup.screen";
 import { kindsOf } from "../screens/obj-find.screen";
 import { inCurrency } from "../screens/org.screen";
@@ -24,13 +23,6 @@ describe("phase 5, pipelines", () => {
 });
 
 describe("phase 6, objects", () => {
-  const days = Array.from({ length: 20 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`);
-  it("a fall compares the first with the last week and names the day it changed; a quiet table is not judged", () => {
-    const busy = new Map(days.map((d, i) => [d, i < 10 ? 20 : 5])), quiet = new Map([[days[0], 1]]);
-    const [f, ...rest] = fallsOf(new Map([["A", busy], ["B", quiet]]), days);
-    expect(rest).toEqual([]); expect(f.fqn).toBe("A"); expect(Math.round(f.pct)).toBe(-75); expect(f.step).toBe(days[10]);
-    expect(fallsOf(new Map([["A", busy]]), days.slice(0, 10))).toEqual([]);
-  });
   it("objects are counted by kind; a level above the objects is left out; no band is 'no use recorded'", () => {
     const [k, v] = kindsOf([{ key: ["TABLE", "under_30"], value: 5 }, { key: ["TABLE", null], value: 2 }, { key: ["VIEW", "over_360"], value: 1 }, { key: [null, "under_30"], value: 99 }], [{ key: ["TABLE"], value: 7 }]);
     expect([k.kind, k.n, k.used, k.none, k.gb]).toEqual(["table", 7, 5, 2, 7]); expect([v.n, v.quiet]).toEqual([1, 1]);

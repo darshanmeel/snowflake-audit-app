@@ -1117,6 +1117,21 @@ def get_finding(
 # -------------------------------------------------------------------------------------------
 
 
+@app.get("/api/activity/table-falls")
+def get_table_falls(
+    window: int | None = Query(default=None),
+    account_ids: list[str] = Depends(account_scope),
+    days: str = Query(default=""),
+) -> dict:
+    """The busy tables that lost or gained most use between the first and last week of `days` (full
+    days, comma-separated): the Activity overview's picture, without sending every table x day."""
+    out = app_core_data.table_use_falls(_resolve_window(window, app_config.load_settings()),
+                                        [d for d in days.split(",") if d], account_ids or None)
+    if out is None:
+        raise HTTPException(404, "sf_use_table_daily is not in this export")
+    return out
+
+
 @app.get("/api/finding/{query_id}/aggregate")
 def get_finding_aggregate(
     request: Request,
@@ -1149,6 +1164,8 @@ def get_finding_aggregate(
     # needs one aggregate call instead of every row.
     also: list[str] = Query(default=[]),
     pick: list[str] = Query(default=[]),
+    # One object's rows: "column:value", repeatable, any of them matching (the profile's activity).
+    match: list[str] = Query(default=[]),
 ) -> dict:
     settings = app_config.load_settings()
     requested_window = _resolve_window(window, settings)
@@ -1159,6 +1176,7 @@ def get_finding_aggregate(
         account_ids=account_ids or None, env=env or None, attributes=attributes,
         statuses=status or None, below_floor=below_floor, owner=owner,
         include_totals=include_totals, dims=dims, totals_only=totals_only,
+        match=[tuple(m.split(":", 1)) for m in match if ":" in m] or None,
     )
 
     try:
