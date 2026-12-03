@@ -163,8 +163,8 @@ export function LineageDiagram(p: ScreenProps) {
   const [steps, setSteps] = React.useState("all"), [part, setPart] = React.useState(""), [lk, setLk] = React.useState(""), [kd, setKd] = React.useState<Set<string>>(new Set());
   const [dbSel, setDbSel] = React.useState<Set<string>>(new Set()), [schSel, setSchSel] = React.useState<Set<string>>(new Set()), [exclude, setExclude] = React.useState(false);
   const [showDropped, setShowDropped] = React.useState(false), [common, setCommon] = React.useState(false);
-  // columns ticked: every table in the lineage with the columns on it, or only where the ticked columns go
-  const [colsOnly, setColsOnly] = React.useState(false);
+  // columns ticked: only where they go (the default), or on every table in the lineage
+  const [colsOnly, setColsOnly] = React.useState(true);
   const [hasCol, setHasCol] = React.useState(""), [toDiagram, setToDiagram] = React.useState(true), [way, setWay] = React.useState<"both" | "up" | "down">("both"), [oneGraph, setOneGraph] = React.useState(false);
   const flipIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [colFind, setColFind] = React.useState("");
@@ -348,7 +348,7 @@ export function LineageDiagram(p: ScreenProps) {
                   {filtering && <span className="k-sm k-mut">{`${n1(listed([...union.values()]).length, "object")} of ${fmtInt(others.length)} match${toDiagram ? "; the objects on the way to them stay" : ": the lists and CSVs only"}`}</span>}
                   {(filtering || kd.size > 0) && <button type="button" className="k-textlink k-sm" onClick={() => { setDbSel(new Set()); setSchSel(new Set()); setPart(""); setExclude(false); setHasCol(""); setKd(new Set()); }}>Reset filters</button>}</div>
               </div>
-              {colMode && <label className="k-sm">Tables <select className="k-in" value={colsOnly ? "cols" : ""} onChange={(e) => setColsOnly(e.target.value === "cols")}><option value="">every table in their lineage</option><option value="cols">only where the ticked columns go</option></select></label>}
+              {colMode && <label className="k-sm">Columns <select className="k-in" value={colsOnly ? "cols" : ""} onChange={(e) => setColsOnly(e.target.value === "cols")}><option value="cols">only where they go</option><option value="">on every table in the lineage</option></select></label>}
               {colMode && <div className="k-ldchips">{cols.map((k, i) => (
                 <button key={k} type="button" className="k-ldchip" onMouseEnter={() => setHoverCol(i)} onMouseLeave={() => setHoverCol(null)} onClick={() => flipCol(k)} title="Untick">
                   <span className="k-ldl-dot" style={{ background: colColour(i) }}>{i + 1}</span>{`${shortName(split(k).t)}.${split(k).c}`} ×</button>))}</div>}

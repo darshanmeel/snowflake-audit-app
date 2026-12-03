@@ -675,7 +675,7 @@ export const GUIDE_TABS: Record<string, GuideTabInfo> = {
     ],
     screen: [
       { sub: "dependencies", d: "Blast radius of a change, broken views, table flows and the view inventory." },
-      { sub: "explorer", d: "Pick a table or view: a graph of everything upstream and downstream, joining declared dependencies and the copies queries made. A table a write only joined or filtered on is a dotted line; tables and views dropped since are hidden unless asked. With two or more picked, a box in the lineage of several reads shared, and Show can keep only what they share. Ticked columns sit on the whole lineage, or show only where they go." },
+      { sub: "explorer", d: "Pick a table or view: a graph of everything upstream and downstream, joining declared dependencies and the copies queries made. A table a write only joined or filtered on is a dotted line; tables and views dropped since are hidden unless asked. With two or more picked, a box in the lineage of several reads shared, and Show can keep only what they share. Ticked columns show only where they go, or sit on the whole lineage." },
     ],
     measure: "Object dependencies and access history.",
     judge: "Broken references against config/thresholds.yml.",
