@@ -88,7 +88,7 @@ export function useTableColumns(tables: string[], p: ScreenProps): Map<string, T
         out.filter((r) => r.source_fqn === t).forEach((r) => { get(String(r.source_column)).out += 1; });
         used.filter((r) => String(r.table_fqn).toUpperCase() === t).forEach((r) => get(String(r.column_name).toUpperCase()));
         all.filter((r) => String(r.table_fqn).toUpperCase() === t).forEach((r) => String(r.column_list || "").split(", ").filter(Boolean).forEach((c) => get(c)));
-        m.set(t, [...by.values()].sort((a, b) => Number(b.inn + b.out > 0) - Number(a.inn + a.out > 0) || a.c.localeCompare(b.c)));
+        m.set(t, [...by.values()].sort((a, b) => b.inn + b.out - (a.inn + a.out) || a.c.localeCompare(b.c)));  // busiest first
       });
       if (!gone) setSt({ k, m });
     })();

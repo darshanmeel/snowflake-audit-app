@@ -153,6 +153,8 @@ function withColumns(g: { nodes: DNode[]; edges: DEdge[] }, cg: { nodes: DNode[]
   return { nodes: [...nodes, ...cg.nodes.filter((n) => !have.has(n.id))], edges: [...edges, ...cg.edges.filter((e) => !haveE.has(`${e.from}>${e.to}`))] };
 }
 
+const TOP_COLS = 10;  // columns a table shows before "show all": the ones with the most lineage
+
 export function LineageDiagram(p: ScreenProps) {
   const f = p.filters, by = p.findingsById, meta: Row = p.meta || {};
   const maxT = Number(meta.lineage_max_tables) || 5, maxC = Number(meta.lineage_max_columns) || 10, asOf = meta.as_of_date ? String(meta.as_of_date) : null;
@@ -166,6 +168,8 @@ export function LineageDiagram(p: ScreenProps) {
   const [hasCol, setHasCol] = React.useState(""), [toDiagram, setToDiagram] = React.useState(true), [way, setWay] = React.useState<"both" | "up" | "down">("both"), [oneGraph, setOneGraph] = React.useState(false);
   const flipIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set((was) => { const n = new Set(was); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [colFind, setColFind] = React.useState("");
+  // the column list: a fold per table, the first open; each shows its busiest columns until asked for all
+  const [opened, setOpened] = React.useState<Record<string, boolean>>({}), [full, setFull] = React.useState<Record<string, boolean>>({});
   // the picture's look: the access explorer's graph, or our own; kept per browser
   const [look, setLook] = React.useState<"explorer" | "classic">(() => { try { return localStorage.getItem("lineage_look") === "classic" ? "classic" : "explorer"; } catch { return "explorer"; } });
   const pickLook = (v: "explorer" | "classic") => { setLook(v); try { localStorage.setItem("lineage_look", v); } catch { /* private window */ } };
@@ -299,18 +303,23 @@ export function LineageDiagram(p: ScreenProps) {
             <aside className="k-ldcols" aria-label="Columns of the picked tables">
               <div className="k-ldcols-tools"><input type="search" className="k-in" value={colFind} onChange={(e) => setColFind(e.target.value)} placeholder="column name" aria-label="Columns whose name holds" />
                 <span className="k-xs k-mut">{`${cols.length} of ${maxC} ticked`}</span></div>
-              {tables.map((t) => { const list = (tcols?.get(t) || []).filter((c) => !colFind.trim() || c.c.toLowerCase().includes(colFind.trim().toLowerCase())), withLin = list.filter((c) => c.inn + c.out > 0);
+              {tables.map((t, ti) => { const list = (tcols?.get(t) || []).filter((c) => !colFind.trim() || c.c.toLowerCase().includes(colFind.trim().toLowerCase())), withLin = list.filter((c) => c.inn + c.out > 0);
+                const ticks = cols.filter((k) => split(k).t === t).length, isOpen = opened[t] ?? (ti === 0 || ticks > 0);
+                const all = full[t] || !!colFind.trim(), shown = all ? list : list.filter((c, n) => (n < TOP_COLS && c.inn + c.out > 0) || cols.includes(`${t}|${c.c}`));
                 return (
-                  <div key={t} className="k-ldcols-t"><b title={t}>{shortName(t)}</b>
+                  <details key={t} className="k-ldcols-t" open={isOpen} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; if (o !== isOpen) setOpened((w) => ({ ...w, [t]: o })); }}>
+                    <summary title={t}><b>{shortName(t)}</b><small className="k-mut">{tcols ? `${fmtInt(withLin.length)} of ${fmtInt(list.length)} with lineage${ticks ? ` · ${ticks} ticked` : ""}` : "…"}</small></summary>
                     <div className="k-ldcols-btns"><button type="button" className="k-btn k-sm2" disabled={!withLin.length || cols.length >= maxC} onClick={() => setCols((w) => [...w, ...withLin.map((c) => `${t}|${c.c}`).filter((k) => !w.includes(k))].slice(0, maxC))}>Tick all with lineage</button>
                       <button type="button" className="k-btn k-sm2" disabled={!cols.some((k) => split(k).t === t)} onClick={() => setCols((w) => w.filter((k) => split(k).t !== t))}>Untick all</button></div>
                     {!tcols ? <LoadingRows rows={3} /> : !list.length ? <p className="k-xs k-mut">No column recorded for it.</p> : (
-                      <ul>{list.slice(0, 80).map((c) => { const k = `${t}|${c.c}`, i = cols.indexOf(k), lin = c.inn + c.out > 0;
+                      <ul>{shown.slice(0, 80).map((c) => { const k = `${t}|${c.c}`, i = cols.indexOf(k), lin = c.inn + c.out > 0;
                         return <li key={k}><button type="button" className={`k-ldcol${i >= 0 ? " k-on" : ""}`} aria-pressed={i >= 0} disabled={!lin || (i < 0 && cols.length >= maxC)}
                           onClick={() => flipCol(k)} onMouseEnter={() => i >= 0 && setHoverCol(i)} onMouseLeave={() => setHoverCol(null)}>
                           {i >= 0 && <span className="k-ldl-dot" style={{ background: colColour(i) }}>{i + 1}</span>}<span className="k-ldcol-n">{c.c}</span><small>{lin ? `${c.inn} in · ${c.out} out` : "no lineage"}</small></button></li>; })}
-                        {list.length > 80 && <li className="k-xs k-mut">{`and ${fmtInt(list.length - 80)} more: type part of a name`}</li>}</ul>)}
-                  </div>); })}
+                        {shown.length > 80 && <li className="k-xs k-mut">{`and ${fmtInt(shown.length - 80)} more: type part of a name`}</li>}
+                        {!colFind.trim() && list.length > shown.length && <li><button type="button" className="k-btn k-sm2" onClick={() => setFull((w) => ({ ...w, [t]: true }))}>{`show all ${fmtInt(list.length)} columns`}</button></li>}
+                        {!colFind.trim() && full[t] && list.length > TOP_COLS && <li><button type="button" className="k-btn k-sm2" onClick={() => setFull((w) => ({ ...w, [t]: false }))}>{`busiest ${TOP_COLS} only`}</button></li>}</ul>)}
+                  </details>); })}
             </aside>
             <div className="k-ldmain">
               <div className="k-ldfilters" role="group" aria-label="Filters">
