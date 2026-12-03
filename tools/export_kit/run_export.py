@@ -1011,7 +1011,7 @@ def run_query_feed(cur, ctx: dict, queries: Path, render: Callable[[str], str],
 # statement that reads QUERY_TEXT stays on the view, so no saved result ever holds query text.
 SHARED_VIEWS = {"SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY": "query_start_time",
                 "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY": "start_time"}
-SHARED_TIERS = (30, 90)  # smaller results cut from the first one, when it reads further back
+SHARED_TIERS = (30, 90)  # smaller results cut from the first one, when it reads at least twice as far back
 # where one read of a view ends: its WHERE stops at the next FROM, GROUP BY, QUALIFY, UNION or closing line
 _VIEW_END = re.compile(r"\bFROM\b|\bGROUP\s+BY\b|\bQUALIFY\b|\bUNION\b|\n\)", re.IGNORECASE)
 _DAYS_BACK_RE = re.compile(r"DATEADD\(\s*'?(day|week|month|hour)'?\s*,\s*-\s*([0-9+\-*\s]+?)\s*,", re.IGNORECASE)
@@ -1079,7 +1079,8 @@ def run_shared_reads(cur, ctx: dict, needs: dict[str, int], render: Callable[[st
     for view, (base_id, err) in bases.items():
         if not base_id:
             print(f"warning: the shared {view.rsplit('.', 1)[1]} read failed, so its checks read the view: {err}", file=sys.stderr)
-    cuts = [(v, n) for v in views if bases[v][0] for n in SHARED_TIERS if n < needs[v]]
+    # a cut pays only when it is much smaller than the first read: 30 days out of 31 saves nothing
+    cuts = [(v, n) for v in views if bases[v][0] for n in SHARED_TIERS if 2 * n <= needs[v]]
     cut_sqls = [render(f"SELECT * FROM TABLE(RESULT_SCAN('{bases[v][0]}')) WHERE {since(v, n)}") for v, n in cuts]
     for x in cut_sqls:
         check(x)
