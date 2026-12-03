@@ -449,8 +449,8 @@ def run_shared_reads(cur, ctx: dict, needs: dict[str, int], render: Callable[[st
             continue
         tiers = [(n, i) for (v, n), (i, _) in zip(cuts, cut_ids) if v == view and i]
         ctx["shared"][view] = sorted(tiers) + [(needs[view], bases[view][0])]
-        print(f"{view.rsplit('.', 1)[1]} read once for {needs[view]} days, cut to {', '.join(str(n) for n, _ in tiers) or 'nothing'} "
-              f"days, {time.monotonic() - started:.1f}s", flush=True)
+        print(f"{view.rsplit('.', 1)[1]} read once for {needs[view]} days, {('cut to ' + ', '.join(str(n) for n, _ in tiers) + ' days') if tiers else 'no smaller cut'}, "
+              f"{time.monotonic() - started:.1f}s", flush=True)
 
 
 def shared_swap(sql: str, ctx: dict) -> str:

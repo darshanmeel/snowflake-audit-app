@@ -81,9 +81,12 @@ links AS (
 SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, source_fqn, source_kind, target_fqn, target_kind,
        how, columns, queries, writers, last_written,
        IFF(UPPER(source_kind) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
-         AND source_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS source_live,
+         AND ls.fqn IS NULL, FALSE, TRUE) AS source_live,
        IFF(UPPER(target_kind) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
-         AND target_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS target_live
+         AND lt.fqn IS NULL, FALSE, TRUE) AS target_live
 FROM links
+-- live or dropped by joining the live list: an IN subquery inside IFF fails on Snowflake (error 2031)
+LEFT JOIN sf_live_objects ls ON ls.fqn = source_fqn
+LEFT JOIN sf_live_objects lt ON lt.fqn = target_fqn
 QUALIFY ROW_NUMBER() OVER (PARTITION BY source_fqn, target_fqn ORDER BY DECODE(how, 'columns', 0, 'objects', 1, 2)) = 1
 ORDER BY source_fqn, target_fqn

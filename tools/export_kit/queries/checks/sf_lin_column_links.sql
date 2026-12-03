@@ -76,10 +76,13 @@ SELECT 0 AS window_days, __ACCOUNT_ID__ AS account_id, source_fqn, MAX(source_ki
        BOOLOR_AGG(how = 'direct') AS is_direct, BOOLOR_AGG(how = 'base') AS is_base, BOOLOR_AGG(how = 'read') AS is_view_read,
        COUNT(DISTINCT query_id) AS queries, COUNT(DISTINCT user_name) AS writers, MAX(query_start_time) AS last_written,
        IFF(UPPER(MAX(source_kind)) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
-         AND source_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS source_live,
+         AND MAX(ls.fqn) IS NULL, FALSE, TRUE) AS source_live,
        IFF(UPPER(MAX(target_kind)) IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'DYNAMIC TABLE', 'EXTERNAL TABLE', 'ICEBERG TABLE', 'SECURE VIEW')
-         AND target_fqn NOT IN (SELECT fqn FROM sf_live_objects), FALSE, TRUE) AS target_live
+         AND MAX(lt.fqn) IS NULL, FALSE, TRUE) AS target_live
 FROM src
+-- live or dropped by joining the live list: an IN subquery inside IFF fails on Snowflake (error 2031)
+LEFT JOIN sf_live_objects ls ON ls.fqn = source_fqn
+LEFT JOIN sf_live_objects lt ON lt.fqn = target_fqn
 WHERE source_fqn IS NOT NULL AND source_column IS NOT NULL AND target_fqn IS NOT NULL AND target_column IS NOT NULL
   AND NOT (source_fqn = target_fqn AND source_column = target_column)
 GROUP BY source_fqn, source_column, target_fqn, target_column
